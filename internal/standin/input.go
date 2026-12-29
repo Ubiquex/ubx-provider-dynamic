@@ -145,6 +145,9 @@ func (s *Standin) Changes(read string, in Input) ([]Change, Reason) {
 		for _, name := range sortedKeys(props) {
 			sh := s.spec.shape(props[name])
 			at := append(slices.Clone(path), name)
+			if s.nullIsUnset && len(at) == 1 && (name == "apiVersion" || name == "kind") {
+				continue // Kubernetes: they say what the object is
+			}
 			if sh.readOnly || sh.writeOnly || slices.Equal(at, who.inBody) || slices.Equal(at, id) || Letters(name) == Letters(in.Param) || sh.settable != nil && !slices.Contains(sh.settable, "update") {
 				continue
 			}
