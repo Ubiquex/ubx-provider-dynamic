@@ -367,6 +367,32 @@ published OpenAPI specs is gated separately:
 UBX_LIVE_VALIDATION=1 go test ./internal/dynserver/... -run TestLive -v
 ```
 
+### How far each type gets
+
+`internal/circle` takes every type of ubx's own providers, at the versions in
+`internal/published/snapshots.txt`, through a create, two reads, a change, a
+read, a delete and a last read. The provider is the real binary, and
+`internal/standin` answers in place of the API. It is made from the spec in the
+snapshot and shares no code with the provider.
+
+`internal/circle/testdata/<provider>.txt` has the step that each type stops at
+and why. The test compares with it. A type that gets worse fails, and one that
+gets better asks for `-update`.
+
+```
+scripts/fetch-schemas.sh /tmp/schemas
+UBX_SCHEMAS=/tmp/schemas go test ./internal/circle
+UBX_SCHEMAS=/tmp/schemas go test ./internal/circle -update
+UBX_SCHEMAS=/tmp/schemas go test ./internal/circle -behind=/tmp/out
+```
+
+`-behind` also writes the request that each type stopped with and every other
+reason in its way. It takes a few minutes. Without `UBX_SCHEMAS` these tests are
+skipped, except in CI, where they fail.
+
+A type that finishes was created with the smallest valid input. That says
+nothing about its optional properties.
+
 ## Constraints
 
 - Never self-merge.

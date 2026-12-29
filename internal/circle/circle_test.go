@@ -1,0 +1,199 @@
+package circle
+
+import (
+	"bufio"
+	"bytes"
+	"cmp"
+	"flag"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/ubiquex/ubx-provider-dynamic/internal/published"
+	"github.com/ubiquex/ubx-provider-dynamic/internal/standin"
+)
+
+var (
+	update = flag.Bool("update", false, "write the result files again")
+	behind = flag.String("behind", "", "a directory for the requests behind each result, and for every other reason that is in the way of a type")
+)
+
+// order is the steps, in the order in which a type gets to them.
+var order = []Step{Create, Read, ReadAgain, Changing, ReadChanged, Delete, ReadDeleted, Finished}
+
+// TestCircle takes every type of ubx's own providers through a create, two
+// reads, a change, a read, a delete and a last read, against a stand-in for its
+// API, and compares how far each one gets with testdata/<provider>.txt.
+//
+//	scripts/fetch-schemas.sh <dir>
+//	UBX_SCHEMAS=<dir> go test ./internal/circle                      compares
+//	UBX_SCHEMAS=<dir> go test ./internal/circle -update              writes the files
+//	UBX_SCHEMAS=<dir> go test ./internal/circle -behind=<out>        says more
+//	UBX_SCHEMAS=<dir> go test ./internal/circle -run Circle/github   takes one
+func TestCircle(t *testing.T) {
+	all := published.All()
+	published.Dir(t, all[0].Name) // skips before anything is built
+
+	binary := filepath.Join(t.TempDir(), "provider")
+	if out, err := exec.Command("go", "build", "-o", binary, "github.com/ubiquex/ubx-provider-dynamic/cmd/ubx-provider-dynamic").CombinedOutput(); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	for _, one := range all {
+		t.Run(one.Name, func(t *testing.T) {
+			t.Parallel()
+			s, err := Open(binary, published.Dir(t, one.Name))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer s.Close()
+			got := s.Run(Options{})
+			if len(got) != len(s.p.schemas) {
+				t.Errorf("%d types were tried, and the provider has %d", len(got), len(s.p.schemas))
+			}
+			for _, r := range got {
+				if _, ok := Reasons[r.Reason]; !ok && r.Step != Finished {
+					t.Errorf("%s stops at %s, and %q isn't one of the Reasons. %s", r.Type, r.Step, r.Reason, r.Detail)
+				}
+			}
+			if *behind != "" {
+				if err := tell(filepath.Join(*behind, one.Name+".txt"), got, s); err != nil {
+					t.Fatal(err)
+				}
+			}
+			file := filepath.Join("testdata", one.Name+".txt")
+			if *update {
+				if err := os.WriteFile(file, table(one, got), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				return
+			}
+			want, err := readTable(file)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, line := range compare(want, got) {
+				t.Error(line)
+			}
+		})
+	}
+}
+
+// table is the result file: a line for each type, with the step that it stops
+// at and the reason.
+func table(one published.Snapshot, results []Result) []byte {
+	var out bytes.Buffer
+	finished := 0
+	for _, r := range results {
+		if r.Step == Finished {
+			finished++
+		}
+	}
+	fmt.Fprintf(&out, "# %s %s: %d types, %d finish the circle\n", one.Name, one.Version, len(results), finished)
+	fmt.Fprintf(&out, "# type, the step it stops at, and why (Reasons in circle.go). go test ./internal/circle -update writes this file.\n")
+	for _, r := range results {
+		fmt.Fprintln(&out, strings.TrimRight(fmt.Sprintf("%s\t%s\t%s", r.Type, r.Step, r.Reason), "\t"))
+	}
+	return out.Bytes()
+}
+
+func readTable(file string) (map[string]Result, error) {
+	raw, err := os.ReadFile(file)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]Result{}
+	for lines := bufio.NewScanner(bytes.NewReader(raw)); lines.Scan(); {
+		if strings.HasPrefix(lines.Text(), "#") {
+			continue
+		}
+		f := append(strings.Split(lines.Text(), "\t"), "")
+		if len(f) < 3 {
+			return nil, fmt.Errorf("%s: %q isn't a result", file, lines.Text())
+		}
+		out[f[0]] = Result{Type: f[0], Step: Step(f[1]), Reason: standin.Reason(f[2])}
+	}
+	return out, nil
+}
+
+// compare says what isn't as the file has it, the worst first.
+func compare(want map[string]Result, got []Result) []string {
+	const again = "Call the test with -update."
+	at := func(r Result) string {
+		if r.Step == Finished {
+			return "finished"
+		}
+		return fmt.Sprintf("%s (%s)", r.Step, r.Reason)
+	}
+	var worse, other []string
+	seen := map[string]bool{}
+	for _, r := range got {
+		seen[r.Type] = true
+		had, ok := want[r.Type]
+		switch by := cmp.Compare(slices.Index(order, r.Step), slices.Index(order, had.Step)); {
+		case !ok:
+			other = append(other, fmt.Sprintf("%s is new and gets to %s. %s", r.Type, at(r), again))
+		case by < 0:
+			worse = append(worse, fmt.Sprintf("%s got worse: it was %s, and now it is %s. %s", r.Type, at(had), at(r), r.Detail))
+		case by > 0:
+			other = append(other, fmt.Sprintf("%s got better: it was %s, and now it is %s. %s", r.Type, at(had), at(r), again))
+		case r.Reason != had.Reason:
+			other = append(other, fmt.Sprintf("%s stops for another reason: it was %s, and now it is %s. If that is right, call the test with -update. %s", r.Type, at(had), at(r), r.Detail))
+		}
+	}
+	for name := range want {
+		if !seen[name] {
+			worse = append(worse, fmt.Sprintf("%s got worse: the provider doesn't have it any more", name))
+		}
+	}
+	slices.Sort(worse)
+	return append(worse, other...)
+}
+
+func TestCompare(t *testing.T) {
+	want := map[string]Result{
+		"a": {Step: Finished}, "b": {Step: Read, Reason: standin.ID}, "c": {Step: Create, Reason: standin.ID},
+		"d": {Step: Create, Reason: standin.ID}, "e": {Step: Finished},
+	}
+	got := []Result{
+		{Type: "a", Step: Delete, Reason: NoDelete}, {Type: "b", Step: Create, Reason: standin.ID},
+		{Type: "c", Step: Finished}, {Type: "d", Step: Create, Reason: standin.Null}, {Type: "f", Step: Finished},
+	}
+	lines := compare(want, got)
+	for i, start := range []string{"a got worse", "b got worse", "e got worse", "c got better", "d stops for another reason", "f is new"} {
+		if i >= len(lines) || !strings.HasPrefix(lines[i], start) {
+			t.Fatalf("line %d isn't %q: %q", i, start, lines)
+		}
+	}
+	if len(lines) != 6 {
+		t.Errorf("%d lines: %q", len(lines), lines)
+	}
+}
+
+// tell writes what doesn't go into the result file: the request that a type
+// stopped with, how much of an answer is lost, and the reasons after the first.
+func tell(file string, results []Result, s *Snapshot) error {
+	stops, stuck := s.Behind()
+	var out bytes.Buffer
+	for _, r := range results {
+		fmt.Fprintf(&out, "%s\t%s\t%s\t%d of %d values lost\t%s\n", r.Type, r.Step, r.Reason, r.Unshown, r.Values, r.Detail)
+		var all []string
+		for _, stop := range stops[r.Type] {
+			all = append(all, string(stop.Reason))
+		}
+		end := "then it finishes"
+		if stuck[r.Type] {
+			end = "and nothing can be put in the place of the last one"
+		}
+		if len(all) > 0 {
+			fmt.Fprintf(&out, "\tall\t%s\t%s\n", strings.Join(all, " "), end)
+		}
+		for _, stop := range stops[r.Type] {
+			fmt.Fprintf(&out, "\t%s\t%s\t%s\n", stop.Reason, stop.Step, stop.Detail)
+		}
+	}
+	return os.WriteFile(file, out.Bytes(), 0o644)
+}

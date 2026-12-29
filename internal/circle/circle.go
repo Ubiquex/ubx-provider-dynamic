@@ -1,0 +1,560 @@
+package circle
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
+
+	"github.com/ubiquex/ubx-provider-dynamic/internal/standin"
+)
+
+// startTimeout is long because a binary reads its whole snapshot first, and
+// the one of AWS is 200 MB.
+const startTimeout = 5 * time.Minute
+
+// Step is how far a type got: the step that it stopped at.
+type Step string
+
+const (
+	Create      Step = "create"
+	Read        Step = "read"
+	ReadAgain   Step = "read_again"
+	Changing    Step = "change"
+	ReadChanged Step = "read_changed"
+	Delete      Step = "delete"
+	ReadDeleted Step = "read_deleted"
+	Finished    Step = "finished"
+)
+
+// Reasons is the fixed list of why a type stops, with what each one means. A
+// result with another reason fails the test.
+var Reasons = map[standin.Reason]string{
+	NoClient:         "the provider has no way to call this API",
+	standin.ID:       "the schema asks for an ID that only the API can give, or nothing takes it out of the answer",
+	standin.Gone:     "the provider asks for it under another ID than the one that the API gave",
+	IDUnsaid:         "the API gives the ID, and the spec doesn't say where in the answer it is",
+	standin.Wrapper:  "the answer has the thing inside another object, and the provider looks for it at the top",
+	standin.Names:    "the provider sends or looks for a property under another name (vm_size for vmSize)",
+	standin.Query:    "a query parameter is required and not sent",
+	standin.Header:   "a header is required and not sent",
+	standin.Media:    "the body is sent as application/json, and the API takes another type",
+	standin.NoBody:   "a body is required and not sent",
+	standin.Null:     "a nested property that nobody set is sent as null, and the API has no null there",
+	standin.Unknown:  "the body has a property that the API doesn't have there",
+	standin.Missing:  "the body lacks a property that the API requires",
+	standin.Value:    "the body has a value of the wrong kind",
+	standin.Path:     "the path that is called isn't one of the API",
+	standin.Unsent:   "the provider takes a property for one that only the API sets, and leaves it out of the request",
+	standin.Waiting:  "the API goes on after its answer, and the provider doesn't wait",
+	standin.Other:    "the operation that the provider takes for the create makes something else than what it reads",
+	standin.NoAnswer: "the API answers a write with no body, and the provider needs one",
+	AnswerKind:       "the answer has a value of another kind than the schema",
+	NoAttribute:      "the schema has no place for a property that the API requires",
+	Needless:         "the schema requires an attribute that the API doesn't",
+	Chance:           "the provider has two operations for the create and takes one by chance each time it starts",
+	Lost:             "a value that was sent is in the answer of the API and not in the state",
+	NoChange:         "the API has no operation to change it",
+	NothingToChange:  "the API has an operation to change it, and no property that it both takes and shows",
+	NoDelete:         "the API has no operation to delete it",
+}
+
+const (
+	NoClient        standin.Reason = "no_client"
+	IDUnsaid        standin.Reason = "id_unsaid"
+	AnswerKind      standin.Reason = "answer_kind"
+	NoAttribute     standin.Reason = "no_attribute"
+	Needless        standin.Reason = "needless"
+	Chance          standin.Reason = "chance"
+	Lost            standin.Reason = "lost"
+	NoChange        standin.Reason = "no_change"
+	NothingToChange standin.Reason = "nothing_to_change"
+	NoDelete        standin.Reason = "no_delete"
+	unclear         standin.Reason = "unclear"
+)
+
+// Result is how far one type gets.
+type Result struct {
+	Type   string
+	Step   Step
+	Reason standin.Reason
+	// Detail is for people: the request that was sent and what the API wants.
+	Detail string
+	// Unshown is how many values of the first read's answer the state doesn't
+	// have, out of Values. It says what a type loses that finishes.
+	Unshown, Values int
+}
+
+// definition is what the provider says a type is made of. The stand-in decides
+// whether that is right.
+type definition struct {
+	name                       string
+	method, createPath, readAt string
+	// twice is that the path of the create has a second operation that the
+	// provider takes for one. Its choice then goes by the order of a Go map
+	// (resourcemap.Discover), so it isn't the same in this process and in the
+	// binary, and not the same in the binary tomorrow.
+	twice bool
+}
+
+// logged is a stand-in that says what was asked.
+type logged interface {
+	Log() []standin.Exchange
+}
+
+// api is a stand-in as the circle needs it.
+type api interface {
+	logged
+	Smallest(method, create, read string) (standin.Input, error)
+	Changes(read string, in standin.Input) ([]standin.Change, standin.Reason)
+	Shows(standin.Change) bool
+	Seen() (answer any, wrapper string)
+	Adopting(param string)
+}
+
+// round is one type on its way.
+type round struct {
+	ctx      context.Context
+	p        *provider
+	api      api
+	def      definition
+	schema   schema
+	forgiven map[standin.Reason]bool
+	// elsewhere is that the create makes nothing at the path of the read.
+	elsewhere bool
+	in        standin.Input
+	out       Result
+}
+
+// adopted is the ID that a client makes up when the ID is forgiven.
+const adopted = "1001"
+
+func (r *round) stop(step Step, reason standin.Reason, format string, args ...any) Result {
+	// If the create makes something else, that is the reason, and whatever
+	// went wrong on the way isn't.
+	if r.elsewhere && (step == Create || step == Read) {
+		reason = standin.Other
+		format, args = "%s %s makes nothing that is read at %s. "+format, append([]any{r.def.method, r.def.createPath, r.def.readAt}, args...)
+	}
+	r.out.Step, r.out.Reason = step, reason
+	r.out.Detail = strings.Join(strings.Fields(fmt.Sprintf(format, args...)), " ") // on one line
+	return r.out
+}
+
+// failed turns an error of the provider into a reason. The stand-in knows best
+// why it refused. The rest is what the provider says itself.
+func (r *round) failed(step Step, err error) Result {
+	reason, text := why(err, r.api), says(err, r.api)
+	if reason == standin.Missing && step == Create {
+		for name := range r.in.Body {
+			if strings.Contains(text, " "+name+" is required") {
+				reason = standin.Unsent // the user wrote it
+			}
+		}
+	}
+	return r.stop(step, reason, "%s", text)
+}
+
+func why(err error, a logged) standin.Reason {
+	log := a.Log()
+	if n := len(log); n > 0 && log[n-1].Status >= 400 {
+		return log[n-1].Reason
+	}
+	for _, known := range []struct {
+		text   string
+		reason standin.Reason
+	}{
+		{"no real, resolvable execution config", NoClient},
+		{"API response had no body", standin.NoAnswer},
+		{"decode API response", AnswerKind},
+		{"decode CCAPI response", AnswerKind},
+		{"decode create response", AnswerKind},
+		{"decode update response", AnswerKind},
+		{"no update operation", NoChange},
+		{"no delete operation", NoDelete},
+		{"value is null", standin.ID},
+		{"value is not known", standin.ID},
+	} {
+		if strings.Contains(err.Error(), known.text) {
+			return known.reason
+		}
+	}
+	return unclear
+}
+
+func says(err error, a logged) string {
+	if log := a.Log(); len(log) > 0 {
+		last := log[len(log)-1]
+		if last.Status >= 400 {
+			return last.String()
+		}
+		return fmt.Sprintf("%v (after %s, answered %s)", err, last, last.Answer)
+	}
+	return err.Error()
+}
+
+// go through the circle.
+func (r *round) run() Result {
+	r.out.Type = r.def.name
+	if r.def.twice && !r.forgiven[Chance] {
+		return r.stop(Create, Chance, "POST %s and PUT %s answer with the same thing", r.def.createPath, r.def.createPath)
+	}
+	in, err := r.api.Smallest(r.def.method, r.def.createPath, r.def.readAt)
+	if err != nil {
+		return r.stop(Create, unclear, "%v", err)
+	}
+	r.in, r.elsewhere = in, !in.Made
+	r.api.Adopting(in.Param)
+	null := tftypes.NewValue(r.schema.object, nil)
+
+	written, stopped := r.write(in)
+	if stopped {
+		return r.out
+	}
+	plan, err := planned(r.schema, written)
+	for range 100 {
+		var p problem
+		if !r.forgiven[NoAttribute] || !errors.As(err, &p) || !drop(written, p.path) {
+			break
+		}
+		plan, err = planned(r.schema, written)
+	}
+	if err != nil {
+		return r.stop(Create, NoAttribute, "%v", err)
+	}
+	made, err := r.p.apply(r.ctx, r.def.name, null, plan)
+	if err != nil {
+		return r.failed(Create, err)
+	}
+
+	first, stopped := r.look(Read, made)
+	if stopped {
+		return r.out
+	}
+	for _, sent := range leaves(in.Body, nil) {
+		if _, ok := attrPath(first, sent.Path); !ok && r.forgiven[NoAttribute] {
+			continue
+		}
+		if r.api.Shows(sent) && !r.has(first, sent) && !r.forgiven[Lost] {
+			return r.missing(Read, first, sent)
+		}
+	}
+	answer, place := r.api.Seen()
+	if m, ok := answer.(map[string]any); ok && place != "" && !r.forgiven[standin.Wrapper] {
+		answer = m[place]
+	}
+	r.count(answer, first)
+
+	second, stopped := r.look(ReadAgain, first)
+	if stopped {
+		return r.out
+	}
+	if !first.Equal(second) {
+		return r.stop(ReadAgain, Lost, "a second read isn't the same as the first")
+	}
+
+	state := second
+	changes, reason := r.api.Changes(r.def.readAt, in)
+	switch {
+	case reason == standin.Path && !r.forgiven[NoChange]:
+		return r.stop(Changing, NoChange, "the API has nothing to change %s with", r.def.readAt)
+	case reason == standin.Missing && !r.forgiven[NothingToChange]:
+		return r.stop(Changing, NothingToChange, "nothing that a change of %s takes is in the answer", r.def.readAt)
+	case reason == "":
+		change, next, err := r.pick(second, changes)
+		if err != nil && r.forgiven[NoAttribute] {
+			break
+		}
+		if err != nil {
+			return r.stop(Changing, NoAttribute, "%v", err)
+		}
+		changed, err := r.p.apply(r.ctx, r.def.name, second, next)
+		if err != nil {
+			return r.failed(Changing, err)
+		}
+		if state, stopped = r.look(ReadChanged, changed); stopped {
+			return r.out
+		}
+		if !r.api.Shows(change) {
+			log := r.api.Log()
+			if last := log[len(log)-1]; last.Reason == standin.Waiting {
+				return r.stop(ReadChanged, standin.Waiting, "%s", last)
+			}
+			sent := log[len(log)-2]
+			reason := standin.Reason(Lost)
+			if a, ok := attrPath(second, change.Path); ok && a != strings.Join(change.Path, ".") {
+				reason = standin.Names
+			}
+			return r.stop(ReadChanged, reason, "%s was to become %v, and it didn't: %s", strings.Join(change.Path, "."), change.Value, sent)
+		}
+		if !r.has(state, change) {
+			return r.missing(ReadChanged, state, change)
+		}
+	}
+
+	if _, err := r.p.apply(r.ctx, r.def.name, state, null); err != nil {
+		if why(err, r.api) == NoDelete && r.forgiven[NoDelete] {
+			return r.stop(Finished, "", "")
+		}
+		return r.failed(Delete, err)
+	}
+	gone, err := r.p.read(r.ctx, r.def.name, state)
+	if err != nil {
+		return r.failed(ReadDeleted, err)
+	}
+	if !gone.IsNull() {
+		log := r.api.Log()
+		last := log[len(log)-1]
+		reason := standin.Reason(Lost)
+		if last.Reason == standin.Waiting {
+			reason = standin.Waiting
+		}
+		return r.stop(ReadDeleted, reason, "it is still there: %s", last)
+	}
+	return r.stop(Finished, "", "")
+}
+
+// pick is the first change that the schema has an attribute for, and the state
+// with it.
+func (r *round) pick(state tftypes.Value, changes []standin.Change) (standin.Change, tftypes.Value, error) {
+	var first error
+	for _, c := range changes {
+		next, err := with(state, c.Path, c.Value)
+		if err == nil {
+			return c, next, nil
+		}
+		if first == nil {
+			first = err
+		}
+	}
+	return standin.Change{}, tftypes.Value{}, first
+}
+
+// write is what the user has to write for the create: the smallest body and
+// the values for the paths, by the name of the attribute.
+func (r *round) write(in standin.Input) (map[string]any, bool) {
+	types := r.schema.object.AttributeTypes
+	out := map[string]any{}
+	for _, name := range slices.Sorted(keys(in.Body)) {
+		v := in.Body[name]
+		a, ok := attrFor(types, name)
+		if !ok && r.forgiven[NoAttribute] {
+			continue
+		}
+		if !ok {
+			r.stop(Create, NoAttribute, "the schema has no attribute for %s, which the API requires", name)
+			return nil, true
+		}
+		out[a] = v
+	}
+	attrs := map[string]string{} // the parameter by its attribute
+	for _, p := range append(slices.Sorted(keys(in.Path)), in.Param) {
+		a := pathAttribute(types, p)
+		if attrs[a] = p; a == "" {
+			continue
+		}
+		if v, ok := in.Path[p]; ok && out[a] == nil {
+			out[a] = v
+		}
+	}
+	for _, a := range r.schema.attributes {
+		if _, ok := out[a.name]; ok || !a.required {
+			continue
+		}
+		switch {
+		case (attrs[a.name] != in.Param || attrs[a.name] == "") && r.forgiven[Needless]:
+			out[a.name] = standInFor(a.typ)
+			continue
+		case attrs[a.name] != in.Param || attrs[a.name] == "":
+			r.stop(Create, Needless, "the schema requires %s, and %s %s doesn't", a.name, r.def.method, r.def.createPath)
+			return nil, true
+		case !in.Made:
+			r.stop(Create, standin.Other, "%s is required for GET %s, and %s %s doesn't make a thing there", a.name, r.def.readAt, r.def.method, r.def.createPath)
+			return nil, true
+		case in.Giver == standin.Unsaid:
+			r.stop(Create, IDUnsaid, "%s is required for GET %s, and neither answer has a property for it", a.name, r.def.readAt)
+			return nil, true
+		case !r.forgiven[standin.ID]:
+			r.stop(Create, standin.ID, "ubx refuses the create: the schema requires %s, and only the answer to %s %s has it", a.name, r.def.method, r.def.createPath)
+			return nil, true
+		}
+		out[a.name] = adopted
+	}
+	if a := pathAttribute(types, in.Param); in.Giver == standin.ByAPI && r.forgiven[standin.ID] && a != "" {
+		out[a] = adopted
+	}
+	return out, false
+}
+
+// standInFor is a value for an attribute that the API doesn't ask for.
+func standInFor(t tftypes.Type) any {
+	switch {
+	case t.Is(tftypes.Number):
+		return json.Number("1")
+	case t.Is(tftypes.Bool):
+		return true
+	case t.Is(tftypes.String), t.Is(tftypes.DynamicPseudoType):
+		return "example"
+	case elementOf(t) != nil:
+		return []any{}
+	}
+	return map[string]any{}
+}
+
+// drop takes a property out of the input.
+func drop(v any, path []string) bool {
+	switch in := v.(type) {
+	case []any:
+		done := false
+		for _, e := range in {
+			done = drop(e, path) || done
+		}
+		return done
+	case map[string]any:
+		if len(path) == 0 {
+			return false
+		}
+		if len(path) > 1 && drop(in[path[0]], path[1:]) {
+			return true
+		}
+		_, had := in[path[0]]
+		delete(in, path[0])
+		return had
+	}
+	return false
+}
+
+// pathAttribute is the attribute for a parameter of a path. The provider
+// calls it <name>_path if the answer has something else under the name.
+func pathAttribute(types map[string]tftypes.Type, param string) string {
+	for _, name := range []string{param, param + "_path", param + "_path2"} {
+		if t, ok := types[name]; ok && (t.Is(tftypes.String) || t.Is(tftypes.Number)) {
+			return name
+		}
+	}
+	return ""
+}
+
+// look reads the thing and stops if there is none.
+func (r *round) look(step Step, state tftypes.Value) (tftypes.Value, bool) {
+	got, err := r.p.read(r.ctx, r.def.name, state)
+	if err != nil {
+		r.failed(step, err)
+		return got, true
+	}
+	if got.IsNull() {
+		r.failed(step, errors.New("the read found nothing"))
+		return got, true
+	}
+	return got, false
+}
+
+func (r *round) has(state tftypes.Value, c standin.Change) bool {
+	v, ok := valueAt(state, c.Path)
+	return ok && same(plain(v), c.Value)
+}
+
+// missing says why a value that the API shows isn't in the state.
+func (r *round) missing(step Step, state tftypes.Value, c standin.Change) Result {
+	answer, place := r.api.Seen()
+	raw, _ := json.Marshal(answer)
+	what := fmt.Sprintf("%s was sent as %v and isn't in the state. GET %s answers %s", strings.Join(c.Path, "."), c.Value, r.def.readAt, raw)
+	if place != "" && !r.forgiven[standin.Wrapper] {
+		return r.stop(step, standin.Wrapper, "%s", what)
+	}
+	if a, ok := attrPath(state, c.Path); ok && a != strings.Join(c.Path, ".") {
+		return r.stop(step, standin.Names, "%s", what)
+	}
+	return r.stop(step, Lost, "%s", what)
+}
+
+// attrPath is the path of a property as the schema writes it.
+func attrPath(state tftypes.Value, path []string) (string, bool) {
+	t := state.Type()
+	var out []string
+	for _, name := range path {
+		obj, ok := t.(tftypes.Object)
+		if !ok {
+			return "", false
+		}
+		a, ok := attrFor(obj.AttributeTypes, name)
+		if !ok {
+			return "", false
+		}
+		out, t = append(out, a), obj.AttributeTypes[a]
+	}
+	return strings.Join(out, "."), true
+}
+
+// count compares every single value of an answer with the state.
+func (r *round) count(answer any, state tftypes.Value) {
+	m, _ := answer.(map[string]any)
+	for _, c := range leaves(m, nil) {
+		r.out.Values++
+		if v, ok := valueAt(state, c.Path); !ok || plain(v) == nil {
+			r.out.Unshown++
+		}
+	}
+}
+
+// leaves are the values in an object. An array is one value.
+func leaves(m map[string]any, path []string) []standin.Change {
+	var out []standin.Change
+	for _, name := range slices.Sorted(keys(m)) {
+		at := append(slices.Clone(path), name)
+		if in, ok := m[name].(map[string]any); ok && len(in) > 0 {
+			out = append(out, leaves(in, at)...)
+		} else if m[name] != nil {
+			out = append(out, standin.Change{Path: at, Value: m[name]})
+		}
+	}
+	return out
+}
+
+// same says whether a value of the state is the one of the API. Names count by
+// their letters, and what one of them has as null or not at all is the same.
+func same(state, sent any) bool {
+	switch sent := sent.(type) {
+	case map[string]any:
+		have, ok := state.(map[string]any)
+		if !ok {
+			return false
+		}
+		for name, v := range sent {
+			a, _ := attrFor(have, name)
+			if v != nil && !same(have[a], v) {
+				return false
+			}
+		}
+		return true
+	case []any:
+		have, ok := state.([]any)
+		if !ok || len(have) != len(sent) {
+			return false
+		}
+		for i := range sent {
+			if !same(have[i], sent[i]) {
+				return false
+			}
+		}
+		return true
+	}
+	x, _ := json.Marshal(state)
+	y, _ := json.Marshal(sent)
+	return string(x) == string(y)
+}
+
+func keys[T any](m map[string]T) func(func(string) bool) {
+	return func(yield func(string) bool) {
+		for k := range m {
+			if !yield(k) {
+				return
+			}
+		}
+	}
+}

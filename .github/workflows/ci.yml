@@ -76,5 +76,13 @@ jobs:
       - name: go build
         run: go build ./...
 
+      # The published snapshots of ubx's own providers, about 600 MB, for
+      # internal/standin and internal/circle. Without them those tests fail in
+      # CI instead of being skipped.
+      - name: Fetch the published snapshots
+        run: scripts/fetch-schemas.sh "$RUNNER_TEMP/schemas"
+
       - name: go test
+        env:
+          UBX_SCHEMAS: ${{ runner.temp }}/schemas
         run: go test ./...
