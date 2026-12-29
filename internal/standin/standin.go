@@ -1,0 +1,556 @@
+package standin
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"maps"
+	"mime"
+	"net/http"
+	"net/url"
+	"slices"
+	"strings"
+	"sync"
+)
+
+// Reason is why a request was refused, or why an answer doesn't help. The
+// first ones are the stand-in's own. The rest are found by whoever uses it.
+type Reason string
+
+const (
+	Path    Reason = "path"    // the spec has no such path or method
+	Query   Reason = "query"   // a query parameter is required
+	Header  Reason = "header"  // a header is required
+	Media   Reason = "media"   // the body has a type that isn't taken
+	NoBody  Reason = "no_body" // a body is required
+	Names   Reason = "names"   // a property is written in another way
+	Null    Reason = "null"    // a property is null and can't be
+	Unknown Reason = "unknown" // a property that the API doesn't have
+	Missing Reason = "missing" // a property is required
+	Value   Reason = "value"   // a value of the wrong kind
+	Waiting Reason = "waiting" // the work of the last request isn't done
+	Other   Reason = "other"   // the create made something else, or nothing
+	Unsent  Reason = "unsent"  // the user wrote a value, and the request lacks it
+	Gone    Reason = "gone"    // there is no such thing
+	ID      Reason = "id"      // there is one, under another ID
+
+	NoAnswer Reason = "no_answer" // the answer to a write has no body
+
+	// Wrapper is never a reason to refuse, and neither is NoAnswer. They are
+	// here because a stand-in can forgive them.
+	Wrapper Reason = "wrapper"
+)
+
+// Exchange is one request and what became of it.
+type Exchange struct {
+	Method, Path, Type, Body string
+	Status                   int
+	Answer                   string
+	Reason                   Reason // empty if it was taken
+	Text                     string
+}
+
+func (e Exchange) String() string {
+	out := e.Method + " " + e.Path
+	if e.Body != "" {
+		out += " with " + e.Type + " " + e.Body
+	}
+	return fmt.Sprintf("%s: %d %s", out, e.Status, e.Text)
+}
+
+// Standin is an http.Handler that behaves like the API of a spec.
+//
+// It takes the things above the one in question as given: a hook can be made
+// in any repository. And it asks for no login.
+type Standin struct {
+	spec *Spec
+	mu   sync.Mutex
+
+	things map[string]*thing // by address
+	log    []Exchange
+	made   []string // what the creates made, in words
+	homes  map[*route]bool
+	seen   any    // the last answer to a GET
+	place  string // where in it the thing is
+
+	nullIsUnset bool
+
+	// Forgive has the reasons that the stand-in doesn't insist on. It is for
+	// finding out what a fix would bring: with Query forgiven, a type goes on
+	// as if the provider had sent every query parameter.
+	Forgive map[Reason]bool
+	// Adopt is the ID that a new thing gets if ID is forgiven, and adoptAs the
+	// property that a client may write it in.
+	Adopt   string
+	adoptAs string
+	// Spell is how a name is written in an answer if Names is forgiven.
+	Spell func(string) string
+}
+
+// thing is what a create made.
+type thing struct {
+	body map[string]any // as it was sent, without what the API drops
+	id   string
+	name string // the parameter that the ID is for
+	home *route // where it is read
+	// create is the body that the thing came from, for finding it in answers.
+	create any
+	// unseen is how many reads find nothing yet.
+	unseen int
+	// before is what the next reads still show, while a change goes on.
+	before map[string]any
+	// leaving is how many reads still find it after it was deleted.
+	leaving int
+}
+
+// New is the stand-in for a spec.
+func New(spec *Spec) *Standin {
+	s := &Standin{spec: spec}
+	for _, r := range spec.routes {
+		for _, o := range r.ops {
+			s.nullIsUnset = s.nullIsUnset || o.raw["x-kubernetes-action"] != nil
+		}
+	}
+	s.Reset()
+	return s
+}
+
+// Reset forgets everything that was made and asked.
+func (s *Standin) Reset() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.things, s.homes = map[string]*thing{}, map[*route]bool{}
+	s.log, s.made, s.seen, s.place = nil, nil, nil, ""
+}
+
+// Log is what was asked since the last Reset.
+func (s *Standin) Log() []Exchange {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.log)
+}
+
+func (s *Standin) ServeHTTP(w http.ResponseWriter, req *http.Request) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	raw, _ := io.ReadAll(req.Body)
+	e := Exchange{Method: req.Method, Path: req.URL.EscapedPath(), Type: req.Header.Get("Content-Type"), Body: string(raw)}
+	if req.URL.RawQuery != "" {
+		e.Path += "?" + req.URL.RawQuery
+	}
+	answer := s.serve(req, raw, &e)
+	if e.Reason != "" && answer == nil {
+		answer = map[string]any{"message": e.Text}
+	}
+	if answer != nil {
+		out, _ := json.Marshal(answer)
+		e.Answer = string(out)
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(e.Status)
+		w.Write(out)
+	} else {
+		w.WriteHeader(e.Status)
+	}
+	s.log = append(s.log, e)
+}
+
+func (s *Standin) serve(req *http.Request, raw []byte, e *Exchange) any {
+	refuse := func(status int, reason Reason, format string, args ...any) any {
+		e.Status, e.Reason, e.Text = status, reason, fmt.Sprintf(format, args...)
+		return nil
+	}
+	r, values := s.spec.find(req.URL.EscapedPath())
+	if r == nil {
+		return refuse(404, Path, "the API has no such path")
+	}
+	o := r.ops[req.Method]
+	if o == nil {
+		return refuse(405, Path, "%s has no %s", r.template, req.Method)
+	}
+	for _, p := range o.params {
+		switch {
+		case p.in == "path" && p.raw && !s.Forgive[Path] && strings.Contains(strings.ToUpper(e.Path), "%2F"):
+			return refuse(400, Path, "{%s} goes into the path as it is, and its slashes came escaped", p.name)
+		case p.in == "query" && p.required && !req.URL.Query().Has(p.name) && !s.Forgive[Query]:
+			return refuse(400, Query, "the query parameter %s is required", p.name)
+		case p.in == "header" && p.required && req.Header.Get(p.name) == "" && !s.Forgive[Header]:
+			return refuse(400, Header, "the header %s is required", p.name)
+		}
+	}
+
+	var body any
+	if len(raw) == 0 && o.bodyRequired && !s.Forgive[NoBody] {
+		return refuse(400, NoBody, "a body is required")
+	}
+	if len(raw) > 0 && len(o.bodies) > 0 {
+		schema, ok := s.taken(o, e.Type)
+		if !ok {
+			return refuse(415, Media, "a body of type %s isn't taken, only %s", e.Type, strings.Join(sortedKeys(o.bodies), ", "))
+		}
+		dec := json.NewDecoder(strings.NewReader(string(raw)))
+		dec.UseNumber()
+		if err := dec.Decode(&body); err != nil {
+			return refuse(400, Value, "the body is no JSON: %v", err)
+		}
+		kept, wrong := s.check(s.spec.shape(schema), body, "", 0)
+		wrong = slices.DeleteFunc(wrong, func(c complaint) bool {
+			return s.Forgive[c.reason] || o.partial && c.reason == Missing
+		})
+		if len(wrong) > 0 {
+			var all []string
+			for _, c := range wrong {
+				all = append(all, c.text)
+			}
+			return refuse(422, wrong[0].reason, "%s", strings.Join(all, "; "))
+		}
+		body = kept
+	}
+	sent, _ := body.(map[string]any)
+
+	address := s.address(r, values)
+	t := s.things[address]
+	if t == nil && s.Forgive[ID] && s.homes[r] {
+		for _, one := range s.things {
+			t = one // a type makes one thing at a time
+		}
+	}
+	if t != nil && t.leaving < 0 {
+		t = nil
+	}
+	switch {
+	case req.Method == "GET":
+		if t == nil {
+			reason, text := Gone, "there is nothing at this address"
+			if len(s.made) > 0 && s.things[address] == nil {
+				reason, text = Other, "there is nothing at this address. "+strings.Join(s.made, " ")
+				if s.homes[r] {
+					reason = ID
+				}
+			}
+			return refuse(404, reason, "%s", text)
+		}
+		if t.unseen > 0 {
+			t.unseen--
+			return refuse(404, Waiting, "the create goes on, and there is nothing to see yet")
+		}
+		if t.leaving > 0 {
+			if t.leaving--; t.leaving == 0 {
+				t.leaving = -1
+			}
+			e.Reason, e.Text = Waiting, "the delete goes on, and the thing is still there"
+		}
+		show := *t
+		if t.before != nil {
+			show.body, t.before = t.before, nil
+			e.Reason, e.Text = Waiting, "the change goes on, and the old values are still there"
+		}
+		s.seen, s.place = s.answer(o, &show, e), s.spec.place(o.answer, t.create)
+		return s.seen
+	case req.Method == "DELETE":
+		if t == nil {
+			return refuse(404, Gone, "there is nothing at this address")
+		}
+		if t.leaving = -1; s.waits(o) {
+			t.leaving = 1
+		}
+		return s.answer(o, t, e)
+	case t != nil:
+		if s.waits(o) {
+			t.before = t.body
+		}
+		if req.Method == "PUT" {
+			t.body = sent
+		} else {
+			t.body = merge(t.body, sent)
+		}
+		return s.answer(o, t, e)
+	}
+
+	homes := s.spec.makes(o)
+	if len(homes) == 0 && req.Method == "PATCH" {
+		return refuse(404, Gone, "there is nothing at this address")
+	}
+	if len(homes) > 0 && req.Method == "PUT" && homes[0].route == r && s.madeByPost(r) {
+		return refuse(404, Other, "there is nothing at this address, and this PUT only changes what is there")
+	}
+	t = &thing{body: sent, create: s.spec.bodyOf(o)}
+	if len(homes) == 0 {
+		s.made = append(s.made, fmt.Sprintf("%s %s makes nothing that is read at an address of its own.", o.method, r.template))
+	}
+	for i, h := range homes {
+		at := maps.Clone(values)
+		names := h.route.names()
+		x := names[len(names)-1]
+		if h.fill != nil {
+			maps.Copy(at, h.fill(sent))
+			if t.id == "" {
+				t.id, t.name = at[x], x
+			}
+		} else {
+			who := s.spec.identify(h.route, o)
+			id := s.newID(h.route, o, who, values[x], sent)
+			at[x] = id
+			if i == 0 || t.id == "" {
+				t.id, t.name = id, x
+			}
+		}
+		if s.waits(o) {
+			t.unseen = 1
+		}
+		if s.homes[h.route] = true; t.home == nil {
+			t.home = h.route
+		}
+		s.things[s.address(h.route, at)] = t
+		s.made = append(s.made, fmt.Sprintf("%s %s made a thing that is read at %s.", o.method, r.template, s.address(h.route, at)))
+	}
+	return s.answer(o, t, e)
+}
+
+func (s *Standin) waits(o *operation) bool { return o.goesOn && !s.Forgive[Waiting] }
+
+// madeByPost says that the things at a path come from a POST above it, and that
+// a PUT is for changing them. "Create or update" in the words of the PUT says
+// otherwise.
+func (s *Standin) madeByPost(item *route) bool {
+	if strings.Contains(strings.ToLower(text(item.ops["PUT"].raw["summary"])), "create") {
+		return false
+	}
+	for _, r := range s.spec.routes {
+		if o := r.ops["POST"]; o != nil && r != item {
+			if h := s.spec.makes(o); len(h) > 0 && h[0].route == item {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// taken is the schema for a body of this type.
+func (s *Standin) taken(o *operation, contentType string) (any, bool) {
+	media, _, _ := mime.ParseMediaType(contentType)
+	for _, m := range sortedKeys(o.bodies) {
+		if plain, _, _ := strings.Cut(m, ";"); plain == media || plain == "*/*" {
+			return o.bodies[m], true
+		}
+	}
+	return s.spec.bodyOf(o), s.Forgive[Media]
+}
+
+func (s *Standin) address(r *route, values map[string]string) string {
+	var out strings.Builder
+	for _, p := range r.parts {
+		if name, ok := whole(p); ok {
+			p = url.PathEscape(values[name])
+		}
+		out.WriteString("/" + p)
+	}
+	if s.spec.fold {
+		return strings.ToLower(out.String())
+	}
+	return out.String()
+}
+
+const newNumber, newUUID = "1001", "00000000-0000-4000-8000-000000001001"
+
+// newID is the ID of a new thing.
+func (s *Standin) newID(item *route, create *operation, who identity, inPath string, body map[string]any) string {
+	switch who.giver {
+	case ByAddress:
+		return inPath
+	case ByBody:
+		var at any = body
+		for _, name := range who.inBody {
+			m, _ := at.(map[string]any)
+			at = m[name]
+		}
+		if at != nil {
+			return fmt.Sprint(at)
+		}
+	}
+	if s.Forgive[ID] && s.Adopt != "" {
+		return s.Adopt
+	}
+	return s.freshID(item, create)
+}
+
+func (s *Standin) freshID(item *route, create *operation) string {
+	for _, o := range []*operation{create, item.ops["GET"]} {
+		body := s.spec.bodyOf(create)
+		if path := s.spec.whereID(o.answer, s.spec.place(o.answer, body), item); path != nil {
+			if sh, _ := s.spec.at(o.answer, path); sh.format == "uuid" {
+				return newUUID
+			}
+		}
+	}
+	return newNumber
+}
+
+// answer is what an operation says about a thing: everything that the spec has
+// for the answer, with what was sent and the ID in it.
+func (s *Standin) answer(o *operation, t *thing, e *Exchange) any {
+	e.Status = o.status
+	if o.answer == nil && s.Forgive[NoAnswer] && o.method != "DELETE" && t.home != nil {
+		o = t.home.ops["GET"]
+		e.Status = o.status
+	}
+	if o.answer == nil {
+		return nil
+	}
+	out := s.spec.full(o.answer)
+	place := s.spec.place(o.answer, t.create)
+	if m, ok := out.(map[string]any); ok {
+		in, schema := m, o.answer
+		if place != "" {
+			schema = s.spec.allProps(o.answer)[place]
+			if in, ok = m[place].(map[string]any); !ok {
+				in = map[string]any{}
+				m[place] = in
+			}
+		}
+		s.agree(in, schema, t.create)
+		if t.home != nil {
+			for _, method := range []string{"PATCH", "PUT"} {
+				s.agree(in, schema, s.spec.bodyOf(t.home.ops[method]))
+			}
+		}
+		s.lay(in, t.body, schema)
+		if t.id != "" {
+			if path := s.spec.whereID(o.answer, place, t.home); path != nil {
+				sh, _ := s.spec.at(o.answer, path)
+				var id any = t.id
+				if sh.kind != "string" {
+					id = json.Number(t.id)
+				}
+				if _, err := json.Number(t.id).Float64(); err == nil || sh.kind == "string" {
+					put(m, path, id)
+				}
+			}
+		}
+		if place != "" && s.Forgive[Wrapper] {
+			out = in
+		}
+	}
+	if s.Forgive[Names] && s.Spell != nil {
+		out = respell(out, s.Spell)
+	}
+	return out
+}
+
+// agree puts a value that a request can have in the place of a made-up one that
+// it can't: an API that takes one of three words doesn't answer with a fourth.
+// If the answer's own schema has other words, they stay.
+func (s *Standin) agree(made any, answer, body any) {
+	if body == nil || answer == nil {
+		return
+	}
+	switch made := made.(type) {
+	case []any:
+		for _, e := range made {
+			s.agree(e, s.spec.shape(answer).items, s.spec.shape(body).items)
+		}
+	case map[string]any:
+		takes, shows := s.spec.allProps(body), s.spec.allProps(answer)
+		for name, v := range made {
+			if takes[name] == nil || shows[name] == nil {
+				continue
+			}
+			if sh := s.spec.shape(takes[name]); sh.enum != nil {
+				_, bad := s.check(sh, v, name, 0)
+				plain := *s.spec.shape(shows[name])
+				plain.readOnly = false
+				if _, worse := s.check(&plain, first(sh), name, 0); len(bad) > 0 && len(worse) == 0 {
+					made[name] = first(sh)
+				}
+				continue
+			}
+			s.agree(v, shows[name], takes[name])
+		}
+	}
+}
+
+// lay puts what was sent over an answer, as far as the answer has it in the
+// same form.
+func (s *Standin) lay(over, sent map[string]any, schema any) {
+	props := s.spec.allProps(schema)
+	values := s.spec.shape(schema).values
+	for name, v := range sent {
+		p, ok := props[name]
+		if !ok {
+			if p = values; p == nil && len(props) > 0 {
+				continue
+			}
+		}
+		sh := s.spec.shape(p)
+		if sh.writeOnly {
+			continue
+		}
+		if inner, ok := v.(map[string]any); ok && len(s.spec.allProps(p)) > 0 {
+			under, ok := over[name].(map[string]any)
+			if !ok {
+				under = map[string]any{}
+				over[name] = under
+			}
+			s.lay(under, inner, p)
+			continue
+		}
+		plain := *sh
+		plain.readOnly = false
+		if _, wrong := s.check(&plain, v, name, 0); len(wrong) == 0 && v != nil {
+			over[name] = v
+		}
+	}
+}
+
+func merge(old, change map[string]any) map[string]any {
+	out := maps.Clone(old)
+	if out == nil {
+		out = map[string]any{}
+	}
+	for k, v := range change {
+		inner, ok := v.(map[string]any)
+		under, had := out[k].(map[string]any)
+		if ok && had {
+			out[k] = merge(under, inner)
+		} else {
+			out[k] = v
+		}
+	}
+	return out
+}
+
+func put(m map[string]any, path []string, v any) {
+	for _, name := range path[:len(path)-1] {
+		in, ok := m[name].(map[string]any)
+		if !ok {
+			in = map[string]any{}
+			m[name] = in
+		}
+		m = in
+	}
+	m[path[len(path)-1]] = v
+}
+
+func respell(v any, spell func(string) string) any {
+	switch v := v.(type) {
+	case map[string]any:
+		out := make(map[string]any, len(v))
+		for k, e := range v {
+			out[spell(k)] = respell(e, spell)
+		}
+		return out
+	case []any:
+		out := make([]any, len(v))
+		for i, e := range v {
+			out[i] = respell(e, spell)
+		}
+		return out
+	}
+	return v
+}
+
+func unescape(part string) string {
+	if out, err := url.PathUnescape(part); err == nil {
+		return out
+	}
+	return part
+}

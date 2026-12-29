@@ -1,0 +1,326 @@
+// Package standin is a stand-in for the API behind a provider, made from
+// nothing but the spec that a published snapshot carries. It is strict: it
+// takes what the spec has and refuses the rest, so that a test can say what
+// the real API would have said.
+//
+// It reads the spec on its own. It must not import resourcemap, schema,
+// openapi, dynserver, wire or anything else of this repository: if it asked
+// the code under test which parameter is the ID, both would be wrong in the
+// same way and the test would pass. TestStandsAlone holds that.
+package standin
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"slices"
+	"sort"
+	"strings"
+	"unicode"
+)
+
+// Spec is an OpenAPI 3 document, read as plain JSON.
+type Spec struct {
+	doc    map[string]any
+	routes []*route
+	shapes map[string]*shape // by reference
+	fold   bool              // paths are the same in any case
+}
+
+// route is one path of the spec with its operations.
+type route struct {
+	template string
+	parts    []string
+	ops      map[string]*operation // by method, in capitals
+}
+
+type operation struct {
+	method string
+	route  *route
+	raw    map[string]any
+	// params are the parameters of the path and of the operation.
+	params []param
+	// bodies has the schema of the body for each media type. It is empty if
+	// the operation takes none.
+	bodies       map[string]any
+	bodyRequired bool
+	// status and answer are what the operation answers with when it worked.
+	// answer is nil if the spec has no JSON there.
+	status int
+	answer any
+	// goesOn says that the work isn't done when the answer comes.
+	partial bool // the body is a part of the thing, and nothing in it is required
+	goesOn  bool
+}
+
+type param struct {
+	name, in string
+	required bool
+	raw      bool // the value goes into the path as it is, slashes included
+	schema   any
+}
+
+// Read reads the raw_spec of an OpenAPI member.
+func Read(raw []byte) (*Spec, error) {
+	s := &Spec{shapes: map[string]*shape{}}
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+	if err := dec.Decode(&s.doc); err != nil {
+		return nil, fmt.Errorf("read spec: %w", err)
+	}
+	// Azure Resource Manager compares the names in a path without regard to
+	// case: https://learn.microsoft.com/azure/azure-resource-manager/management/resource-name-rules
+	servers, _ := json.Marshal(s.doc["servers"])
+	s.fold = strings.Contains(string(servers), "management.azure.com")
+
+	paths, _ := s.doc["paths"].(map[string]any)
+	for _, template := range sortedKeys(paths) {
+		item := s.follow(paths[template])
+		r := &route{template: template, parts: split(template), ops: map[string]*operation{}}
+		for _, method := range []string{"GET", "PUT", "POST", "PATCH", "DELETE"} {
+			if op := s.follow(item[strings.ToLower(method)]); op != nil {
+				r.ops[method] = s.operation(r, method, item, op)
+			}
+		}
+		s.routes = append(s.routes, r)
+	}
+	return s, nil
+}
+
+func (s *Spec) operation(r *route, method string, item, op map[string]any) *operation {
+	o := &operation{method: method, route: r, raw: op, bodies: map[string]any{}}
+	at := map[string]int{}
+	for _, from := range []any{item["parameters"], op["parameters"]} {
+		for _, v := range list(from) {
+			m := s.follow(v)
+			p := param{name: text(m["name"]), in: text(m["in"]), schema: m["schema"]}
+			p.required, _ = m["required"].(bool)
+			p.raw, _ = m["x-ms-skip-url-encoding"].(bool)
+			if i, ok := at[p.in+" "+p.name]; ok {
+				o.params[i] = p
+				continue
+			}
+			at[p.in+" "+p.name] = len(o.params)
+			o.params = append(o.params, p)
+		}
+	}
+
+	body := s.follow(op["requestBody"])
+	o.bodyRequired, _ = body["required"].(bool)
+	content, _ := body["content"].(map[string]any)
+	for media, v := range content {
+		o.bodies[strings.ToLower(media)] = s.follow(v)["schema"]
+	}
+	// The published Kubernetes snapshot has "*/*" for every body. The spec
+	// that it was made from names the types of a PATCH, and application/json
+	// isn't one of them (the "consumes" of patchCoreV1NamespacedConfigMap in
+	// https://raw.githubusercontent.com/kubernetes/kubernetes/release-1.37/api/openapi-spec/swagger.json).
+	// A real server answers 415 to the others. The schema of the body says
+	// nothing, and a merge patch is a part of what a PUT takes.
+	if text(op["x-kubernetes-action"]) == "patch" {
+		if schema, ok := o.bodies["*/*"]; ok {
+			put, _ := s.follow(s.follow(item["put"])["requestBody"])["content"].(map[string]any)
+			for _, v := range put {
+				schema = s.follow(v)["schema"]
+			}
+			o.partial, o.bodies = true, map[string]any{}
+			for _, media := range []string{"application/json-patch+json", "application/merge-patch+json", "application/strategic-merge-patch+json"} {
+				o.bodies[media] = schema
+			}
+		}
+	}
+
+	responses, _ := op["responses"].(map[string]any)
+	var good []string
+	for code := range responses {
+		if strings.HasPrefix(code, "2") {
+			good = append(good, code)
+		}
+	}
+	sort.Strings(good)
+	// A create answers 201 if the spec has it, and everything else the lowest.
+	if i := slices.Index(good, "201"); i > 0 && (method == "POST" || method == "PUT") {
+		good[0], good[i] = good[i], good[0]
+	}
+	for _, code := range good {
+		if a := s.jsonOf(responses[code]); a != nil || o.status == 0 {
+			fmt.Sscan(strings.ReplaceAll(strings.ToUpper(code), "X", "0"), &o.status)
+			if o.answer = a; a != nil {
+				break
+			}
+		}
+	}
+	if o.status == 0 { // only "default"
+		o.status, o.answer = 200, s.jsonOf(responses["default"])
+	}
+
+	// Azure marks work that goes on, and elsewhere 202 is the only good
+	// answer of such an operation: "the request has been accepted for
+	// processing, but the processing has not been completed" (RFC 9110).
+	o.goesOn, _ = op["x-ms-long-running-operation"].(bool)
+	o.goesOn = o.goesOn || (method != "GET" && len(good) == 1 && good[0] == "202")
+	return o
+}
+
+// jsonOf is the schema of the JSON in a response, or nil.
+func (s *Spec) jsonOf(response any) any {
+	content, _ := s.follow(response)["content"].(map[string]any)
+	for _, media := range sortedKeys(content) {
+		if takesJSON(media) {
+			if m := s.follow(content[media]); m["schema"] != nil {
+				return m["schema"]
+			}
+		}
+	}
+	return nil
+}
+
+func takesJSON(media string) bool {
+	media, _, _ = strings.Cut(strings.ToLower(media), ";")
+	return media == "*/*" || media == "text/json" || strings.HasPrefix(media, "application/") && strings.HasSuffix(media, "json")
+}
+
+// follow is v, or what v refers to.
+func (s *Spec) follow(v any) map[string]any {
+	m, _ := v.(map[string]any)
+	for range 20 {
+		ref, ok := m["$ref"].(string)
+		if !ok {
+			return m
+		}
+		var at any = s.doc
+		for _, key := range strings.Split(strings.TrimPrefix(ref, "#/"), "/") {
+			in, _ := at.(map[string]any)
+			at = in[strings.NewReplacer("~1", "/", "~0", "~").Replace(key)]
+		}
+		m, _ = at.(map[string]any)
+	}
+	return m
+}
+
+// find is the route of a request's path, which is still escaped, and the
+// values of its parameters. A route with fixed words goes before one with a
+// parameter in the same place, as OpenAPI wants it.
+func (s *Spec) find(path string) (*route, map[string]string) {
+	parts := split(path)
+	var best *route
+	var values map[string]string
+	for _, r := range s.routes {
+		if len(r.parts) != len(parts) {
+			continue
+		}
+		got := map[string]string{}
+		if !s.matches(r.parts, parts, got) || best != nil && !fixedFirst(r.parts, best.parts) {
+			continue
+		}
+		best, values = r, got
+	}
+	return best, values
+}
+
+func (s *Spec) matches(template, parts []string, values map[string]string) bool {
+	for i, t := range template {
+		name, ok := whole(t)
+		switch {
+		case ok:
+			values[name] = unescape(parts[i])
+		case strings.Contains(t, "{"):
+			// Part of a word, as in {id}.json or {a}...{b}: only the
+			// fixed text around the parameters is looked at.
+			before, after := t[:strings.Index(t, "{")], t[strings.LastIndex(t, "}")+1:]
+			if !strings.HasPrefix(parts[i], before) || !strings.HasSuffix(parts[i], after) {
+				return false
+			}
+		case t != parts[i] && !(s.fold && strings.EqualFold(t, parts[i])):
+			return false
+		}
+	}
+	return true
+}
+
+func fixedFirst(a, b []string) bool {
+	for i := range a {
+		if x, y := strings.Contains(a[i], "{"), strings.Contains(b[i], "{"); x != y {
+			return y
+		}
+	}
+	return false
+}
+
+func (s *Spec) route(template string) *route {
+	for _, r := range s.routes {
+		if r.template == template || s.fold && strings.EqualFold(r.template, template) {
+			return r
+		}
+	}
+	return nil
+}
+
+// whole is the name in a part of a path that is one parameter.
+func whole(part string) (string, bool) {
+	if strings.HasPrefix(part, "{") && strings.Count(part, "{") == 1 && strings.HasSuffix(part, "}") {
+		return part[1 : len(part)-1], true
+	}
+	return "", false
+}
+
+func (r *route) names() []string {
+	var out []string
+	for _, p := range r.parts {
+		if name, ok := whole(p); ok {
+			out = append(out, name)
+		}
+	}
+	return out
+}
+
+func split(path string) []string { return strings.Split(strings.Trim(path, "/"), "/") }
+
+func text(v any) string { t, _ := v.(string); return t }
+
+func list(v any) []any { l, _ := v.([]any); return l }
+
+func sortedKeys[T any](m map[string]T) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// Letters is a name without anything that is only a way to write it: hook_id,
+// hookId and hook-id are the same.
+func Letters(name string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			return unicode.ToLower(r)
+		}
+		return -1
+	}, name)
+}
+
+// words are the parts of a name: hookId and hook_id are [hook id].
+func words(name string) []string {
+	var out []string
+	var cur []rune
+	flush := func() {
+		if len(cur) > 0 {
+			out = append(out, strings.ToLower(string(cur)))
+			cur = nil
+		}
+	}
+	runes := []rune(name)
+	for i, r := range runes {
+		switch {
+		case !unicode.IsLetter(r) && !unicode.IsDigit(r):
+			flush()
+			continue
+		case unicode.IsUpper(r) && i > 0 && (unicode.IsLower(runes[i-1]) || i+1 < len(runes) && unicode.IsLower(runes[i+1])):
+			flush()
+		}
+		cur = append(cur, r)
+	}
+	flush()
+	return out
+}

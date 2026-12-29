@@ -1,0 +1,469 @@
+package standin
+
+import (
+	"encoding/json"
+	"fmt"
+	"regexp"
+	"strings"
+)
+
+// shape is a schema with what it refers to and its allOf put together.
+type shape struct {
+	kind      string // object, array, string, integer, number, boolean, or "" for anything
+	props     map[string]any
+	required  map[string]bool
+	closed    bool // additionalProperties: false
+	values    any  // the schema of additionalProperties
+	items     any
+	branches  []any // of oneOf or anyOf
+	enum      []any
+	format    string
+	pattern   string
+	defaultTo any
+	example   any
+	minLength int
+	maxLength int
+	minimum   json.Number
+	readOnly  bool
+	writeOnly bool
+	nullable  bool
+	settable  []string // x-ms-mutability
+}
+
+// deepest is where generated values stop, except for what is required. No real
+// answer needs more to show how it is built, and some schemas contain
+// themselves.
+const deepest = 6
+
+func (s *Spec) shape(v any) *shape {
+	m, _ := v.(map[string]any)
+	ref, _ := m["$ref"].(string)
+	if known := s.shapes[ref]; ref != "" && known != nil {
+		return known
+	}
+	out := &shape{props: map[string]any{}, required: map[string]bool{}}
+	if ref != "" {
+		s.shapes[ref] = out
+	}
+	m = s.follow(v)
+	for _, part := range list(m["allOf"]) {
+		out.add(s.shape(part))
+	}
+	own := &shape{required: map[string]bool{}}
+	own.kind, _ = m["type"].(string)
+	own.props, _ = m["properties"].(map[string]any)
+	for _, r := range list(m["required"]) {
+		own.required[text(r)] = true
+	}
+	switch extra := m["additionalProperties"].(type) {
+	case bool:
+		own.closed = !extra
+	case map[string]any:
+		own.values = extra
+	}
+	if own.items = m["items"]; own.kind == "" && own.items != nil {
+		own.kind = "array"
+	}
+	if own.kind == "" && (len(own.props) > 0 || own.values != nil) {
+		own.kind = "object"
+	}
+	if own.branches = list(m["oneOf"]); own.branches == nil {
+		own.branches = list(m["anyOf"])
+	}
+	own.enum = list(m["enum"])
+	own.format, own.pattern = text(m["format"]), text(m["pattern"])
+	own.defaultTo, own.example = m["default"], m["example"]
+	own.minLength, own.maxLength = number(m["minLength"]), number(m["maxLength"])
+	own.minimum, _ = m["minimum"].(json.Number)
+	own.readOnly, _ = m["readOnly"].(bool)
+	own.writeOnly, _ = m["writeOnly"].(bool)
+	own.nullable, _ = m["nullable"].(bool)
+	for _, how := range list(m["x-ms-mutability"]) {
+		own.settable = append(own.settable, text(how))
+	}
+	out.add(own)
+	return out
+}
+
+func (s *shape) add(o *shape) {
+	if o.kind != "" {
+		s.kind = o.kind
+	}
+	for k, v := range o.props {
+		// Two parts can both have the property. Cloudflare's answers say in one
+		// that result is anything, and in the next what it is.
+		if had, ok := s.props[k]; ok {
+			v = map[string]any{"allOf": []any{had, v}}
+		}
+		s.props[k] = v
+	}
+	for k := range o.required {
+		s.required[k] = true
+	}
+	s.closed = s.closed || o.closed
+	s.readOnly = s.readOnly || o.readOnly
+	s.writeOnly = s.writeOnly || o.writeOnly
+	s.nullable = s.nullable || o.nullable
+	if o.values != nil {
+		s.values = o.values
+	}
+	if o.items != nil {
+		s.items = o.items
+	}
+	if o.branches != nil {
+		s.branches = o.branches
+	}
+	if o.enum != nil {
+		s.enum = o.enum
+	}
+	if o.format != "" {
+		s.format = o.format
+	}
+	if o.pattern != "" {
+		s.pattern = o.pattern
+	}
+	if o.defaultTo != nil {
+		s.defaultTo = o.defaultTo
+	}
+	if o.example != nil {
+		s.example = o.example
+	}
+	if o.minLength > 0 {
+		s.minLength = o.minLength
+	}
+	if o.maxLength > 0 {
+		s.maxLength = o.maxLength
+	}
+	if o.minimum != "" {
+		s.minimum = o.minimum
+	}
+	if o.settable != nil {
+		s.settable = o.settable
+	}
+}
+
+// with is s and one of its branches in one shape, or nil if one is an object
+// and the other isn't.
+func (s *Spec) with(sh *shape, branch any) *shape {
+	if b := s.shape(branch); b.kind != "" && sh.kind != "" && b.kind != sh.kind {
+		return nil
+	}
+	out := &shape{props: map[string]any{}, required: map[string]bool{}}
+	own := *sh
+	own.branches = nil
+	out.add(&own)
+	b := *s.shape(branch)
+	b.nullable = b.nullable || sh.nullable
+	out.add(&b)
+	return out
+}
+
+// allProps are the properties of an object, those of its branches included.
+func (s *Spec) allProps(v any) map[string]any {
+	return s.propsOf(s.shape(v), 0)
+}
+
+func (s *Spec) propsOf(sh *shape, depth int) map[string]any {
+	out := map[string]any{}
+	if depth < deepest {
+		for _, b := range sh.branches {
+			for k, v := range s.propsOf(s.shape(b), depth+1) {
+				out[k] = v
+			}
+		}
+	}
+	for k, v := range sh.props {
+		if had, ok := out[k]; ok {
+			v = map[string]any{"allOf": []any{had, v}}
+		}
+		out[k] = v
+	}
+	return out
+}
+
+// smallest is the smallest value that the schema takes in a request: only
+// what is required, and nothing that is only for reading.
+func (s *Spec) smallest(v any) any { return s.make(s.shape(v), true, 0) }
+
+// full is a value with everything that the schema has for an answer.
+func (s *Spec) full(v any) any { return s.make(s.shape(v), false, 0) }
+
+func (s *Spec) make(sh *shape, small bool, depth int) any {
+	if len(sh.branches) > 0 && depth < deepest*2 {
+		for _, b := range sh.branches {
+			if made := s.with(sh, b); made != nil {
+				if v := s.make(made, small, depth+1); v != nil {
+					return v
+				}
+			}
+		}
+	}
+	switch sh.kind {
+	case "object":
+		out := map[string]any{}
+		for _, name := range sortedKeys(sh.props) {
+			p := s.shape(sh.props[name])
+			if small && (!sh.required[name] || p.readOnly) || !small && p.writeOnly || depth >= deepest && !sh.required[name] || depth >= deepest*2 {
+				continue
+			}
+			if v := s.make(p, small, depth+1); v != nil {
+				out[name] = v
+			}
+		}
+		if sh.values != nil && !small && len(out) == 0 && depth < deepest {
+			if v := s.make(s.shape(sh.values), small, depth+1); v != nil {
+				out["example"] = v
+			}
+		}
+		return out
+	case "array":
+		// One element, also in a request: an array that is required and may
+		// be empty is rare, and an element says more.
+		if depth >= deepest {
+			return []any{}
+		}
+		if v := s.make(s.shape(sh.items), small, depth+1); v != nil && sh.items != nil {
+			return []any{v}
+		}
+		return []any{}
+	case "":
+		if sh.enum != nil || sh.example != nil {
+			return first(sh)
+		}
+		return "example"
+	}
+	return simple(sh)
+}
+
+func first(sh *shape) any {
+	for _, v := range append(append([]any{sh.defaultTo}, sh.enum...), sh.example) {
+		if v != nil {
+			return v
+		}
+	}
+	return nil
+}
+
+func simple(sh *shape) any {
+	if v := first(sh); v != nil && kindFits(sh.kind, v) && (sh.enum != nil || v != "") {
+		return v
+	}
+	switch sh.kind {
+	case "boolean":
+		return true
+	case "integer", "number":
+		if sh.minimum != "" {
+			return sh.minimum
+		}
+		return json.Number("1")
+	}
+	tries := []string{"example"}
+	switch sh.format {
+	case "uuid":
+		tries = []string{"7c9e6679-7425-40de-944b-e07fc1f90ae7"}
+	case "date-time":
+		tries = []string{"2026-01-02T03:04:05Z"}
+	case "date":
+		tries = []string{"2026-01-02"}
+	case "email":
+		tries = []string{"someone@example.com"}
+	case "uri", "url":
+		tries = []string{"https://example.com/"}
+	case "ipv4":
+		tries = []string{"192.0.2.1"}
+	case "ipv6":
+		tries = []string{"2001:db8::1"}
+	case "hostname":
+		tries = []string{"example.com"}
+	case "byte":
+		tries = []string{"ZXhhbXBsZQ=="}
+	}
+	if re, err := regexp.Compile(sh.pattern); sh.pattern != "" && err == nil {
+		tries = append(tries, "example1", "Example-1", "EXAMPLE", "1", "1.0", "1h", "192.0.2.0/24", "example.com", "023e105f4ecef8ad9ca31a8372d0c353", "7c9e6679-7425-40de-944b-e07fc1f90ae7", "https://example.com/", "/example")
+		for _, t := range tries {
+			if re.MatchString(t) && len(t) >= sh.minLength {
+				return t
+			}
+		}
+	}
+	v := tries[0]
+	for len(v) < sh.minLength {
+		v += "e"
+	}
+	if sh.maxLength > 0 && len(v) > sh.maxLength {
+		v = v[:sh.maxLength]
+	}
+	return v
+}
+
+func kindFits(kind string, v any) bool {
+	switch v := v.(type) {
+	case string:
+		return kind == "string" || kind == ""
+	case bool:
+		return kind == "boolean" || kind == ""
+	case json.Number:
+		return kind == "number" || kind == "" || kind == "integer" && whole64(v)
+	case map[string]any:
+		return kind == "object" || kind == ""
+	case []any:
+		return kind == "array" || kind == ""
+	}
+	return false
+}
+
+func whole64(n json.Number) bool {
+	if _, err := n.Int64(); err == nil {
+		return true
+	}
+	f, err := n.Float64()
+	return err == nil && f == float64(int64(f))
+}
+
+func number(v any) int {
+	n, _ := v.(json.Number)
+	i, _ := n.Int64()
+	return int(i)
+}
+
+// complaint is one thing that is wrong with a value.
+type complaint struct {
+	reason Reason
+	text   string
+}
+
+// check compares a value in a request with its schema and returns what the
+// API keeps of it. Properties that are only for reading are left out, as
+// OpenAPI has it: they "SHOULD NOT be sent". A property that the schema
+// doesn't have is refused if the schema is closed, and otherwise dropped,
+// which is what a schema without additionalProperties means and what real
+// servers do. Patterns, lengths and limits are not checked, because the
+// values in a test are made up.
+func (s *Standin) check(sh *shape, v any, at string, depth int) (kept any, wrong []complaint) {
+	if v == nil {
+		// The Kubernetes server decodes with Go's rules, where "the JSON null
+		// value has no effect" on a field (the documentation of
+		// encoding/json). Elsewhere null is a value like any other, and the
+		// schema says whether it is allowed.
+		if sh.nullable || sh.kind == "" || s.nullIsUnset || s.Forgive[Null] {
+			return nil, nil
+		}
+		return nil, []complaint{{Null, fmt.Sprintf("%s is null, and it must be %s", at, sh.kind)}}
+	}
+	if len(sh.branches) > 0 && depth < deepest*2 {
+		tried := false
+		for _, b := range sh.branches {
+			one := s.spec.with(sh, b)
+			if one == nil {
+				continue
+			}
+			k, w := s.check(one, v, at, depth+1)
+			if !tried || len(w) < len(wrong) {
+				kept, wrong, tried = k, w, true
+			}
+		}
+		if tried {
+			return kept, wrong
+		}
+	}
+	if !kindFits(sh.kind, v) {
+		return nil, []complaint{{Value, fmt.Sprintf("%s is %s, and it must be %s", at, kindOf(v), sh.kind)}}
+	}
+	switch v := v.(type) {
+	case map[string]any:
+		if sh.kind == "" {
+			return v, nil
+		}
+		return s.checkObject(sh, v, at, depth)
+	case []any:
+		out := make([]any, 0, len(v))
+		for i, e := range v {
+			k, w := s.check(s.spec.shape(sh.items), e, fmt.Sprintf("%s[%d]", at, i), depth+1)
+			out, wrong = append(out, k), append(wrong, w...)
+		}
+		return out, wrong
+	}
+	if sh.enum != nil {
+		for _, e := range sh.enum {
+			if fmt.Sprint(e) == fmt.Sprint(v) {
+				return v, nil
+			}
+		}
+		return v, []complaint{{Value, fmt.Sprintf("%s is %v, which is none of its values", at, v)}}
+	}
+	return v, nil
+}
+
+func (s *Standin) checkObject(sh *shape, v map[string]any, at string, depth int) (any, []complaint) {
+	out := map[string]any{}
+	var wrong []complaint
+	other := map[string]string{} // the right name by the one that was sent
+	for _, name := range sortedKeys(v) {
+		prop, ok := sh.props[name]
+		as := name
+		if !ok {
+			for _, p := range sortedKeys(sh.props) {
+				if _, sent := v[p]; !sent && Letters(p) == Letters(name) {
+					other[p] = name
+					if s.Forgive[Names] {
+						prop, as, ok = sh.props[p], p, true
+					}
+				}
+			}
+		}
+		here := strings.TrimPrefix(at+"."+as, ".")
+		switch {
+		case ok:
+			p := s.spec.shape(prop)
+			if p.readOnly {
+				continue
+			}
+			k, w := s.check(p, v[name], here, depth+1)
+			if wrong = append(wrong, w...); k != nil || v[name] == nil && p.nullable {
+				out[as] = k
+			}
+		case sh.values != nil || len(sh.props) == 0 && !sh.closed:
+			k, w := s.check(s.spec.shape(sh.values), v[name], here, depth+1)
+			out[name], wrong = k, append(wrong, w...)
+		case s.Forgive[ID] && Letters(name) == Letters(s.adoptAs):
+			// There is an ID in the body only because the client made one up.
+		case sh.closed && !s.Forgive[Unknown]:
+			reason, hint := Unknown, ""
+			for right, sent := range other {
+				if sent == name {
+					reason, hint = Names, ", only "+right
+				}
+			}
+			wrong = append(wrong, complaint{reason, fmt.Sprintf("%s is not a property here%s", here, hint)})
+		}
+	}
+	for _, name := range sortedKeys(sh.required) {
+		if _, ok := out[name]; ok || sh.props[name] == nil || s.spec.shape(sh.props[name]).readOnly {
+			continue
+		}
+		if sent, ok := v[name]; ok && sent != nil {
+			continue // it was wrong, and that is said already
+		}
+		here := strings.TrimPrefix(at+"."+name, ".")
+		if sent, ok := other[name]; ok {
+			wrong = append(wrong, complaint{Names, fmt.Sprintf("%s is required, and %s came instead", here, sent)})
+		} else {
+			wrong = append(wrong, complaint{Missing, here + " is required"})
+		}
+	}
+	return out, wrong
+}
+
+func kindOf(v any) string {
+	switch v.(type) {
+	case string:
+		return "a string"
+	case bool:
+		return "a boolean"
+	case json.Number:
+		return "a number"
+	case []any:
+		return "an array"
+	}
+	return "an object"
+}
