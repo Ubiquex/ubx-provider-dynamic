@@ -1,4 +1,4 @@
-# aws v4.0.0: 1728 types, 1540 finish the circle
+# aws v4.0.0: 1728 types, 1540 finish the circle, and 188 more work without a change
 # type, the step it stops at, and why (Reasons in circle.go). go test ./internal/circle -update writes this file.
 aws_access_analyzer_analyzer	finished
 aws_access_analyzer_archive_rule	finished

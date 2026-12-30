@@ -1,23 +1,14 @@
-# github v2.0.0: 91 types, 11 finish the circle
+# github v2.0.0: 64 types, 11 finish the circle, and 7 more work without a change
 # type, the step it stops at, and why (Reasons in circle.go). go test ./internal/circle -update writes this file.
 github_actions_hosted_runner	create	id
 github_actions_secret	change	nothing_to_change
 github_actions_variable	finished
-github_attestation	create	id
 github_autolink	create	id
-github_blob	create	id
-github_branch_with_protection	read	other
 github_campaign_summary	create	id
-github_check_run	create	id
-github_check_suite	create	id
-github_code_scanning_sarifs_status	create	id
-github_code_scanning_variant_analysis	create	id
 github_code_security_configuration	create	id
 github_codespace	create	no_attribute
-github_codespace_export_details	create	id
 github_codespaces_org_secret	finished
 github_codespaces_secret	change	nothing_to_change
-github_commit	create	other
 github_commit_comment	create	id
 github_content	create	answer_kind
 github_copilot_space	create	id
@@ -29,7 +20,6 @@ github_deploy_key	create	id
 github_deployment	create	id
 github_deployment_branch_policy	create	id
 github_deployment_protection_rule	create	id
-github_deployment_status	create	id
 github_enterprise_team_with_member_count	create	id
 github_environment	finished
 github_full_repository	finished
@@ -38,19 +28,12 @@ github_get_budget	create	id
 github_get_cost_center	create	id
 github_gist_comment	create	id
 github_gist_simple	create	id
-github_git_commit	create	id
-github_git_ref	read	id
-github_git_tag	create	id
-github_git_tree	create	id
 github_gpg_key	create	id
 github_hook	create	id
 github_installation	create	id
-github_issue	create	id
 github_issue_comment	create	other
-github_job	create	id
 github_key	create	id
 github_label	finished
-github_migration	create	other
 github_milestone	create	id
 github_network_configuration	create	id
 github_org_hook	create	id
@@ -65,18 +48,11 @@ github_organization_role	create	id
 github_organization_simple	change	nothing_to_change
 github_package	create	other
 github_package_version	create	other
-github_page_build	create	id
-github_pages_deployment_status	create	id_unsaid
-github_projects_v2_field	create	id
 github_projects_v2_item_with_content	create	id
-github_pull_request	create	id
-github_pull_request_merge_async_result	create	id
 github_pull_request_review	create	id
 github_pull_request_review_comment	create	id
-github_release	change	no_change
 github_release_asset	create	id
 github_repo_codespaces_secret	change	nothing_to_change
-github_repository_advisory	read	id
 github_repository_ruleset	create	id
 github_runner_groups_enterprise	create	id
 github_runner_groups_org	create	id
@@ -85,9 +61,6 @@ github_scim_enterprise_user_response	create	id
 github_scim_user	create	id
 github_simple_user	change	nothing_to_change
 github_ssh_signing_key	create	id
-github_stack	create	id
-github_task	create	id
 github_team_full	create	id
 github_team_membership	finished
 github_team_repository	create	needless
-github_usage_report_export	create	id

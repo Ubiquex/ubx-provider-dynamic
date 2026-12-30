@@ -56,6 +56,9 @@ type Server struct {
 	// data sources needing no real wire execution at all.
 	DataSources map[string]*ResourceType
 
+	// NotOffered says of a type that isn't here why that is, or "". It can be nil.
+	NotOffered func(typeName string) string
+
 	// WaitLimit is how long a write can go on after its answer, wait.Limit if 0.
 	WaitLimit time.Duration
 
@@ -75,6 +78,11 @@ var _ tfprotov6.ProviderServer = (*Server)(nil)
 func (s *Server) resourceType(typeName string) (*ResourceType, error) {
 	rt, ok := s.Resources[typeName]
 	if !ok {
+		if s.NotOffered != nil {
+			if why := s.NotOffered(typeName); why != "" {
+				return nil, fmt.Errorf("unknown resource type %q: %s, so it can't be managed", typeName, why)
+			}
+		}
 		return nil, fmt.Errorf("unknown resource type %q", typeName)
 	}
 	return rt, nil

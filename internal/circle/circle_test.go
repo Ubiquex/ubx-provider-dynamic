@@ -199,13 +199,16 @@ func tags(s *Snapshot, def definition, fixed string) error {
 // at and the reason.
 func table(one published.Snapshot, how string, results []Result) []byte {
 	var out bytes.Buffer
-	finished := 0
+	finished, fixed := 0, 0
 	for _, r := range results {
 		if r.Step == Finished {
 			finished++
 		}
+		if r.Reason == NoChange || r.Reason == NothingToChange {
+			fixed++
+		}
 	}
-	fmt.Fprintf(&out, "# %s %s: %d types, %d finish the circle%s\n", one.Name, one.Version, len(results), finished, how)
+	fmt.Fprintf(&out, "# %s %s%s: %d types, %d finish the circle, and %d more work without a change\n", one.Name, one.Version, how, len(results), finished, fixed)
 	fmt.Fprintf(&out, "# type, the step it stops at, and why (Reasons in circle.go). go test ./internal/circle -update writes this file.\n")
 	for _, r := range results {
 		fmt.Fprintln(&out, strings.TrimRight(fmt.Sprintf("%s\t%s\t%s", r.Type, r.Step, r.Reason), "\t"))
@@ -272,7 +275,7 @@ func TestCompare(t *testing.T) {
 		"d": {Step: Create, Reason: standin.ID}, "e": {Step: Finished},
 	}
 	got := []Result{
-		{Type: "a", Step: Delete, Reason: NoDelete}, {Type: "b", Step: Create, Reason: standin.ID},
+		{Type: "a", Step: Delete, Reason: Lost}, {Type: "b", Step: Create, Reason: standin.ID},
 		{Type: "c", Step: Finished}, {Type: "d", Step: Create, Reason: standin.Null}, {Type: "f", Step: Finished},
 	}
 	lines := compare(want, got)

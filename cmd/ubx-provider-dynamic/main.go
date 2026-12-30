@@ -10,7 +10,9 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"maps"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 
@@ -1061,6 +1063,7 @@ func buildOpenAPIServer(name string, snap *snapshot.Snapshot) (tfprotov6.Provide
 		rt.Client = client
 	}
 	server := &dynserver.Server{ProviderName: name, Resources: resources, DataSources: dataSourcesToResourceTypes(dataSources)}
+	server.NotOffered = func(typeName string) string { return snapshot.WhyNotOffered(snap, typeName) }
 	resourceSchemas := make(map[string]*tfprotov6.Schema, len(resources))
 	for typeName, rt := range resources {
 		resourceSchemas[typeName] = rt.Schema
@@ -1528,6 +1531,13 @@ func generateOneMember(mn, wireName string, cfg config.Provider, mode snapshot.M
 	switch cfg.SchemaSource {
 	case config.SchemaSourceOpenAPI:
 		member, _, level, err := snapshot.GenerateOpenAPIMember(mn, wireName, cfg.SchemaURL, mode, cfg, prevMember)
+		if err != nil {
+			return nil, level, err
+		}
+		missing, err := snapshot.NotOffered(mn, member)
+		for _, typeName := range slices.Sorted(maps.Keys(missing)) {
+			fmt.Fprintf(os.Stderr, "ubx-provider-dynamic: [openapi] %s: not offered, because %s\n", typeName, missing[typeName])
+		}
 		return member, level, err
 	case config.SchemaSourceCloudFormation:
 		member, _, level, err := snapshot.GenerateCloudFormationMember(mn, cfg.SchemaURL, mode, cfg, prevMember)

@@ -1,4 +1,4 @@
-# kubernetes v3.0.3: 92 types, 92 finish the circle
+# kubernetes v3.0.3: 92 types, 92 finish the circle, and 0 more work without a change
 # type, the step it stops at, and why (Reasons in circle.go). go test ./internal/circle -update writes this file.
 kubernetes_admissionregistration_mutating_admission_policy	finished
 kubernetes_admissionregistration_mutating_admission_policy_binding	finished

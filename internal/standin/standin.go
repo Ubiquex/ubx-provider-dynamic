@@ -313,11 +313,19 @@ func (s *Standin) serve(header http.Header, req *http.Request, raw []byte, e *Ex
 			next = merge(t.body, sent, merges)
 		}
 		if merges {
-			// The spec of the create says what the thing can't be without.
+			// The spec of the create says what the thing can't be without. The API
+			// has set by itself what an answer shows and no create had.
 			_, wrong := s.check(s.spec.shape(t.create), next, "", 0)
 			for _, c := range wrong {
-				if c.reason == Missing {
+				if c.reason != Missing {
+					continue
+				}
+				at := strings.Split(strings.TrimSuffix(c.text, " is required"), ".")
+				if has(sent, at) {
 					return refuse(400, Null, "%s, and the null takes it out", c.text)
+				}
+				if s.shown(at) == nil {
+					return refuse(400, Missing, "%s, and neither the thing nor the change has it", c.text)
 				}
 			}
 		}
@@ -672,6 +680,15 @@ func merge(old, change map[string]any, nulls bool) map[string]any {
 		}
 	}
 	return out
+}
+
+// has says whether there is something at a path, be it a null.
+func has(m map[string]any, path []string) bool {
+	for _, name := range path[:len(path)-1] {
+		m, _ = m[name].(map[string]any)
+	}
+	_, ok := m[path[len(path)-1]]
+	return ok
 }
 
 // taken adds to out what a write took out: what was there and isn't any more,

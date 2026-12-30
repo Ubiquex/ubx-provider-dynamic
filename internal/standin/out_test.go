@@ -11,16 +11,18 @@ const arm = `{
  "paths": {"/disks/{name}": {
    "parameters": [{"name": "name", "in": "path", "required": true, "schema": {"type": "string"}}],
    "put": {"requestBody": {"content": {"application/json": {"schema": {"$ref": "#/components/schemas/disk"}}}},
-    "responses": {"200": {"content": {"application/json": {"schema": {"$ref": "#/components/schemas/disk"}}}}}},
+    "responses": {"200": {"content": {"application/json": {"schema": {"$ref": "#/components/schemas/shown"}}}}}},
    "patch": {"requestBody": {"content": {"application/json": {"schema": {"$ref": "#/components/schemas/patch"}}}},
-    "responses": {"200": {"content": {"application/json": {"schema": {"$ref": "#/components/schemas/disk"}}}}}},
-   "get": {"responses": {"200": {"content": {"application/json": {"schema": {"$ref": "#/components/schemas/disk"}}}}}},
+    "responses": {"200": {"content": {"application/json": {"schema": {"$ref": "#/components/schemas/shown"}}}}}},
+   "get": {"responses": {"200": {"content": {"application/json": {"schema": {"$ref": "#/components/schemas/shown"}}}}}},
    "delete": {"responses": {"204": {}}}}},
  "components": {"schemas": {
-  "patch": {"type": "object", "properties": {"location": {"type": "string"}, "tags": {"type": "object", "additionalProperties": {"type": "string"}}, "inner": {"type": "object", "properties": {"tier": {"type": "string"}, "size": {"type": "integer"}}}}},
+  "patch": {"type": "object", "properties": {"location": {"type": "string"}, "tags": {"type": "object", "additionalProperties": {"type": "string"}}, "inner": {"type": "object", "properties": {"tier": {"type": "string"}, "size": {"type": "integer"}}}, "lock": {"type": "object", "properties": {"owner": {"type": "string"}, "note": {"type": "string"}}}}},
   "disk": {"type": "object", "required": ["location"], "properties": {
     "location": {"type": "string"}, "tags": {"type": "object", "additionalProperties": {"type": "string"}},
-    "inner": {"type": "object", "properties": {"tier": {"type": "string", "default": "basic"}, "size": {"type": "integer"}}}}}
+    "inner": {"type": "object", "properties": {"tier": {"type": "string", "default": "basic"}, "size": {"type": "integer"}}},
+    "lock": {"type": "object", "required": ["owner"], "properties": {"owner": {"type": "string"}, "note": {"type": "string"}}}}},
+  "shown": {"type": "object", "properties": {"location": {"type": "string"}, "tags": {"$ref": "#/components/schemas/disk/properties/tags"}, "inner": {"$ref": "#/components/schemas/disk/properties/inner"}}}
  }}}`
 
 // What a request takes out is gone from the answers, and a PUT takes out what
@@ -36,6 +38,7 @@ func TestTakenOut(t *testing.T) {
 		{"a null for a key", "PATCH", `{"tags":{"a":null}}`, 200, `{"inner":{"size":3,"tier":"big"},"location":"x","tags":{"b":"2"}}`},
 		{"a null inside, and there is a default", "PATCH", `{"inner":{"tier":null}}`, 200, `{"inner":{"size":3,"tier":"basic"},"location":"x","tags":{"b":"2"}}`},
 		{"a null for what it can't be without", "PATCH", `{"location":null}`, 400, ""},
+		{"half of an object that isn't there", "PATCH", `{"lock":{"note":"n"}}`, 400, ""},
 		{"a PUT without the rest", "PUT", `{"location":"x","inner":{"tier":"big"}}`, 200, `{"inner":{"tier":"big"},"location":"x"}`},
 		{"a read", "GET", "", 200, `{"inner":{"tier":"big"},"location":"x"}`},
 		{"it comes back", "PATCH", `{"tags":{"c":"3"}}`, 200, `{"inner":{"tier":"big"},"location":"x","tags":{"c":"3"}}`},

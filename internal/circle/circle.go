@@ -63,8 +63,8 @@ var Reasons = map[standin.Reason]string{
 	Taken:            "a create with a PUT on an address where something is already isn't refused",
 	Lost:             "a value that was sent is in the answer of the API and not in the state",
 	NoChange:         "the API has no operation to change it",
+	Accepted:         "a change that the API can't make isn't refused",
 	NothingToChange:  "the API has an operation to change it, and no property that it both takes and shows",
-	NoDelete:         "the API has no operation to delete it",
 }
 
 const (
@@ -75,10 +75,10 @@ const (
 	Needless        standin.Reason = "needless"
 	Chance          standin.Reason = "chance"
 	Taken           standin.Reason = "taken"
+	Accepted        standin.Reason = "accepted"
 	Lost            standin.Reason = "lost"
 	NoChange        standin.Reason = "no_change"
 	NothingToChange standin.Reason = "nothing_to_change"
-	NoDelete        standin.Reason = "no_delete"
 	unclear         standin.Reason = "unclear"
 )
 
@@ -183,7 +183,6 @@ func why(err error, a logged) standin.Reason {
 		{"requires the query parameter", standin.Query},
 		{"no update operation", NoChange},
 		{"fixed at creation", standin.Fixed},
-		{"no delete operation", NoDelete},
 		{"value is null", standin.ID},
 		{"value is not known", standin.ID},
 	} {
@@ -300,8 +299,14 @@ func (r *round) run() Result {
 	changes, reason := r.api.Changes(r.def.readAt, in)
 	switch {
 	case reason == standin.Path && !r.forgiven[NoChange]:
+		if stopped := r.unchanged(second, NoChange); stopped {
+			return r.out
+		}
 		return r.stop(Changing, NoChange, "the API has nothing to change %s with", r.def.readAt)
 	case reason == standin.Missing && !r.forgiven[NothingToChange]:
+		if stopped := r.unchanged(second, NothingToChange); stopped {
+			return r.out
+		}
 		return r.stop(Changing, NothingToChange, "nothing that a change of %s takes is in the answer", r.def.readAt)
 	case reason == "":
 		change, next, err := r.pick(second, changes)
@@ -350,15 +355,57 @@ func (r *round) run() Result {
 		}
 	}
 
-	if _, err := r.p.apply(r.ctx, r.def.name, state, null); err != nil {
-		if why(err, r.api) == NoDelete && r.forgiven[NoDelete] {
-			return r.stop(Finished, "", "")
+	if r.remove(state) {
+		return r.out
+	}
+	return r.stop(Finished, "", "")
+}
+
+// unchanged is the end of the circle for a type without a change to see: a
+// change of what the user wrote is refused with nothing sent, or the API takes
+// it and never shows it, or says itself what is wrong with it. And the delete
+// works.
+func (r *round) unchanged(state tftypes.Value, reason standin.Reason) (stopped bool) {
+	for _, sent := range leaves(r.in.Body, nil) {
+		var other any
+		switch v := sent.Value.(type) {
+		case string:
+			other = v + "2"
+		case bool:
+			other = !v
+		case json.Number:
+			other = json.Number(v.String() + "1")
+		default:
+			continue
 		}
-		return r.failed(Delete, err)
+		next, err := with(state, sent.Path, other)
+		if err != nil {
+			continue
+		}
+		before := writes(r.api.Log())
+		after, err := r.p.apply(r.ctx, r.def.name, state, next)
+		n := writes(r.api.Log()) - before
+		if err == nil && n == 0 || reason == NoChange && n > 0 {
+			r.stop(Changing, Accepted, "a change of %s has the answer %v after %d writes", strings.Join(sent.Path, "."), err, n)
+			return true
+		}
+		if err == nil {
+			state = after
+		}
+	}
+	return r.remove(state)
+}
+
+// remove is the last part of the circle.
+func (r *round) remove(state tftypes.Value) (stopped bool) {
+	if _, err := r.p.apply(r.ctx, r.def.name, state, tftypes.NewValue(r.schema.object, nil)); err != nil {
+		r.failed(Delete, err)
+		return true
 	}
 	gone, err := r.p.read(r.ctx, r.def.name, state)
 	if err != nil {
-		return r.failed(ReadDeleted, err)
+		r.failed(ReadDeleted, err)
+		return true
 	}
 	if !gone.IsNull() {
 		log := r.api.Log()
@@ -367,9 +414,10 @@ func (r *round) run() Result {
 		if last.Reason == standin.Waiting {
 			reason = standin.Waiting
 		}
-		return r.stop(ReadDeleted, reason, "it is still there: %s", last)
+		r.stop(ReadDeleted, reason, "it is still there: %s", last)
+		return true
 	}
-	return r.stop(Finished, "", "")
+	return false
 }
 
 func writes(log []standin.Exchange) (n int) {

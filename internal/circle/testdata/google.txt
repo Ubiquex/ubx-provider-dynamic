@@ -1,4 +1,4 @@
-# google v3.0.0: 1566 types, 0 finish the circle
+# google v3.0.0: 1566 types, 0 finish the circle, and 0 more work without a change
 # type, the step it stops at, and why (Reasons in circle.go). go test ./internal/circle -update writes this file.
 google_accesscontextmanager_access_level	create	no_client
 google_accesscontextmanager_access_policy	create	no_client

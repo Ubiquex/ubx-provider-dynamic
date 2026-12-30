@@ -126,6 +126,10 @@ func Build(doc *openapi3.T, providerName string, cfg config.Provider) (map[strin
 
 	out := make(map[string]*ResourceType, len(resources))
 	for _, res := range resources {
+		if why := NotOffered(res); why != "" {
+			notes = append(notes, fmt.Sprintf("[build] %s: not offered, because %s", res.TypeName, why))
+			continue
+		}
 		tr := uschema.NewTranslator()
 
 		var createAttrs []*tfprotov6.SchemaAttribute
