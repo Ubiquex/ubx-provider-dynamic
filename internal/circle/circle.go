@@ -176,6 +176,7 @@ func why(err error, a logged) standin.Reason {
 		{"decode CCAPI response", AnswerKind},
 		{"decode create response", AnswerKind},
 		{"decode update response", AnswerKind},
+		{"requires the query parameter", standin.Query},
 		{"no update operation", NoChange},
 		{"no delete operation", NoDelete},
 		{"value is null", standin.ID},

@@ -322,7 +322,7 @@ func (s *Server) readFromAPI(ctx context.Context, rt *ResourceType, params map[s
 	ctx, cancel := withOperationTimeout(ctx, rt.Timeouts.Read)
 	defer cancel()
 
-	path, err := restexec.BuildPath(rt.ReadPath, params)
+	path, err := rt.address(rt.ReadPath, rt.ReadOperation, params)
 	if err != nil {
 		return nil, diagError("build read request", err.Error()), nil
 	}
@@ -400,7 +400,7 @@ func (s *Server) applyCreate(ctx context.Context, rt *ResourceType, req *tfproto
 	if err != nil {
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("create resource", fmt.Sprintf("resolving %s: %s", rt.CreatePath, err.Error()))}, nil
 	}
-	path, err := restexec.BuildPath(rt.CreatePath, params)
+	path, err := rt.address(rt.CreatePath, rt.CreateOperation, params)
 	if err != nil {
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("build create request", err.Error())}, nil
 	}
@@ -481,7 +481,7 @@ func (s *Server) applyUpdate(ctx context.Context, rt *ResourceType, req *tfproto
 	if err != nil {
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("update resource", err.Error())}, nil
 	}
-	path, err := restexec.BuildPath(rt.ReadPath, params)
+	path, err := rt.address(rt.ReadPath, rt.UpdateOperation, params)
 	if err != nil {
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("build update request", err.Error())}, nil
 	}
@@ -560,7 +560,7 @@ func (s *Server) applyDestroy(ctx context.Context, rt *ResourceType, req *tfprot
 	if err != nil {
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("destroy resource", err.Error())}, nil
 	}
-	path, err := restexec.BuildPath(rt.ReadPath, params)
+	path, err := rt.address(rt.ReadPath, rt.DeleteOperation, params)
 	if err != nil {
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("build delete request", err.Error())}, nil
 	}

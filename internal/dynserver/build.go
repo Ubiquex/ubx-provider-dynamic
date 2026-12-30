@@ -60,6 +60,9 @@ type ResourceType struct {
 	// Names has the API's own name for each attribute, at every depth.
 	Names names.Tree
 
+	// Queries has the query of each operation on the paths of this type.
+	Queries map[*openapi3.Operation]query
+
 	// PathParamAttr/CreatePathParamAttr map a real URL template parameter
 	// name (Resource.PathParams/CreatePathParams' own entries, which MUST
 	// stay literal -- restexec.BuildPath matches them against the "{name}"
@@ -168,7 +171,7 @@ func Build(doc *openapi3.T, providerName string, cfg config.Provider) (map[strin
 			return nil, notes, fmt.Errorf("resource %s: resolve drift policy: %w", res.TypeName, err)
 		}
 
-		out[res.TypeName] = &ResourceType{
+		rt := &ResourceType{
 			Resource:            res,
 			Schema:              schemaOut,
 			ObjectType:          objType,
@@ -179,7 +182,10 @@ func Build(doc *openapi3.T, providerName string, cfg config.Provider) (map[strin
 			CreatePathParamAttr: createPathParamAttr,
 			Signals:             signals,
 			Names:               namesOf(res, objType),
+			Queries:             queries(doc, res),
 		}
+		out[res.TypeName] = rt
+		notes = append(notes, queryNotes(rt)...)
 	}
 
 	return out, notes, nil
