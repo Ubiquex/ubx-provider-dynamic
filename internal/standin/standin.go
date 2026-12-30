@@ -260,6 +260,9 @@ func (s *Standin) serve(header http.Header, req *http.Request, raw []byte, e *Ex
 	if given := req.Header.Get("If-Match"); given != "" && given != "*" && t != nil && given != t.etag() {
 		return refuse(412, Header, "the ETag is %s, and If-Match has %s", t.etag(), given)
 	}
+	if req.Header.Get("If-None-Match") == "*" && req.Method == "PUT" && t != nil {
+		return refuse(412, Header, "there is something at this address, and If-None-Match has *")
+	}
 	switch {
 	case req.Method == "GET":
 		if t == nil {

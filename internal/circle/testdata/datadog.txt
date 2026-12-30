@@ -77,7 +77,7 @@ datadog_incident_todo_response	create	id
 datadog_incident_type_response	create	id
 datadog_incident_user_defined_field_response	create	id
 datadog_incident_user_defined_role_response	create	id
-datadog_issue_response	read	other
+datadog_issue_response	create	other
 datadog_jira_issue_template_response	create	id
 datadog_llmobs_prompt_sdkresponse	change	nothing_to_change
 datadog_llmobs_prompt_version_response	create	id

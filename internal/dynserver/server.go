@@ -3,6 +3,7 @@ package dynserver
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"sort"
 	"strings"
 	"time"
@@ -432,13 +433,15 @@ func (s *Server) applyCreate(ctx context.Context, rt *ResourceType, req *tfproto
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("create resource", fmt.Sprintf("the API takes no %s in the create of %s. Nothing was sent", strings.Join(lost, ", "), rt.TypeName))}, nil
 	}
 
-	doCtx, cancel := withOperationTimeout(ctx, rt.Timeouts.Create)
 	client, err := rt.requireClient()
 	if err != nil {
-		cancel()
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("create resource", err.Error())}, nil
 	}
-	status, respBody, respHeader, err := client.Send(doCtx, restexec.Call{Method: rt.CreateMethod, Path: path, Type: rt.Create.media, Header: rt.unmatched(), Body: body})
+	if err := rt.free(ctx, planned); err != nil {
+		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("create resource", err.Error())}, nil
+	}
+	doCtx, cancel := withOperationTimeout(ctx, rt.Timeouts.Create)
+	status, respBody, respHeader, err := client.Send(doCtx, restexec.Call{Method: rt.CreateMethod, Path: path, Type: rt.Create.media, Header: rt.fresh(), Body: body})
 	cancel()
 	if err != nil {
 		diags, ambiguous := classifyRESTError("create resource", err)
@@ -454,6 +457,9 @@ func (s *Server) applyCreate(ctx context.Context, rt *ResourceType, req *tfproto
 			// create failure. This provider does not try to do better than
 			// core already does here.
 			return nil, ambiguous
+		}
+		if status == http.StatusPreconditionFailed && rt.fresh()["If-None-Match"] != "" {
+			diags = diagError("create resource", rt.exists(path)+" "+err.Error())
 		}
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diags}, nil
 	}

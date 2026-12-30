@@ -60,6 +60,7 @@ var Reasons = map[standin.Reason]string{
 	NoAttribute:      "the schema has no place for a property that the API requires",
 	Needless:         "the schema requires an attribute that the API doesn't",
 	Chance:           "the provider has two operations for the create and takes one by chance each time it starts",
+	Taken:            "a create with a PUT on an address where something is already isn't refused",
 	Lost:             "a value that was sent is in the answer of the API and not in the state",
 	NoChange:         "the API has no operation to change it",
 	NothingToChange:  "the API has an operation to change it, and no property that it both takes and shows",
@@ -73,6 +74,7 @@ const (
 	NoAttribute     standin.Reason = "no_attribute"
 	Needless        standin.Reason = "needless"
 	Chance          standin.Reason = "chance"
+	Taken           standin.Reason = "taken"
 	Lost            standin.Reason = "lost"
 	NoChange        standin.Reason = "no_change"
 	NothingToChange standin.Reason = "nothing_to_change"
@@ -282,6 +284,17 @@ func (r *round) run() Result {
 	if !first.Equal(second) {
 		return r.stop(ReadAgain, Lost, "a second read isn't the same as the first")
 	}
+	if r.def.method == "PUT" && !r.forgiven[Taken] {
+		// Somebody else makes the same thing.
+		had := writes(r.api.Log())
+		_, err := r.p.apply(r.ctx, r.def.name, null, plan)
+		if n := writes(r.api.Log()) - had; n > 0 || err == nil || !strings.Contains(err.Error(), "adopt it") {
+			return r.stop(ReadAgain, Taken, "a second create sent %d writes and says: %v", n, err)
+		}
+		if again, stopped := r.look(ReadAgain, second); stopped || !again.Equal(second) {
+			return r.stop(ReadAgain, Taken, "after a second create, a read isn't the same as before")
+		}
+	}
 
 	state := second
 	changes, reason := r.api.Changes(r.def.readAt, in)
@@ -357,6 +370,15 @@ func (r *round) run() Result {
 		return r.stop(ReadDeleted, reason, "it is still there: %s", last)
 	}
 	return r.stop(Finished, "", "")
+}
+
+func writes(log []standin.Exchange) (n int) {
+	for _, e := range log {
+		if e.Method != "GET" {
+			n++
+		}
+	}
+	return n
 }
 
 // pick is the first change that the schema has an attribute for, and the state

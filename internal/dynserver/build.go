@@ -64,6 +64,9 @@ type ResourceType struct {
 	// spec has them.
 	states []string
 
+	// look shows what the create would overwrite. See taken.go.
+	look *openapi3.Operation
+
 	// Needs has what each operation on the paths of this type wants besides.
 	Needs map[*openapi3.Operation]needs
 
@@ -183,6 +186,7 @@ func Build(doc *openapi3.T, providerName string, cfg config.Provider) (map[strin
 			Needs:               needsOf(doc, res),
 		}
 		rt.nameAll(doc)
+		rt.lookFor(doc)
 		out[res.TypeName] = rt
 		notes = append(notes, queryNotes(rt)...)
 	}

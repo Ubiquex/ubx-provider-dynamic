@@ -46,7 +46,7 @@ github_gpg_key	create	id
 github_hook	create	id
 github_installation	create	id
 github_issue	create	id
-github_issue_comment	read	other
+github_issue_comment	create	other
 github_job	create	id
 github_key	create	id
 github_label	finished

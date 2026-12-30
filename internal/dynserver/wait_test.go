@@ -36,7 +36,7 @@ type says struct {
 func (x *api) script(lines map[string][]says) {
 	n := map[string]int{}
 	x.got, x.headers = nil, nil
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := httptest.NewServer(x.looked(func(w http.ResponseWriter, r *http.Request) {
 		at := r.Method + " " + r.URL.Path
 		x.got = append(x.got, request{r.Method, r.URL.RequestURI(), ""})
 		x.headers = append(x.headers, r.Header)

@@ -39,6 +39,7 @@ func TestTheAddressAndTheETag(t *testing.T) {
 		{"a create with the slashes escaped", "PUT", "/a%2Fb/providers/X/locks/n", "", "", body, 400, Path, ""},
 		{"a create", "PUT", at, "", "", body, 200, "", ""},
 		{"a read", "GET", at, "", "", "", 200, "", `"0"`},
+		{"a second create", "PUT", at, "If-None-Match", "*", body, 412, Header, ""},
 		{"a read of another scope", "GET", "/a/c/providers/X/locks/n", "", "", "", 404, ID, ""},
 		{"a change", "PUT", at, "", "", body, 200, "", ""},
 		{"a delete with no ETag", "DELETE", at, "", "", "", 400, Header, ""},

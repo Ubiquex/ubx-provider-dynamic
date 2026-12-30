@@ -47,15 +47,6 @@ func (rt *ResourceType) match(ctx context.Context, op *openapi3.Operation, state
 	return map[string]string{"If-Match": tag}, nil
 }
 
-// unmatched is the If-Match header for a create that wants one. There is no ETag
-// to send for a thing that isn't there.
-func (rt *ResourceType) unmatched() map[string]string {
-	if !rt.Needs[rt.CreateOperation].match {
-		return nil
-	}
-	return map[string]string{"If-Match": "*"}
-}
-
 // etag is the one in an answer, or in a state.
 func etag(v any) string {
 	for _, name := range []string{"etag", "eTag", "e_tag"} {
