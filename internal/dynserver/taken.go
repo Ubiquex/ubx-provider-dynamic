@@ -30,7 +30,7 @@ func (rt *ResourceType) lookFor(doc *openapi3.T) {
 	}
 	// A PUT to a list makes one thing in it, which is read below. Or it replaces
 	// the whole list, and then its body has nothing in common with one thing.
-	for attr := range rt.namesIn(rt.shown) {
+	for attr := range rt.namesOf(rt.shown, true) {
 		if rt.Create.takes[attr] != nil {
 			rt.look = rt.ReadOperation
 		}

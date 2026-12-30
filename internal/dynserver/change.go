@@ -84,6 +84,7 @@ func (c *change) request() (w *write, body map[string]any, cannot []string) {
 			body, not = c.part(w)
 		}
 		if len(not) == 0 {
+			finish(body, w.takes, c.was, c.is)
 			return w, body, nil
 		}
 		if cannot == nil || len(not) < len(cannot) {
@@ -91,6 +92,43 @@ func (c *change) request() (w *write, body map[string]any, cannot []string) {
 		}
 	}
 	return nil, nil, cannot
+}
+
+// finish puts into the body of a change what the operation requires and nobody
+// could have written. Datadog has another data.type for the change of a RUM
+// application than for its create, and each is the only one that is taken. And
+// Azure wants the properties of a query pack in every PUT, with nothing in them,
+// because all of them are its own.
+func finish(body map[string]any, takes names.Tree, was, is map[string]any) {
+	for attr, n := range takes {
+		a, b := asObject(was[attr]), asObject(is[attr])
+		v := body[n.Real]
+		in, isObject := v.(map[string]any)
+		switch {
+		case isObject:
+			finish(in, n.Children, a, b)
+		case v == nil && n.Required && !n.ReadOnly && n.Told && !takesAny(n.Children):
+			body[n.Real] = map[string]any{}
+		case v != nil && n.Only != "" && names.Same(was[attr], is[attr]) && !strings.EqualFold(fmt.Sprint(v), n.Only):
+			body[n.Real] = n.Only
+		}
+	}
+}
+
+// takesAny is that there is something in an object that a user can set. Then an
+// empty one says something too.
+func takesAny(all names.Tree) bool {
+	for _, n := range all {
+		if !n.ReadOnly {
+			return true
+		}
+	}
+	return false
+}
+
+func asObject(v any) map[string]any {
+	m, _ := v.(map[string]any)
+	return m
 }
 
 // standing is how much an operation is the one for taking something out.
@@ -122,7 +160,7 @@ func (c *change) beyond(w *write) []string {
 	for _, p := range append(slices.Clone(c.out), c.other...) {
 		// A property that a request requires can't be missing in it.
 		n, gone := at(w.takes, p), valueAt(c.is, p) == nil
-		if n == nil || n.ReadOnly || gone && n.Required {
+		if n == nil || n.ReadOnly || gone && n.Required || n.Only != "" && !gone && valueAt(c.is, p) != n.Only {
 			out = append(out, strings.Join(p, "."))
 		} else if all := at(c.rt.Names, p); !gone {
 			out = append(out, misses(valueAt(c.is, p), n.Children, all.Children, strings.Join(p, "."))...)

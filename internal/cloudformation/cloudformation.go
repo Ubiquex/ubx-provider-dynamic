@@ -237,7 +237,7 @@ func Build(files map[string]*ResourceSchema) (map[string]*BuiltResource, []Note,
 		block := &tfprotov6.SchemaBlock{Version: 1, Attributes: attrs}
 		schema := &tfprotov6.Schema{Version: 1, Block: block}
 		objType := attrsObjectType(attrs)
-		wireNames := names.Of(root, objType, func(p *openapi3.SchemaRef, n *names.Name) {
+		wireNames := names.Of(root, objType, true, func(p *openapi3.SchemaRef, n *names.Name) {
 			n.ReadOnly, n.CreateOnly, n.WriteOnly = p.Value.ReadOnly, p.Value.Extensions[createOnly] != nil, p.Value.Extensions[writeOnly] != nil
 		})
 

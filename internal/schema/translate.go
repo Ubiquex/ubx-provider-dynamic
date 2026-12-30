@@ -45,6 +45,9 @@ type Translator struct {
 	seen  map[string]bool
 	// objects has what Object says of a schema. nil is an answer too.
 	objects map[*openapi3.Schema]*openapi3.Schema
+	// plain are the attributes that are open because a value can be a text or a
+	// number, and nothing that has something in it.
+	plain map[*tfprotov6.SchemaAttribute]bool
 
 	// active is the stack of *openapi3.Schema pointers currently being
 	// expanded, by object identity -- cycle detection for genuinely
@@ -70,7 +73,7 @@ const defaultMaxDepth = 60
 
 // NewTranslator returns a ready-to-use Translator.
 func NewTranslator() *Translator {
-	return &Translator{seen: map[string]bool{}, objects: map[*openapi3.Schema]*openapi3.Schema{}, maxDepth: defaultMaxDepth}
+	return &Translator{seen: map[string]bool{}, objects: map[*openapi3.Schema]*openapi3.Schema{}, plain: map[*tfprotov6.SchemaAttribute]bool{}, maxDepth: defaultMaxDepth}
 }
 
 // enterObject pushes s onto the active-expansion stack, returning false
@@ -180,6 +183,9 @@ func (t *Translator) BuildAttribute(name string, sr *openapi3.SchemaRef, policy 
 	}
 
 	attr.Type = t.buildType(s, path)
+	if attr.Type.Is(tftypes.DynamicPseudoType) && isPlain(Said(s)) {
+		t.plain[attr] = true
+	}
 	return attr
 }
 

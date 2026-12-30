@@ -68,7 +68,7 @@ var Reasons = map[standin.Reason]string{
 	NoChange:         "the API has no operation to change it",
 	Apart:            "no single request of the API can say all of the changes, and ubx refuses them with nothing sent",
 	Accepted:         "a change that the API can't make isn't refused",
-	NothingToChange:  "the API has an operation to change it, and no property that it both takes and shows",
+	NothingToChange:  "the API has an operation to change it, and nothing in it that ubx could change: it takes nothing that it shows, or wants something that nobody knows",
 }
 
 const (
@@ -427,12 +427,22 @@ func (r *round) adopt(state tftypes.Value) (stopped bool) {
 	answer, place := r.api.Seen()
 	for _, sent := range leaves(r.in.Body, nil) {
 		v, ok := valueAt(got, sent.Path)
-		if under(under(answer, place), sent.Path) != nil && r.has(state, sent) && (!ok || plain(v) == nil) {
+		if shows(under(under(answer, place), sent.Path), sent.Value) && r.has(state, sent) && (!ok || plain(v) == nil) {
 			r.stop(ReadAgain, Unadopted, "with %s alone, a read doesn't show %s", strings.Join(r.def.identity, ", "), strings.Join(sent.Path, "."))
 			return true
 		}
 	}
 	return false
+}
+
+// shows says whether an answer has what was sent under its name. If it has an
+// object there instead, that has to have the value in it, like a region its slug.
+func shows(answer, sent any) bool {
+	in, isObject := answer.(map[string]any)
+	if _, wasObject := sent.(map[string]any); wasObject || !isObject {
+		return answer != nil && isObject == wasObject
+	}
+	return slices.ContainsFunc(leaves(in, nil), func(l standin.Change) bool { return reflect.DeepEqual(l.Value, sent) })
 }
 
 // other is where a state has another value than one that is known, or "". What

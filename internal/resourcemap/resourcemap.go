@@ -16,6 +16,8 @@ import (
 	"strings"
 
 	"github.com/getkin/kin-openapi/openapi3"
+
+	uschema "github.com/ubiquex/ubx-provider-dynamic/internal/schema"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/typename"
 )
 
@@ -375,8 +377,24 @@ func ResponseSchema(op *openapi3.Operation) (refName string, schema *openapi3.Sc
 
 // RequestBodySchema returns op's own JSON request body schema, nil if it
 // has none (a real, common case: several real DELETE-adjacent or
-// action-style POSTs take no body at all).
+// action-style POSTs take no body at all). If the operation takes a list of
+// things (TakesList), it is the schema of one of them.
 func RequestBodySchema(op *openapi3.Operation) *openapi3.Schema {
+	s := bodySchema(op)
+	if TakesList(op) {
+		return uschema.Said(s).Items.Value
+	}
+	return s
+}
+
+// TakesList is that an operation takes a list of things, as some creates of
+// Cloudflare do. A list with one thing in it makes one.
+func TakesList(op *openapi3.Operation) bool {
+	list := uschema.Said(bodySchema(op))
+	return list != nil && list.Type.Is("array") && list.Items != nil && list.Items.Value != nil && uschema.Object(list.Items.Value) != nil
+}
+
+func bodySchema(op *openapi3.Operation) *openapi3.Schema {
 	if op == nil || op.RequestBody == nil || op.RequestBody.Value == nil {
 		return nil
 	}

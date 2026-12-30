@@ -1,4 +1,4 @@
-# azure v2.1.0 with everything that can be set: 969 types, 933 finish the circle, and 31 more work without a change
+# azure v2.1.0 with everything that can be set: 969 types, 934 finish the circle, and 31 more work without a change
 # type, the step it stops at, and why (Reasons in circle.go). go test ./internal/circle -update writes this file.
 azure_advisor_suppression_contract	finished
 azure_analysisservices_analysis_services_server	finished
@@ -664,7 +664,7 @@ azure_operationalinsights_openapi_data_export	finished
 azure_operationalinsights_openapi_data_source	finished
 azure_operationalinsights_openapi_linked_service	finished
 azure_operationalinsights_openapi_linked_storage_accounts_resource	finished
-azure_operationalinsights_openapi_log_analytics_query_pack	change	missing
+azure_operationalinsights_openapi_log_analytics_query_pack	finished
 azure_operationalinsights_openapi_log_analytics_query_pack_query	finished
 azure_operationalinsights_openapi_saved_search	finished
 azure_operationalinsights_openapi_storage_insight	finished

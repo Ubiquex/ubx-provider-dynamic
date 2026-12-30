@@ -274,6 +274,12 @@ func (s *Standin) serve(header http.Header, req *http.Request, raw []byte, e *Ex
 		body = kept
 	}
 	sent, _ := body.(map[string]any)
+	if list, ok := body.([]any); ok && s.spec.several(o) {
+		if len(list) != 1 {
+			return refuse(400, Other, "the list has %d things, and one was to be made", len(list))
+		}
+		sent, _ = list[0].(map[string]any)
+	}
 
 	address := s.address(r, values)
 	t := s.things[address]
@@ -556,6 +562,20 @@ func (s *Standin) answer(o *operation, t *thing, e *Exchange) any {
 	}
 	out := s.spec.full(o.answer)
 	place := s.spec.place(o.answer, t.create)
+	if in, ok := out.(map[string]any); ok && s.spec.several(o) {
+		for _, name := range sortedKeys(in) {
+			// The one that was made is alone in the list of the answer.
+			if list, _ := in[name].([]any); name != "errors" && name != "messages" && len(list) > 0 && len(asMap(list[0])) > 0 {
+				one := s.spec.shape(s.spec.allProps(o.answer)[name]).items
+				s.lay(asMap(list[0]), t.body, one)
+				if id := s.spec.whereID(o.answer, place, t.home); t.id != "" && len(id) > 1 && id[0] == name {
+					put(asMap(list[0]), id[1:], t.id)
+				}
+				in[name] = list[:1]
+				return out
+			}
+		}
+	}
 	if m, ok := out.(map[string]any); ok {
 		in, schema := m, o.answer
 		for _, name := range place {
@@ -589,7 +609,7 @@ func (s *Standin) answer(o *operation, t *thing, e *Exchange) any {
 			if path := s.spec.whereID(o.answer, place, t.home); path != nil {
 				sh, _ := s.spec.at(o.answer, path)
 				var id any = t.id
-				if sh.kind != "string" {
+				if sh.kind == "integer" || sh.kind == "number" {
 					id = json.Number(t.id)
 				}
 				if _, err := json.Number(t.id).Float64(); err == nil || sh.kind == "string" {
@@ -662,6 +682,14 @@ func (s *Standin) agree(made any, answer, body any) {
 				}
 				continue
 			}
+			if is := s.spec.shape(shows[name]); is.kind == "" && len(is.branches) == 0 && is.enum == nil {
+				// The answer's own schema leaves it open, and only the request's says
+				// what it is.
+				if _, bad := s.check(s.spec.shape(takes[name]), v, name, 0); len(bad) > 0 {
+					delete(made, name)
+				}
+				continue
+			}
 			s.agree(v, shows[name], takes[name])
 		}
 	}
@@ -725,6 +753,51 @@ func (s *Standin) lay(over, sent map[string]any, schema any) {
 		plain.readOnly = false
 		if _, wrong := s.check(&plain, v, name, 0); len(wrong) == 0 && v != nil {
 			over[name] = v
+		} else if v != nil {
+			s.layIn(over, name, v, p)
+		}
+	}
+}
+
+// layIn is lay for something that the answer has in another form than it was
+// sent. For the slug of a region, an API answers with the region that has it.
+// For the elements of a list, it answers with more about each one.
+func (s *Standin) layIn(over map[string]any, name string, v any, p any) {
+	switch v := v.(type) {
+	case []any:
+		made, _ := over[name].([]any)
+		items := s.spec.shape(p).items
+		if len(made) == 0 || items == nil || len(s.spec.allProps(items)) == 0 {
+			return
+		}
+		out := make([]any, len(v))
+		for i, e := range v {
+			in := map[string]any{"": clone(made[0])}
+			if one := asMap(e); one != nil {
+				s.lay(asMap(in[""]), one, items)
+			} else {
+				s.layIn(in, "", e, items)
+			}
+			out[i] = in[""]
+		}
+		over[name] = out
+	case map[string]any:
+	default:
+		made, ok := over[name].(map[string]any)
+		if !ok {
+			return
+		}
+		props := s.spec.allProps(p)
+		for _, known := range []string{"slug", "id", "uuid", "login", "name"} {
+			if props[known] == nil {
+				continue
+			}
+			is := *s.spec.shape(props[known])
+			is.readOnly = false
+			if _, wrong := s.check(&is, v, known, 0); len(wrong) == 0 {
+				made[known] = v
+				return
+			}
 		}
 	}
 }

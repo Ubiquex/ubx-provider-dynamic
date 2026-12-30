@@ -1,4 +1,4 @@
-# digitalocean v1.0.1: 50 types, 30 finish the circle, and 13 more work without a change
+# digitalocean v1.0.1: 50 types, 31 finish the circle, and 17 more work without a change
 # type, the step it stops at, and why (Reasons in circle.go). go test ./internal/circle -update writes this file.
 digitalocean_alert	finished
 digitalocean_api_get_agent_output	finished
@@ -20,13 +20,13 @@ digitalocean_db	change	no_change
 digitalocean_dedicated_inference	finished
 digitalocean_destination	change	no_change
 digitalocean_domain	change	no_change
-digitalocean_droplet	create	answer_kind
+digitalocean_droplet	change	no_change
 digitalocean_endpoint	finished
 digitalocean_firewall	finished
-digitalocean_floating_ip	create	answer_kind
+digitalocean_floating_ip	change	no_change
 digitalocean_image	finished
 digitalocean_key	finished
-digitalocean_load_balancer	create	answer_kind
+digitalocean_load_balancer	finished
 digitalocean_logsink_schema	create	id_unsaid
 digitalocean_namespace	change	no_change
 digitalocean_nfs_get_response	change	no_change
@@ -36,7 +36,7 @@ digitalocean_project	finished
 digitalocean_record	finished
 digitalocean_registry	change	no_change
 digitalocean_replica	change	no_change
-digitalocean_reserved_ip	create	answer_kind
+digitalocean_reserved_ip	change	no_change
 digitalocean_reserved_ipv6	change	no_change
 digitalocean_saa	finished
 digitalocean_schema_registry	change	no_change
@@ -46,7 +46,7 @@ digitalocean_topic	finished
 digitalocean_trigger	finished
 digitalocean_user	finished
 digitalocean_vectordb_get_vector_dbresponse	finished
-digitalocean_volume	create	answer_kind
+digitalocean_volume	change	no_change
 digitalocean_vpc	finished
 digitalocean_vpc_nat_gateway	finished
 digitalocean_vpc_peering	finished

@@ -115,6 +115,37 @@ type Change struct {
 	Value any
 }
 
+// wantsMore is that a change of an object needs something in it that nobody
+// knows: it wasn't sent, and no answer has it, or not as a request takes it.
+func (s *Standin) wantsMore(is *shape, props map[string]any, path []string, in Input) bool {
+	for name := range is.required {
+		sh, at := s.spec.shape(props[name]), append(slices.Clone(path), name)
+		if props[name] == nil || sh.readOnly || valueAt(in.Body, at) != nil || len(sh.enum) == 1 || !s.spec.settable(props[name]) {
+			continue
+		}
+		now := s.shown(at)
+		if now == nil {
+			return true
+		}
+		if _, wrong := s.check(sh, s.spec.toSend(sh, now), "", 0); slices.ContainsFunc(wrong, func(c complaint) bool { return c.reason == Value }) && sh.enum == nil {
+			return true
+		}
+	}
+	return false
+}
+
+// settable is that a client can say something with a value: it isn't an object
+// in which everything is only for reading.
+func (s *Spec) settable(v any) bool {
+	props := s.allProps(v)
+	for _, p := range props {
+		if !s.shape(p).readOnly {
+			return true
+		}
+	}
+	return len(props) == 0
+}
+
 // Changes are what can be changed on the thing that was read last, one at a
 // time: the properties that the API takes in a change and shows in an answer,
 // without the ones that say which thing it is. A PATCH and a PUT count both,
@@ -169,6 +200,9 @@ func (s *Standin) Changes(read string, in Input) ([]Change, Reason) {
 	walk = func(schema any, path []string) {
 		is := s.spec.kindOfThing(s.spec.shape(schema), s.shown(path))
 		props := s.spec.propsOf(is, 0)
+		if s.wantsMore(is, props, path, in) {
+			return
+		}
 		for _, name := range sortedKeys(props) {
 			sh := s.spec.shape(props[name])
 			at := append(slices.Clone(path), name)

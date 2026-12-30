@@ -314,6 +314,24 @@ func onlyProps(props map[string]any) any {
 }
 
 func (s *Spec) bodyOf(o *operation) any {
+	body := s.wholeBody(o)
+	if s.several(o) {
+		return s.shape(body).items
+	}
+	return body
+}
+
+// several is that an operation makes as many things as there are in the list
+// that it takes. It then answers with a list of them.
+func (s *Spec) several(o *operation) bool {
+	if o == nil || o.method != "POST" {
+		return false
+	}
+	list := s.shape(s.wholeBody(o))
+	return list.kind == "array" && list.items != nil && len(s.allProps(list.items)) > 0
+}
+
+func (s *Spec) wholeBody(o *operation) any {
 	if o == nil {
 		return nil
 	}

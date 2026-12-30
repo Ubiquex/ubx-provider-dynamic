@@ -10,6 +10,7 @@ import (
 
 	"github.com/ubiquex/ubx-provider-dynamic/internal/resourcemap"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/restexec"
+	uschema "github.com/ubiquex/ubx-provider-dynamic/internal/schema"
 )
 
 // needs is what an operation wants besides its path and its body.
@@ -20,6 +21,9 @@ type needs struct {
 	// match is that it wants an If-Match header, and fresh that it knows
 	// If-None-Match.
 	match, fresh bool
+	// empty is that a read or a delete has to have a body, and that nothing has to
+	// be in it. Cloudflare says so of most of its deletes.
+	empty bool
 	// whole are the parameters of the path that go into it with their slashes.
 	whole []string
 }
@@ -68,7 +72,27 @@ func needsIn(doc *openapi3.T, item *openapi3.PathItem, op *openapi3.Operation) n
 		}
 	}
 	q.query = values.Encode()
+	if op == item.Get || op == item.Delete {
+		q.empty = emptyBody(op)
+	}
 	return q
+}
+
+// emptyBody is that an operation has to have a body, and that nothing has to be in
+// it.
+func emptyBody(op *openapi3.Operation) bool {
+	if op.RequestBody == nil || op.RequestBody.Value == nil || !op.RequestBody.Value.Required {
+		return false
+	}
+	is := resourcemap.RequestBodySchema(op)
+	if is == nil {
+		return true // the spec doesn't say what it is
+	}
+	if o := uschema.Object(is); o != nil {
+		return len(o.Required) == 0
+	}
+	said := uschema.Said(is)
+	return said.Type == nil || said.Type.Is("object")
 }
 
 func onlyValue(doc *openapi3.T, p *openapi3.Parameter) (string, bool) {

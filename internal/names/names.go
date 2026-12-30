@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
@@ -47,6 +48,12 @@ type Name struct {
 	// Required is that an object of this kind has to have the property.
 	// Nullable is that the API takes a null for it.
 	Required, Nullable bool
+	// Only is the text that the schema has for it, if there is just one.
+	Only string
+	// Keys is for what the API shows in the place of something that a request
+	// takes (uschema.ShownAs): the attributes in it that can have the value, the
+	// best one first.
+	Keys []string
 	// Told is that the schema says what is in the object. If it has no names
 	// all the same, there is no attribute for any of it.
 	Told bool
@@ -83,7 +90,10 @@ func (names Tree) For(objects ...map[string]any) Tree {
 // Of has the names for a value of type t, which the translator made from s. It
 // goes by the type, so that it has a name wherever the translator made an
 // attribute and nowhere else. about says of a property who sets it and the rest.
-func Of(s *openapi3.Schema, t tftypes.Type, about func(*openapi3.SchemaRef, *Name)) Tree {
+//
+// answer is that s is what an answer has. If a request takes something else
+// under the same name, the attribute for that is another one (uschema.ShownAs).
+func Of(s *openapi3.Schema, t tftypes.Type, answer bool, about func(*openapi3.SchemaRef, *Name)) Tree {
 	if s == nil {
 		return nil
 	}
@@ -92,12 +102,12 @@ func Of(s *openapi3.Schema, t tftypes.Type, about func(*openapi3.SchemaRef, *Nam
 		if s = uschema.Said(s); s.Items == nil {
 			return nil
 		}
-		return Of(s.Items.Value, t.ElementType, about)
+		return Of(s.Items.Value, t.ElementType, answer, about)
 	case tftypes.Map:
 		if s = uschema.Said(s); s.AdditionalProperties.Schema == nil {
 			return nil
 		}
-		in := Of(s.AdditionalProperties.Schema.Value, t.ElementType, about)
+		in := Of(s.AdditionalProperties.Schema.Value, t.ElementType, answer, about)
 		if len(in) == 0 {
 			return nil
 		}
@@ -112,11 +122,25 @@ func Of(s *openapi3.Schema, t tftypes.Type, about func(*openapi3.SchemaRef, *Nam
 		return nil
 	}
 	out := Tree{}
+	attrs := map[string]bool{}
+	for name := range o.Properties {
+		attrs[uschema.ToSnakeCase(name)] = true
+	}
 	for _, name := range slices.Sorted(maps.Keys(o.Properties)) {
 		p, attr := o.Properties[name], uschema.ToSnakeCase(name)
+		twice := obj.AttributeTypes[uschema.ShownAs(attr)] != nil && !attrs[uschema.ShownAs(attr)]
+		if twice && answer {
+			attr = uschema.ShownAs(attr)
+		}
 		if at, ok := obj.AttributeTypes[attr]; ok && p.Value != nil && out[attr] == nil {
-			out[attr] = &Name{Real: name, Required: slices.Contains(o.Required, name), Children: Of(p.Value, at, about)}
+			out[attr] = &Name{Real: name, Required: slices.Contains(o.Required, name), Children: Of(p.Value, at, answer, about)}
 			about(p, out[attr])
+			if twice {
+				out[attr].ReadOnly, out[attr].WriteOnly = answer, !answer
+				if answer {
+					out[attr].Keys = uschema.KeysIn(obj.AttributeTypes[uschema.ToSnakeCase(name)], at)
+				}
+			}
 		}
 	}
 	return out
@@ -274,6 +298,9 @@ func ToAttributes(v any, names Tree) any {
 		for attr, n := range names.For(t) {
 			if val, ok := t[n.Real]; ok && !n.Masked {
 				out[attr] = ToAttributes(val, n.Children)
+				if is := n.key(out[attr]); is != nil {
+					out[strings.TrimSuffix(attr, uschema.ShownAs(""))] = is
+				}
 			}
 		}
 		return out
@@ -285,6 +312,33 @@ func ToAttributes(v any, names Tree) any {
 		return out
 	}
 	return v
+}
+
+// key is what a request takes for something that the API shows as an object, or
+// nil if it isn't in there.
+func (n *Name) key(shown any) any {
+	if n == nil {
+		return nil
+	}
+	switch shown := shown.(type) {
+	case []any:
+		out := make([]any, len(shown))
+		for i, e := range shown {
+			if out[i] = n.key(e); out[i] == nil {
+				return nil
+			}
+		}
+		if len(n.Keys) > 0 {
+			return out
+		}
+	case map[string]any:
+		for _, name := range n.Keys {
+			if shown[name] != nil {
+				return shown[name]
+			}
+		}
+	}
+	return nil
 }
 
 // Same says whether two values are the same in JSON.

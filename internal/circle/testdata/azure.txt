@@ -1,4 +1,4 @@
-# azure v2.1.0: 969 types, 931 finish the circle, and 33 more work without a change
+# azure v2.1.0: 969 types, 933 finish the circle, and 34 more work without a change
 # type, the step it stops at, and why (Reasons in circle.go). go test ./internal/circle -update writes this file.
 azure_advisor_suppression_contract	finished
 azure_analysisservices_analysis_services_server	finished
@@ -141,7 +141,7 @@ azure_automation_openapi_connection	finished
 azure_automation_openapi_connection_type	finished
 azure_automation_openapi_credential	finished
 azure_automation_openapi_dsc_configuration	finished
-azure_automation_openapi_dsc_node_configuration	change	missing
+azure_automation_openapi_dsc_node_configuration	change	nothing_to_change
 azure_automation_openapi_hybrid_runbook_worker	finished
 azure_automation_openapi_hybrid_runbook_worker_group	finished
 azure_automation_openapi_job_schedule	finished
@@ -664,7 +664,7 @@ azure_operationalinsights_openapi_data_export	finished
 azure_operationalinsights_openapi_data_source	finished
 azure_operationalinsights_openapi_linked_service	finished
 azure_operationalinsights_openapi_linked_storage_accounts_resource	finished
-azure_operationalinsights_openapi_log_analytics_query_pack	change	missing
+azure_operationalinsights_openapi_log_analytics_query_pack	finished
 azure_operationalinsights_openapi_log_analytics_query_pack_query	finished
 azure_operationalinsights_openapi_saved_search	finished
 azure_operationalinsights_openapi_storage_insight	finished
@@ -739,7 +739,7 @@ azure_relay_namespace	finished
 azure_relay_private_endpoint_connection	finished
 azure_relay_wcf_relay	finished
 azure_resourceconnector_appliances_appliance	finished
-azure_resources_deployments_deployment_extended	create	answer_kind
+azure_resources_deployments_deployment_extended	finished
 azure_resources_deploymentscripts_deployment_script	finished
 azure_resources_deploymentstacks_deployment_stack	finished
 azure_resources_deploymentstacks_deployment_stacks_what_if_result	finished

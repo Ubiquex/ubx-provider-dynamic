@@ -422,8 +422,8 @@ refused with nothing sent, and the thing is as it was.
 Some properties are taken only when a thing is created. A plan of a change of one
 names it as one that needs a new resource, and an apply refuses it before
 anything is sent. A type that has nothing else stops at `no_change`, or at
-`nothing_to_change` if the API has an operation for it and shows nothing of what
-it takes. The first line of a result file counts both as types that work without
+`nothing_to_change` if the API has an operation for it that ubx has no use for:
+it takes nothing that an answer shows, or wants something that nobody knows. The first line of a result file counts both as types that work without
 a change: a change is refused, and a destroy and a create do the same.
 
 ### Which operation creates a type
@@ -433,6 +433,9 @@ of the thing itself. What is further away counts only by the list in
 `internal/resourcemap/create.go`. An operation that restores, copies or renames
 something also answers with the thing, and doesn't count. The operations are read
 in a fixed order, so every start has the same types with the same operations.
+
+Some creates of Cloudflare take a list. They get a list of one, if the answer
+then has one thing with its ID. If it has two all the same, the end isn't known.
 
 ### An ID that the API gives
 
@@ -501,6 +504,18 @@ where it comes again.
 A list or a map with open elements is open as a whole. The elements can be a text
 and a number, and `terraform-plugin-go` refuses two types in one list.
 
+### What an answer has in another form
+
+A droplet is created with the slug of its region, and an answer has the region as
+an object. An attribute has one type, so there are two: `region` is what a
+request takes, and `region_shown` is what the API shows. The same goes for a
+Cloudflare zone and its account, and for roles that are IDs in a request.
+
+What the user wrote stays in `region` until the region that the API shows is
+another one. Then `region` is that one's slug, or its ID or name, whichever has
+the type that the request takes. After an adoption it comes from there too. If
+the object has nothing like that, `region` stays empty.
+
 ### What a change sends
 
 For a type with an OpenAPI spec, a change goes to the operation that can say all
@@ -508,6 +523,11 @@ of it. A PATCH has only what is different. In Azure and in Kubernetes it is a
 JSON merge patch, and a null in it takes something out. A PUT has the whole. In
 Azure it is the first choice if something is taken out. If no operation has a
 place for a part of the change, all of it is refused with nothing sent.
+
+Where a request takes only one value, it gets that one, also if a change has
+another than the create, as for `data.type` in Datadog. An object that has to be
+there and has nothing for a user to set is sent empty, and so is a body that a
+delete has to have and that the spec says nothing about.
 
 What an answer has for a `writeOnly` property or an `x-ms-secret` is never the
 value. The state keeps what was sent, so somebody who changes a password

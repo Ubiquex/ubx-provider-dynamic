@@ -1,0 +1,141 @@
+package dynserver
+
+import (
+	"strings"
+	"testing"
+)
+
+const (
+	hasRegion   = `"region": {"type": "string"}`
+	showsRegion = `"region": {"type": "object", "properties": {"slug": {"type": "string"}, "name": {"type": "string"}}}`
+)
+
+// A droplet is created with the slug of a region, and the answer has the region
+// itself. Each has an attribute.
+func TestWhatAnAnswerHasInAnotherForm(t *testing.T) {
+	x := newAPI(t, made("thing_id", "string", thing(hasRegion+`, `+hasSize), thing(hasID+`, `+showsRegion+`, `+hasSize), thing(hasID+`, `+showsRegion+`, `+hasSize)))
+	const nyc = `{"id": "a7", "size": 1, "region": {"slug": "nyc3", "name": "New York 3"}}`
+	state := x.answers(200, nyc).must(nil, object{"org": "mine", "region": "nyc3", "size": 1, "thing_id": "?", "id": "?", "region_shown": "?"})
+	x.was(request{"POST", "/o/mine/things", `{"region": "nyc3", "size": 1}`})
+	equal(t, "region", state["region"], "nyc3")
+	equal(t, "region_shown", state["region_shown"], object{"slug": "nyc3", "name": "New York 3"})
+
+	// Somebody writes the region another way, and it is the same one.
+	state["region"] = "NYC3"
+	equal(t, "region after a read", x.read(state)["region"], "NYC3")
+	// It isn't the same one any more.
+	x.answers(200, strings.ReplaceAll(nyc, "nyc3", "ams3"))
+	equal(t, "region after somebody moved it", x.read(state)["region"], "ams3")
+	// ubx takes over what is there.
+	equal(t, "region of an adopted one", x.read(object{"org": "mine", "thing_id": "a7"})["region"], "ams3")
+
+	// A change of something else doesn't send it again.
+	x.answers(200, nyc)
+	x.must(state, x.with(state, object{"size": 2}))
+	x.was(request{"PATCH", "/o/mine/things/a7", `{"size": 2}`})
+}
+
+// The same for a list, and for something that the object doesn't have in it.
+func TestWhatAnAnswerHasInAnotherFormInAList(t *testing.T) {
+	const takes = `"roles": {"type": "array", "items": {"type": "string"}}, "kind": {"type": "string"}`
+	const shows = `"roles": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "string"}, "title": {"type": "string"}}}}, "kind": {"type": "object", "properties": {"width": {"type": "integer"}}}`
+	x := newAPI(t, made("thing_id", "string", thing(takes), thing(hasID+`, `+shows), thing(hasID+`, `+shows)))
+	x.answers(200, `{"id": "a7", "roles": [{"id": "r1", "title": "One"}, {"id": "r2", "title": "Two"}], "kind": {"width": 3}}`)
+	state := x.read(object{"org": "mine", "thing_id": "a7"})
+	equal(t, "roles", state["roles"], []any{"r1", "r2"})
+	equal(t, "kind", state["kind"], nil)
+	state = x.read(object{"org": "mine", "thing_id": "a7", "kind": "wide"})
+	equal(t, "kind that was sent", state["kind"], "wide")
+}
+
+// Cloudflare takes a list of filters and answers with a list.
+func TestACreateThatTakesAList(t *testing.T) {
+	of := func(s string) string { return `{"type": "array", "items": ` + s + `}` }
+	item := thing(hasID + `, ` + hasSize)
+	spec := strings.Replace(made("thing_id", "string", of(thing(hasSize)), thing(`"success": {"type": "boolean"}, "result": `+of(item)), thing(`"success": {"type": "boolean"}, "result": `+item)),
+		`"patch": {"requestBody": {"content": {"application/json": {"schema": `+of(thing(hasSize)), `"patch": {"requestBody": {"content": {"application/json": {"schema": `+thing(hasSize), 1)
+	x := newAPI(t, spec)
+	planned := object{"org": "mine", "size": 1, "thing_id": "?", "id": "?"}
+	state := x.answers(200, `{"success": true, "result": [{"id": "a7", "size": 1}]}`).must(nil, planned)
+	x.was(request{"POST", "/o/mine/things", `[{"size": 1}]`})
+	equal(t, "thing_id", state["thing_id"], "a7")
+
+	x.answers(200, `{"success": true, "result": {"id": "a7", "size": 2}}`)
+	state = x.must(state, x.with(state, object{"size": 2}))
+	x.was(request{"PATCH", "/o/mine/things/a7", `{"size": 2}`})
+	equal(t, "size", state["size"], 2)
+
+	// Which of two is it?
+	x.answers(200, `{"success": true, "result": [{"id": "a7", "size": 1}, {"id": "a8", "size": 1}]}`)
+	if _, refused := x.apply(nil, planned); !strings.Contains(refused, "its ID isn't in the answer") {
+		t.Errorf("with two in the answer the create says %q", refused)
+	}
+}
+
+// Datadog has another data.type for a change than for a create, and each is the
+// only one that is taken.
+func TestAChangeHasItsOwnConstants(t *testing.T) {
+	data := func(only string) string {
+		return thing(`"data": {"type": "object", "required": ["type"], "properties": {"type": {"type": "string", "enum": ["` + only + `"]}, ` + hasSize + `}}`)
+	}
+	shown := thing(`"data": ` + thing(hasID+`, `+hasSize+`, "type": {"type": "string"}`))
+	x := newAPI(t, strings.Replace(made("thing_id", "string", data("create"), shown, shown), `"patch": {"requestBody": {"content": {"application/json": {"schema": `+data("create"), `"patch": {"requestBody": {"content": {"application/json": {"schema": `+data("update"), 1))
+	x.answers(200, `{"data": {"id": "a7", "type": "thing", "size": 1}}`)
+	state := x.must(nil, object{"org": "mine", "thing_id": "?", "data": object{"type": "create", "size": 1}})
+	x.answers(200, `{"data": {"id": "a7", "type": "thing", "size": 2}}`)
+	x.must(state, x.with(state, object{"data": object{"id": "a7", "type": "thing", "size": 2}}))
+	x.was(request{"PATCH", "/o/mine/things/a7", `{"data": {"type": "update", "size": 2}}`})
+
+	x.answers(200, `{}`)
+	if _, refused := x.apply(state, x.with(state, object{"data": object{"id": "a7", "type": "mine", "size": 1}})); refused == "" {
+		t.Error("a type that the user made up is taken")
+	}
+	x.was()
+}
+
+// Azure wants the properties in every PUT, also if all of them are its own. If
+// there is something that the user can set, an empty object would say something.
+func TestAnObjectThatHasToBeThere(t *testing.T) {
+	const tags = `"tags": {"type": "object", "additionalProperties": {"type": "string"}}`
+	put := func(props string) string {
+		return `{"type": "object", "required": ["properties"], "properties": {` + tags + `, "properties": ` + thing(props) + `}}`
+	}
+	for props, want := range map[string]string{
+		`"state": {"type": "string", "readOnly": true}`: `{"tags": {"a": "b"}, "properties": {}}`,
+		hasSize: `{"tags": {"a": "b"}}`,
+	} {
+		x := newAPI(t, one(put(props), "", put(props)))
+		x.answers(200, `{"tags": {}}`).must(object{"thing": "a"}, object{"thing": "a", "tags": object{"a": "b"}})
+		x.was(request{"PUT", "/things/a", want})
+	}
+}
+
+// Cloudflare says of most deletes that they need a body, and not what is in it.
+func TestABodyWithNothingInIt(t *testing.T) {
+	spec := strings.Replace(made("thing_id", "string", thing(hasSize), thing(hasID), thing(hasID)), `"delete": {`, `"delete": {"requestBody": {"required": true, "content": {"application/json": {"schema": {}}}}, `, 1)
+	x := newAPI(t, spec)
+	x.answers(200, `{"id": "a7"}`)
+	x.read(object{"org": "mine", "thing_id": "a7"})
+	x.must(object{"org": "mine", "thing_id": "a7"}, nil)
+	x.was(request{"GET", "/o/mine/things/a7", ""}, request{"DELETE", "/o/mine/things/a7", "{}"})
+}
+
+// A PATCH for SCIM takes a list of what to do. Nobody has one later, so there is
+// no change.
+func TestAChangeThatNeedsWhatNobodyHas(t *testing.T) {
+	takes := thing(hasSize)
+	for name, patch := range map[string]string{
+		"something new":       `{"type": "object", "required": ["Operations"], "properties": {"Operations": {"type": "array", "items": {"type": "string"}}, ` + hasSize + `}}`,
+		"another kind of one": `{"type": "object", "required": ["size"], "properties": {"size": {"type": "array", "items": {"type": "string"}}}}`,
+	} {
+		x := newAPI(t, strings.Replace(made("thing_id", "string", takes, thing(hasID+`, `+hasSize), thing(hasID+`, `+hasSize)), `"patch": {"requestBody": {"content": {"application/json": {"schema": `+takes, `"patch": {"requestBody": {"content": {"application/json": {"schema": `+patch, 1))
+		if x.rt.ObjectType.AttributeTypes["operations"] != nil {
+			t.Errorf("%s: there is an attribute for it", name)
+		}
+		x.answers(200, `{}`)
+		if _, refused := x.apply(object{"org": "mine", "thing_id": "a7", "size": 1}, object{"org": "mine", "thing_id": "a7", "size": 2}); !strings.Contains(refused, "Nothing was sent") {
+			t.Errorf("%s: the change says %q", name, refused)
+		}
+		x.was()
+	}
+}

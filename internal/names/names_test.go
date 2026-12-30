@@ -57,7 +57,7 @@ func TestEveryAttributeHasItsName(t *testing.T) {
 	for _, a := range schema.NewTranslator().BuildTopLevel(thing, "thing") {
 		types[a.Name] = a.ValueType()
 	}
-	tree := Of(thing, tftypes.Object{AttributeTypes: types}, func(*openapi3.SchemaRef, *Name) {})
+	tree := Of(thing, tftypes.Object{AttributeTypes: types}, false, func(*openapi3.SchemaRef, *Name) {})
 	got, _ := json.Marshal(ToAPI(map[string]any{
 		"all_links": []any{map[string]any{"resource_id": "a", "link_kind": "Web", "type_properties": map[string]any{"web_url": "b", "file_path": "c", "proxy_of": map[string]any{"at": map[string]any{"host_name": "e", "port_no": "f"}}}}},
 		"by_name":   map[string]any{"my_own": map[string]any{"resource_id": "d"}},

@@ -432,7 +432,8 @@ func (s *Server) applyCreate(ctx context.Context, rt *ResourceType, req *tfproto
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("build create request", err.Error())}, nil
 	}
 
-	body, err := rt.Create.body(planned, resolveAttrNames(rt.CreatePathParams, rt.CreatePathParamAttr))
+	w := rt.Create
+	body, err := w.body(planned, resolveAttrNames(rt.CreatePathParams, rt.CreatePathParamAttr))
 	if err != nil {
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("encode create request body", err.Error())}, nil
 	}
@@ -442,7 +443,7 @@ func (s *Server) applyCreate(ctx context.Context, rt *ResourceType, req *tfproto
 			return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("create resource", err.Error())}, nil
 		}
 	}
-	if lost := rt.lost(planned); len(lost) > 0 {
+	if lost := rt.lost(planned, w); len(lost) > 0 {
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("create resource", fmt.Sprintf("the API takes no %s in the create of %s. Nothing was sent", strings.Join(lost, ", "), rt.TypeName))}, nil
 	}
 
@@ -459,7 +460,7 @@ func (s *Server) applyCreate(ctx context.Context, rt *ResourceType, req *tfproto
 	if !again {
 		client = client.Making()
 	}
-	status, respBody, respHeader, err := client.Send(doCtx, rt.call(rt.CreateOperation, restexec.Call{Method: rt.CreateMethod, Path: path, Type: rt.Create.media, Header: rt.fresh(), Body: body}))
+	status, respBody, respHeader, err := client.Send(doCtx, rt.call(w.op, restexec.Call{Method: w.method, Path: path, Type: w.media, Header: rt.fresh(), Body: body}))
 	cancel()
 	if err != nil {
 		diags, ambiguous := classifyRESTError("create resource", err)
@@ -489,7 +490,7 @@ func (s *Server) applyCreate(ctx context.Context, rt *ResourceType, req *tfproto
 	if err != nil {
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("decode planned state", err.Error())}, nil
 	}
-	final, diags, err := s.after(ctx, rt, answer{rt.CreateOperation, status, respBody, respHeader}, "create", planned, sent)
+	final, diags, err := s.after(ctx, rt, answer{w.op, status, respBody, respHeader}, "create", planned, sent)
 	if err != nil {
 		return nil, err
 	}

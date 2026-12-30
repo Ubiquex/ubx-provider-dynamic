@@ -113,6 +113,9 @@ func (rt *ResourceType) unwrap(doc *openapi3.T) *openapi3.Schema {
 		for _, name := range p.in {
 			answer = propertiesOf(answer)[name].Value
 		}
+		if list := uschema.Said(answer); resourcemap.TakesList(op) && list != nil && list.Items != nil {
+			return list.Items.Value // a list of one, as the request was
+		}
 		return answer
 	}
 	shown := look(rt.ReadOperation, resourcemap.RequestBodySchema(rt.CreateOperation))
@@ -140,17 +143,45 @@ func (rt *ResourceType) unwrap(doc *openapi3.T) *openapi3.Schema {
 }
 
 // shows is that the answer to a write has something of the thing, and all of
-// it that the request can set.
+// it that the request can set, and that nothing in it is of another kind than in
+// a read. At Cloudflare the ID of a DLP profile is a number in one and a text in
+// the other.
 func shows(answer, thing, takes openapi3.Schemas) bool {
 	some := len(thing) == 0
-	for name := range thing {
-		if answer[name] != nil {
+	for name, p := range thing {
+		if other := answer[name]; other != nil {
+			if a, b := kind(other.Value), kind(p.Value); a != "" && b != "" && a != b {
+				return false
+			}
 			some = true
 		} else if takes[name] != nil {
 			return false
 		}
 	}
 	return some
+}
+
+// kind is what a value is, with the kind of its elements if it is a list, or ""
+// if the schema leaves that open.
+func kind(s *openapi3.Schema) string {
+	is := uschema.Said(s)
+	switch {
+	case is == nil:
+		return ""
+	case uschema.Object(is) != nil:
+		return "object"
+	case is.Type == nil || len(*is.Type) != 1:
+		return ""
+	case is.Type.Is("array") && is.Items != nil:
+		in := kind(is.Items.Value)
+		if in == "" {
+			return ""
+		}
+		return "array of " + in
+	case is.Type.Is("integer"):
+		return "number"
+	}
+	return (*is.Type)[0]
 }
 
 // thingIn is the thing in the answer to an operation.
@@ -161,6 +192,12 @@ func (rt *ResourceType) thingIn(op *openapi3.Operation, answer any) any {
 			break
 		}
 		answer = m[name]
+	}
+	if list, ok := answer.([]any); ok && resourcemap.TakesList(op) {
+		if len(list) != 1 {
+			return nil
+		}
+		return list[0]
 	}
 	return answer
 }
