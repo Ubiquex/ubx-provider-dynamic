@@ -4,11 +4,13 @@ import (
 	"context"
 	"fmt"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 
+	"github.com/ubiquex/ubx-provider-dynamic/internal/names"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/restexec"
 )
 
@@ -232,7 +234,7 @@ func (s *Server) ImportResourceState(ctx context.Context, req *tfprotov6.ImportR
 		return &tfprotov6.ImportResourceStateResponse{Diagnostics: diagError("invalid import ID", err.Error())}, nil
 	}
 
-	newVal, diags, ambiguous := s.readFromAPI(ctx, rt, params)
+	newVal, diags, ambiguous := s.readFromAPI(ctx, rt, params, nil)
 	if ambiguous != nil {
 		return nil, ambiguous
 	}
@@ -275,7 +277,11 @@ func (s *Server) ReadResource(ctx context.Context, req *tfprotov6.ReadResourceRe
 		return &tfprotov6.ReadResourceResponse{Diagnostics: diagError("read resource", err.Error())}, nil
 	}
 
-	newVal, diags, ambiguous := s.readFromAPI(ctx, rt, params)
+	had, err := names.Object(current)
+	if err != nil {
+		return &tfprotov6.ReadResourceResponse{Diagnostics: diagError("decode current state", err.Error())}, nil
+	}
+	newVal, diags, ambiguous := s.readFromAPI(ctx, rt, params, had)
 	if ambiguous != nil {
 		return nil, ambiguous
 	}
@@ -318,11 +324,11 @@ func (s *Server) ReadResource(ctx context.Context, req *tfprotov6.ReadResourceRe
 // failure, and (nil, nil, err) for an ambiguous one -- see
 // classifyRESTError's own doc comment for why these are kept distinct
 // rather than all becoming Diagnostics.
-func (s *Server) readFromAPI(ctx context.Context, rt *ResourceType, params map[string]string) (*tftypes.Value, []*tfprotov6.Diagnostic, error) {
+func (s *Server) readFromAPI(ctx context.Context, rt *ResourceType, params map[string]string, had map[string]any) (*tftypes.Value, []*tfprotov6.Diagnostic, error) {
 	ctx, cancel := withOperationTimeout(ctx, rt.Timeouts.Read)
 	defer cancel()
 
-	path, err := restexec.BuildPath(rt.ReadPath, params)
+	path, err := rt.address(rt.ReadPath, rt.ReadOperation, params)
 	if err != nil {
 		return nil, diagError("build read request", err.Error()), nil
 	}
@@ -338,7 +344,7 @@ func (s *Server) readFromAPI(ctx context.Context, rt *ResourceType, params map[s
 		diags, ambiguous := classifyRESTError("read resource", err)
 		return nil, diags, ambiguous
 	}
-	v, err := valueFromResponse(body, rt.ObjectType)
+	v, err := valueFromResponse(body, rt, had)
 	if err != nil {
 		return nil, diagError("decode API response", err.Error()), nil
 	}
@@ -355,13 +361,22 @@ func (s *Server) readFromAPI(ctx context.Context, rt *ResourceType, params map[s
 // real destroy's own ApplyResourceChange call requires it non-empty --
 // skipping this is exactly the bug UBI-30 found live against a real AWS
 // provider (a destroy silently no-oped instead of deleting anything).
+//
+// RequiresReplace names every change of something that is fixed at creation.
+// An apply refuses such a change.
 func (s *Server) PlanResourceChange(_ context.Context, req *tfprotov6.PlanResourceChangeRequest) (*tfprotov6.PlanResourceChangeResponse, error) {
-	if _, err := s.resourceType(req.TypeName); err != nil {
+	rt, err := s.resourceType(req.TypeName)
+	if err != nil {
 		return &tfprotov6.PlanResourceChangeResponse{Diagnostics: diagError("unknown resource type", err.Error())}, nil
 	}
+	fixed, err := names.Replaces(req.PriorState, req.ProposedNewState, rt.ObjectType, rt.Names, rt.fill)
+	if err != nil {
+		return &tfprotov6.PlanResourceChangeResponse{Diagnostics: diagError("plan resource", err.Error())}, nil
+	}
 	return &tfprotov6.PlanResourceChangeResponse{
-		PlannedState:   req.ProposedNewState,
-		PlannedPrivate: plannedPrivateMarker,
+		PlannedState:    req.ProposedNewState,
+		PlannedPrivate:  plannedPrivateMarker,
+		RequiresReplace: fixed,
 	}, nil
 }
 
@@ -400,14 +415,18 @@ func (s *Server) applyCreate(ctx context.Context, rt *ResourceType, req *tfproto
 	if err != nil {
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("create resource", fmt.Sprintf("resolving %s: %s", rt.CreatePath, err.Error()))}, nil
 	}
-	path, err := restexec.BuildPath(rt.CreatePath, params)
+	path, err := rt.address(rt.CreatePath, rt.CreateOperation, params)
 	if err != nil {
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("build create request", err.Error())}, nil
 	}
 
-	body, err := requestBody(planned, resolveAttrNames(rt.CreatePathParams, rt.CreatePathParamAttr))
+	body, err := rt.Create.body(planned, resolveAttrNames(rt.CreatePathParams, rt.CreatePathParamAttr))
 	if err != nil {
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("encode create request body", err.Error())}, nil
+	}
+
+	if lost := rt.lost(planned); len(lost) > 0 {
+		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("create resource", fmt.Sprintf("the API takes no %s in the create of %s. Nothing was sent", strings.Join(lost, ", "), rt.TypeName))}, nil
 	}
 
 	doCtx, cancel := withOperationTimeout(ctx, rt.Timeouts.Create)
@@ -436,7 +455,11 @@ func (s *Server) applyCreate(ctx context.Context, rt *ResourceType, req *tfproto
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diags}, nil
 	}
 
-	newVal, err := valueFromResponse(respBody, rt.ObjectType)
+	sent, err := names.Object(planned)
+	if err != nil {
+		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("decode planned state", err.Error())}, nil
+	}
+	newVal, err := valueFromResponse(respBody, rt, sent)
 	if err != nil {
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("decode create response", err.Error())}, nil
 	}
@@ -465,39 +488,67 @@ func (s *Server) applyCreate(ctx context.Context, rt *ResourceType, req *tfproto
 }
 
 func (s *Server) applyUpdate(ctx context.Context, rt *ResourceType, req *tfprotov6.ApplyResourceChangeRequest) (*tfprotov6.ApplyResourceChangeResponse, error) {
-	if rt.UpdateOperation == nil {
-		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError(
-			"resource has no update operation",
-			fmt.Sprintf("%s was discovered with no PATCH/PUT on %s -- this resource is create/delete-only in the source OpenAPI spec (see resourcemap's own Notes); an in-place update was requested anyway", rt.TypeName, rt.ReadPath),
-		)}, nil
+	refuse := func(summary, detail string) (*tfprotov6.ApplyResourceChangeResponse, error) {
+		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError(summary, detail)}, nil
 	}
-
+	prior, err := req.PriorState.Unmarshal(rt.ObjectType)
+	if err != nil {
+		return refuse("decode prior state", err.Error())
+	}
 	planned, err := req.PlannedState.Unmarshal(rt.ObjectType)
 	if err != nil {
-		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("decode planned state", err.Error())}, nil
+		return refuse("decode planned state", err.Error())
+	}
+	if prior, planned, err = rt.fill(prior, planned); err != nil {
+		return refuse("update resource", err.Error())
+	}
+	fixed, err := names.FixedChanges(prior, planned, rt.Names)
+	if err != nil {
+		return refuse("update resource", err.Error())
+	}
+	if len(fixed) > 0 {
+		return refuse("fixed at creation", rt.fixed(fixed, prior, planned))
+	}
+	c, err := rt.difference(prior, planned)
+	if err != nil {
+		return refuse("update resource", err.Error())
+	}
+	if len(c.out)+len(c.other) == 0 {
+		why, err := names.NothingSent(prior, planned, rt.Names, "the API")
+		if err != nil {
+			return refuse("update resource", err.Error())
+		}
+		if why != "" {
+			return refuse("nothing to change", why)
+		}
+		dv, err := tfprotov6.NewDynamicValue(rt.ObjectType, prior)
+		if err != nil {
+			return refuse("encode new state", err.Error())
+		}
+		return &tfprotov6.ApplyResourceChangeResponse{NewState: &dv}, nil
+	}
+	w, body, cannot := c.request()
+	if w == nil {
+		return refuse("can't be changed", rt.cannot(cannot))
 	}
 
-	params, err := extractStringAttrs(planned, rt.PathParams, rt.PathParamAttr)
+	// The thing is where it was, whatever the plan says about its name.
+	params, err := extractStringAttrs(prior, rt.PathParams, rt.PathParamAttr)
 	if err != nil {
-		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("update resource", err.Error())}, nil
+		return refuse("update resource", err.Error())
 	}
-	path, err := restexec.BuildPath(rt.ReadPath, params)
+	path, err := rt.address(rt.ReadPath, w.op, params)
 	if err != nil {
-		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("build update request", err.Error())}, nil
-	}
-
-	body, err := requestBody(planned, resolveAttrNames(rt.PathParams, rt.PathParamAttr))
-	if err != nil {
-		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("encode update request body", err.Error())}, nil
+		return refuse("build update request", err.Error())
 	}
 
 	doCtx, cancel := withOperationTimeout(ctx, rt.Timeouts.Update)
 	client, err := rt.requireClient()
 	if err != nil {
 		cancel()
-		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("update resource", err.Error())}, nil
+		return refuse("update resource", err.Error())
 	}
-	_, respBody, respHeader, err := client.Do(doCtx, rt.UpdateMethod, path, body)
+	_, respBody, respHeader, err := client.Do(doCtx, w.method, path, body)
 	cancel()
 	if err != nil {
 		diags, ambiguous := classifyRESTError("update resource", err)
@@ -507,7 +558,7 @@ func (s *Server) applyUpdate(ctx context.Context, rt *ResourceType, req *tfproto
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diags}, nil
 	}
 
-	newVal, err := valueFromResponse(respBody, rt.ObjectType)
+	newVal, err := valueFromResponse(respBody, rt, c.is)
 	if err != nil {
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("decode update response", err.Error())}, nil
 	}
@@ -526,6 +577,12 @@ func (s *Server) applyUpdate(ctx context.Context, rt *ResourceType, req *tfproto
 	}
 	if diags != nil {
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diags}, nil
+	}
+
+	if now, err := names.Object(final); err == nil && !goesOn(w.op) {
+		if kept := c.kept(now); len(kept) > 0 {
+			return refuse("not taken out", fmt.Sprintf("the API took the request to take out %s of %s and still shows what was there. If the API sets it by itself, write it as it is.", strings.Join(kept, ", "), rt.TypeName))
+		}
 	}
 
 	dv, err := tfprotov6.NewDynamicValue(rt.ObjectType, final)
@@ -560,7 +617,7 @@ func (s *Server) applyDestroy(ctx context.Context, rt *ResourceType, req *tfprot
 	if err != nil {
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("destroy resource", err.Error())}, nil
 	}
-	path, err := restexec.BuildPath(rt.ReadPath, params)
+	path, err := rt.address(rt.ReadPath, rt.DeleteOperation, params)
 	if err != nil {
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("build delete request", err.Error())}, nil
 	}

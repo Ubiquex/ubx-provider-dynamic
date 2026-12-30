@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -39,6 +40,13 @@ const deepest = 6
 func (s *Spec) shape(v any) *shape {
 	m, _ := v.(map[string]any)
 	ref, _ := m["$ref"].(string)
+	if how, never := m["x-ms-mutability"], m["x-ms-secret"]; ref != "" && (how != nil || never != nil) {
+		// Beside a reference it is about this one property.
+		out := &shape{props: map[string]any{}, required: map[string]bool{}}
+		out.add(s.shape(map[string]any{"$ref": ref}))
+		out.add(s.shape(map[string]any{"x-ms-mutability": how, "x-ms-secret": never}))
+		return out
+	}
 	if known := s.shapes[ref]; ref != "" && known != nil {
 		return known
 	}
@@ -88,6 +96,12 @@ func (s *Spec) shape(v any) *shape {
 	for _, how := range list(m["x-ms-mutability"]) {
 		own.settable = append(own.settable, text(how))
 	}
+	own.readOnly = own.readOnly || slices.Equal(own.settable, []string{"read"})
+	// A secret of Azure "must not exist in response". And a value that isn't
+	// for reading isn't shown.
+	// https://github.com/Azure/autorest/blob/main/docs/extensions/readme.md
+	never, _ := m["x-ms-secret"].(bool)
+	own.writeOnly = own.writeOnly || never || own.settable != nil && !slices.Contains(own.settable, "read")
 	out.add(own)
 	return out
 }
@@ -213,6 +227,21 @@ func (e extent) has(p *shape) bool {
 	return e == most && !p.readOnly || e == shown && !p.writeOnly
 }
 
+// needsHidden says whether an object can't be without something that no answer
+// shows. The object is part of the smallest input then: without it the API
+// answers with the object all the same, and no change could have it whole.
+func (s *Spec) needsHidden(sh *shape, depth int) bool {
+	if sh.readOnly || depth > 2 {
+		return false
+	}
+	for name := range sh.required {
+		if p := s.shape(sh.props[name]); sh.props[name] != nil && !p.readOnly && (p.writeOnly || s.needsHidden(p, depth+1)) {
+			return true
+		}
+	}
+	return false
+}
+
 func (s *Spec) make(sh *shape, e extent, depth int) any {
 	if len(sh.branches) > 0 && depth < deepest*2 {
 		for _, b := range sh.branches {
@@ -228,7 +257,7 @@ func (s *Spec) make(sh *shape, e extent, depth int) any {
 		out := map[string]any{}
 		for _, name := range sortedKeys(sh.props) {
 			p := s.shape(sh.props[name])
-			if !e.has(p) && (e != least || !sh.required[name] || p.readOnly) || depth >= deepest && !sh.required[name] || depth >= deepest*2 {
+			if !e.has(p) && (e != least || !sh.required[name] && !s.needsHidden(p, 0) || p.readOnly) || depth >= deepest && !sh.required[name] || depth >= deepest*2 {
 				continue
 			}
 			if v := s.make(p, e, depth+1); v != nil {
@@ -360,19 +389,29 @@ type complaint struct {
 	text   string
 }
 
-// check compares a value in a request with its schema and returns what the
-// API keeps of it. Properties that are only for reading are left out, as
-// OpenAPI has it: they "SHOULD NOT be sent". A property that the schema
+// check is weigh for a value that isn't a request. An answer has properties
+// that are only for reading.
+func (s *Standin) check(sh *shape, v any, at string, depth int) (kept any, wrong []complaint) {
+	kept, wrong = s.weigh(sh, v, at, depth)
+	return kept, slices.DeleteFunc(wrong, func(c complaint) bool { return c.reason == ReadOnly })
+}
+
+// weigh compares a value in a request with its schema and returns what the
+// API keeps of it. A property that is only for reading is wrong in a request.
+// OpenAPI has it that they "SHOULD NOT be sent". A property that the schema
 // doesn't have is refused if the schema is closed, and otherwise dropped,
 // which is what a schema without additionalProperties means and what real
 // servers do. Patterns, lengths and limits are not checked, because the
 // values in a test are made up.
-func (s *Standin) check(sh *shape, v any, at string, depth int) (kept any, wrong []complaint) {
+func (s *Standin) weigh(sh *shape, v any, at string, depth int) (kept any, wrong []complaint) {
 	if v == nil {
 		// The Kubernetes server decodes with Go's rules, where "the JSON null
 		// value has no effect" on a field (the documentation of
 		// encoding/json). Elsewhere null is a value like any other, and the
 		// schema says whether it is allowed.
+		if s.merging {
+			return nil, nil
+		}
 		if sh.nullable || sh.kind == "" || s.nullIsUnset || s.Forgive[Null] {
 			return nil, nil
 		}
@@ -385,7 +424,7 @@ func (s *Standin) check(sh *shape, v any, at string, depth int) (kept any, wrong
 			if one == nil {
 				continue
 			}
-			k, w := s.check(one, v, at, depth+1)
+			k, w := s.weigh(one, v, at, depth+1)
 			if !tried || len(w) < len(wrong) {
 				kept, wrong, tried = k, w, true
 			}
@@ -404,9 +443,11 @@ func (s *Standin) check(sh *shape, v any, at string, depth int) (kept any, wrong
 		}
 		return s.checkObject(sh, v, at, depth)
 	case []any:
+		defer func(was bool) { s.merging = was }(s.merging)
+		s.merging = false // a list in a merge patch is the new list
 		out := make([]any, 0, len(v))
 		for i, e := range v {
-			k, w := s.check(s.spec.shape(sh.items), e, fmt.Sprintf("%s[%d]", at, i), depth+1)
+			k, w := s.weigh(s.spec.shape(sh.items), e, fmt.Sprintf("%s[%d]", at, i), depth+1)
 			out, wrong = append(out, k), append(wrong, w...)
 		}
 		return out, wrong
@@ -444,14 +485,15 @@ func (s *Standin) checkObject(sh *shape, v map[string]any, at string, depth int)
 		case ok:
 			p := s.spec.shape(prop)
 			if p.readOnly {
+				wrong = append(wrong, complaint{ReadOnly, here + " is only for reading"})
 				continue
 			}
-			k, w := s.check(p, v[name], here, depth+1)
-			if wrong = append(wrong, w...); k != nil || v[name] == nil && p.nullable {
+			k, w := s.weigh(p, v[name], here, depth+1)
+			if wrong = append(wrong, w...); k != nil || v[name] == nil && (p.nullable || s.merging) {
 				out[as] = k
 			}
 		case sh.values != nil || len(sh.props) == 0 && !sh.closed:
-			k, w := s.check(s.spec.shape(sh.values), v[name], here, depth+1)
+			k, w := s.weigh(s.spec.shape(sh.values), v[name], here, depth+1)
 			out[name], wrong = k, append(wrong, w...)
 		case s.Forgive[ID] && Letters(name) == Letters(s.adoptAs):
 			// There is an ID in the body only because the client made one up.

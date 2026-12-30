@@ -260,3 +260,17 @@ func (p *provider) apply(ctx context.Context, typeName string, prior, planned tf
 	}
 	return stateIn(resp, "new_state", p.schemas[typeName].object)
 }
+
+// replaces is how many attributes a plan says can't change without a destroy and
+// a create.
+func (p *provider) replaces(ctx context.Context, typeName string, prior, planned tftypes.Value) (int, error) {
+	req, err := p.request("PlanResourceChange", typeName, map[string]tftypes.Value{"prior_state": prior, "proposed_new_state": planned, "config": planned})
+	if err != nil {
+		return 0, err
+	}
+	resp, err := p.call(ctx, "PlanResourceChange", req)
+	if err != nil {
+		return 0, err
+	}
+	return field(resp, "requires_replace").List().Len(), nil
+}

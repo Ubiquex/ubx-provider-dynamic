@@ -6,6 +6,7 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 
+	"github.com/ubiquex/ubx-provider-dynamic/internal/names"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/wire"
 )
 
@@ -16,43 +17,14 @@ import (
 // object representation back to build NewState; a provider whose create
 // endpoint returns 201 with no body is real but not one either GitHub's or
 // Datadog's own resources this ticket validates against do.
-func valueFromResponse(body any, objType tftypes.Object) (tftypes.Value, error) {
+//
+// had is what the state had, or what was sent, by the names of the attributes.
+// It is where the values come from that the API never shows.
+func valueFromResponse(body any, rt *ResourceType, had map[string]any) (tftypes.Value, error) {
 	if body == nil {
 		return tftypes.Value{}, fmt.Errorf("API response had no body -- cannot build resource state without it")
 	}
-	return wire.FromJSON(body, objType)
-}
-
-// requestBody builds a REST request's own JSON body out of a planned
-// object value: every attribute except those in exclude (this operation's
-// own path parameters, which belong in the URL, never the body) and any
-// attribute that is Unknown (Computed, server-filled -- there is no value
-// to send) or explicitly Null (Optional and left unset by the user --
-// omitted rather than sent as a literal null, the conservative choice for
-// both POST create and PATCH partial-update semantics).
-func requestBody(v tftypes.Value, exclude []string) (map[string]any, error) {
-	var m map[string]tftypes.Value
-	if err := v.As(&m); err != nil {
-		return nil, fmt.Errorf("value is not an object: %w", err)
-	}
-
-	excludeSet := make(map[string]bool, len(exclude))
-	for _, e := range exclude {
-		excludeSet[e] = true
-	}
-
-	out := map[string]any{}
-	for name, attr := range m {
-		if excludeSet[name] || !attr.IsKnown() || attr.IsNull() {
-			continue
-		}
-		jv, err := wire.ToJSON(attr)
-		if err != nil {
-			return nil, fmt.Errorf("field %q: %w", name, err)
-		}
-		out[name] = jv
-	}
-	return out, nil
+	return wire.FromJSON(names.KeepHidden(names.ToAttributes(body, rt.Names), had, rt.Names), rt.ObjectType)
 }
 
 // splitImportID parses ImportResourceState's own "owner/repo"-shaped ID

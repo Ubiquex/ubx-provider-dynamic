@@ -53,6 +53,7 @@ type operation struct {
 	answer any
 	// goesOn says that the work isn't done when the answer comes.
 	partial bool // the body is a part of the thing, and nothing in it is required
+	merges  bool // the body is a JSON merge patch, and a null in it takes something out
 	goesOn  bool
 }
 
@@ -133,6 +134,14 @@ func (s *Spec) operation(r *route, method string, item, op map[string]any) *oper
 		}
 	}
 
+	// Azure Resource Manager has a merge patch for every PATCH, whatever the
+	// spec says of its type. "DO create and update resources using PATCH with
+	// JSON Merge Patch", and "A field with a value of null instructs the
+	// service to delete the field. If the field cannot be deleted, then return
+	// 400-BadRequest":
+	// https://github.com/microsoft/api-guidelines/blob/vNext/azure/Guidelines.md
+	o.merges = method == "PATCH" && (s.fold || o.partial)
+
 	responses, _ := op["responses"].(map[string]any)
 	var good []string
 	for code := range responses {
@@ -163,6 +172,17 @@ func (s *Spec) operation(r *route, method string, item, op map[string]any) *oper
 	o.goesOn, _ = op["x-ms-long-running-operation"].(bool)
 	o.goesOn = o.goesOn || (method != "GET" && len(good) == 1 && good[0] == "202")
 	return o
+}
+
+// allows says whether a query parameter can have a value. Azure has one spec
+// for each version of an API, and answers to that api-version alone:
+// "The api-version query parameter (?api-version=) is invalid."
+func (s *Spec) allows(p param, v string) bool {
+	if enum := s.shape(p.schema).enum; enum != nil {
+		return slices.ContainsFunc(enum, func(e any) bool { return fmt.Sprint(e) == v })
+	}
+	version := text(asMap(s.doc["info"])["version"])
+	return p.name != "api-version" || version == "" || v == version
 }
 
 // jsonOf is the schema of the JSON in a response, or nil.

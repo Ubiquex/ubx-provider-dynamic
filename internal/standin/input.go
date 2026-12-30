@@ -98,26 +98,29 @@ type Change struct {
 
 // Changes are what can be changed on the thing that was read last, one at a
 // time: the properties that the API takes in a change and shows in an answer,
-// without the ones that say which thing it is. The reason is Path if the API
-// has no way to change the thing, and Missing if there is nothing that it both
-// takes and shows.
+// without the ones that say which thing it is. A PATCH and a PUT count both,
+// and it is for the provider to use the one that takes the property. The
+// reason is Path if the API has no way to change the thing, and Missing if
+// there is nothing that it both takes and shows.
 //
 // They are in a fixed order, so that a run can be repeated: first the single
 // values, then what is in the input already, then what is less deep, then by
 // name.
 func (s *Standin) Changes(read string, in Input) ([]Change, Reason) {
 	item := s.spec.route(read)
-	o := item.ops["PATCH"]
-	if o == nil {
-		o = item.ops["PUT"]
+	var bodies, marks []any
+	for _, method := range []string{"PATCH", "PUT"} {
+		if o := item.ops[method]; o != nil {
+			bodies = append(bodies, s.spec.bodyOf(o))
+		}
 	}
-	if o == nil {
+	if len(bodies) == 0 {
 		return nil, Path
 	}
-	body := s.spec.bodyOf(o)
-	if body == nil {
-		return nil, Missing
+	for _, t := range s.things {
+		marks = append(marks, t.create)
 	}
+	marks = append(append(marks, bodies...), s.spec.thingIn(item.ops["GET"], s.place))
 	who := identity{}
 	for _, r := range s.spec.routes {
 		for _, c := range r.ops {
@@ -148,7 +151,7 @@ func (s *Standin) Changes(read string, in Input) ([]Change, Reason) {
 			if s.nullIsUnset && len(at) == 1 && (name == "apiVersion" || name == "kind") {
 				continue // Kubernetes: they say what the object is
 			}
-			if sh.readOnly || sh.writeOnly || slices.Equal(at, who.inBody) || slices.Equal(at, id) || Letters(name) == Letters(in.Param) || sh.settable != nil && !slices.Contains(sh.settable, "update") {
+			if sh.readOnly || sh.writeOnly || slices.Equal(at, who.inBody) || slices.Equal(at, id) || Letters(name) == Letters(in.Param) || s.spec.onlyCreated(at, marks) {
 				continue
 			}
 			if len(s.spec.allProps(props[name])) > 0 && len(at) < 3 {
@@ -159,12 +162,22 @@ func (s *Standin) Changes(read string, in Input) ([]Change, Reason) {
 			if now == nil {
 				continue
 			}
-			if v := another(s.spec, sh, now); v != nil && s.showable(get, at, v) {
+			v := another(s.spec, sh, now)
+			if v != nil && !s.spec.marked { // without what only the API sets in it
+				if v = s.spec.toSend(sh, v); fmt.Sprint(s.spec.toSend(sh, now)) == fmt.Sprint(v) {
+					continue
+				}
+			}
+			if v != nil && s.showable(get, at, v) {
 				all = append(all, candidate{Change{at, v}, valueAt(in.Body, at) != nil, sh.kind != "array" && sh.kind != "object"})
 			}
 		}
 	}
-	walk(body, nil)
+	for _, body := range bodies {
+		if body != nil {
+			walk(body, nil)
+		}
+	}
 	if len(all) == 0 {
 		return nil, Missing
 	}
@@ -182,11 +195,58 @@ func (s *Standin) Changes(read string, in Input) ([]Change, Reason) {
 		}
 		return strings.Compare(strings.Join(a.change.Path, "."), strings.Join(b.change.Path, "."))
 	})
-	out := make([]Change, len(all))
+	var out []Change
 	for i, c := range all {
-		out[i] = c.change
+		if i == 0 || !slices.Equal(c.change.Path, all[i-1].change.Path) { // both operations can take it
+			out = append(out, c.change)
+		}
 	}
 	return out, ""
+}
+
+// toSend is a value without what only the API sets.
+func (s *Spec) toSend(sh *shape, v any) any {
+	switch v := v.(type) {
+	case []any:
+		out := make([]any, len(v))
+		for i, e := range v {
+			out[i] = s.toSend(s.shape(sh.items), e)
+		}
+		return out
+	case map[string]any:
+		out, props := map[string]any{}, s.propsOf(sh, 0)
+		for name, e := range v {
+			if p := s.shape(props[name]); props[name] == nil {
+				out[name] = e
+			} else if !p.readOnly {
+				out[name] = s.toSend(p, e)
+			}
+		}
+		return out
+	}
+	return v
+}
+
+// thingIn is the schema of the thing in an answer.
+func (s *Spec) thingIn(o *operation, place string) any {
+	if place == "" {
+		return o.answer
+	}
+	return s.allProps(o.answer)[place]
+}
+
+// onlyCreated says whether one of the schemas of a thing says of a property that
+// only a create can set it. Azure can say so in the answer alone.
+func (s *Spec) onlyCreated(path []string, schemas []any) bool {
+	for _, schema := range schemas {
+		for _, name := range path {
+			schema = s.allProps(schema)[name]
+		}
+		if sh := s.shape(schema); schema != nil && sh.settable != nil && !sh.readOnly && !slices.Contains(sh.settable, "update") {
+			return true
+		}
+	}
+	return false
 }
 
 // showable says whether the answer can have this value at all. Datadog has
@@ -231,6 +291,24 @@ func (s *Standin) Adopting(param string) {
 	s.adoptAs = param
 }
 
+// Hides says whether the API never shows a property of the body.
+func (s *Standin) Hides(path []string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, t := range s.things {
+		schema := t.create
+		for _, name := range path {
+			if schema = s.spec.allProps(schema)[name]; schema == nil {
+				return false
+			}
+			if sh := s.spec.shape(schema); sh.writeOnly && !sh.readOnly {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // Shows says whether the last answer to a GET has this value for a property
 // of the body.
 func (s *Standin) Shows(c Change) bool {
@@ -240,6 +318,13 @@ func (s *Standin) Shows(c Change) bool {
 	a, _ := json.Marshal(now)
 	b, _ := json.Marshal(c.Value)
 	return now != nil && string(a) == string(b)
+}
+
+// At is what the last answer to a GET has for a property of the body.
+func (s *Standin) At(path []string) any {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.shown(path)
 }
 
 // Seen is the last answer to a GET, and the name of the wrapper in it that has

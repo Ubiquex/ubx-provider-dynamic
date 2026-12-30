@@ -18,21 +18,23 @@ import (
 type Reason string
 
 const (
-	Path    Reason = "path"    // the spec has no such path or method
-	Query   Reason = "query"   // a query parameter is required
-	Header  Reason = "header"  // a header is required
-	Media   Reason = "media"   // the body has a type that isn't taken
-	NoBody  Reason = "no_body" // a body is required
-	Names   Reason = "names"   // a property is written in another way
-	Null    Reason = "null"    // a property is null and can't be
-	Unknown Reason = "unknown" // a property that the API doesn't have
-	Missing Reason = "missing" // a property is required
-	Value   Reason = "value"   // a value of the wrong kind
-	Waiting Reason = "waiting" // the work of the last request isn't done
-	Other   Reason = "other"   // the create made something else, or nothing
-	Unsent  Reason = "unsent"  // the user wrote a value, and the request lacks it
-	Gone    Reason = "gone"    // there is no such thing
-	ID      Reason = "id"      // there is one, under another ID
+	Path     Reason = "path"      // the spec has no such path or method
+	Query    Reason = "query"     // a query parameter is required
+	Header   Reason = "header"    // a header is required
+	Media    Reason = "media"     // the body has a type that isn't taken
+	NoBody   Reason = "no_body"   // a body is required
+	Names    Reason = "names"     // a property is written in another way
+	Null     Reason = "null"      // a property is null and can't be
+	Unknown  Reason = "unknown"   // a property that the API doesn't have
+	Missing  Reason = "missing"   // a property is required
+	Value    Reason = "value"     // a value of the wrong kind
+	ReadOnly Reason = "read_only" // a property that only the API sets
+	Fixed    Reason = "fixed"     // a change of a property that only a create can set
+	Waiting  Reason = "waiting"   // the work of the last request isn't done
+	Other    Reason = "other"     // the create made something else, or nothing
+	Unsent   Reason = "unsent"    // the user wrote a value, and the request lacks it
+	Gone     Reason = "gone"      // there is no such thing
+	ID       Reason = "id"        // there is one, under another ID
 
 	NoAnswer Reason = "no_answer" // the answer to a write has no body
 
@@ -74,11 +76,15 @@ type Standin struct {
 	place  string // where in it the thing is
 
 	nullIsUnset bool
+	merging     bool // the request on its way is a merge patch
 
 	// Forgive has the reasons that the stand-in doesn't insist on. It is for
 	// finding out what a fix would bring: with Query forgiven, a type goes on
 	// as if the provider had sent every query parameter.
 	Forgive map[Reason]bool
+	// Mask is what an answer has in the place of a value that is never shown.
+	// Without it the answer doesn't have the property.
+	Mask any
 	// Adopt is the ID that a new thing gets if ID is forgiven, and adoptAs the
 	// property that a client may write it in.
 	Adopt   string
@@ -95,6 +101,8 @@ type thing struct {
 	home *route // where it is read
 	// create is the body that the thing came from, for finding it in answers.
 	create any
+	// out is what was taken out, in the form of a body with nil in it.
+	out map[string]any
 	// unseen is how many reads find nothing yet.
 	unseen int
 	// before is what the next reads still show, while a change goes on.
@@ -173,12 +181,15 @@ func (s *Standin) serve(req *http.Request, raw []byte, e *Exchange) any {
 			return refuse(400, Path, "{%s} goes into the path as it is, and its slashes came escaped", p.name)
 		case p.in == "query" && p.required && !req.URL.Query().Has(p.name) && !s.Forgive[Query]:
 			return refuse(400, Query, "the query parameter %s is required", p.name)
+		case p.in == "query" && req.URL.Query().Has(p.name) && !s.spec.allows(p, req.URL.Query().Get(p.name)):
+			return refuse(400, Query, "the query parameter %s can't be %s", p.name, req.URL.Query().Get(p.name))
 		case p.in == "header" && p.required && req.Header.Get(p.name) == "" && !s.Forgive[Header]:
 			return refuse(400, Header, "the header %s is required", p.name)
 		}
 	}
 
 	var body any
+	merges := false
 	if len(raw) == 0 && o.bodyRequired && !s.Forgive[NoBody] {
 		return refuse(400, NoBody, "a body is required")
 	}
@@ -192,10 +203,13 @@ func (s *Standin) serve(req *http.Request, raw []byte, e *Exchange) any {
 		if err := dec.Decode(&body); err != nil {
 			return refuse(400, Value, "the body is no JSON: %v", err)
 		}
-		kept, wrong := s.check(s.spec.shape(schema), body, "", 0)
+		merges = o.merges || e.Type == "application/merge-patch+json"
+		s.merging = merges
+		kept, wrong := s.weigh(s.spec.shape(schema), body, "", 0)
 		wrong = slices.DeleteFunc(wrong, func(c complaint) bool {
 			return s.Forgive[c.reason] || o.partial && c.reason == Missing
 		})
+		s.merging = false
 		if len(wrong) > 0 {
 			var all []string
 			for _, c := range wrong {
@@ -255,14 +269,28 @@ func (s *Standin) serve(req *http.Request, raw []byte, e *Exchange) any {
 		}
 		return s.answer(o, t, e)
 	case t != nil:
+		next := sent
+		if req.Method != "PUT" {
+			next = merge(t.body, sent, merges)
+		}
+		if merges {
+			// The spec of the create says what the thing can't be without.
+			_, wrong := s.check(s.spec.shape(t.create), next, "", 0)
+			for _, c := range wrong {
+				if c.reason == Missing {
+					return refuse(400, Null, "%s, and the null takes it out", c.text)
+				}
+			}
+		}
+		next = maps.Clone(next)
+		if at := s.fixed(t, t.body, next, sent); at != nil {
+			return refuse(409, Fixed, "%s can't be changed after the create", strings.Join(at, "."))
+		}
 		if s.waits(o) {
 			t.before = t.body
 		}
-		if req.Method == "PUT" {
-			t.body = sent
-		} else {
-			t.body = merge(t.body, sent)
-		}
+		t.out = taken(t.body, next, sent, t.out)
+		t.body = next
 		return s.answer(o, t, e)
 	}
 
@@ -414,6 +442,7 @@ func (s *Standin) answer(o *operation, t *thing, e *Exchange) any {
 			}
 		}
 		s.lay(in, t.body, schema)
+		s.leaveOut(in, t.out, schema)
 		if t.id != "" {
 			if path := s.spec.whereID(o.answer, place, t.home); path != nil {
 				sh, _ := s.spec.at(o.answer, path)
@@ -482,6 +511,9 @@ func (s *Standin) lay(over, sent map[string]any, schema any) {
 		}
 		sh := s.spec.shape(p)
 		if sh.writeOnly {
+			if s.Mask != nil {
+				over[name] = s.Mask
+			}
 			continue
 		}
 		if inner, ok := v.(map[string]any); ok && len(s.spec.allProps(p)) > 0 {
@@ -501,7 +533,9 @@ func (s *Standin) lay(over, sent map[string]any, schema any) {
 	}
 }
 
-func merge(old, change map[string]any) map[string]any {
+// merge is old with a change in it. In a merge patch (RFC 7386) a null takes a
+// property out.
+func merge(old, change map[string]any, nulls bool) map[string]any {
 	out := maps.Clone(old)
 	if out == nil {
 		out = map[string]any{}
@@ -509,13 +543,108 @@ func merge(old, change map[string]any) map[string]any {
 	for k, v := range change {
 		inner, ok := v.(map[string]any)
 		under, had := out[k].(map[string]any)
-		if ok && had {
-			out[k] = merge(under, inner)
-		} else {
+		switch {
+		case v == nil && nulls:
+			delete(out, k)
+		case ok && (had || nulls):
+			out[k] = merge(under, inner, nulls)
+		default:
 			out[k] = v
 		}
 	}
 	return out
+}
+
+// taken adds to out what a write took out: what was there and isn't any more,
+// and what the write has a null for. What is there again is no longer in it.
+func taken(was, is, sent, out map[string]any) map[string]any {
+	next := map[string]any{}
+	for _, m := range []map[string]any{out, was, sent} {
+		for k := range m {
+			a, _ := was[k].(map[string]any)
+			b, _ := sent[k].(map[string]any)
+			o, _ := out[k].(map[string]any)
+			_, told := sent[k]
+			_, before := out[k]
+			in, isMap := is[k].(map[string]any)
+			switch {
+			case isMap:
+				if deeper := taken(a, in, b, o); len(deeper) > 0 {
+					next[k] = deeper
+				}
+			case is[k] == nil && (was[k] != nil || before || told && sent[k] == nil):
+				next[k] = nil
+			}
+		}
+	}
+	return next
+}
+
+// fixed is the path of the first property that a change has another value for
+// and that only a create can set. One that a PUT leaves out stays as it is. What
+// was never sent has the value that the API shows for it.
+func (s *Standin) fixed(t *thing, was, is, sent map[string]any) []string {
+	marks, seen := []any{t.create}, map[string]any{}
+	if t.home != nil {
+		get := t.home.ops["GET"]
+		place := s.spec.place(get.answer, t.create)
+		if seen, _ = s.answer(get, t, &Exchange{}).(map[string]any); place != "" && !s.Forgive[Wrapper] {
+			seen, _ = seen[place].(map[string]any)
+		}
+		marks = append(marks, s.spec.thingIn(get, place), s.spec.bodyOf(t.home.ops["PATCH"]), s.spec.bodyOf(t.home.ops["PUT"]))
+	}
+	var walk func(was, is, sent map[string]any, schema any, at []string) []string
+	walk = func(was, is, sent map[string]any, schema any, at []string) []string {
+		props := s.spec.allProps(schema)
+		for _, name := range sortedKeys(props) {
+			here := append(slices.Clone(at), name)
+			a, b := was[name], is[name]
+			if !s.spec.onlyCreated(here, marks) {
+				if y, ok := b.(map[string]any); ok && len(here) < deepest {
+					y = maps.Clone(y)
+					is[name] = y
+					x, _ := a.(map[string]any)
+					z, _ := sent[name].(map[string]any)
+					if deeper := walk(x, y, z, props[name], here); deeper != nil {
+						return deeper
+					}
+				}
+				continue
+			}
+			if a == nil {
+				a = valueAt(seen, here)
+			}
+			null, told := sent[name]
+			x, _ := json.Marshal(a)
+			y, _ := json.Marshal(b)
+			switch {
+			case b != nil && string(x) != string(y), a != nil && told && null == nil:
+				return here
+			case was[name] != nil && b == nil:
+				is[name] = a
+			}
+		}
+		return nil
+	}
+	return walk(was, is, sent, t.create, nil)
+}
+
+// leaveOut takes what was taken out of an answer, which has everything that
+// the spec knows. What has a default gets it.
+func (s *Standin) leaveOut(from, out map[string]any, schema any) {
+	props := s.spec.allProps(schema)
+	for k, v := range out {
+		if deeper, ok := v.(map[string]any); ok {
+			if in, ok := from[k].(map[string]any); ok {
+				s.leaveOut(in, deeper, props[k])
+			}
+			continue
+		}
+		delete(from, k)
+		if d := s.spec.shape(props[k]).defaultTo; d != nil {
+			from[k] = d
+		}
+	}
 }
 
 func put(m map[string]any, path []string, v any) {

@@ -37,6 +37,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 
+	"github.com/ubiquex/ubx-provider-dynamic/internal/names"
 	uschema "github.com/ubiquex/ubx-provider-dynamic/internal/schema"
 )
 
@@ -166,38 +167,8 @@ type BuiltResource struct {
 	// AWS's order and each by its path: [[queue_url]], or [[schedule schedule_id]]
 	// for one inside an object.
 	PrimaryIdentifier [][]string
-	WireNames         WireNames
-}
-
-// WireNames has AWS's own name for each attribute of an object, by the name of
-// the attribute ("queue_arn" -> "QueueArn"), and the same for what is inside it.
-// A list has the names of its elements.
-//
-// The names are recorded and not computed, because snake_case can't be turned
-// back: "kms_key_arn" can have been KmsKeyArn or KmsKeyARN.
-//
-// Something without names here is a single value, or one that the schema leaves
-// open (a map, a JSON policy). Its keys belong to the user and go both ways as
-// they are.
-type WireNames map[string]*wireName
-
-type wireName struct {
-	Real     string
-	Children WireNames
-	// ReadOnly is what only AWS sets, and CreateOnly what a change can't touch.
-	// Each is about this property and what is inside it, and not about the
-	// object that it is in. WriteOnly is what AWS never shows again.
-	ReadOnly, CreateOnly, WriteOnly bool
-}
-
-// Hides says whether AWS never shows some of what the names are for.
-func (names WireNames) Hides() bool {
-	for _, n := range names {
-		if n.WriteOnly || n.Children.Hides() {
-			return true
-		}
-	}
-	return false
+	// WireNames has AWS's own name for each attribute.
+	WireNames names.Tree
 }
 
 // Note mirrors every other real schema-source package's identical real
@@ -266,7 +237,9 @@ func Build(files map[string]*ResourceSchema) (map[string]*BuiltResource, []Note,
 		block := &tfprotov6.SchemaBlock{Version: 1, Attributes: attrs}
 		schema := &tfprotov6.Schema{Version: 1, Block: block}
 		objType := attrsObjectType(attrs)
-		wireNames := namesOf(root, objType)
+		wireNames := names.Of(root, objType, func(p *openapi3.SchemaRef, n *names.Name) {
+			n.ReadOnly, n.CreateOnly, n.WriteOnly = p.Value.ReadOnly, p.Value.Extensions[createOnly] != nil, p.Value.Extensions[writeOnly] != nil
+		})
 
 		resolvedName := NameOf(typeName)
 		if other := out[resolvedName]; other != nil {
@@ -359,9 +332,9 @@ func applyReadOnly(root *openapi3.Schema, ptrs []string) {
 			s.ReadOnly = whole(s.Items.Value) || s.ReadOnly
 		}
 		n, all := 0, true
-		eachProperty(s, func(_ string, p *openapi3.Schema) {
+		names.EachProperty(s, func(_ string, p *openapi3.SchemaRef) {
 			n++
-			all = whole(p) && all
+			all = whole(p.Value) && all
 		})
 		s.ReadOnly = s.ReadOnly || n > 0 && all
 		return s.ReadOnly
@@ -448,58 +421,6 @@ func convertSchema(raw *rawSchema, definitions map[string]*rawSchema, active map
 		s.AllOf = append(s.AllOf, openapi3.NewSchemaRef("", one))
 	}
 	return s
-}
-
-// namesOf has the names for a value of type t, which the translator made from
-// s. It goes by the type, so that it has a name wherever the translator made an
-// attribute and nowhere else.
-func namesOf(s *openapi3.Schema, t tftypes.Type) WireNames {
-	if l, ok := t.(tftypes.List); ok && s.Items != nil {
-		return namesOf(s.Items.Value, l.ElementType)
-	}
-	obj, ok := t.(tftypes.Object)
-	if !ok {
-		return nil
-	}
-	out := WireNames{}
-	eachProperty(s, func(name string, p *openapi3.Schema) {
-		attr := uschema.ToSnakeCase(name)
-		at, ok := obj.AttributeTypes[attr]
-		if !ok {
-			return
-		}
-		if out[attr] == nil {
-			out[attr] = &wireName{Real: name, ReadOnly: p.ReadOnly, CreateOnly: p.Extensions[createOnly] != nil, WriteOnly: p.Extensions[writeOnly] != nil}
-		}
-		// Two branches can have the property, each with something else in it.
-		for child, n := range namesOf(p, at) {
-			if out[attr].Children == nil {
-				out[attr].Children = WireNames{}
-			}
-			if out[attr].Children[child] == nil {
-				out[attr].Children[child] = n
-			}
-		}
-	})
-	return out
-}
-
-// eachProperty calls f for every property of an object, those of its oneOf,
-// anyOf and allOf included. Its own come first.
-func eachProperty(s *openapi3.Schema, f func(name string, p *openapi3.Schema)) {
-	names := make([]string, 0, len(s.Properties))
-	for name := range s.Properties {
-		names = append(names, name)
-	}
-	sort.Strings(names)
-	for _, name := range names {
-		f(name, s.Properties[name].Value)
-	}
-	for _, branches := range []openapi3.SchemaRefs{s.OneOf, s.AnyOf, s.AllOf} {
-		for _, b := range branches {
-			eachProperty(b.Value, f)
-		}
-	}
 }
 
 func sortedRawSchemaKeys(m map[string]*rawSchema) []string {

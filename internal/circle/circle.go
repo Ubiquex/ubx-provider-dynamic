@@ -51,6 +51,8 @@ var Reasons = map[standin.Reason]string{
 	standin.Value:    "the body has a value of the wrong kind",
 	standin.Path:     "the path that is called isn't one of the API",
 	standin.Unsent:   "the provider takes a property for one that only the API sets, and leaves it out of the request",
+	standin.ReadOnly: "the body has a property that only the API sets",
+	standin.Fixed:    "the change has another value for a property that only a create can set",
 	standin.Waiting:  "the API goes on after its answer, and the provider doesn't wait",
 	standin.Other:    "the operation that the provider takes for the create makes something else than what it reads",
 	standin.NoAnswer: "the API answers a write with no body, and the provider needs one",
@@ -176,7 +178,9 @@ func why(err error, a logged) standin.Reason {
 		{"decode CCAPI response", AnswerKind},
 		{"decode create response", AnswerKind},
 		{"decode update response", AnswerKind},
+		{"requires the query parameter", standin.Query},
 		{"no update operation", NoChange},
+		{"fixed at creation", standin.Fixed},
 		{"no delete operation", NoDelete},
 		{"value is null", standin.ID},
 		{"value is not known", standin.ID},
@@ -248,6 +252,9 @@ func (r *round) run() Result {
 		if _, ok := attrPath(first, sent.Path); !ok && r.forgiven[NoAttribute] {
 			continue
 		}
+		if r.hides(sent.Path) && !r.has(first, sent) {
+			return r.stop(Read, Lost, "%s was sent and isn't in the state, and no answer has it", strings.Join(sent.Path, "."))
+		}
 		if r.api.Shows(sent) && !r.has(first, sent) && !r.forgiven[Lost] {
 			return r.missing(Read, first, sent)
 		}
@@ -307,6 +314,11 @@ func (r *round) run() Result {
 				reason = standin.Names
 			}
 			return r.stop(ReadChanged, reason, "%s was to become %v, and it didn't: %s", strings.Join(change.Path, "."), change.Value, sent)
+		}
+		for _, sent := range leaves(in.Body, nil) {
+			if r.hides(sent.Path) && !r.has(state, sent) && !slices.ContainsFunc(append(also, change), func(c standin.Change) bool { return slices.Equal(c.Path, sent.Path) }) {
+				return r.stop(ReadChanged, Lost, "%s is no longer in the state after a change of something else, and no answer has it", strings.Join(sent.Path, "."))
+			}
 		}
 		for _, c := range append(also, change) {
 			if !r.has(state, c) {
@@ -470,6 +482,13 @@ func (r *round) look(step Step, state tftypes.Value) (tftypes.Value, bool) {
 		return got, true
 	}
 	return got, false
+}
+
+// hides says whether the API takes a property and never shows it. The state then
+// has to keep what was sent.
+func (r *round) hides(path []string) bool {
+	a, ok := r.api.(interface{ Hides([]string) bool })
+	return ok && a.Hides(path)
 }
 
 func (r *round) has(state tftypes.Value, c standin.Change) bool {

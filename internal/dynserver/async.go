@@ -11,6 +11,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 
+	"github.com/ubiquex/ubx-provider-dynamic/internal/names"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/restexec"
 )
 
@@ -117,7 +118,11 @@ func (s *Server) finalizeAfterWrite(ctx context.Context, rt *ResourceType, respB
 	if err != nil {
 		return tftypes.Value{}, diagError("resolve final read after async completion", err.Error()), nil
 	}
-	finalVal, diags, ambiguous := s.readFromAPI(ctx, rt, finalParams)
+	had, err := names.Object(merged)
+	if err != nil {
+		return tftypes.Value{}, diagError("resolve final read after async completion", err.Error()), nil
+	}
+	finalVal, diags, ambiguous := s.readFromAPI(ctx, rt, finalParams, had)
 	if ambiguous != nil {
 		return tftypes.Value{}, nil, ambiguous
 	}

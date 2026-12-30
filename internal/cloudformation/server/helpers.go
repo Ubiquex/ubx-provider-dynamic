@@ -10,6 +10,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 
 	"github.com/ubiquex/ubx-provider-dynamic/internal/cloudformation"
+	"github.com/ubiquex/ubx-provider-dynamic/internal/names"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/wire"
 )
 
@@ -65,61 +66,14 @@ func attrToString(v tftypes.Value) (string, error) {
 	return string(b), nil
 }
 
-// objectAsMap converts an object Value into a snake_case-keyed
-// map[string]any, skipping Unknown (Computed, not yet known) attributes
-// entirely and preserving null ones as a nil entry.
-//
-// The per-attribute skip has to happen BEFORE wire.ToJSON is reached, and
-// that ordering is the whole point of this function. ToJSON recurses into
-// an object and refuses the first unknown field it meets, so converting a
-// whole planned object in one call cannot skip anything: on a create,
-// every Computed attribute absent from config is unknown by design (ubx's
-// own ctyvalue.go marks it so, standard planning semantics), and the
-// primary identifier is Computed on essentially every CCAPI resource.
-// desiredStateJSON did convert wholesale and filtered Computed attributes
-// afterwards, one step too late, so `ubx ship` could not create any AWS
-// resource carrying a computed attribute -- 96% of them -- failing with
-// `create resource: encode planned state: wire: field "queue_url": wire:
-// cannot serialize an unknown value to JSON`.
-//
-// Unknown only, and NOT null, which is the one place this deliberately
-// differs from smithy/server's own stateAsMap and dynserver's own
-// requestBody. Those two build a request body, where a null attribute
-// means "do not send this field" and dropping it is right. buildPatch
-// builds an RFC 6902 patch, where a planned null against a non-null prior
-// means "remove this field" and is only detectable because the key is
-// present with a nil value -- dropping nulls here would silently stop
-// emitting every remove operation, turning "unset this attribute" into a
-// no-op. wire.ToJSON already renders a null as nil, so preserving them
-// costs nothing beyond not skipping them. desiredStateJSON does want
-// nulls gone and drops them itself, one line later, exactly as before.
-func objectAsMap(v tftypes.Value) (map[string]any, error) {
-	var m map[string]tftypes.Value
-	if err := v.As(&m); err != nil {
-		return nil, fmt.Errorf("value is not an object: %w", err)
-	}
-	out := make(map[string]any, len(m))
-	for name, attr := range m {
-		if !attr.IsKnown() {
-			continue
-		}
-		jv, err := wire.ToJSON(attr)
-		if err != nil {
-			return nil, fmt.Errorf("field %q: %w", name, err)
-		}
-		out[name] = jv
-	}
-	return out, nil
-}
-
 // desiredStateJSON is what a create sends: every property that has a value and
 // that AWS doesn't set itself.
 func desiredStateJSON(planned tftypes.Value, rt *cloudformation.BuiltResource) (string, error) {
-	m, err := objectAsMap(planned)
+	m, err := names.Object(planned)
 	if err != nil {
 		return "", fmt.Errorf("encode planned state: %w", err)
 	}
-	b, err := json.Marshal(rekeyToReal(m, rt.WireNames))
+	b, err := json.Marshal(names.ToAPI(m, rt.WireNames))
 	if err != nil {
 		return "", fmt.Errorf("marshal desired state: %w", err)
 	}
@@ -140,11 +94,11 @@ func desiredStateJSON(planned tftypes.Value, rt *cloudformation.BuiltResource) (
 // the same attribute did: the attribute is sent as a whole, and without the
 // value AWS would take it for one that was taken out.
 func buildPatch(prior, planned tftypes.Value, rt *cloudformation.BuiltResource) (string, error) {
-	priorMap, err := objectAsMap(prior)
+	priorMap, err := names.Object(prior)
 	if err != nil {
 		return "", fmt.Errorf("encode prior state: %w", err)
 	}
-	plannedMap, err := objectAsMap(planned)
+	plannedMap, err := names.Object(planned)
 	if err != nil {
 		return "", fmt.Errorf("encode planned state: %w", err)
 	}
@@ -162,11 +116,11 @@ func buildPatch(prior, planned tftypes.Value, rt *cloudformation.BuiltResource) 
 			continue
 		}
 		before, after := priorMap[attr], plannedMap[attr]
-		value := rekeyToReal(after, patchable(n.Children, n.WriteOnly, false))
+		value := names.ToAPI(after, names.Patchable(n.Children, n.WriteOnly, false))
 		switch {
 		case after == nil && before != nil:
 			ops = append(ops, op{Op: "remove", Path: "/" + n.Real})
-		case after == nil || sameJSON(rekeyToReal(after, n.Children), rekeyToReal(before, n.Children)):
+		case after == nil || names.Same(names.ToAPI(after, n.Children), names.ToAPI(before, n.Children)):
 		case before == nil || n.WriteOnly || n.Children.Hides():
 			ops = append(ops, op{Op: "add", Path: "/" + n.Real, Value: value})
 		default:
@@ -179,67 +133,4 @@ func buildPatch(prior, planned tftypes.Value, rt *cloudformation.BuiltResource) 
 		return "", fmt.Errorf("marshal patch document: %w", err)
 	}
 	return string(b), nil
-}
-
-func sameJSON(a, b any) bool {
-	x, _ := json.Marshal(a)
-	y, _ := json.Marshal(b)
-	return string(x) == string(y)
-}
-
-// rekeyToReal gives the keys of a value the names that AWS has for them. A value
-// without names stays as it is.
-//
-// A property that is null is one that nobody set: every attribute of an object
-// has a value on the way here, set or not. AWS takes no null for it, so it is
-// left out. Where a user writes a null in a value without names, it stays.
-//
-// What only AWS sets is left out too, and only that: the rest of an object that
-// has such a property inside is sent.
-func rekeyToReal(v any, names cloudformation.WireNames) any {
-	if len(names) == 0 {
-		return v
-	}
-	switch t := v.(type) {
-	case map[string]any:
-		out := make(map[string]any, len(t))
-		for k, val := range t {
-			if n := names[k]; n != nil && val != nil && !n.ReadOnly {
-				out[n.Real] = rekeyToReal(val, n.Children)
-			}
-		}
-		return out
-	case []any:
-		out := make([]any, len(t))
-		for i, e := range t {
-			out[i] = rekeyToReal(e, names)
-		}
-		return out
-	}
-	return v
-}
-
-// rekeyToSnake is the way back. It leaves out what AWS answers with and the
-// schema doesn't have.
-func rekeyToSnake(v any, names cloudformation.WireNames) any {
-	if len(names) == 0 {
-		return v
-	}
-	switch t := v.(type) {
-	case map[string]any:
-		out := make(map[string]any, len(t))
-		for attr, n := range names {
-			if val, ok := t[n.Real]; ok {
-				out[attr] = rekeyToSnake(val, n.Children)
-			}
-		}
-		return out
-	case []any:
-		out := make([]any, len(t))
-		for i, e := range t {
-			out[i] = rekeyToSnake(e, names)
-		}
-		return out
-	}
-	return v
 }

@@ -60,8 +60,14 @@ func TestCircle(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer s.Close()
-			var withTags atomic.Int32
-			got := s.Run(Options{Then: func(def definition) {
+			var withTags, byName atomic.Int32
+			got := s.Run(Options{Then: func(member string, def definition) {
+				if what, ok := named[def.name]; ok {
+					byName.Add(1)
+					if err := what.try(s, member, def); err != nil {
+						t.Errorf("%s: %v", def.name, err)
+					}
+				}
 				if fixed := tagged[def.name]; fixed != "" {
 					withTags.Add(1)
 					if err := tags(s, def, fixed); err != nil {
@@ -71,6 +77,15 @@ func TestCircle(t *testing.T) {
 			}})
 			if n := int(withTags.Load()); one.Name == "aws" && n != len(tagged) {
 				t.Errorf("%d types were tried with a tag, and there are %d", n, len(tagged))
+			}
+			want := 0
+			for name := range named {
+				if strings.HasPrefix(name, one.Name+"_") {
+					want++
+				}
+			}
+			if n := int(byName.Load()); n != want {
+				t.Errorf("%d of the named types were tried, and there are %d", n, want)
 			}
 			if *behind != "" {
 				if err := tell(filepath.Join(*behind, one.Name+".txt"), got, s); err != nil {

@@ -199,7 +199,9 @@ type APIError struct {
 
 func (e *APIError) Error() string {
 	body := e.Body
-	const max = 500
+	// An API says here what is wrong. The Status of a Kubernetes API names
+	// every field, and the reason comes last.
+	const max = 16 << 10
 	if len(body) > max {
 		body = body[:max] + "...(truncated)"
 	}

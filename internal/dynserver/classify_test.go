@@ -113,11 +113,16 @@ func TestApplyResourceChange_Update_TerminalVsAmbiguous(t *testing.T) {
 				"repo":  tftypes.NewValue(tftypes.String, "widgets"),
 				"name":  tftypes.NewValue(tftypes.String, "widgets"),
 			})
+			renamed := objValue(rt, map[string]tftypes.Value{
+				"owner": tftypes.NewValue(tftypes.String, "acme"),
+				"repo":  tftypes.NewValue(tftypes.String, "widgets"),
+				"name":  tftypes.NewValue(tftypes.String, "gadgets"),
+			})
 
 			resp, err := srv.ApplyResourceChange(t.Context(), &tfprotov6.ApplyResourceChangeRequest{
 				TypeName:     "test_repository",
 				PriorState:   mustDV(t, rt, state),
-				PlannedState: mustDV(t, rt, state),
+				PlannedState: mustDV(t, rt, renamed),
 			})
 			if tc.wantErr && err == nil {
 				t.Fatal("expected an ambiguous RPC-level error")

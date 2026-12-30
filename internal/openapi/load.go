@@ -6,6 +6,7 @@
 package openapi
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -235,9 +236,20 @@ func Parse(raw []byte, loc *url.URL) (*openapi3.T, error) {
 	loader.IsExternalRefsAllowed = true
 
 	if probe.Swagger != "" {
+		jsonRaw, err := keepReadOnly(jsonRaw)
+		if err != nil {
+			return nil, err
+		}
 		var doc2 openapi2.T
 		if err := json.Unmarshal(jsonRaw, &doc2); err != nil {
 			return nil, fmt.Errorf("parse Swagger %s document: %w", probe.Swagger, err)
+		}
+		loader.ReadFromURIFunc = func(l *openapi3.Loader, at *url.URL) ([]byte, error) {
+			raw, err := openapi3.DefaultReadFromURI(l, at)
+			if err != nil || !json.Valid(raw) {
+				return raw, err
+			}
+			return keepReadOnly(raw)
 		}
 		// ToV3WithLoader, not the plain ToV3 wrapper: ToV3 constructs its
 		// own internal loader with IsExternalRefsAllowed left at its real,
@@ -257,6 +269,9 @@ func Parse(raw []byte, loc *url.URL) (*openapi3.T, error) {
 		if err != nil {
 			return nil, fmt.Errorf("convert Swagger %s document to OpenAPI 3: %w", probe.Swagger, err)
 		}
+		for name, from := range doc2.Definitions {
+			besideReferences(from, doc3.Components.Schemas[name])
+		}
 		return doc3, nil
 	}
 
@@ -265,6 +280,72 @@ func Parse(raw []byte, loc *url.URL) (*openapi3.T, error) {
 		return nil, fmt.Errorf("parse OpenAPI %s document: %w", probe.OpenAPI, err)
 	}
 	return doc, nil
+}
+
+// keepReadOnly writes a readOnly beside a reference as x-ms-mutability: ["read"],
+// which means the same. The parser takes only extensions from there, and the
+// property would look like one that a user can set. The specs of Azure have it
+// on many properties, like the vmId and the instance view of a virtual machine.
+//
+// OpenAPI itself says that whatever stands beside a reference is ignored, so
+// this is for Swagger 2 and not for the rest.
+func keepReadOnly(raw []byte) ([]byte, error) {
+	if !bytes.Contains(raw, []byte(`"readOnly"`)) {
+		return raw, nil
+	}
+	d := json.NewDecoder(bytes.NewReader(raw))
+	d.UseNumber()
+	var doc any
+	if err := d.Decode(&doc); err != nil {
+		return nil, err
+	}
+	changed := false
+	var walk func(v any)
+	walk = func(v any) {
+		switch v := v.(type) {
+		case []any:
+			for _, e := range v {
+				walk(e)
+			}
+		case map[string]any:
+			_, refers := v["$ref"].(string)
+			if only, _ := v["readOnly"].(bool); refers && only && v["x-ms-mutability"] == nil {
+				v["x-ms-mutability"] = []any{"read"}
+				changed = true
+			}
+			for _, e := range v {
+				walk(e)
+			}
+		}
+	}
+	if walk(doc); !changed {
+		return raw, nil
+	}
+	return json.Marshal(doc)
+}
+
+// besideReferences copies the extensions that stand beside a reference, which
+// the conversion to OpenAPI 3 drops.
+func besideReferences(from *openapi2.SchemaRef, to *openapi3.SchemaRef) {
+	if from == nil || to == nil {
+		return
+	}
+	if from.Ref != "" {
+		if len(from.Extensions) > 0 {
+			to.Extensions = from.Extensions
+		}
+		return
+	}
+	if from.Value == nil || to.Value == nil {
+		return
+	}
+	for name, p := range from.Value.Properties {
+		besideReferences(p, to.Value.Properties[name])
+	}
+	for i, p := range from.Value.AllOf {
+		besideReferences(p, to.Value.AllOf[i])
+	}
+	besideReferences(from.Value.Items, to.Value.Items)
 }
 
 // fetch retrieves source's own raw bytes -- an http(s) URL or a local file

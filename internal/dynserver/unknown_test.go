@@ -4,6 +4,8 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
+
+	"github.com/ubiquex/ubx-provider-dynamic/internal/names"
 )
 
 // requestBody has always skipped Unknown attributes correctly. Nothing
@@ -21,7 +23,7 @@ import (
 // Computed attribute absent from config as unknown in the planned state,
 // and wire.ToJSON refuses to serialize an unknown. Skipping them per
 // attribute, before ToJSON is reached, is the whole discipline.
-func TestRequestBody_SkipsUnknownAndNull(t *testing.T) {
+func TestBody_SkipsUnknownAndNull(t *testing.T) {
 	objType := tftypes.Object{AttributeTypes: map[string]tftypes.Type{
 		"name":       tftypes.String,
 		"id":         tftypes.String,
@@ -39,9 +41,9 @@ func TestRequestBody_SkipsUnknownAndNull(t *testing.T) {
 		"region": tftypes.NewValue(tftypes.String, nil),
 	})
 
-	got, err := requestBody(v, nil)
+	got, err := (&write{takes: named("name", "id", "created_at", "size", "region")}).body(v, nil)
 	if err != nil {
-		t.Fatalf("requestBody refused an unknown attribute: %v", err)
+		t.Fatalf("the body refused an unknown attribute: %v", err)
 	}
 	if got["name"] != "widget" {
 		t.Errorf("name = %v, want widget", got["name"])
@@ -61,7 +63,7 @@ func TestRequestBody_SkipsUnknownAndNull(t *testing.T) {
 
 // An unknown inside the exclude set must still be skipped, and must not
 // error on its way past the exclusion check.
-func TestRequestBody_UnknownInExcludeSet(t *testing.T) {
+func TestBody_UnknownInExcludeSet(t *testing.T) {
 	objType := tftypes.Object{AttributeTypes: map[string]tftypes.Type{
 		"name": tftypes.String,
 		"id":   tftypes.String,
@@ -71,11 +73,19 @@ func TestRequestBody_UnknownInExcludeSet(t *testing.T) {
 		"id":   tftypes.NewValue(tftypes.String, tftypes.UnknownValue),
 	})
 
-	got, err := requestBody(v, []string{"id"})
+	got, err := (&write{takes: named("name", "id")}).body(v, []string{"id"})
 	if err != nil {
-		t.Fatalf("requestBody: %v", err)
+		t.Fatalf("body: %v", err)
 	}
 	if _, present := got["id"]; present {
 		t.Errorf("excluded unknown path parameter reached the body: %v", got)
 	}
+}
+
+func named(attrs ...string) names.Tree {
+	out := names.Tree{}
+	for _, a := range attrs {
+		out[a] = &names.Name{Real: a}
+	}
+	return out
 }

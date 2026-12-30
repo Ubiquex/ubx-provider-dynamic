@@ -13,6 +13,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 
 	"github.com/ubiquex/ubx-provider-dynamic/internal/config"
+	"github.com/ubiquex/ubx-provider-dynamic/internal/names"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/resourcemap"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/restexec"
 	uschema "github.com/ubiquex/ubx-provider-dynamic/internal/schema"
@@ -55,6 +56,15 @@ type ResourceType struct {
 	// point of use, if a real caller ever reaches one of those with Client
 	// nil -- the correct failure point, not schema-serve time.
 	Client *restexec.Client
+
+	// Names has the API's own name for each attribute, at every depth.
+	Names names.Tree
+	// Create is the request that makes one, and Updates the ones that change it.
+	Create  *write
+	Updates []*write
+
+	// Queries has the query of each operation on the paths of this type.
+	Queries map[*openapi3.Operation]query
 
 	// PathParamAttr/CreatePathParamAttr map a real URL template parameter
 	// name (Resource.PathParams/CreatePathParams' own entries, which MUST
@@ -164,7 +174,7 @@ func Build(doc *openapi3.T, providerName string, cfg config.Provider) (map[strin
 			return nil, notes, fmt.Errorf("resource %s: resolve drift policy: %w", res.TypeName, err)
 		}
 
-		out[res.TypeName] = &ResourceType{
+		rt := &ResourceType{
 			Resource:            res,
 			Schema:              schemaOut,
 			ObjectType:          objType,
@@ -174,7 +184,11 @@ func Build(doc *openapi3.T, providerName string, cfg config.Provider) (map[strin
 			PathParamAttr:       pathParamAttr,
 			CreatePathParamAttr: createPathParamAttr,
 			Signals:             signals,
+			Queries:             queries(doc, res),
 		}
+		rt.nameAll(doc)
+		out[res.TypeName] = rt
+		notes = append(notes, queryNotes(rt)...)
 	}
 
 	return out, notes, nil

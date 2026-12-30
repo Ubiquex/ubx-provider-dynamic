@@ -29,9 +29,9 @@ type Options struct {
 	// Full is a round with everything that a user can set, and with a change of
 	// everything that can be changed. Only the stand-in for AWS can do it.
 	Full bool
-	// Then, for AWS, is called with each type that has run, while others still
-	// do. Most of a run there is waiting.
-	Then func(definition)
+	// Then is called with each type that has run, by its member, while others
+	// still do. Nothing else uses the stand-in of the type meanwhile.
+	Then func(member string, d definition)
 }
 
 // Snapshot is a published snapshot that is ready to run.
@@ -211,7 +211,7 @@ func (s *Snapshot) Run(o Options) []Result {
 					all = append(all, r)
 					mu.Unlock()
 					if o.Then != nil {
-						o.Then(d)
+						o.Then(m, d)
 					}
 				})
 			}
@@ -228,6 +228,9 @@ func (s *Snapshot) Run(o Options) []Result {
 				mu.Lock()
 				all = append(all, r)
 				mu.Unlock()
+				if o.Then != nil {
+					o.Then(m, d)
+				}
 			}
 		})
 	}
