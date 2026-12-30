@@ -348,8 +348,8 @@ func (s *Standin) serve(header http.Header, req *http.Request, raw []byte, e *Ex
 	if len(homes) == 0 && req.Method == "PATCH" {
 		return refuse(404, Gone, "there is nothing at this address")
 	}
-	if len(homes) > 0 && req.Method == "PUT" && homes[0].route == r && s.madeByPost(r) {
-		return refuse(404, Other, "there is nothing at this address, and this PUT only changes what is there")
+	if len(homes) > 0 && homes[0].route == r && s.madeByPost(o) {
+		return refuse(404, Other, "there is nothing at this address, and this %s only changes what is there", o.method)
 	}
 	t = &thing{body: sent, create: s.spec.bodyOf(o)}
 	if len(homes) == 0 {
@@ -425,11 +425,12 @@ func (s *Standin) goes(w *work, header http.Header, e *Exchange) any {
 	return nil
 }
 
-// madeByPost says that the things at a path come from a POST above it, and that
-// a PUT is for changing them. "Create or update" in the words of the PUT says
-// otherwise.
-func (s *Standin) madeByPost(item *route) bool {
-	if strings.Contains(strings.ToLower(text(item.ops["PUT"].raw["summary"])), "create") {
+// madeByPost says that the things at the path of an operation come from a POST to
+// another one, and that it is for changing them. "Create or update" in its words
+// says otherwise.
+func (s *Standin) madeByPost(changes *operation) bool {
+	item := changes.route
+	if strings.Contains(strings.ToLower(text(changes.raw["summary"])), "create") {
 		return false
 	}
 	for _, r := range s.spec.routes {

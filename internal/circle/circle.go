@@ -59,7 +59,6 @@ var Reasons = map[standin.Reason]string{
 	AnswerKind:       "the answer has a value of another kind than the schema",
 	NoAttribute:      "the schema has no place for a property that the API requires",
 	Needless:         "the schema requires an attribute that the API doesn't",
-	Chance:           "the provider has two operations for the create and takes one by chance each time it starts",
 	Taken:            "a create with a PUT on an address where something is already isn't refused",
 	Lost:             "a value that was sent is in the answer of the API and not in the state",
 	NoChange:         "the API has no operation to change it",
@@ -74,7 +73,6 @@ const (
 	AnswerKind      standin.Reason = "answer_kind"
 	NoAttribute     standin.Reason = "no_attribute"
 	Needless        standin.Reason = "needless"
-	Chance          standin.Reason = "chance"
 	Taken           standin.Reason = "taken"
 	Accepted        standin.Reason = "accepted"
 	Apart           standin.Reason = "apart"
@@ -101,11 +99,6 @@ type Result struct {
 type definition struct {
 	name                       string
 	method, createPath, readAt string
-	// twice is that the path of the create has a second operation that the
-	// provider takes for one. Its choice then goes by the order of a Go map
-	// (resourcemap.Discover), so it isn't the same in this process and in the
-	// binary, and not the same in the binary tomorrow.
-	twice bool
 }
 
 // logged is a stand-in that says what was asked.
@@ -221,9 +214,6 @@ func says(err error, a logged) string {
 // go through the circle.
 func (r *round) run() Result {
 	r.out.Type = r.def.name
-	if r.def.twice && !r.forgiven[Chance] {
-		return r.stop(Create, Chance, "POST %s and PUT %s answer with the same thing", r.def.createPath, r.def.createPath)
-	}
 	input := r.api.Smallest
 	if r.full {
 		input = r.api.Fullest

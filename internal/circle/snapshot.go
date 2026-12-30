@@ -172,9 +172,6 @@ func (s *Snapshot) define() error {
 			return fmt.Errorf("%s: %w", m, err)
 		}
 		s.apis[m] = standin.New(spec)
-		for i, d := range defs {
-			defs[i].twice = spec.Twin(d.createPath, d.readAt)
-		}
 	}
 	return nil
 }

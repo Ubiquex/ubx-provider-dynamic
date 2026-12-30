@@ -349,6 +349,10 @@ func (s *Spec) makes(o *operation) []home {
 			continue
 		}
 		above := item.parts[:len(item.parts)-1]
+		if made := slices.Concat(above, []string{"create"}); o.method == "POST" && len(made) == len(r.parts) && r.parts[len(above)] == "create" && s.matches(r, r.parts, made, map[string]string{}) {
+			out = append(out, home{route: item}) // Cloudflare's events/queries/create
+			continue
+		}
 		// A PUT to a collection replaces all of it, except where it answers
 		// with one thing.
 		sameThing := o.answer != nil && ref(o.answer) != "" && ref(o.answer) == ref(item.ops["GET"].answer)
@@ -370,21 +374,6 @@ func (s *Spec) makes(o *operation) []home {
 		}
 	}
 	return out
-}
-
-// Twin says whether the path of a create takes both a POST and a PUT, and both
-// answer with what a GET of the other path answers with.
-func (s *Spec) Twin(create, read string) bool {
-	r, item := s.route(create), s.route(read)
-	if r == nil || item == nil || r.ops["POST"] == nil || r.ops["PUT"] == nil || item.ops["GET"] == nil {
-		return false
-	}
-	for _, method := range []string{"POST", "PUT"} {
-		if a := r.ops[method].answer; a == nil || ref(a) != ref(item.ops["GET"].answer) {
-			return false
-		}
-	}
-	return true
 }
 
 // flat says that a thing is made under its parent and read without it, as in

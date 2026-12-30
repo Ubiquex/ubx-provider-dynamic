@@ -189,29 +189,6 @@ func TestVerbSegments_SeparatorsPreserveRealWordBoundaries(t *testing.T) {
 	}
 }
 
-func TestSamePathAction(t *testing.T) {
-	cases := []struct {
-		candidate, op string
-		want          bool
-	}{
-		{"/sites/{name}/backups/{backupId}", "/sites/{name}/backups/{backupId}", true},
-		{"/sites/{name}/backups/{backupId}", "/sites/{name}/backups/{backupId}/restore", true},
-		{"/sites/{name}/backups/{backupId}", "/sites/{name}/backups/{backupId}:restore", true},
-		{
-			"/databases/{databaseName}/schemas/{schemaName}/tables/{tableName}/columns/{columnName}",
-			"/databases/{databaseName}/schemas/{schemaName}/tables/{tableName}/columns/{columnName}/sensitivityLabels/{sensitivityLabelSource}",
-			false,
-		},
-		{"/sites/{name}", "/sites/{name}/slots/{slot}", false},
-		{"/sites/{name}", "/other/{name}", false},
-	}
-	for _, c := range cases {
-		if got := SamePathAction(c.candidate, c.op); got != c.want {
-			t.Errorf("SamePathAction(%q, %q) = %v, want %v", c.candidate, c.op, got, c.want)
-		}
-	}
-}
-
 // TestComputedValue_QuotaIsNotDerivedByItself is the correction to a
 // token that failed this rule's own definition.
 //

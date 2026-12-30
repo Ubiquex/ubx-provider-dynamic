@@ -21,9 +21,6 @@ type Tally struct {
 	// Open the ones inside an attribute that the schema leaves open: any value
 	// can be there, and nothing says which.
 	Properties, Attributes, Open int
-	// Skipped are the types that the provider makes of one of two operations, and
-	// of which one is chance (definition.twice). They count nowhere else.
-	Skipped int
 	// Unsaid are the attributes for which the schema doesn't say who sets them.
 	Unsaid int
 	// Lost are the ones without an attribute, by why. The words are in Losses.
@@ -76,10 +73,6 @@ func (s *Snapshot) Tally() (Tally, error) {
 				one := Tally{Lost: map[string]int{}, Types: map[string]int{}, Example: map[string]string{}}
 				var err error
 				for _, d := range types {
-					if d.twice {
-						one.Skipped++
-						continue
-					}
 					var spec counted = s.apis[member]
 					if s.aws != nil {
 						spec = s.aws.Type(d.readAt)
@@ -107,7 +100,7 @@ func (s *Snapshot) Tally() (Tally, error) {
 
 func (t *Tally) join(o Tally) {
 	t.Properties, t.Attributes, t.Open = t.Properties+o.Properties, t.Attributes+o.Attributes, t.Open+o.Open
-	t.Unsaid, t.Skipped = t.Unsaid+o.Unsaid, t.Skipped+o.Skipped
+	t.Unsaid += o.Unsaid
 	for why, n := range o.Lost {
 		t.Lost[why] += n
 	}
@@ -235,7 +228,6 @@ func (t Tally) lines() []string {
 		fmt.Sprintf("with an attribute\t%d", t.Attributes),
 		fmt.Sprintf("inside an open attribute\t%d", t.Open),
 		fmt.Sprintf("doesn't say who sets it\t%d", t.Unsaid),
-		fmt.Sprintf("types skipped\t%d", t.Skipped),
 	}
 	for _, why := range slices.Sorted(maps.Keys(t.Lost)) {
 		out = append(out, fmt.Sprintf("without an attribute: %s\t%d", why, t.Lost[why]))

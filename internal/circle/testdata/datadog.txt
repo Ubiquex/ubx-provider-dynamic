@@ -1,4 +1,4 @@
-# datadog v3.0.0: 149 types, 13 finish the circle, and 7 more work without a change
+# datadog v3.0.0: 150 types, 14 finish the circle, and 7 more work without a change
 # type, the step it stops at, and why (Reasons in circle.go). go test ./internal/circle -update writes this file.
 datadog_ai_custom_rule_response	change	no_change
 datadog_ai_custom_ruleset_response	create	missing
@@ -56,8 +56,8 @@ datadog_google_chat_organization_handle_response	create	id
 datadog_google_chat_target_audience_response	create	id
 datadog_historical_job_response	create	id
 datadog_historical_metrics_configuration_response	change	no_change
-datadog_host_tags	create	chance
-datadog_incident_integration_metadata_response	create	other
+datadog_host_tags	finished
+datadog_incident_integration_metadata_response	create	id
 datadog_incident_notification_rule	create	id
 datadog_incident_notification_template	create	id
 datadog_incident_responder_response	create	id
@@ -79,7 +79,7 @@ datadog_microsoft_teams_workflows_webhook_handle_response	create	id
 datadog_monitor	create	id
 datadog_monitor_config_policy_response	create	id
 datadog_monitor_notification_rule_response	create	id
-datadog_monitor_user_template_response	create	other
+datadog_monitor_user_template_response	create	id
 datadog_mute_rule_response	create	id
 datadog_notebook_response	create	id
 datadog_notification_channel	create	id
@@ -101,14 +101,15 @@ datadog_project_response	create	id
 datadog_report_schedule_response	create	id
 datadog_restriction_policy_response	change	no_change
 datadog_restriction_query_with_relationships_response	create	id
-datadog_retention_filter_response	create	other
-datadog_role_response	read	other
+datadog_retention_filter_response	create	id
+datadog_role_response	create	id
 datadog_ruleset_resp	create	id
 datadog_rum_exclusion_filter_response	create	id
 datadog_rum_metric_response	finished
 datadog_rum_retention_filter_response	create	id
 datadog_rum_retention_quota_config_response	finished
 datadog_rumapplication_response	create	id
+datadog_rumoperation_response	create	id
 datadog_schedule	create	id
 datadog_secure_embed_get_response	create	id
 datadog_security_filter_response	create	id
@@ -130,7 +131,7 @@ datadog_status_page	create	id
 datadog_status_pages_component	create	id
 datadog_synthetics_downtime_response	create	id
 datadog_synthetics_global_variable	create	id
-datadog_synthetics_private_location	create	other
+datadog_synthetics_private_location	create	id
 datadog_table_result_v2	create	id
 datadog_tag_indexing_rule_response	create	id
 datadog_tag_rule_response	create	id
