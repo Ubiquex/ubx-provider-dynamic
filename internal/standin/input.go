@@ -105,6 +105,9 @@ func (s *Standin) input(method, create, read string, e extent) (Input, error) {
 	case ByAPI, Unsaid:
 		delete(in.Path, in.Param)
 		in.At = s.spec.whereID(o.answer, s.spec.place(o.answer, s.spec.bodyOf(o)), item)
+		if at := s.spec.forgotten(in.At, item, s.spec.bodyOf(o)); at != nil {
+			in.At = at
+		}
 	}
 	return in, nil
 }

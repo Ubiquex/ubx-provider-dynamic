@@ -53,6 +53,10 @@ func TestTheIDComesOutOfTheAnswerToTheCreate(t *testing.T) {
 			`{"data": [{"id": "a7", "size": 1}]}`, "thing_id", "a7", "a7"},
 		{"a whole address", made("thing_id", "string", size, thing(hasID+`, `+hasSize), thing(hasID+`, `+hasSize)),
 			`{"id": "/O/mine/things/a7", "size": 1}`, "thing_id", "a7", "a7"},
+		{"only in the schema of the read", made("id", "string", thing(`"name": {"type": "string"}, `+hasSize), thing(`"name": {"type": "string"}, `+hasSize), thing(hasID+`, "name": {"type": "string"}, `+hasSize)),
+			`{"id": "a7", "name": "mine", "size": 1}`, "id", "a7", "a7"},
+		{"called a tag", made("thing_id", "string", size, thing(`"tag": {"type": "string"}, "name": {"type": "string"}, `+hasSize), thing(`"tag": {"type": "string"}, `+hasSize)),
+			`{"tag": "a7", "name": "mine", "size": 1}`, "thing_id", "a7", "a7"},
 		{"a name with a slash", made("thing_id", "string", size, thing(hasID+`, `+hasSize), thing(hasID+`, `+hasSize)),
 			`{"id": "mine/a7", "size": 1}`, "thing_id", "mine/a7", "mine%2Fa7"},
 	} {

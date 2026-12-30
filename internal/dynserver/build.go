@@ -80,6 +80,8 @@ type ResourceType struct {
 	places map[*openapi3.Operation]place
 	who    giver
 	whoAt  []string
+	// asWritten is where the body of a create has the ID that the user gives.
+	asWritten []string
 
 	// Needs has what each operation on the paths of this type wants besides.
 	Needs map[*openapi3.Operation]needs

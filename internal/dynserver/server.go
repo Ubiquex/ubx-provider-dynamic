@@ -448,6 +448,9 @@ func (s *Server) applyCreate(ctx context.Context, rt *ResourceType, req *tfproto
 			return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("create resource", err.Error())}, nil
 		}
 	}
+	if err := rt.another(planned, body); err != nil {
+		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("create resource", err.Error())}, nil
+	}
 	if lost := rt.lost(planned, w); len(lost) > 0 {
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("create resource", fmt.Sprintf("the API takes no %s in the create of %s. Nothing was sent", strings.Join(lost, ", "), rt.TypeName))}, nil
 	}

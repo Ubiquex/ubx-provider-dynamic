@@ -16,12 +16,7 @@ import (
 // about who gives the ID, or where the answer has it. Somebody has read the
 // spec for each, and says here who is right.
 var lookedAt = map[string]string{
-	"cloudflare_aaa_silence_components_schemas_response_collection": "the provider: the create takes a list and its answer has no ID",
-	"cloudflare_lists_list_response_collection":                     "the stand-in: the spec has result twice in an allOf, and the provider reads the one without properties. That goes away when both are joined, the second part of UBI-400",
-	"cloudflare_user":        "neither: the create takes a list of names and makes them all, so the user gives them",
-	"cloudflare_user_schema": "the stand-in: it is schema_id in result.schema. The create takes a file, which can't be sent",
 	"datadog_historical_metrics_configuration_response": "the stand-in: the id in data is the name of a metric. The user writes it with both",
-	"datadog_service_definition_get_response":           "the provider: {service_name} is dd-service in the body, and data.id is something else. The user writes it",
 }
 
 // TestWhoGivesTheID compares the rule of the provider with the one of the

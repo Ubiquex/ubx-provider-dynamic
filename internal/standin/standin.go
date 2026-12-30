@@ -621,7 +621,9 @@ func (s *Standin) answer(o *operation, t *thing, e *Exchange) any {
 				if sh.kind == "integer" || sh.kind == "number" {
 					id = json.Number(t.id)
 				}
-				if _, err := json.Number(t.id).Float64(); err == nil || sh.kind == "string" {
+				if in := s.spec.forgotten(path, t.home, t.create); in != nil {
+					put(m, in, t.id)
+				} else if _, err := json.Number(t.id).Float64(); err == nil || sh.kind == "string" {
 					put(m, path, id)
 				}
 			}

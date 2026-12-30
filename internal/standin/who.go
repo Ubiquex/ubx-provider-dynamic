@@ -58,6 +58,9 @@ func (s *Spec) identify(item *route, create *operation) identity {
 			break
 		}
 	}
+	if in := s.forgotten(found, item, body); in != nil {
+		found = in
+	}
 	var sent []string
 	if found != nil {
 		sent = s.same(body, found)
@@ -80,6 +83,21 @@ func (s *Spec) identify(item *route, create *operation) identity {
 	return identity{giver: ByAPI}
 }
 
+// forgotten is where a read has the ID, if the schema of the answer to a create
+// has only a name for it. The answer has it all the same, as DigitalOcean's
+// example of a new NAT gateway shows.
+func (s *Spec) forgotten(found []string, item *route, body any) []string {
+	w := words(item.names()[len(item.names())-1])
+	if len(found) == 0 || found[len(found)-1] != "name" || !slices.Contains(idWords, w[len(w)-1]) {
+		return nil
+	}
+	answer := item.ops["GET"].answer
+	if in := s.whereID(answer, s.place(answer, body), item); in != nil && in[len(in)-1] != "name" {
+		return in
+	}
+	return nil
+}
+
 var idWords = []string{"id", "uuid", "uid", "guid", "identifier"}
 
 func isID(name string) bool {
@@ -95,7 +113,7 @@ func meanings(x string) []string {
 		out = append(out, strings.Join(w[i:], ""))
 	}
 	if last := w[len(w)-1]; slices.Contains(idWords, last) {
-		out = append(out, idWords...)
+		out = append(append(out, idWords...), "tag") // "tag: Sending subdomain identifier", at Cloudflare
 		if len(w) > 1 {
 			out = append(out, strings.Join(w[:len(w)-1], ""))
 		}

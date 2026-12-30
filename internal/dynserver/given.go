@@ -46,6 +46,8 @@ const (
 // internal/standin has a rule of its own for this, from the documentation of
 // the APIs. TestWhoGivesTheID in internal/circle compares the two for every
 // type, and somebody has looked at each one where they differ.
+//
+// at is where the answer has it, or where the body has the one of the user.
 func whoGives(doc *openapi3.T, res resourcemap.Resource) (who giver, at []string) {
 	if len(res.PathParams) == 0 {
 		return byUser, nil
@@ -60,6 +62,13 @@ func whoGives(doc *openapi3.T, res resourcemap.Resource) (who giver, at []string
 	kind := kindOf(doc, res, param)
 
 	at = find(made, body, param, kind)
+	if isID(wordsOf(param)) && len(at) > 0 && at[len(at)-1] == "name" {
+		// Some schemas forget the ID in the answer to a create, and the one of the
+		// read has it.
+		if in := find(shown, body, param, kind); in != nil && in[len(in)-1] != "name" {
+			at = in
+		}
+	}
 	where := at
 	if at == nil {
 		where = find(shown, body, param, kind)
@@ -68,7 +77,7 @@ func whoGives(doc *openapi3.T, res resourcemap.Resource) (who giver, at []string
 		at = where // the spec says nothing about the answer to the create
 	}
 	if own := written(body, param); own != "" && slices.Contains(uschema.Object(body).Required, own) {
-		return byUser, nil
+		return byUser, []string{own}
 	}
 	if where != nil {
 		in := where
@@ -79,11 +88,11 @@ func whoGives(doc *openapi3.T, res resourcemap.Resource) (who giver, at []string
 			}
 		}
 		if p, required := taken(body, in); p != nil && !uschema.ReadOnly(p) && (required || !isID(wordsOf(in[len(in)-1]))) {
-			return byUser, nil
+			return byUser, in
 		}
 	} else if found := find(body, body, param, kind); found != nil {
 		if p, required := taken(body, found); !uschema.ReadOnly(p) && (required || !isID(wordsOf(found[len(found)-1]))) {
-			return byUser, nil
+			return byUser, found
 		}
 	}
 	if at == nil {
@@ -206,6 +215,8 @@ func means(name, param []string) int {
 	switch {
 	case isID(param) && id >= 0:
 		return alike + id
+	case isID(param) && whole == "tag": // what Cloudflare calls some IDs
+		return alike + len(ids)
 	case isID(param) && len(param) > 1 && whole == strings.Join(param[:len(param)-1], ""), // {account_identifier} is account
 		strings.HasPrefix(last, "ip") && whole == "ip",                  // {reserved_ipv6}
 		last == "username" && whole == "login",                          // of GitHub
@@ -271,6 +282,9 @@ type given struct {
 // gives it.
 func (rt *ResourceType) giveID(doc *openapi3.T, attrs []*tfprotov6.SchemaAttribute) {
 	rt.who, rt.whoAt = whoGives(doc, rt.Resource)
+	if rt.who == byUser && len(rt.whoAt) > 0 {
+		rt.asWritten, rt.whoAt = rt.whoAt, nil
+	}
 	if rt.who != byAPI {
 		return
 	}
@@ -373,6 +387,25 @@ func (rt *ResourceType) sent(planned tftypes.Value) string {
 		}
 	}
 	return ""
+}
+
+// another refuses a create whose body has another ID than the address where the
+// thing is read, like the name and the repo of a repository. ubx would make the
+// one, and read and delete the other.
+func (rt *ResourceType) another(planned tftypes.Value, body any) error {
+	attr := ""
+	if n := len(rt.PathParams); n > 0 {
+		attr = rt.inPath()[n-1]
+	}
+	params, err := extractStringAttrs(planned, rt.PathParams, rt.PathParamAttr)
+	if err != nil || len(rt.asWritten) == 0 {
+		return nil // the read says what is missing
+	}
+	is, wants := params[rt.PathParams[len(rt.PathParams)-1]], (&given{at: rt.asWritten}).from(rt, body)
+	if wants == "" || strings.EqualFold(is, wants) {
+		return nil
+	}
+	return fmt.Errorf("%s and %s are the same thing to the API, and here they are two. Nothing was sent", attr, strings.Join(rt.asWritten, "."))
 }
 
 // written refuses a create that has the ID already.

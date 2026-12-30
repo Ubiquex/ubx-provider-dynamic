@@ -453,6 +453,11 @@ A spec has no word for who gives an ID. The rule is in
 `internal/standin/who.go`, and `TestWhoGivesTheID` compares them for every type.
 Where they differ, somebody has looked, and the test has the list.
 
+If the user gives the ID, it can be in the address and in the body under two
+names, like `repo` and `name` of a repository, or `name` and `metadata.name` in
+Kubernetes. A create with two different ones is refused with nothing sent. `ubx`
+would make the one, and read and delete the other.
+
 If the API made a thing and the answer has no ID, that is an error that says so
 and what the answer had. The thing is there, and `ubx` doesn't know it.
 
