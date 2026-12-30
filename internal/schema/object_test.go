@@ -62,6 +62,13 @@ func TestEveryPropertyHasAnAttribute(t *testing.T) {
 				"map": {"type": "object", "additionalProperties": {"$ref": "#/components/schemas/Disk"}}}}}`,
 			[]string{"list[].id String", "list[].size Number", "list[].state String", "map{}.id String", "map{}.size Number", "map{}.state String", "one.id String", "one.size Number", "one.state String", "only.id String", "only.size Number", "only.state String"}},
 
+		"a branch that is put together from parts": {`{
+			"Base": {"properties": {"port": {"type": "integer"}}},
+			"Web": {"allOf": [{"$ref": "#/components/schemas/Base"}, {"properties": {"path": {"type": "string"}, "rule": {"properties": {"a": {"type": "string"}}}}}]},
+			"Mail": {"allOf": [{"$ref": "#/components/schemas/Base"}, {"properties": {"from": {"type": "string"}, "rule": {"properties": {"b": {"type": "string"}}}}}]},
+			"Thing": {"properties": {"check": {"oneOf": [{"$ref": "#/components/schemas/Web"}, {"$ref": "#/components/schemas/Mail"}]}}}}`,
+			[]string{"check.from String", "check.path String", "check.port Number", "check.rule.a String", "check.rule.b String"}},
+
 		// The value of the first of two branches that list their properties has
 		// counted before, and it still does.
 		"the same property in two branches": {`{

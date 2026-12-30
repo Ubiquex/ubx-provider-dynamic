@@ -1,21 +1,15 @@
 # cloudflare: the properties in the requests and answers of its types, and the attributes for them (Losses in attributes.go).
 # Below the numbers is each type that loses some, how many, and the first of them. go test ./internal/circle -update writes this file.
-properties	12965
-with an attribute	10377
-inside an open attribute	1320
-doesn't say who sets it	5271
+properties	12980
+with an attribute	12392
+inside an open attribute	261
+doesn't say who sets it	7083
 types skipped	4
 without an attribute: change	216
 without an attribute: own	1
 without an attribute: twice	34
-without an attribute: union	941
 without an attribute: value	76
 cloudflare_access_single_response_14	2	created_at
-cloudflare_access_single_response_16	40	config
-cloudflare_access_single_response_21	99	allow_iframe
-cloudflare_access_single_response_3	56	config
-cloudflare_access_single_response_8	357	allow_authenticate_via_warp
-cloudflare_access_single_response_9	209	approval_groups
 cloudflare_addressing_full_response	1	default_sni
 cloudflare_addressing_single_response_bgp	4	asn_prepend_count
 cloudflare_asset	1	source
@@ -24,11 +18,10 @@ cloudflare_consumer	2	result.settings.visibility_timeout_ms
 cloudflare_custom	1	entries[].entry_id
 cloudflare_custom_provider	1	logo
 cloudflare_data_tag_category	1	tags[].id
-cloudflare_dns_records_dns_response_single	100	comment
 cloudflare_document_fingerprint	1	file
 cloudflare_email_destination_address_response_single	1	status
 cloudflare_email_sending_subdomain_response_single	2	drop_suppressed_recipients
-cloudflare_entry	23	result.case_sensitive
+cloudflare_entry	1	type
 cloudflare_firewall_firewalluablock_response_single	1	id
 cloudflare_firewall_override_response_single	8	id
 cloudflare_firewall_response_single	8	allowed_modes
@@ -58,10 +51,6 @@ cloudflare_secondary_dns_single_response_2	5	id
 cloudflare_secondary_dns_single_response_3	1	id
 cloudflare_secrets_store_secret_response	1	value
 cloudflare_sensitivity_group	1	levels[].id
-cloudflare_service	19	app_protocol
-cloudflare_sink	8	result.schema.fields[].fields
-cloudflare_spectrum_config_app_config_single	23	argo_smart_routing
-cloudflare_stream	8	result.schema.fields[].fields
 cloudflare_tls_certificates_and_hostnames_client_certificate_response_single	1	reactivate
 cloudflare_tls_certificates_and_hostnames_keyless_response_single	1	enabled
 cloudflare_tunnel_warp_connector_response_single	1	tunnel_secret

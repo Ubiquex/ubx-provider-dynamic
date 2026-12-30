@@ -58,10 +58,10 @@ const signalMaxDepth = 60
 // the same way Translator's own shared instance already merges create +
 // read into one real, combined attribute set.
 func CollectSignals(s *openapi3.Schema) map[string]*FieldSignal {
-	return collectSignals(s, nil)
+	return collectSignals(s, false, nil)
 }
 
-func collectSignals(s *openapi3.Schema, active []*openapi3.Schema) map[string]*FieldSignal {
+func collectSignals(s *openapi3.Schema, inside bool, active []*openapi3.Schema) map[string]*FieldSignal {
 	if s == nil {
 		return nil
 	}
@@ -75,7 +75,7 @@ func collectSignals(s *openapi3.Schema, active []*openapi3.Schema) map[string]*F
 	}
 	active = append(active, s)
 
-	o := Object(s)
+	o := Object(s, inside)
 	if o == nil {
 		return nil
 	}
@@ -87,7 +87,7 @@ func collectSignals(s *openapi3.Schema, active []*openapi3.Schema) map[string]*F
 			continue
 		}
 		sig := leafSignal(Said(prop))
-		if nested := nestedSignalFor(prop, active); nested != nil {
+		if nested := nestedSignalFor(prop, inside || Joined(ref), active); nested != nil {
 			sig.Nested = nested
 		}
 		if !sig.isEmpty() {
@@ -108,11 +108,11 @@ func collectSignals(s *openapi3.Schema, active []*openapi3.Schema) map[string]*F
 // the same way, and cli/sdkdescribe.go's own walkNested, on ubiquex's
 // side, already treats KindObject and KindList/Set/Map-of-Object
 // identically for this exact reason).
-func nestedSignalFor(prop *openapi3.Schema, active []*openapi3.Schema) map[string]*FieldSignal {
+func nestedSignalFor(prop *openapi3.Schema, inside bool, active []*openapi3.Schema) map[string]*FieldSignal {
 	if said := Said(prop); said.Type.Is("array") {
-		return collectSignals(deref(said.Items), active)
+		return collectSignals(deref(said.Items), inside, active)
 	}
-	return collectSignals(prop, active)
+	return collectSignals(prop, inside, active)
 }
 
 // leafSignal extracts s's own real, direct enum/constraint fields --

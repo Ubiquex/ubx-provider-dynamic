@@ -1,4 +1,4 @@
-# cloudflare v1.0.2: 242 types, 1 finish the circle, and 2 more work without a change
+# cloudflare v1.0.2: 243 types, 1 finish the circle, and 2 more work without a change
 # type, the step it stops at, and why (Reasons in circle.go). go test ./internal/circle -update writes this file.
 cloudflare_aaa_schemas_single_response	create	id
 cloudflare_aaa_silence_components_schemas_response_collection	create	id
@@ -8,18 +8,18 @@ cloudflare_access_single_response_10	create	id
 cloudflare_access_single_response_11	create	id
 cloudflare_access_single_response_13	create	chance
 cloudflare_access_single_response_14	read	wrapper
-cloudflare_access_single_response_16	create	no_attribute
+cloudflare_access_single_response_16	create	id
 cloudflare_access_single_response_17	create	id
 cloudflare_access_single_response_18	create	other
 cloudflare_access_single_response_2	create	other
 cloudflare_access_single_response_20	create	id
-cloudflare_access_single_response_21	create	no_attribute
+cloudflare_access_single_response_21	create	id
 cloudflare_access_single_response_22	create	id
-cloudflare_access_single_response_3	create	no_attribute
+cloudflare_access_single_response_3	create	id
 cloudflare_access_single_response_4	create	id
 cloudflare_access_single_response_6	create	id
-cloudflare_access_single_response_8	create	no_attribute
-cloudflare_access_single_response_9	create	no_attribute
+cloudflare_access_single_response_8	create	id
+cloudflare_access_single_response_9	create	id
 cloudflare_access_single_user_response	create	id
 cloudflare_addressing_full_response	create	id
 cloudflare_addressing_single_response	create	id
@@ -145,6 +145,7 @@ cloudflare_mconn_customer_connectors_get_response	create	id
 cloudflare_member	create	chance
 cloudflare_namespace	read	wrapper
 cloudflare_nsc_cni	create	id
+cloudflare_nsc_interconnect	create	id
 cloudflare_observatory_schedule_response_single	change	no_change
 cloudflare_one_integration_detail_response	create	id
 cloudflare_organization	create	id
@@ -183,10 +184,10 @@ cloudflare_secrets_store_store_response	create	id
 cloudflare_sending_domain_restriction	create	id
 cloudflare_sensitivity_group	create	id
 cloudflare_server	read	wrapper
-cloudflare_service	create	no_attribute
+cloudflare_service	read	id
 cloudflare_sink	create	id
 cloudflare_smartshield_single_hc_response	create	id
-cloudflare_spectrum_config_app_config_single	create	no_attribute
+cloudflare_spectrum_config_app_config_single	create	id
 cloudflare_stream	create	id
 cloudflare_stream_language_response_single	create	media
 cloudflare_stream_live_input_response_single	create	id
