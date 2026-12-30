@@ -15,6 +15,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 
 	"github.com/ubiquex/ubx-provider-dynamic/internal/names"
+	"github.com/ubiquex/ubx-provider-dynamic/internal/resourcemap"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/restexec"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/wait"
 )
@@ -200,9 +201,16 @@ func (rt *ResourceType) ask(ctx context.Context, op *openapi3.Operation, call re
 	return client.Send(ctx, rt.call(op, call))
 }
 
-// call is a request with what the spec says about its answer.
+// call is a request with what the spec says about its answer, and with a body if
+// it can't be without one. An operation that takes a list gets a list of one.
 func (rt *ResourceType) call(op *openapi3.Operation, call restexec.Call) restexec.Call {
 	call.Worked = rt.places[op].worked
+	if op != nil && rt.Needs[op].empty && call.Body == nil {
+		call.Body, call.Type = map[string]any{}, mediaOf(op)
+	}
+	if call.Body != nil && resourcemap.TakesList(op) {
+		call.Body = []any{call.Body}
+	}
 	return call
 }
 

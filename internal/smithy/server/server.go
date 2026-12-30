@@ -307,7 +307,7 @@ func (s *Server) applyCreate(ctx context.Context, rt *smithy.BuiltResource, req 
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("create resource", err.Error())}, nil
 	}
 
-	_, body, _, err := s.Wire.Do(ctx, rt.CreateOperationID, params)
+	_, body, _, err := s.Wire.Making().Do(ctx, rt.CreateOperationID, params)
 	if err != nil {
 		diags, ambiguous := classifyError("create resource", err)
 		if ambiguous != nil {

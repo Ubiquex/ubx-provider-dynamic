@@ -53,3 +53,22 @@ six types, and `given_test.go` says who is right for each.
 The rule for wrappers looks at what the answer and the request share. A list of
 names wouldn't do: Datadog has `data` in the request too, and DigitalOcean names
 the wrapper after the type.
+
+## UBI-400, second part (2026-12-30): what was left of the four
+
+An API can take one form of a property and show another: a slug, and the region
+that has it. One attribute can't have two types, and the engine compares what it
+sent with what it reads. So there are two, `region` and `region_shown`. To turn
+the object back into the slug alone would have lost what the API shows.
+
+A create that is sent again after a lost answer makes two, and none of the four
+has a key against that. So it isn't sent again, and the end isn't known.
+
+What nobody can know is a reason not to offer a type. That is a rule and no list,
+because a list would go out of date with the next spec.
+
+Six types that stopped were the stand-in's fault: it asked for changes that
+nobody could make. Making it stricter about lists found a value of the user that
+the provider lost there. Both read the schema of a new NAT gateway of
+DigitalOcean the same wrong way, so the circle couldn't see it. A list of the
+types whose address is a name in the body showed it.

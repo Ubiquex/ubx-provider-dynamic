@@ -6,6 +6,8 @@ import (
 	"slices"
 
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
+
+	uschema "github.com/ubiquex/ubx-provider-dynamic/internal/schema"
 )
 
 // An API takes some properties and never shows them again: a password, or where the code of a function was copied from. Without a value
@@ -34,7 +36,7 @@ func KeepHidden(shown, had any, names Tree) any {
 		had, _ := had.(map[string]any)
 		out := maps.Clone(shown)
 		for attr, n := range names.For(had, shown) {
-			if n.WriteOnly && out[attr] == nil {
+			if n.WriteOnly && (out[attr] == nil || had[attr] != nil && same(had, shown, attr, names)) {
 				out[attr] = had[attr]
 			} else if v := KeepHidden(out[attr], had[attr], n.Children); v != nil {
 				out[attr] = v
@@ -53,6 +55,18 @@ func KeepHidden(shown, had any, names Tree) any {
 		return out
 	}
 	return shown
+}
+
+// same says whether what a request takes still is what was sent, if the API shows
+// an object instead that has it. A request can have another word for it: until
+// the object changes, what was sent counts.
+func same(had, shown map[string]any, attr string, names Tree) bool {
+	as := uschema.ShownAs(attr)
+	if n := names[as]; n == nil || len(n.Keys) == 0 {
+		return false
+	}
+	was := names[as].key(had[as])
+	return was == nil || Same(was, names[as].key(shown[as]))
 }
 
 // pairs says for each element of shown which one of had it is, or -1. An API can

@@ -79,6 +79,9 @@ type Standin struct {
 	nullIsUnset bool
 	merging     bool // the request on its way is a merge patch
 
+	losing bool
+	makes  int
+
 	// Forgive has the reasons that the stand-in doesn't insist on. It is for
 	// finding out what a fix would bring: with Query forgiven, a type goes on
 	// as if the provider had sent every query parameter.
@@ -147,6 +150,31 @@ func (s *Standin) Reset() {
 	defer s.mu.Unlock()
 	s.things, s.homes = map[string]*thing{}, map[*route]bool{}
 	s.log, s.made, s.works, s.seen, s.place = nil, nil, nil, nil, nil
+	s.losing, s.makes = false, 0
+}
+
+// Losing loses the answer to the next request that makes something: the thing is
+// there, and the connection ends before anybody hears of it.
+func (s *Standin) Losing() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.losing = true
+}
+
+// Makes is how many things were made since the last Reset.
+func (s *Standin) Makes() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.makes
+}
+
+// loses ends the connection if the request on its way has made something and
+// its answer is to be lost.
+func (s *Standin) loses(had int) {
+	if s.losing && s.makes > had {
+		s.losing = false
+		panic(http.ErrAbortHandler)
+	}
 }
 
 // Log is what was asked since the last Reset.
@@ -164,20 +192,23 @@ func (s *Standin) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	if req.URL.RawQuery != "" {
 		e.Path += "?" + req.URL.RawQuery
 	}
+	had := s.makes
 	answer := s.serve(w.Header(), req, raw, &e)
 	if e.Reason != "" && answer == nil {
 		answer = map[string]any{"message": e.Text}
 	}
+	s.log = append(s.log, e)
+	s.loses(had)
 	if answer != nil {
 		out, _ := json.Marshal(answer)
 		e.Answer = string(out)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(e.Status)
 		w.Write(out)
+		s.log[len(s.log)-1] = e
 	} else {
 		w.WriteHeader(e.Status)
 	}
-	s.log = append(s.log, e)
 }
 
 func (s *Standin) serve(header http.Header, req *http.Request, raw []byte, e *Exchange) any {
@@ -243,6 +274,12 @@ func (s *Standin) serve(header http.Header, req *http.Request, raw []byte, e *Ex
 		body = kept
 	}
 	sent, _ := body.(map[string]any)
+	if list, ok := body.([]any); ok && s.spec.several(o) {
+		if len(list) != 1 {
+			return refuse(400, Other, "the list has %d things, and one was to be made", len(list))
+		}
+		sent, _ = list[0].(map[string]any)
+	}
 
 	address := s.address(r, values)
 	t := s.things[address]
@@ -264,6 +301,15 @@ func (s *Standin) serve(header http.Header, req *http.Request, raw []byte, e *Ex
 		return refuse(412, Header, "there is something at this address, and If-None-Match has *")
 	}
 	switch {
+	case req.Method == "GET" && t == nil && (r.template == "/user" || r.template == "/users/{username}"):
+		// GitHub: whose login this is, and who somebody is.
+		e.Status = o.status
+		who, _ := s.spec.full(o.answer).(map[string]any)
+		who["login"], who["type"] = "octocat", "User"
+		if name := values["username"]; name != "" {
+			who["login"] = name
+		}
+		return who
 	case req.Method == "GET":
 		if t == nil {
 			reason, text := Gone, "there is nothing at this address"
@@ -352,6 +398,7 @@ func (s *Standin) serve(header http.Header, req *http.Request, raw []byte, e *Ex
 		return refuse(404, Other, "there is nothing at this address, and this %s only changes what is there", o.method)
 	}
 	t = &thing{body: sent, create: s.spec.bodyOf(o)}
+	fresh := true
 	if len(homes) == 0 {
 		s.made = append(s.made, fmt.Sprintf("%s %s makes nothing that is read at an address of its own.", o.method, r.template))
 	}
@@ -375,8 +422,14 @@ func (s *Standin) serve(header http.Header, req *http.Request, raw []byte, e *Ex
 		if s.homes[h.route] = true; t.home == nil {
 			t.home = h.route
 		}
+		if had := s.things[s.address(h.route, at)]; o.method == "PUT" && had != nil && !had.gone {
+			fresh = false // the same one again
+		}
 		s.things[s.address(h.route, at)] = t
 		s.made = append(s.made, fmt.Sprintf("%s %s made a thing that is read at %s.", o.method, r.template, s.address(h.route, at)))
+	}
+	if fresh {
+		s.makes++
 	}
 	s.begins(o, t, nil, header, req)
 	return s.answer(o, t, e)
@@ -518,6 +571,20 @@ func (s *Standin) answer(o *operation, t *thing, e *Exchange) any {
 	}
 	out := s.spec.full(o.answer)
 	place := s.spec.place(o.answer, t.create)
+	if in, ok := out.(map[string]any); ok && s.spec.several(o) {
+		for _, name := range sortedKeys(in) {
+			// The one that was made is alone in the list of the answer.
+			if list, _ := in[name].([]any); name != "errors" && name != "messages" && len(list) > 0 && len(asMap(list[0])) > 0 {
+				one := s.spec.shape(s.spec.allProps(o.answer)[name]).items
+				s.lay(asMap(list[0]), t.body, one)
+				if id := s.spec.whereID(o.answer, place, t.home); t.id != "" && len(id) > 1 && id[0] == name {
+					put(asMap(list[0]), id[1:], t.id)
+				}
+				in[name] = list[:1]
+				return out
+			}
+		}
+	}
 	if m, ok := out.(map[string]any); ok {
 		in, schema := m, o.answer
 		for _, name := range place {
@@ -532,7 +599,9 @@ func (s *Standin) answer(o *operation, t *thing, e *Exchange) any {
 		s.agree(in, schema, t.create)
 		if t.home != nil {
 			for _, method := range []string{"PATCH", "PUT"} {
-				s.agree(in, schema, s.spec.bodyOf(t.home.ops[method]))
+				body := s.spec.bodyOf(t.home.ops[method])
+				s.agree(in, schema, body)
+				s.unmake(in, t.body, body)
 			}
 		}
 		s.lay(in, t.body, schema)
@@ -549,10 +618,12 @@ func (s *Standin) answer(o *operation, t *thing, e *Exchange) any {
 			if path := s.spec.whereID(o.answer, place, t.home); path != nil {
 				sh, _ := s.spec.at(o.answer, path)
 				var id any = t.id
-				if sh.kind != "string" {
+				if sh.kind == "integer" || sh.kind == "number" {
 					id = json.Number(t.id)
 				}
-				if _, err := json.Number(t.id).Float64(); err == nil || sh.kind == "string" {
+				if in := s.spec.forgotten(path, t.home, t.create); in != nil {
+					put(m, in, t.id)
+				} else if _, err := json.Number(t.id).Float64(); err == nil || sh.kind == "string" {
 					put(m, path, id)
 				}
 			}
@@ -622,7 +693,41 @@ func (s *Standin) agree(made any, answer, body any) {
 				}
 				continue
 			}
+			if is := s.spec.shape(shows[name]); is.kind == "" && len(is.branches) == 0 && is.enum == nil {
+				// The answer's own schema leaves it open, and only the request's says
+				// what it is.
+				if _, bad := s.check(s.spec.shape(takes[name]), v, name, 0); len(bad) > 0 {
+					delete(made, name)
+				}
+				continue
+			}
 			s.agree(v, shows[name], takes[name])
+		}
+	}
+}
+
+// unmake takes out of an answer what nobody sent and what isn't whole for a
+// request, like the members of a group without the name that a member has to have.
+// The API has none of these by itself, and somebody who made one has said the name.
+func (s *Standin) unmake(made, sent map[string]any, body any) {
+	sh := s.spec.kindOfThing(s.spec.shape(body), made)
+	for name, p := range s.spec.propsOf(sh, 0) {
+		v, ps := made[name], s.spec.shape(p)
+		if sent[name] != nil || sh.required[name] || ps.readOnly {
+			if in, ok := v.(map[string]any); ok {
+				s.unmake(in, asMap(sent[name]), p)
+			}
+			continue
+		}
+		switch in := v.(type) {
+		case map[string]any:
+			s.unmake(in, nil, p)
+		case []any:
+		default:
+			continue
+		}
+		if _, wrong := s.check(ps, v, "", 0); slices.ContainsFunc(wrong, func(c complaint) bool { return c.reason == Missing }) {
+			delete(made, name)
 		}
 	}
 }
@@ -658,7 +763,52 @@ func (s *Standin) lay(over, sent map[string]any, schema any) {
 		plain := *sh
 		plain.readOnly = false
 		if _, wrong := s.check(&plain, v, name, 0); len(wrong) == 0 && v != nil {
-			over[name] = v
+			over[name] = s.spec.known(clone(v), &plain)
+		} else if v != nil {
+			s.layIn(over, name, v, p)
+		}
+	}
+}
+
+// layIn is lay for something that the answer has in another form than it was
+// sent. For the slug of a region, an API answers with the region that has it.
+// For the elements of a list, it answers with more about each one.
+func (s *Standin) layIn(over map[string]any, name string, v any, p any) {
+	switch v := v.(type) {
+	case []any:
+		made, _ := over[name].([]any)
+		items := s.spec.shape(p).items
+		if len(made) == 0 || items == nil || len(s.spec.allProps(items)) == 0 {
+			return
+		}
+		out := make([]any, len(v))
+		for i, e := range v {
+			in := map[string]any{"": clone(made[0])}
+			if one := asMap(e); one != nil {
+				s.lay(asMap(in[""]), one, items)
+			} else {
+				s.layIn(in, "", e, items)
+			}
+			out[i] = in[""]
+		}
+		over[name] = out
+	case map[string]any:
+	default:
+		made, ok := over[name].(map[string]any)
+		if !ok {
+			return
+		}
+		props := s.spec.allProps(p)
+		for _, known := range []string{"slug", "id", "uuid", "login", "name"} {
+			if props[known] == nil {
+				continue
+			}
+			is := *s.spec.shape(props[known])
+			is.readOnly = false
+			if _, wrong := s.check(&is, v, known, 0); len(wrong) == 0 {
+				made[known] = v
+				return
+			}
 		}
 	}
 }

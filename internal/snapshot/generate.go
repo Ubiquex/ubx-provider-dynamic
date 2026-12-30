@@ -17,6 +17,7 @@ import (
 	"github.com/ubiquex/ubx-provider-dynamic/internal/dynserver"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/openapi"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/resourcemap"
+	uschema "github.com/ubiquex/ubx-provider-dynamic/internal/schema"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/smithy"
 )
 
@@ -369,7 +370,7 @@ func buildOpenAPISchemasForMode(doc *openapi3.T, wireName string, mode Mode, exe
 		}
 		return schemas, nil
 	case ModeDataSource:
-		built, _, err := resourcemap.BuildDataSources(doc, wireName)
+		built, _, err := resourcemap.BuildDataSources(doc, wireName, dynserver.InAnswers(doc))
 		if err != nil {
 			return nil, fmt.Errorf("build data source schemas: %w", err)
 		}
@@ -420,7 +421,7 @@ func LoadOpenAPIMember(name string, member *MemberSnapshot) (resources map[strin
 			return nil, nil, fmt.Errorf("rebuild member %q's own resource schemas: %w", name, err)
 		}
 	case ModeDataSource:
-		dataSources, _, err = resourcemap.BuildDataSources(doc, wireName)
+		dataSources, _, err = resourcemap.BuildDataSources(doc, wireName, dynserver.InAnswers(doc))
 		if err != nil {
 			return nil, nil, fmt.Errorf("rebuild member %q's own data source schemas: %w", name, err)
 		}
@@ -441,12 +442,13 @@ func NotOffered(name string, member *MemberSnapshot) (map[string]string, error) 
 	if err != nil {
 		return nil, fmt.Errorf("member %q: %w", name, err)
 	}
+	uschema.FindKinds(doc)
 	all, _, err := resourcemap.Discover(doc, cmp.Or(member.WireName, name))
 	if err != nil {
 		return nil, fmt.Errorf("member %q: %w", name, err)
 	}
 	for _, res := range all {
-		if why := dynserver.NotOffered(res); why != "" {
+		if why := dynserver.NotOffered(doc, res); why != "" {
 			out[res.TypeName] = why
 		}
 	}

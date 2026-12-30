@@ -4,6 +4,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"sync"
 	"unicode"
 
 	"github.com/getkin/kin-openapi/openapi3"
@@ -89,6 +90,46 @@ func saysWhetherItWorked(answer *openapi3.Schema) bool {
 	return in["success"] != nil && uschema.Said(in["success"].Value).Type.Is("boolean")
 }
 
+// InAnswers finds the thing in the answers that a data source has. There is no
+// request to compare with, so it is what is alone in the answer, or alone beside
+// success and what comes with it. A name that requests of the same API have too isn't a wrapper, as for
+// a resource.
+func InAnswers(doc *openapi3.T) func(*openapi3.Schema) *openapi3.Schema {
+	requests := sync.OnceValue(func() openapi3.Schemas {
+		all := openapi3.Schemas{}
+		for _, item := range doc.Paths.Map() {
+			for _, op := range item.Operations() {
+				// Two requests of Cloudflare have success and result in the spec. It is
+				// the answer that was put in the wrong place.
+				if body := resourcemap.RequestBodySchema(op); !saysWhetherItWorked(body) {
+					maps.Copy(all, propertiesOf(body))
+				}
+			}
+		}
+		return all
+	})
+	return func(answer *openapi3.Schema) *openapi3.Schema {
+		for takes := requests(); ; {
+			in, name := propertiesOf(answer), holder(answer, nil)
+			if name == "" || takes[name] != nil || kind(in[name].Value) != "object" || !beside(in, name) {
+				return answer
+			}
+			answer = in[name].Value
+		}
+	}
+}
+
+// beside is that nothing is lost without what is around a property.
+func beside(in openapi3.Schemas, name string) bool {
+	for other := range in {
+		around := in["success"] != nil && (slices.Contains([]string{"success", "errors", "messages"}, other) || strings.HasSuffix(other, "_info"))
+		if around == (other == name) {
+			return false
+		}
+	}
+	return true
+}
+
 // place is where the answer to an operation has the thing.
 type place struct {
 	in []string // the wrapper, or nil
@@ -112,6 +153,9 @@ func (rt *ResourceType) unwrap(doc *openapi3.T) *openapi3.Schema {
 		rt.places[op] = p
 		for _, name := range p.in {
 			answer = propertiesOf(answer)[name].Value
+		}
+		if list := uschema.Said(answer); resourcemap.TakesList(op) && list != nil && list.Items != nil {
+			return list.Items.Value // a list of one, as the request was
 		}
 		return answer
 	}
@@ -140,17 +184,52 @@ func (rt *ResourceType) unwrap(doc *openapi3.T) *openapi3.Schema {
 }
 
 // shows is that the answer to a write has something of the thing, and all of
-// it that the request can set.
+// it that the request can set, and that nothing in it is of another kind than in
+// a read. At Cloudflare the ID of a DLP profile is a number in one and a text in
+// the other.
 func shows(answer, thing, takes openapi3.Schemas) bool {
-	some := len(thing) == 0
-	for name := range thing {
-		if answer[name] != nil {
-			some = true
+	return len(thing) == 0 || slices.ContainsFunc(slices.Collect(maps.Keys(thing)), func(name string) bool { return answer[name] != nil }) && whole(answer, thing, takes, 0)
+}
+
+// whole is that nothing is missing in an answer, in its objects neither. Datadog
+// answers some creates with the ID and the type in data, without its attributes.
+func whole(answer, thing, takes openapi3.Schemas, depth int) bool {
+	for name, p := range thing {
+		if other := answer[name]; other != nil {
+			if a, b := kind(other.Value), kind(p.Value); a != "" && b != "" && a != b {
+				return false
+			} else if a == "object" && b == "object" && takes[name] != nil && depth < 4 &&
+				!whole(propertiesOf(other.Value), propertiesOf(p.Value), propertiesOf(takes[name].Value), depth+1) {
+				return false
+			}
 		} else if takes[name] != nil {
 			return false
 		}
 	}
-	return some
+	return true
+}
+
+// kind is what a value is, with the kind of its elements if it is a list, or ""
+// if the schema leaves that open.
+func kind(s *openapi3.Schema) string {
+	is := uschema.Said(s)
+	switch {
+	case is == nil:
+		return ""
+	case uschema.Object(is) != nil:
+		return "object"
+	case is.Type == nil || len(*is.Type) != 1:
+		return ""
+	case is.Type.Is("array") && is.Items != nil:
+		in := kind(is.Items.Value)
+		if in == "" {
+			return ""
+		}
+		return "array of " + in
+	case is.Type.Is("integer"):
+		return "number"
+	}
+	return (*is.Type)[0]
 }
 
 // thingIn is the thing in the answer to an operation.
@@ -162,6 +241,12 @@ func (rt *ResourceType) thingIn(op *openapi3.Operation, answer any) any {
 		}
 		answer = m[name]
 	}
+	if list, ok := answer.([]any); ok && resourcemap.TakesList(op) {
+		if len(list) != 1 {
+			return nil
+		}
+		return list[0]
+	}
 	return answer
 }
 
@@ -169,7 +254,7 @@ func propertiesOf(s *openapi3.Schema) openapi3.Schemas {
 	if s == nil {
 		return nil
 	}
-	o := uschema.Object(s, false)
+	o := uschema.Object(s)
 	if o == nil {
 		return nil
 	}

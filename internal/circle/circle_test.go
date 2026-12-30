@@ -60,6 +60,7 @@ func TestCircle(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer s.Close()
+			checkOpen(t, s)
 			checkTally(t, s)
 			checkWho(t, s)
 			var withTags, byName atomic.Int32
@@ -95,7 +96,7 @@ func TestCircle(t *testing.T) {
 				}
 			}
 			check(t, s, one, one.Name+".txt", "", got)
-			if slices.Contains([]string{"aws", "azure", "kubernetes"}, one.Name) {
+			if one.Name != "google" { // it has no client yet
 				check(t, s, one, one.Name+"-full.txt", " with everything that can be set", s.Run(Options{Full: true}))
 			}
 		})
@@ -163,6 +164,9 @@ func tags(s *Snapshot, def definition, fixed string) error {
 			if next, err = with(state, []string{"Tags"}, want); err != nil {
 				return err
 			}
+		} else {
+			// AWS has a key for this, so the provider asks again, and there is one.
+			aws.Losing()
 		}
 		if state, err = s.p.apply(ctx, name, state, next); err != nil {
 			return err
@@ -175,6 +179,10 @@ func tags(s *Snapshot, def definition, fixed string) error {
 		if there := seen.(map[string]any)["Tags"]; !same(plain(has), want) || !same(there, want) {
 			return fmt.Errorf("the tags were to be %v. AWS has %v, and the state has %v", want, there, plain(has))
 		}
+	}
+
+	if n := aws.Makes(); n != 1 {
+		return fmt.Errorf("the answer to the create was lost, and there are %d now", n)
 	}
 
 	asked := len(aws.Log())

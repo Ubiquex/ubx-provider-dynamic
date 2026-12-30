@@ -101,7 +101,7 @@ func TestApplyResourceChange_Create_DriftNormalize_LowercasesBeforeRecording(t *
 	planned := objValue(rt, map[string]tftypes.Value{
 		"org":   tftypes.NewValue(tftypes.String, "acme"),
 		"owner": tftypes.NewValue(tftypes.String, "acme"),
-		"repo":  tftypes.NewValue(tftypes.String, "widgets"),
+		"repo":  tftypes.NewValue(tftypes.String, "widgets-example"),
 		"name":  tftypes.NewValue(tftypes.String, "WIDGETS-Example"),
 	})
 

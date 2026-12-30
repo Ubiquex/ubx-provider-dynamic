@@ -34,20 +34,29 @@ func (rt *ResourceType) nameAll(doc *openapi3.T) {
 	shown := rt.shown
 	rt.states = words(shown, "properties", "provisioningState")
 	made := resourcemap.RequestBodySchema(rt.CreateOperation)
-	rt.Names = names.Join(rt.namesIn(shown), rt.namesIn(made))
+	has := func() names.Tree { return rt.namesOf(shown, true) }
+	rt.Names = names.Join(has(), rt.namesIn(made))
 	rt.Create = &write{method: rt.CreateMethod, op: rt.CreateOperation, media: mediaOf(rt.CreateOperation), takes: rt.namesIn(made)}
 	var updates []names.Tree
 	if item := doc.Paths.Find(rt.ReadPath); item != nil {
 		for _, w := range []*write{{method: "PATCH", op: item.Patch}, {method: "PUT", op: item.Put}} {
 			body := resourcemap.RequestBodySchema(w.op)
-			if body == nil {
-				continue // there is no such operation, or nothing that it takes
+			if !rt.usable(w.op) {
+				continue
 			}
 			w.azure = azure(doc)
 			w.partial = w.op.Extensions["x-kubernetes-action"] == "patch"
 			w.media = mediaOf(w.op)
 			w.merges = w.method == "PATCH" && (w.azure || w.media == mergePatch)
 			w.takes = rt.namesIn(body)
+			for name, p := range propertiesOf(body) {
+				// The create of a member takes the IDs of the roles, and the change
+				// the roles themselves. The attribute has what the create takes.
+				if q := propertiesOf(made)[name]; q != nil && kind(p.Value) != "" && kind(q.Value) != "" && kind(p.Value) != kind(q.Value) {
+					delete(w.takes, uschema.ToSnakeCase(name))
+				}
+			}
+			rt.Names = names.Join(rt.Names, w.takes)
 			if w.partial && len(w.takes) == 0 {
 				w.takes = rt.namesIn(made) // Kubernetes says of the body of a PATCH only that it is an object
 			}
@@ -62,8 +71,42 @@ func (rt *ResourceType) nameAll(doc *openapi3.T) {
 		rt.Names = names.Tree{}
 	}
 	settle(rt.Names, rt.Create.takes, updates)
-	hide(rt.Names, rt.namesIn(shown))
+	hide(rt.Names, has())
 	rt.settlePath()
+	rt.byOwner(doc)
+}
+
+// usable says whether a change can be said with an operation: there is one, it
+// takes one thing and not a list of them, and what it requires is something
+// that a create takes or a read shows, and is the same kind of value there. A
+// PATCH for SCIM requires a list of what to do, and nobody knows that later.
+func (rt *ResourceType) usable(op *openapi3.Operation) bool {
+	body := resourcemap.RequestBodySchema(op)
+	if body == nil || resourcemap.TakesList(op) {
+		return false
+	}
+	o := uschema.Object(body)
+	if o == nil {
+		return true
+	}
+	made, shown := propertiesOf(resourcemap.RequestBodySchema(rt.CreateOperation)), propertiesOf(rt.shown)
+	for _, name := range o.Required {
+		p := o.Properties[name]
+		if p == nil || uschema.ReadOnly(p) {
+			continue
+		}
+		known := false
+		for _, from := range []openapi3.Schemas{made, shown} {
+			if from[name] != nil {
+				a, b := kind(from[name].Value), kind(p.Value)
+				known = known || a == "" || b == "" || a == b
+			}
+		}
+		if !known {
+			return false
+		}
+	}
+	return true
 }
 
 const (
@@ -117,7 +160,7 @@ func words(s *openapi3.Schema, path ...string) []string {
 }
 
 func property(s *openapi3.Schema, name string) *openapi3.Schema {
-	if o := uschema.Object(s, false); o != nil && o.Properties[name] != nil {
+	if o := uschema.Object(s); o != nil && o.Properties[name] != nil {
 		return o.Properties[name].Value
 	}
 	return nil
@@ -186,8 +229,14 @@ func settle(all, made names.Tree, updates []names.Tree) {
 // hide marks what a request takes and the answer to a read doesn't have, as for
 // the password of a certificate in Azure or the value of a secret in GitHub. The
 // spec has no mark on it, and only says what is in the answer. If the two have
-// nothing in common, the answer has the thing somewhere else in it.
+// nothing in common, the answer has the thing somewhere else in it. If the spec
+// says nothing of what is in the answer, as for a file in GitHub, what was sent
+// is kept until an answer has it.
 func hide(all, shown names.Tree) {
+	if len(shown) == 0 {
+		hideIn(all, shown)
+		return
+	}
 	for attr, n := range all {
 		if !n.ReadOnly && shown[attr] != nil {
 			hideIn(all, shown)
@@ -200,7 +249,7 @@ func hideIn(all, shown names.Tree) {
 	for attr, n := range all {
 		if one := shown[attr]; one == nil {
 			n.WriteOnly = !n.ReadOnly
-		} else if one.Told {
+		} else if one.Told || len(one.Children) > 0 { // an object, or a list of them
 			hideIn(n.Children, one.Children)
 		}
 	}
@@ -233,7 +282,7 @@ func (rt *ResourceType) settlePath() {
 
 // lost is what the user wrote and a create can't say. It would be reported as
 // made, and it isn't.
-func (rt *ResourceType) lost(planned tftypes.Value) []string {
+func (rt *ResourceType) lost(planned tftypes.Value, w *write) []string {
 	m, err := names.Object(planned)
 	if err != nil {
 		return nil // the body says so
@@ -241,7 +290,7 @@ func (rt *ResourceType) lost(planned tftypes.Value) []string {
 	for _, attr := range carryForwardFields(rt) {
 		delete(m, attr)
 	}
-	return misses(m, rt.Create.takes, rt.Names, "")
+	return misses(m, w.takes, rt.Names, "")
 }
 
 // misses are the paths of what v has and a request with takes can't say.
@@ -270,10 +319,16 @@ func misses(v any, takes, all names.Tree, at string) []string {
 	return out
 }
 
-func (rt *ResourceType) namesIn(s *openapi3.Schema) names.Tree {
-	return names.Of(s, rt.ObjectType, func(p *openapi3.SchemaRef, n *names.Name) {
+// namesIn are the names in a request.
+func (rt *ResourceType) namesIn(s *openapi3.Schema) names.Tree { return rt.namesOf(s, false) }
+
+func (rt *ResourceType) namesOf(s *openapi3.Schema, answer bool) names.Tree {
+	return names.Of(s, rt.ObjectType, answer, func(p *openapi3.SchemaRef, n *names.Name) {
 		n.ReadOnly, n.CreateOnly, n.WriteOnly = uschema.ReadOnly(p), uschema.Fixed(p), uschema.Hidden(p)
 		n.Nullable = p.Value.Nullable
+		if only := uschema.Said(p.Value).Enum; len(only) == 1 {
+			n.Only, _ = only[0].(string)
+		}
 		names.EachProperty(p.Value, func(string, *openapi3.SchemaRef) { n.Told = true })
 		if p.Value.Items != nil {
 			names.EachProperty(p.Value.Items.Value, func(string, *openapi3.SchemaRef) { n.Told = true })

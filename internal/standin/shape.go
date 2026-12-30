@@ -496,6 +496,8 @@ func (s *Standin) weigh(sh *shape, v any, at string, depth int) (kept any, wrong
 			k, w := s.weigh(one, v, at, depth+1)
 			if !tried || len(w) < len(wrong) {
 				kept, wrong, tried = k, w, true
+			} else if had, new := asMap(kept), asMap(k); len(w) == 0 && had != nil && new != nil {
+				kept = merge(had, new, false) // it is one of each, and none of them loses anything
 			}
 		}
 		if tried {

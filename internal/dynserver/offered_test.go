@@ -9,7 +9,48 @@ import (
 
 	"github.com/ubiquex/ubx-provider-dynamic/internal/config"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/openapi"
+	"github.com/ubiquex/ubx-provider-dynamic/internal/resourcemap"
+	uschema "github.com/ubiquex/ubx-provider-dynamic/internal/schema"
 )
+
+// What the API wants and nobody can know keeps a type out too, and a name that
+// the user knows doesn't.
+func TestWhatIsNotOfferedAndWhy(t *testing.T) {
+	const get, del, post = `"get": {`, `"delete": {`, `"post": {`
+	query := `"parameters": [{"name": "mode", "in": "query", "required": true, "schema": {"type": "string"}}], `
+	body := func(media, schema string) string {
+		return `"requestBody": {"required": true, "content": {"` + media + `": {"schema": ` + schema + `}}}, `
+	}
+	takes := `"requestBody": {"content": {"application/json": {"schema": ` + thing(hasSize) + `}}}`
+	fine := made("thing_id", "string", thing(hasSize), thing(hasID+`, `+hasSize), thing(hasID+`, `+hasSize))
+	for _, c := range []struct{ does, spec, why string }{
+		{"nothing is missing", fine, ""},
+		{"a name that nothing shows", made("thing_name", "string", thing(hasSize), thing(hasSize), thing(hasSize)), ""},
+		{"a delete with an empty body", strings.Replace(fine, del, del+body("application/json", `{}`), 1), ""},
+		{"the query of a create", strings.Replace(fine, post, post+query, 1), "requires the query parameter mode to create it"},
+		{"the query of a read", strings.Replace(fine, get, get+query, 1), "requires the query parameter mode to read it"},
+		{"the query of a delete", strings.Replace(fine, del, del+query, 1), "requires the query parameter mode to delete it"},
+		{"the body of a delete", strings.Replace(fine, del, del+body("application/json", `{"type": "object", "required": ["sha"], "properties": {"sha": {"type": "string"}}}`), 1), "requires a body with sha to delete it"},
+		{"a form", strings.Replace(fine, takes, strings.Replace(takes, "application/json", "multipart/form-data", 1), 1), "takes multipart/form-data to create it, and no JSON"},
+		{"a list and one answer", strings.Replace(fine, takes, strings.Replace(takes, thing(hasSize), listOf(thing(hasSize)), 1), 1), "doesn't answer with a list of what it made"},
+		{"a list for all of them", one(listOf(thing(hasSize)), "", thing(hasSize)), "replaces all that are there"},
+		{"an ID that nothing shows", made("thing_id", "string", thing(hasSize), thing(hasSize), thing(hasSize)), "the spec doesn't say where the answer has it"},
+		{"an object or a text", strings.Replace(fine, takes, strings.Replace(takes, thing(hasSize), `{"oneOf": [`+thing(hasSize)+`, {"type": "string"}]}`, 1), 1), "leaves open what the create takes"},
+	} {
+		doc, err := openapi.Parse([]byte(c.spec), nil)
+		if err != nil {
+			t.Fatal(c.does, err)
+		}
+		uschema.FindKinds(doc)
+		all, _, err := resourcemap.Discover(doc, "test")
+		if err != nil || len(all) != 1 {
+			t.Fatalf("%s: %d types, %v", c.does, len(all), err)
+		}
+		if why := NotOffered(doc, all[0]); (why == "") != (c.why == "") || !strings.Contains(why, c.why) {
+			t.Errorf("%s: %q, want %q in it", c.does, why, c.why)
+		}
+	}
+}
 
 // ubx would say that a thing without a delete is gone, and it is still there. So
 // there is no such type, and whoever asks for one hears why.

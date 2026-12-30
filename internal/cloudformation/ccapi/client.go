@@ -31,6 +31,7 @@ package ccapi
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -168,6 +169,10 @@ func (c *Client) CreateResource(ctx context.Context, typeName, desiredStateJSON 
 	err := c.call(ctx, "CreateResource", map[string]any{
 		"TypeName":     typeName,
 		"DesiredState": desiredStateJSON,
+		// The same request again, after an answer that was lost, is the first one
+		// for AWS, and doesn't make a second thing.
+		// https://docs.aws.amazon.com/cloudcontrolapi/latest/APIReference/API_CreateResource.html
+		"ClientToken": rand.Text(),
 	}, &out)
 	if err != nil {
 		return nil, err

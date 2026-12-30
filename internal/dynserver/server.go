@@ -432,7 +432,13 @@ func (s *Server) applyCreate(ctx context.Context, rt *ResourceType, req *tfproto
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("build create request", err.Error())}, nil
 	}
 
-	body, err := rt.Create.body(planned, resolveAttrNames(rt.CreatePathParams, rt.CreatePathParamAttr))
+	w := rt.Create
+	if rt.inOrg != nil {
+		if w, path, err = rt.owned(ctx, planned); err != nil {
+			return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("create resource", err.Error())}, nil
+		}
+	}
+	body, err := w.body(planned, resolveAttrNames(rt.CreatePathParams, rt.CreatePathParamAttr))
 	if err != nil {
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("encode create request body", err.Error())}, nil
 	}
@@ -442,7 +448,10 @@ func (s *Server) applyCreate(ctx context.Context, rt *ResourceType, req *tfproto
 			return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("create resource", err.Error())}, nil
 		}
 	}
-	if lost := rt.lost(planned); len(lost) > 0 {
+	if err := rt.another(planned, body); err != nil {
+		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("create resource", err.Error())}, nil
+	}
+	if lost := rt.lost(planned, w); len(lost) > 0 {
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("create resource", fmt.Sprintf("the API takes no %s in the create of %s. Nothing was sent", strings.Join(lost, ", "), rt.TypeName))}, nil
 	}
 
@@ -454,10 +463,18 @@ func (s *Server) applyCreate(ctx context.Context, rt *ResourceType, req *tfproto
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("create resource", err.Error())}, nil
 	}
 	doCtx, cancel := withOperationTimeout(ctx, rt.Timeouts.Create)
-	status, respBody, respHeader, err := client.Send(doCtx, rt.call(rt.CreateOperation, restexec.Call{Method: rt.CreateMethod, Path: path, Type: rt.Create.media, Header: rt.fresh(), Body: body}))
+	// A PUT to an address that the user chooses makes the same thing again.
+	again := rt.CreateMethod == http.MethodPut && rt.given == nil
+	if !again {
+		client = client.Making()
+	}
+	status, respBody, respHeader, err := client.Send(doCtx, rt.call(w.op, restexec.Call{Method: w.method, Path: path, Type: w.media, Header: rt.fresh(), Body: body}))
 	cancel()
 	if err != nil {
 		diags, ambiguous := classifyRESTError("create resource", err)
+		if ambiguous != nil && !again {
+			ambiguous = fmt.Errorf("nobody knows whether the API made a %s, and it wasn't asked again, because that could make a second one. Look for it at the API before it is created again: %w", rt.TypeName, ambiguous)
+		}
 		if ambiguous != nil {
 			// Real, load-bearing consequence of ship.go's own
 			// retryCreateOnDependencyNotVisible (docs/executor.md, UBI-92):
@@ -481,7 +498,7 @@ func (s *Server) applyCreate(ctx context.Context, rt *ResourceType, req *tfproto
 	if err != nil {
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("decode planned state", err.Error())}, nil
 	}
-	final, diags, err := s.after(ctx, rt, answer{rt.CreateOperation, status, respBody, respHeader}, "create", planned, sent)
+	final, diags, err := s.after(ctx, rt, answer{w.op, status, respBody, respHeader}, "create", planned, sent)
 	if err != nil {
 		return nil, err
 	}

@@ -1,21 +1,15 @@
 # github: the properties in the requests and answers of its types, and the attributes for them (Losses in attributes.go).
 # Below the numbers is each type that loses some, how many, and the first of them. go test ./internal/circle -update writes this file.
-properties	3045
-with an attribute	2889
+properties	2982
+with an attribute	2895
 inside an open attribute	7
 doesn't say who sets it	0
-without an attribute: change	16
-without an attribute: twice	49
-without an attribute: union	14
+without an attribute: change	10
 without an attribute: value	70
-github_actions_hosted_runner	3	image_id
 github_campaign_summary	61	managers[].avatar_url
 github_codespace	7	machine.cpus
-github_content	14	_links
 github_dependabot_alert_dismissal_request	1	message
-github_hook	2	add_events
-github_label	2	archived
-github_repository_ruleset	49	rules[].parameters.allowed_merge_methods
+github_label	1	new_name
 github_scim_enterprise_group_response	4	Operations
 github_scim_enterprise_user_response	4	Operations
 github_scim_user	2	groups[].display

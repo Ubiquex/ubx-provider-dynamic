@@ -44,9 +44,10 @@ type Translator struct {
 	Notes []Note
 	seen  map[string]bool
 	// objects has what Object says of a schema. nil is an answer too.
-	objects map[key]*openapi3.Schema
-	// inside is what Object wants to know about the schema that is next.
-	inside bool
+	objects map[*openapi3.Schema]*openapi3.Schema
+	// plain are the attributes that are open because a value can be a text or a
+	// number, and nothing that has something in it.
+	plain map[*tfprotov6.SchemaAttribute]bool
 
 	// active is the stack of *openapi3.Schema pointers currently being
 	// expanded, by object identity -- cycle detection for genuinely
@@ -72,7 +73,7 @@ const defaultMaxDepth = 60
 
 // NewTranslator returns a ready-to-use Translator.
 func NewTranslator() *Translator {
-	return &Translator{seen: map[string]bool{}, objects: map[key]*openapi3.Schema{}, maxDepth: defaultMaxDepth}
+	return &Translator{seen: map[string]bool{}, objects: map[*openapi3.Schema]*openapi3.Schema{}, plain: map[*tfprotov6.SchemaAttribute]bool{}, maxDepth: defaultMaxDepth}
 }
 
 // enterObject pushes s onto the active-expansion stack, returning false
@@ -81,7 +82,7 @@ func NewTranslator() *Translator {
 // must call exitObject when done, but only if enterObject returned true.
 func (t *Translator) enterObject(s *openapi3.Schema, path string) bool {
 	for _, a := range t.active {
-		if a == s {
+		if sameSchema(a, s) {
 			t.note(path, "schema is self-referential (a real recursive structure this OpenAPI document defines on purpose, e.g. a tree-shaped field) -- recursion stops here rather than expanding forever; this occurrence is typed as dynamic instead of its real nested shape")
 			return false
 		}
@@ -147,8 +148,6 @@ func (p fieldPolicy) apply(attr *tfprotov6.SchemaAttribute) {
 func (t *Translator) BuildAttribute(name string, sr *openapi3.SchemaRef, policy fieldPolicy, path string) *tfprotov6.SchemaAttribute {
 	attr := &tfprotov6.SchemaAttribute{Name: name}
 	policy.apply(attr)
-	defer func(was bool) { t.inside = was }(t.inside)
-	t.inside = t.inside || Joined(sr)
 
 	s := deref(sr)
 	if s == nil {
@@ -184,6 +183,9 @@ func (t *Translator) BuildAttribute(name string, sr *openapi3.SchemaRef, policy 
 	}
 
 	attr.Type = t.buildType(s, path)
+	if attr.Type.Is(tftypes.DynamicPseudoType) && isPlain(Said(s)) {
+		t.plain[attr] = true
+	}
 	return attr
 }
 
@@ -225,20 +227,15 @@ func (t *Translator) BuildTopLevel(s *openapi3.Schema, path string) []*tfprotov6
 	return attrs
 }
 
-type key struct {
-	s      *openapi3.Schema
-	inside bool
-}
-
 // object is Object, done once for each schema.
 func (t *Translator) object(s *openapi3.Schema) *openapi3.Schema {
 	if s == nil {
 		return nil
 	}
-	o, had := t.objects[key{s, t.inside}]
+	o, had := t.objects[s]
 	if !had {
-		o = Object(s, t.inside)
-		t.objects[key{s, t.inside}] = o
+		o = Object(s)
+		t.objects[s] = o
 	}
 	return o
 }
@@ -267,22 +264,14 @@ func (t *Translator) properties(s, o *openapi3.Schema, path string) ([]*tfprotov
 	return attrs, true
 }
 
-// value is the type of an object where only a type can be: inside a list or a
-// map. An object that is inside itself is open.
-func (t *Translator) value(s, o *openapi3.Schema, path string) (tftypes.Type, bool) {
-	attrs, ok := t.properties(s, o, path)
-	if !ok {
-		return tftypes.DynamicPseudoType, false
-	}
-	return objectValueType(attrs), true
-}
-
 // buildType is the plain type of a schema: a scalar, a map, a list, or an
 // object where no attribute can be.
 func (t *Translator) buildType(s *openapi3.Schema, path string) tftypes.Type {
-	if o := t.object(s); o != nil {
-		value, _ := t.value(s, o, path)
-		return value
+	if o := t.object(s); o != nil { // one that is inside itself is open
+		if attrs, ok := t.properties(s, o, path); ok {
+			return objectValueType(attrs)
+		}
+		return tftypes.DynamicPseudoType
 	}
 	switch {
 	case len(s.OneOf) > 0:
@@ -316,20 +305,21 @@ func (t *Translator) buildType(s *openapi3.Schema, path string) tftypes.Type {
 // buildArray is the type of a list where only a type can be, like a list in a
 // list. It has no place for who sets what in its elements. The list that is an
 // attribute itself is in elements.
+//
+// With open elements the list is open as a whole, and so is a map. The elements
+// can be a text and a number then, and terraform-plugin-go refuses two types in
+// one list or map. An open value can be a list of anything.
 func (t *Translator) buildArray(s *openapi3.Schema, path string) tftypes.Type {
 	if s.Items == nil {
-		t.note(path, "array with no `items` schema -- element typed as dynamic")
-		return tftypes.List{ElementType: tftypes.DynamicPseudoType}
+		t.note(path, "array with no `items` schema -- typed as dynamic")
+		return tftypes.DynamicPseudoType
 	}
 	items := orEmpty(deref(s.Items))
-	if o := t.object(items); o != nil {
-		element, ok := t.value(items, o, path+"[]")
-		if !ok {
-			return element
-		}
-		return tftypes.List{ElementType: element}
+	element := t.buildType(items, path+"[]")
+	if element.Is(tftypes.DynamicPseudoType) {
+		return element
 	}
-	return tftypes.List{ElementType: t.buildType(items, path+"[]")}
+	return tftypes.List{ElementType: element}
 }
 
 // buildMap translates an additionalProperties-shaped object (no fixed
@@ -347,15 +337,11 @@ func (t *Translator) buildArray(s *openapi3.Schema, path string) tftypes.Type {
 // kind of silent flattening this package exists not to do.
 func (t *Translator) buildMap(s *openapi3.Schema, path string) tftypes.Type {
 	if s.AdditionalProperties.Schema != nil {
-		values := orEmpty(deref(s.AdditionalProperties.Schema))
-		if o := t.object(values); o != nil {
-			element, ok := t.value(values, o, path+"{}")
-			if !ok {
-				return element
-			}
-			return tftypes.Map{ElementType: element}
+		element := t.buildType(orEmpty(deref(s.AdditionalProperties.Schema)), path+"{}")
+		if element.Is(tftypes.DynamicPseudoType) {
+			return element
 		}
-		return tftypes.Map{ElementType: t.buildType(values, path+"{}")}
+		return tftypes.Map{ElementType: element}
 	}
 	t.note(path, "object with no fixed properties and no typed additionalProperties -- genuinely arbitrary JSON, typed as dynamic")
 	return tftypes.DynamicPseudoType

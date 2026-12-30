@@ -733,7 +733,7 @@ func run() error {
 	// just below -- see the discoverydoc branch's own doc comment for
 	// the real, live-found bug using bare name here would reproduce.
 	if cfg.DataSources {
-		builtDS, dsNotes, err := resourcemap.BuildDataSources(doc, wireName)
+		builtDS, dsNotes, err := resourcemap.BuildDataSources(doc, wireName, dynserver.InAnswers(doc))
 		if err != nil {
 			return fmt.Errorf("build data source schemas: %w", err)
 		}
@@ -777,7 +777,7 @@ func run() error {
 
 	// UBI-182's own real collapse -- see the Smithy branch's own
 	// identical comment above for the full real reasoning.
-	builtDS, dsNotes, err := resourcemap.BuildDataSources(doc, wireName)
+	builtDS, dsNotes, err := resourcemap.BuildDataSources(doc, wireName, dynserver.InAnswers(doc))
 	if err != nil {
 		return fmt.Errorf("build data source schemas: %w", err)
 	}

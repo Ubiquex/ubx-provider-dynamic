@@ -92,6 +92,12 @@ func (s *Standin) input(method, create, read string, e extent) (Input, error) {
 	case ByBody:
 		body := s.spec.bodyOf(o)
 		if valueAt(in.Body, who.inBody) == nil {
+			for i := 1; i < len(who.inBody); i++ { // what the name is in has to be whole too
+				if at := who.inBody[:i]; valueAt(in.Body, at) == nil {
+					sh, _ := s.spec.at(body, at)
+					put(in.Body, at, s.spec.make(sh, e, 0))
+				}
+			}
 			sh, _ := s.spec.at(body, who.inBody)
 			put(in.Body, who.inBody, s.spec.make(sh, least, 0))
 		}
@@ -99,6 +105,9 @@ func (s *Standin) input(method, create, read string, e extent) (Input, error) {
 	case ByAPI, Unsaid:
 		delete(in.Path, in.Param)
 		in.At = s.spec.whereID(o.answer, s.spec.place(o.answer, s.spec.bodyOf(o)), item)
+		if at := s.spec.forgotten(in.At, item, s.spec.bodyOf(o)); at != nil {
+			in.At = at
+		}
 	}
 	return in, nil
 }
@@ -107,6 +116,91 @@ func (s *Standin) input(method, create, read string, e extent) (Input, error) {
 type Change struct {
 	Path  []string
 	Value any
+}
+
+// wantsMore is that a change of an object needs something in it that nobody
+// knows: it wasn't sent, and no answer has it, or not as a request takes it.
+func (s *Standin) wantsMore(is *shape, props map[string]any, path []string, in Input) bool {
+	for name := range is.required {
+		sh, at := s.spec.shape(props[name]), append(slices.Clone(path), name)
+		if props[name] == nil || sh.readOnly || valueAt(in.Body, at) != nil || len(sh.enum) == 1 || !s.spec.settable(props[name]) {
+			continue
+		}
+		now := s.shown(at)
+		if now == nil {
+			return true
+		}
+		if _, wrong := s.check(sh, s.spec.toSend(sh, now), "", 0); slices.ContainsFunc(wrong, func(c complaint) bool { return c.reason == Value }) && sh.enum == nil {
+			return true
+		}
+	}
+	return false
+}
+
+// known is a value without what neither the create nor the change has a
+// property for. An answer can say more about a tag than anybody can write.
+func (s *Spec) known(v any, takes ...*shape) any {
+	switch v := v.(type) {
+	case []any:
+		var items []*shape
+		for _, sh := range takes {
+			if sh.items == nil {
+				return v
+			}
+			items = append(items, s.shape(sh.items))
+		}
+		for i := range v {
+			v[i] = s.known(v[i], items...)
+		}
+	case map[string]any:
+		for name := range v {
+			var in []*shape
+			for _, sh := range takes {
+				props := s.propsOf(sh, 0)
+				if sh.values != nil || len(props) == 0 {
+					return v
+				}
+				if props[name] != nil {
+					in = append(in, s.shape(props[name]))
+				}
+			}
+			if v[name] = s.known(v[name], in...); len(in) == 0 {
+				delete(v, name)
+			}
+		}
+	}
+	return v
+}
+
+// withSent is a new list with what was sent in its elements and no answer has.
+// Somebody who changes one thing in an element still writes the rest.
+func withSent(v, now any, sent []any) any {
+	list, _ := v.([]any)
+	was, _ := now.([]any)
+	if len(list) != len(sent) || len(was) != len(sent) {
+		return v
+	}
+	for i := range list {
+		one, old := asMap(list[i]), asMap(was[i])
+		for name, e := range asMap(sent[i]) {
+			if one != nil && old[name] == nil && one[name] == nil {
+				one[name] = e
+			}
+		}
+	}
+	return list
+}
+
+// settable is that a client can say something with a value: it isn't an object
+// in which everything is only for reading.
+func (s *Spec) settable(v any) bool {
+	props := s.allProps(v)
+	for _, p := range props {
+		if !s.shape(p).readOnly {
+			return true
+		}
+	}
+	return len(props) == 0
 }
 
 // Changes are what can be changed on the thing that was read last, one at a
@@ -130,8 +224,10 @@ func (s *Standin) Changes(read string, in Input) ([]Change, Reason) {
 	if len(bodies) == 0 {
 		return nil, Path
 	}
+	var created any
 	for _, t := range s.things {
-		marks = append(marks, t.create)
+		created = t.create
+		marks = append(marks, created)
 	}
 	marks = append(append(marks, bodies...), s.spec.thingIn(item.ops["GET"], s.place))
 	who := identity{}
@@ -163,6 +259,9 @@ func (s *Standin) Changes(read string, in Input) ([]Change, Reason) {
 	walk = func(schema any, path []string) {
 		is := s.spec.kindOfThing(s.spec.shape(schema), s.shown(path))
 		props := s.spec.propsOf(is, 0)
+		if s.wantsMore(is, props, path, in) {
+			return
+		}
 		for _, name := range sortedKeys(props) {
 			sh := s.spec.shape(props[name])
 			at := append(slices.Clone(path), name)
@@ -191,6 +290,10 @@ func (s *Standin) Changes(read string, in Input) ([]Change, Reason) {
 				if v = s.spec.toSend(sh, v); fmt.Sprint(s.spec.toSend(sh, now)) == fmt.Sprint(v) {
 					continue
 				}
+			}
+			v = s.spec.known(v, sh, s.spec.shape(s.spec.under(created, at)))
+			if had, ok := valueAt(in.Body, at).([]any); ok {
+				v = withSent(v, now, had)
 			}
 			if had, ok := valueAt(in.Body, at).(map[string]any); ok && s.hidesIn(had, at) {
 				continue // the answer has only a part of it, and the rest would be gone

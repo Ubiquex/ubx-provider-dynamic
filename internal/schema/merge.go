@@ -1,9 +1,11 @@
 package schema
 
 import (
+	"slices"
 	"sort"
 
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
 
 // MergeResourceAttributes combines a resource's independently-translated
@@ -39,6 +41,8 @@ import (
 //   - both sides, neither side says readOnly: final Optional+Computed --
 //     the user may set it, or leave it for the server to default. This is
 //     the only case this package still has no basis to override.
+//   - both sides, and what the request takes is another kind of value than what
+//     the answer has: two attributes, see ShownAs.
 //   - create only: kept exactly as create's own translation produced it
 //     (Required/Optional, WriteOnly if the request schema itself said so) --
 //     a field the API accepts but never echoes back.
@@ -88,6 +92,12 @@ import (
 // they were already covered by the second bug's own fix and are
 // unaffected by removing this gate.
 func MergeResourceAttributes(create, read []*tfprotov6.SchemaAttribute) []*tfprotov6.SchemaAttribute {
+	return (&Translator{}).Merge(create, read)
+}
+
+// Merge is MergeResourceAttributes for what this translator made of the request.
+// It can say what the API shows under a name of its own (ShownAs).
+func (t *Translator) Merge(create, read []*tfprotov6.SchemaAttribute) []*tfprotov6.SchemaAttribute {
 	createByName := map[string]*tfprotov6.SchemaAttribute{}
 	for _, a := range create {
 		createByName[a.Name] = a
@@ -97,12 +107,12 @@ func MergeResourceAttributes(create, read []*tfprotov6.SchemaAttribute) []*tfpro
 		readByName[a.Name] = a
 	}
 
-	names := map[string]struct{}{}
+	names := map[string]bool{}
 	for _, a := range create {
-		names[a.Name] = struct{}{}
+		names[a.Name] = true
 	}
 	for _, a := range read {
-		names[a.Name] = struct{}{}
+		names[a.Name] = true
 	}
 	sorted := make([]string, 0, len(names))
 	for n := range names {
@@ -115,16 +125,31 @@ func MergeResourceAttributes(create, read []*tfprotov6.SchemaAttribute) []*tfpro
 		c, cok := createByName[name]
 		r, rok := readByName[name]
 		switch {
+		case cok && rok && !t.fits(c, r) && !names[ShownAs(name)]:
+			shown := *r
+			shown.Name = ShownAs(name)
+			shown.Required, shown.Optional, shown.Computed, shown.WriteOnly = false, false, true, false
+			if c.Computed && !c.Optional { // a request says that only the API sets it
+				shown.Name = name
+			} else {
+				asked := *c
+				asked.Computed = !c.Required && len(KeysIn(c.ValueType(), r.ValueType())) > 0
+				out = append(out, &asked)
+			}
+			out = append(out, &shown)
 		case cok && rok:
 			merged := *c
 			if c.NestedType != nil && r.NestedType != nil {
 				merged.NestedType = &tfprotov6.SchemaObject{
-					Attributes: MergeResourceAttributes(c.NestedType.Attributes, r.NestedType.Attributes),
+					Attributes: t.Merge(c.NestedType.Attributes, r.NestedType.Attributes),
 					Nesting:    c.NestedType.Nesting,
 				}
 			}
 			readSaysReadOnly := r.Computed && !r.Optional && !r.Required
 			switch {
+			case readSaysReadOnly && c.Required && !c.Computed:
+				// The API can't both want it from a request and be the only one that
+				// sets it. In an answer, some specs say it of everything.
 			case readSaysReadOnly:
 				merged.Required, merged.Optional, merged.WriteOnly = false, false, false
 				merged.Computed = true
@@ -143,4 +168,138 @@ func MergeResourceAttributes(create, read []*tfprotov6.SchemaAttribute) []*tfpro
 		}
 	}
 	return out
+}
+
+// ShownAs is the name for what an answer has under a name that a request takes
+// something else for. A droplet of DigitalOcean is created with the slug of a
+// region, and the answer has an object with everything about the region. The
+// attribute region is the slug, and region_shown the object.
+func ShownAs(name string) string { return name + "_shown" }
+
+// KeysIn are the attributes of a shown object that can be what a request takes
+// for it, the best one first. The slug is in the region, and the ID in each of
+// the roles. There are none if the request takes an object too.
+func KeysIn(request, shown tftypes.Type) []string {
+	if of, ok := request.(tftypes.List); ok {
+		if in, ok := shown.(tftypes.List); ok {
+			return KeysIn(of.ElementType, in.ElementType)
+		}
+		return nil
+	}
+	in, ok := shown.(tftypes.Object)
+	if !ok || request == nil {
+		return nil
+	}
+	var out []string
+	for _, name := range []string{"slug", "id", "uuid", "uid", "guid", "identifier", "login", "name"} {
+		is := in.AttributeTypes[name]
+		if is != nil && (is.Is(tftypes.String) || is.Is(tftypes.Number)) && (is.Equal(request) || request.Is(tftypes.DynamicPseudoType)) {
+			out = append(out, name)
+		}
+	}
+	return out
+}
+
+// fits is that the value of an answer can be in the attribute of a request.
+func (t *Translator) fits(request, answer *tfprotov6.SchemaAttribute) bool {
+	a, b := request.NestedType, answer.NestedType
+	switch {
+	case t.plain == nil:
+		return true // a data source, or a provider that has no names for two
+	case a != nil && b != nil && a.Nesting == b.Nesting:
+		return true // what is in it is looked at by itself
+	case b != nil && t.plain[request]:
+		return false // the image of a droplet is a slug or a number, and never an object
+	case answer.Computed && !answer.Optional && isOpen(answer.ValueType()) && !isOpen(request.ValueType()):
+		return false // the API sets what it shows, and doesn't say what that is
+	}
+	return holds(request.ValueType(), answer.ValueType())
+}
+
+func isOpen(t tftypes.Type) bool { return t != nil && t.Is(tftypes.DynamicPseudoType) }
+
+// holds is that a value of the type v can be one of the type t.
+func holds(t, v tftypes.Type) bool {
+	if t == nil || v == nil || t.Is(tftypes.DynamicPseudoType) || v.Is(tftypes.DynamicPseudoType) {
+		return true // nobody knows
+	}
+	switch t := t.(type) {
+	case tftypes.List:
+		v, ok := v.(tftypes.List)
+		return ok && holds(t.ElementType, v.ElementType)
+	case tftypes.Map:
+		if v, ok := v.(tftypes.Object); ok {
+			for _, in := range v.AttributeTypes {
+				if !holds(t.ElementType, in) {
+					return false
+				}
+			}
+			return true
+		}
+		v, ok := v.(tftypes.Map)
+		return ok && holds(t.ElementType, v.ElementType)
+	case tftypes.Object:
+		of, isMap := v.(tftypes.Map)
+		v, ok := v.(tftypes.Object)
+		for name, in := range t.AttributeTypes {
+			if other := v.AttributeTypes[name]; other != nil && !holds(in, other) || isMap && !holds(in, of.ElementType) {
+				return false
+			}
+		}
+		return ok || isMap
+	}
+	return t.Equal(v)
+}
+
+// AddChanges is create with what only a change takes, which the user can set
+// then, like the archived of a repository at GitHub. The create itself has
+// nothing to say it with, and a program that wants it there is refused.
+//
+// If a read shows something else under the name, it stays that: one attribute
+// can't be both.
+func AddChanges(create, change, read []*tfprotov6.SchemaAttribute) []*tfprotov6.SchemaAttribute {
+	named := func(in []*tfprotov6.SchemaAttribute, name string) *tfprotov6.SchemaAttribute {
+		for _, a := range in {
+			if a.Name == name {
+				return a
+			}
+		}
+		return nil
+	}
+	inside := func(a *tfprotov6.SchemaAttribute) []*tfprotov6.SchemaAttribute {
+		if a == nil || a.NestedType == nil {
+			return nil
+		}
+		return a.NestedType.Attributes
+	}
+	out := slices.Clone(create)
+	for _, a := range change {
+		c, r := named(create, a.Name), named(read, a.Name)
+		switch {
+		case a.Computed:
+		case c == nil && (r == nil || alike(a, r)):
+			out = append(out, optional(a))
+		case c != nil && c.NestedType != nil && a.NestedType != nil && c.NestedType.Nesting == a.NestedType.Nesting:
+			more := *c
+			more.NestedType = &tfprotov6.SchemaObject{Nesting: c.NestedType.Nesting, Attributes: AddChanges(inside(c), inside(a), inside(r))}
+			out[slices.Index(out, c)] = &more
+		}
+	}
+	return out
+}
+
+// alike is that two attributes can hold the same values.
+func alike(a, b *tfprotov6.SchemaAttribute) bool {
+	if a.NestedType != nil && b.NestedType != nil {
+		return a.NestedType.Nesting == b.NestedType.Nesting
+	}
+	return a.NestedType == nil && b.NestedType == nil && a.Type.Equal(b.Type)
+}
+
+// optional is a without what it requires: what a change can't do without is no
+// matter for a create.
+func optional(a *tfprotov6.SchemaAttribute) *tfprotov6.SchemaAttribute {
+	out := *a
+	out.Optional, out.Required = out.Optional || out.Required, false
+	return &out
 }

@@ -398,12 +398,11 @@ reason in its way. It takes a few minutes. Without `UBX_SCHEMAS` these tests are
 skipped, except in CI, where they fail.
 
 A type that finishes was created with the smallest valid input. That says
-nothing about its optional properties. So the types of AWS, Azure and Kubernetes
-go through a second round with everything that a user can set, tags included, and
-with a change of everything that can be changed. `aws-full.txt`,
-`azure-full.txt` and `kubernetes-full.txt` have how far they get there. A VPC,
-an S3 bucket and an SQS queue also go through it with a tag, which is changed and
-taken away, and with a change that AWS can't make.
+nothing about its optional properties. So every provider but Google goes through
+a second round with everything that a user can set, tags included, and with a
+change of everything that can be changed. `<provider>-full.txt` has how far each
+type gets there. A VPC, an S3 bucket and an SQS queue also go through it with a
+tag, which is changed and taken away, and with a change that AWS can't make.
 
 Three types of Azure with a password or a secret, two without, and a deployment,
 a config map and a namespace of Kubernetes go through more than that, in
@@ -411,8 +410,8 @@ a config map and a namespace of Kubernetes go through more than that, in
 taken out, a change of what is fixed is refused with nothing sent, and a secret
 makes no difference, also if the API shows a mask for it.
 
-Eleven types of GitHub, Datadog, Cloudflare and DigitalOcean go through it too,
-among them a repository, a monitor, a zone and a cluster. For those whose ID the
+Fifteen types of GitHub, Datadog, Cloudflare and DigitalOcean go through it too,
+among them a repository, a monitor, a DNS record and a droplet. For those whose ID the
 API gives, a create with the ID set is refused with nothing sent, the state has
 the ID, and the thing can be adopted by it.
 
@@ -422,8 +421,8 @@ refused with nothing sent, and the thing is as it was.
 Some properties are taken only when a thing is created. A plan of a change of one
 names it as one that needs a new resource, and an apply refuses it before
 anything is sent. A type that has nothing else stops at `no_change`, or at
-`nothing_to_change` if the API has an operation for it and shows nothing of what
-it takes. The first line of a result file counts both as types that work without
+`nothing_to_change` if the API has an operation for it that ubx has no use for:
+it takes nothing that an answer shows, or wants something that nobody knows. The first line of a result file counts both as types that work without
 a change: a change is refused, and a destroy and a create do the same.
 
 ### Which operation creates a type
@@ -433,6 +432,15 @@ of the thing itself. What is further away counts only by the list in
 `internal/resourcemap/create.go`. An operation that restores, copies or renames
 something also answers with the thing, and doesn't count. The operations are read
 in a fixed order, so every start has the same types with the same operations.
+
+Some creates of Cloudflare take a list. They get a list of one, if the answer
+then has one thing with its ID. If it has two all the same, the end isn't known.
+
+One type has a rule of its own, in `internal/dynserver/repository.go`: a
+repository of GitHub. If its owner is an organization, it is made at
+`/orgs/{org}/repos`. If it is the account of the login, it is made at
+`/user/repos`. Two reads find that out. For any other owner the create is refused
+with nothing sent.
 
 ### An ID that the API gives
 
@@ -444,6 +452,11 @@ A spec has no word for who gives an ID. The rule is in
 `internal/dynserver/given.go`. The stand-in has its own in
 `internal/standin/who.go`, and `TestWhoGivesTheID` compares them for every type.
 Where they differ, somebody has looked, and the test has the list.
+
+If the user gives the ID, it can be in the address and in the body under two
+names, like `repo` and `name` of a repository, or `name` and `metadata.name` in
+Kubernetes. A create with two different ones is refused with nothing sent. `ubx`
+would make the one, and read and delete the other.
 
 If the API made a thing and the answer has no ID, that is an error that says so
 and what the answer had. The thing is there, and `ubx` doesn't know it.
@@ -459,7 +472,9 @@ Cloudflare answers with the thing in `result`, and DigitalOcean with a droplet i
 `droplet`. A resource has the attributes of the thing, and none of what is around
 it. If the request has the same wrapper, it belongs to the resource and stays, as
 `data` does at Datadog. This comes from the spec (`internal/dynserver/thing.go`),
-and there is no list of providers. Data sources still have the wrapper.
+and there is no list of providers. A data source has no request to compare with.
+There the wrapper is what has nothing beside it, or only `success`, `errors`,
+`messages` and the like.
 
 An answer with `success: false` is an error with the text of the API, also with a
 200.
@@ -477,22 +492,41 @@ of its kinds. In Swagger 2 a base with a `discriminator` doesn't say which kinds
 it has. The provider looks for the schemas that have the base in their `allOf`.
 All of it is in `internal/schema/object.go`.
 
-If one property is in two places, this one counts:
+If one property is in two places, the rule depends on where:
 
-- the object's own, then that of the nearest part, and of two parts as near the
-  later one
-- that of a part before that of a branch
-- that of an earlier branch before that of a later one, if each branch lists all
-  of its properties itself
+- The object's own counts before that of a part.
+- All parts hold at once. Objects, and lists of objects, have what each part
+  says. If that isn't possible, the later part counts, unless it says less than
+  the earlier one.
+- That of a part counts before that of a branch.
+- Only one branch holds, and nobody knows which. The attribute has what all of
+  them have inside of the property. If they can't agree on a type, it is open
+  (dynamic).
 
-The last rule loses what only the later branch has inside the property. For kinds
-and for branches that are put together from parts, the attribute has what all of
-them have. If they can't agree on a type, it is open (dynamic).
+A property that only a change takes has an attribute too, like `archived` of a
+repository at GitHub. A create that has one is refused with nothing sent, and a
+change after it can set it. A new name for the thing, like `new_name` of a label,
+has none: the thing would be at another address.
 
 An object, a list of objects and a map of them are nested attributes, and each
 attribute in them says whether the user has to set it, can set it, or only the
 API does. A list in a list has no place for that. What is inside itself is open
 where it comes again.
+
+A list or a map with open elements is open as a whole. The elements can be a text
+and a number, and `terraform-plugin-go` refuses two types in one list.
+
+### What an answer has in another form
+
+A droplet is created with the slug of its region, and an answer has the region as
+an object. An attribute has one type, so there are two: `region` is what a
+request takes, and `region_shown` is what the API shows. The same goes for a
+Cloudflare zone and its account, and for roles that are IDs in a request.
+
+What the user wrote stays in `region` until the region that the API shows is
+another one. Then `region` is that one's slug, or its ID or name, whichever has
+the type that the request takes. After an adoption it comes from there too. If
+the object has nothing like that, `region` stays empty.
 
 ### What a change sends
 
@@ -502,11 +536,26 @@ JSON merge patch, and a null in it takes something out. A PUT has the whole. In
 Azure it is the first choice if something is taken out. If no operation has a
 place for a part of the change, all of it is refused with nothing sent.
 
+Where a request takes only one value, it gets that one, also if a change has
+another than the create, as for `data.type` in Datadog. An object that has to be
+there and has nothing for a user to set is sent empty, and so is a body that a
+delete has to have and that the spec says nothing about.
+
 What an answer has for a `writeOnly` property or an `x-ms-secret` is never the
 value. The state keeps what was sent, so somebody who changes a password
 elsewhere isn't seen. The same goes for what a request takes and the answer to a
 read doesn't have in its schema, like the password of a certificate in Azure or
-the value of a secret in GitHub. If the API shows one all the same, that counts.
+the value of a secret in GitHub, in the elements of a list too. If the API shows one all the same, that counts.
+
+### A create never makes two
+
+If the connection is lost after a POST, nobody knows whether the API made the
+thing. The provider sends a create again only if the API surely didn't make it:
+no connection came about, or the answer is a 429, or a 503 with `Retry-After`.
+Otherwise the end isn't known, and `ubx` hears that (`internal/restexec/making.go`).
+A PUT to the address of the thing makes the same one again, so it is sent again.
+AWS gets a `ClientToken`, and makes one thing of two requests with the same one.
+No other API here has a key like that for its creates.
 
 ### When something is there already
 
@@ -546,9 +595,23 @@ end isn't known, and `ubx` looks what is there.
 ### What isn't offered
 
 A type that the API can't create, read or delete isn't offered. Without a delete
-`ubx` would say that something is gone, and it is still there. The generator
-notes each one, and the provider says it to whoever asks: "the API has no way to
-delete it".
+`ubx` would say that something is gone, and it is still there. Neither is one
+where the API wants something for it that nobody can know:
+
+- a query parameter that has to be there for a create, a read or a delete, and
+  the spec doesn't say which of its values is meant
+- a body for a read or a delete with something in it
+- a create that takes no JSON, or of which the spec doesn't say that it is an
+  object
+- a create that takes a list and answers with something else, or a list that
+  replaces all there are
+- an ID that the API makes up, and the spec has it in no answer
+
+These are rules in `internal/dynserver/offered.go`, and there is no list of
+types. If a later spec says more, the type is there. The generator notes each
+one, and the provider says the reason to whoever asks: "the API has no way to
+delete it". A thing whose read isn't JSON, like the script of a Worker, is no
+type at all.
 
 ## Constraints
 

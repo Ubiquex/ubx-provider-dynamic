@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
+	"google.golang.org/grpc/status"
 
 	"github.com/ubiquex/ubx-provider-dynamic/internal/standin"
 )
@@ -62,11 +63,12 @@ var Reasons = map[standin.Reason]string{
 	Needless:         "the schema requires an attribute that the API doesn't",
 	Taken:            "a create with a PUT on an address where something is already isn't refused",
 	Unadopted:        "a read with nothing but what identifies it doesn't find it, or shows something else",
+	Twice:            "after the answer to a create was lost, there are two things, or the provider says that it knows how it ended",
 	Lost:             "a value that was sent is in the answer of the API and not in the state",
 	NoChange:         "the API has no operation to change it",
 	Apart:            "no single request of the API can say all of the changes, and ubx refuses them with nothing sent",
 	Accepted:         "a change that the API can't make isn't refused",
-	NothingToChange:  "the API has an operation to change it, and no property that it both takes and shows",
+	NothingToChange:  "the API has an operation to change it, and nothing in it that ubx could change: it takes nothing that it shows, or wants something that nobody knows",
 }
 
 const (
@@ -79,6 +81,7 @@ const (
 	Accepted        standin.Reason = "accepted"
 	Apart           standin.Reason = "apart"
 	Lost            standin.Reason = "lost"
+	Twice           standin.Reason = "twice"
 	Unadopted       standin.Reason = "unadopted"
 	NoChange        standin.Reason = "no_change"
 	NothingToChange standin.Reason = "nothing_to_change"
@@ -121,6 +124,9 @@ type api interface {
 	Shows(standin.Change) bool
 	Seen() (answer any, wrapper []string)
 	Adopting(param string)
+	Reset()
+	Losing()
+	Makes() int
 }
 
 // round is one type on its way.
@@ -247,6 +253,11 @@ func (r *round) run() Result {
 	if err != nil {
 		return r.stop(Create, NoAttribute, "%v", err)
 	}
+	if _, slow := r.api.(*standin.Controlled); !slow && !r.forgiven[Twice] {
+		if n, err := r.lose(plan); n > 1 || n == 1 && !unknown(err) && (r.def.method != "PUT" || err != nil) {
+			return r.stop(Create, Twice, "the answer to %s %s was lost, and there are %d now. The provider says %v", r.def.method, r.def.createPath, n, err)
+		}
+	}
 	made, err := r.p.apply(r.ctx, r.def.name, null, plan)
 	if err != nil {
 		return r.failed(Create, err)
@@ -362,6 +373,23 @@ func (r *round) run() Result {
 	return r.stop(Finished, "", "")
 }
 
+// lose makes a thing whose answer is lost, and says how many there are then. A
+// PUT makes the same one again, and can know that it is there.
+func (r *round) lose(plan tftypes.Value) (int, error) {
+	r.api.Losing()
+	_, err := r.p.apply(r.ctx, r.def.name, tftypes.NewValue(r.schema.object, nil), plan)
+	n := r.api.Makes()
+	r.api.Reset()
+	return n, err
+}
+
+// unknown is that the provider gives back no diagnostic and no state, which is
+// how the engine hears that nobody knows how something ended.
+func unknown(err error) bool {
+	_, ok := status.FromError(err)
+	return err != nil && ok
+}
+
 // adopt reads the thing with what identifies it and nothing else, which is all
 // that ubx has when it takes over what somebody else has made.
 func (r *round) adopt(state tftypes.Value) (stopped bool) {
@@ -399,12 +427,22 @@ func (r *round) adopt(state tftypes.Value) (stopped bool) {
 	answer, place := r.api.Seen()
 	for _, sent := range leaves(r.in.Body, nil) {
 		v, ok := valueAt(got, sent.Path)
-		if under(under(answer, place), sent.Path) != nil && r.has(state, sent) && (!ok || plain(v) == nil) {
+		if shows(under(under(answer, place), sent.Path), sent.Value) && r.has(state, sent) && (!ok || plain(v) == nil) {
 			r.stop(ReadAgain, Unadopted, "with %s alone, a read doesn't show %s", strings.Join(r.def.identity, ", "), strings.Join(sent.Path, "."))
 			return true
 		}
 	}
 	return false
+}
+
+// shows says whether an answer has what was sent under its name. If it has an
+// object there instead, that has to have the value in it, like a region its slug.
+func shows(answer, sent any) bool {
+	in, isObject := answer.(map[string]any)
+	if _, wasObject := sent.(map[string]any); wasObject || !isObject {
+		return answer != nil && isObject == wasObject
+	}
+	return slices.ContainsFunc(leaves(in, nil), func(l standin.Change) bool { return reflect.DeepEqual(l.Value, sent) })
 }
 
 // other is where a state has another value than one that is known, or "". What
@@ -638,7 +676,7 @@ func drop(v any, path []string) bool {
 // pathAttribute is the attribute for a parameter of a path. The provider
 // calls it <name>_path if the answer has something else under the name.
 func pathAttribute(types map[string]tftypes.Type, param string) string {
-	for _, name := range []string{param, param + "_path", param + "_path2"} {
+	for _, name := range []string{param + "_path", param, param + "_path2"} {
 		if t, ok := types[name]; ok && (t.Is(tftypes.String) || t.Is(tftypes.Number)) {
 			return name
 		}

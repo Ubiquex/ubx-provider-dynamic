@@ -14,9 +14,7 @@ import (
 // one kind of a thing and not in another. The value says which kind it is.
 //
 // An object that has nothing else in it is left out.
-func Settable(v any, s *openapi3.Schema) any { return settable(v, s, false) }
-
-func settable(v any, s *openapi3.Schema, inside bool) any {
+func Settable(v any, s *openapi3.Schema) any {
 	switch v := v.(type) {
 	case []any:
 		if s = Said(s); s == nil || s.Items == nil {
@@ -24,11 +22,11 @@ func settable(v any, s *openapi3.Schema, inside bool) any {
 		}
 		out := make([]any, len(v))
 		for i, e := range v {
-			out[i] = settable(e, s.Items.Value, inside)
+			out[i] = Settable(e, s.Items.Value)
 		}
 		return out
 	case map[string]any:
-		o := Object(kindOf(s, v), inside)
+		o := Object(kindOf(s, v))
 		if o == nil {
 			values := Said(s)
 			if values == nil || values.AdditionalProperties.Schema == nil {
@@ -36,7 +34,7 @@ func settable(v any, s *openapi3.Schema, inside bool) any {
 			}
 			out := make(map[string]any, len(v))
 			for k, e := range v {
-				out[k] = settable(e, values.AdditionalProperties.Schema.Value, inside)
+				out[k] = Settable(e, values.AdditionalProperties.Schema.Value)
 			}
 			return out
 		}
@@ -50,7 +48,7 @@ func settable(v any, s *openapi3.Schema, inside bool) any {
 			if ReadOnly(p) {
 				continue
 			}
-			in := settable(e, p.Value, inside || Joined(p))
+			in := Settable(e, p.Value)
 			if left, ok := in.(map[string]any); ok && len(left) == 0 && len(e.(map[string]any)) > 0 {
 				continue
 			}

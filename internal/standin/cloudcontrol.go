@@ -59,6 +59,7 @@ type Controlled struct {
 	had     map[string]any // what there was at the last read, shown or not
 	id      string
 	pending *pending
+	token   string // of the last create
 }
 
 type pending struct {
@@ -328,7 +329,7 @@ func (t *Controlled) again(from map[string]any, paths map[string]bool) {
 // Reset forgets what was made and asked.
 func (t *Controlled) Reset() {
 	t.Standin.Reset()
-	t.model, t.had, t.id, t.pending = nil, nil, "", nil
+	t.model, t.had, t.id, t.pending, t.token = nil, nil, "", nil, ""
 }
 
 // Smallest is the smallest valid desired state. The method and the paths have
@@ -426,6 +427,7 @@ func (c *CloudControl) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	action, ok := strings.CutPrefix(req.Header.Get("X-Amz-Target"), "CloudApiService.")
 	e := Exchange{Method: req.Method, Path: req.URL.Path + " " + action, Type: req.Header.Get("Content-Type"), Body: string(raw), Status: 200}
 	var answer any
+	had := t.makes
 	switch {
 	case !ok || req.Method != "POST" || req.URL.Path != "/":
 		answer = e.refuse("UnknownOperationException", Path, "a request is a POST to / with X-Amz-Target CloudApiService.<action>")
@@ -439,6 +441,7 @@ func (c *CloudControl) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	out, _ := json.Marshal(answer)
 	e.Answer = string(out)
 	t.log = append(t.log, e)
+	t.loses(had)
 	w.Header().Set("Content-Type", "application/x-amz-json-1.0")
 	w.WriteHeader(e.Status)
 	w.Write(out)
@@ -463,6 +466,9 @@ func (t *Controlled) do(action string, in map[string]string, e *Exchange) any {
 	}
 	switch action {
 	case "CreateResource":
+		if token := in["ClientToken"]; token != "" && token == t.token && t.pending != nil {
+			return t.progress("IN_PROGRESS")
+		}
 		var state any
 		if err := decode(in["DesiredState"], &state); err != nil {
 			return e.refuse("InvalidRequestException", Value, "DesiredState: %v", err)
@@ -474,6 +480,8 @@ func (t *Controlled) do(action string, in map[string]string, e *Exchange) any {
 		if len(wrong) > 0 {
 			return e.refuse("InvalidRequestException", wrong[0].reason, "%s", wrong[0].text)
 		}
+		t.token = in["ClientToken"]
+		t.makes++
 		return starts("CREATE", func() { t.make(asMap(kept)) })
 	case "GetResource":
 		out, _ := json.Marshal(t.shown())

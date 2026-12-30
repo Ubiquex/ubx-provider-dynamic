@@ -32,6 +32,14 @@ type Client struct {
 	TargetPrefix string
 }
 
+// Making is c for an operation that makes a new thing each time it arrives. See
+// restexec.Client.Making.
+func (c *Client) Making() *Client {
+	out := *c
+	out.Rest = c.Rest.Making()
+	return &out
+}
+
 // Do performs opShapeID's real request. input is the planned/prior resource
 // state, already run through wire.ToJSON (snake_case keys, JSON-shaped Go
 // values). decoded is the response, re-keyed to snake_case, ready for

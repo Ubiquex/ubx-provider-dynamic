@@ -21,14 +21,15 @@ func TestRequiredQueryParameters(t *testing.T) {
 	x.was(request{"PUT", at + "2025-01-01", `{"osType": "Linux"}`}, request{"GET", at + "2025-01-01", ""},
 		request{"PUT", at + "2025-01-01", `{"osType": "Windows"}`}, request{"DELETE", at + "2015-11-01&kind=a+b", ""})
 
-	x = newAPI(t, spec(`{"name": "mode", "in": "query", "required": true, "schema": {"type": "string", "enum": ["a", "b"]}}`))
+	// Without the delete there would be no such type.
+	x = newAPI(t, strings.Replace(spec(""), `"put": {`, `"patch": {"parameters": [{"name": "mode", "in": "query", "required": true, "schema": {"type": "string", "enum": ["a", "b"]}}], "requestBody": {"content": {"application/json": {"schema": {"type": "object", "properties": {"osType": {"type": "string"}}}}}}, "responses": {"200": {"description": "ok"}}}, "put": {`, 1))
 	x.answers(200, `{}`)
-	_, refused := x.apply(thing, nil)
+	_, refused := x.apply(thing, x.with(thing, object{"os_type": "Windows"}))
 	if want := "requires the query parameter mode"; !strings.Contains(refused, want) {
-		t.Errorf("the delete says %q, want %q in it", refused, want)
+		t.Errorf("the change says %q, want %q in it", refused, want)
 	}
 	x.was()
-	if notes := queryNotes(x.rt); len(notes) != 1 || !strings.Contains(notes[0], "delete requires the query parameter mode") {
+	if notes := queryNotes(x.rt); len(notes) != 1 || !strings.Contains(notes[0], "update requires the query parameter mode") {
 		t.Errorf("the notes are %q", notes)
 	}
 }

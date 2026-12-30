@@ -54,6 +54,30 @@ func TestCreateResource_RealJSONRPCShape(t *testing.T) {
 	}
 }
 
+// TestCreateResource_LostAnswer: the create that is sent again has the same
+// ClientToken, and another create has another one.
+func TestCreateResource_LostAnswer(t *testing.T) {
+	var tokens []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]string
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		if tokens = append(tokens, body["ClientToken"]); len(tokens) == 1 {
+			panic(http.ErrAbortHandler)
+		}
+		w.Write([]byte(`{"ProgressEvent":{"RequestToken":"tok-1","OperationStatus":"IN_PROGRESS"}}`))
+	}))
+	defer srv.Close()
+	c := NewClient(srv.URL, nil)
+	for range 2 {
+		if _, err := c.CreateResource(context.Background(), "AWS::SQS::Queue", `{}`); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(tokens) != 3 || tokens[0] == "" || tokens[0] != tokens[1] || tokens[1] == tokens[2] {
+		t.Errorf("the tokens are %q", tokens)
+	}
+}
+
 // TestAwaitTerminal_PollsUntilSuccess proves the real, distinct
 // GetResourceRequestStatus poll loop -- IN_PROGRESS then SUCCESS, never a
 // REST GET to a resource path (this package's own doc comment explains
