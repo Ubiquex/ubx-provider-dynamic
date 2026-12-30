@@ -26,6 +26,9 @@ type Options struct {
 	Forgive map[string]map[standin.Reason]bool
 	// Only is the names of the types to run. All of them if it is empty.
 	Only []string
+	// Then, for AWS, is called with each type that has run, while others still
+	// do. Most of a run there is waiting.
+	Then func(definition)
 }
 
 // Snapshot is a published snapshot that is ready to run.
@@ -207,6 +210,9 @@ func (s *Snapshot) Run(o Options) []Result {
 					mu.Lock()
 					all = append(all, r)
 					mu.Unlock()
+					if o.Then != nil {
+						o.Then(d)
+					}
 				})
 			}
 			continue

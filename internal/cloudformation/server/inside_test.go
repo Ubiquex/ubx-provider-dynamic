@@ -42,7 +42,7 @@ const serviceSchema = `{"typeName": "AWS::Test::Service",
     "Rules": {"type": "array", "items": {"$ref": "#/definitions/Rule"}}}},
   "Rule": {"type": "object", "properties": {"FromPort": {"type": "integer"}, "ToPort": {"type": "integer"}, "Hosts": {"type": "array", "items": {"type": "string"}}, "RuleId": {"type": "string"}}}},
  "readOnlyProperties": ["/properties/Arn", "/properties/Network/HostName", "/properties/Network/Rules/*/RuleId"],
- "createOnlyProperties": ["/properties/Name", "/properties/Network/Zone", "/properties/Network/Rules/*/FromPort"],
+ "createOnlyProperties": ["/properties/Arn", "/properties/Name", "/properties/Network/Zone", "/properties/Network/Rules/*/FromPort"],
  "primaryIdentifier": ["/properties/Arn"]}`
 
 // service is one resource type, with a provider and a stand-in for AWS.

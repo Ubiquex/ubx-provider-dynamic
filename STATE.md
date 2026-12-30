@@ -5,17 +5,26 @@
 
 ## In flight
 
-UBI-398, branch `roozbeh/ubi-measure-every-type`: a test that takes every type
-of the eight published snapshots through create, read, change and delete. It
-fixes nothing. How to run it is in `README.md`, "How far each type gets".
+UBI-405, branch `roozbeh/ubi-aws-types-get-through`, the first of two parts:
+points 1 to 4 of the ticket. Names in lists, nulls, read-only and fixed
+properties by their whole path, and a refusal of a change of what is fixed.
 
-As of 2026-12-29, at the versions in `internal/published/snapshots.txt`, 914 of
-5,080 types finish: 903 of 1,723 for AWS, 8 of 91 for GitHub, 3 of 178 for
-Datadog, and none for Cloudflare (266), DigitalOcean (58), Kubernetes (92),
-Azure (1,106) and Google (1,566). `internal/circle/testdata` has the reason for
-each of the others, and the headers of those files are newer than this line.
+At AWS v4.0.0 1,521 of 1,723 types finish the circle, and it was 903 before.
+187 more have no property that a change could touch, 12 have none that the
+stand-in can change, and 3 have an identifier inside an object. How to run it is
+in `README.md`, "How far each type gets".
 
-The fixes are tickets of their own, under UBI-394.
+The published snapshot doesn't say which operations a type has. In the registry
+of 2026-12-30, 93 of those types have none in Cloud Control and 7 have no read,
+so they can't work whatever the circle says.
+
+Points 5 to 8 are not begun: the five types without a name of their own, the
+three identifiers, what the generator throws away (writeOnlyProperties, handlers,
+additionalProperties), and a second round with tags and optional properties. The
+plan for them is in the comment on the ticket.
+
+The other providers are tickets of their own, under UBI-394. Nothing is published
+until all of them work.
 
 ## Blocked
 
