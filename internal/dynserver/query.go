@@ -92,13 +92,16 @@ func (rt *ResourceType) address(template string, op *openapi3.Operation, params 
 // queryNotes says which operations can't be called for want of a parameter.
 func queryNotes(rt *ResourceType) []string {
 	var out []string
-	for _, o := range []struct {
-		name string
-		op   *openapi3.Operation
-	}{{"create", rt.CreateOperation}, {"read", rt.ReadOperation}, {"update", rt.UpdateOperation}, {"delete", rt.DeleteOperation}} {
-		if open := rt.Queries[o.op].open; o.op != nil && len(open) > 0 {
-			out = append(out, fmt.Sprintf("[build] %s: %s requires the query parameter %s, and the spec doesn't say which value is meant", rt.TypeName, o.name, strings.Join(open, ", ")))
+	note := func(name string, op *openapi3.Operation) {
+		if open := rt.Queries[op].open; op != nil && len(open) > 0 {
+			out = append(out, fmt.Sprintf("[build] %s: %s requires the query parameter %s, and the spec doesn't say which value is meant", rt.TypeName, name, strings.Join(open, ", ")))
 		}
 	}
+	note("create", rt.CreateOperation)
+	note("read", rt.ReadOperation)
+	for _, w := range rt.Updates {
+		note("update", w.op)
+	}
+	note("delete", rt.DeleteOperation)
 	return out
 }

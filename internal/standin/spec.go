@@ -53,6 +53,7 @@ type operation struct {
 	answer any
 	// goesOn says that the work isn't done when the answer comes.
 	partial bool // the body is a part of the thing, and nothing in it is required
+	merges  bool // the body is a JSON merge patch, and a null in it takes something out
 	goesOn  bool
 }
 
@@ -132,6 +133,14 @@ func (s *Spec) operation(r *route, method string, item, op map[string]any) *oper
 			}
 		}
 	}
+
+	// Azure Resource Manager has a merge patch for every PATCH, whatever the
+	// spec says of its type. "DO create and update resources using PATCH with
+	// JSON Merge Patch", and "A field with a value of null instructs the
+	// service to delete the field. If the field cannot be deleted, then return
+	// 400-BadRequest":
+	// https://github.com/microsoft/api-guidelines/blob/vNext/azure/Guidelines.md
+	o.merges = method == "PATCH" && (s.fold || o.partial)
 
 	responses, _ := op["responses"].(map[string]any)
 	var good []string

@@ -389,6 +389,9 @@ func (s *Standin) weigh(sh *shape, v any, at string, depth int) (kept any, wrong
 		// value has no effect" on a field (the documentation of
 		// encoding/json). Elsewhere null is a value like any other, and the
 		// schema says whether it is allowed.
+		if s.merging {
+			return nil, nil
+		}
 		if sh.nullable || sh.kind == "" || s.nullIsUnset || s.Forgive[Null] {
 			return nil, nil
 		}
@@ -420,6 +423,8 @@ func (s *Standin) weigh(sh *shape, v any, at string, depth int) (kept any, wrong
 		}
 		return s.checkObject(sh, v, at, depth)
 	case []any:
+		defer func(was bool) { s.merging = was }(s.merging)
+		s.merging = false // a list in a merge patch is the new list
 		out := make([]any, 0, len(v))
 		for i, e := range v {
 			k, w := s.weigh(s.spec.shape(sh.items), e, fmt.Sprintf("%s[%d]", at, i), depth+1)
@@ -464,7 +469,7 @@ func (s *Standin) checkObject(sh *shape, v map[string]any, at string, depth int)
 				continue
 			}
 			k, w := s.weigh(p, v[name], here, depth+1)
-			if wrong = append(wrong, w...); k != nil || v[name] == nil && p.nullable {
+			if wrong = append(wrong, w...); k != nil || v[name] == nil && (p.nullable || s.merging) {
 				out[as] = k
 			}
 		case sh.values != nil || len(sh.props) == 0 && !sh.closed:

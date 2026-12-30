@@ -387,12 +387,12 @@ func (s *Server) applyUpdate(ctx context.Context, rt *cloudformation.BuiltResour
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("update resource", err.Error())}, nil
 	}
 	if patchJSON == "[]" {
-		diags, err := nothingSent(prior, planned, rt)
+		why, err := names.NothingSent(prior, planned, rt.WireNames, "AWS")
 		if err != nil {
 			return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("update resource", err.Error())}, nil
 		}
-		if diags != nil {
-			return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diags}, nil
+		if why != "" {
+			return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("nothing to change", why)}, nil
 		}
 		return &tfprotov6.ApplyResourceChangeResponse{NewState: req.PriorState}, nil
 	}

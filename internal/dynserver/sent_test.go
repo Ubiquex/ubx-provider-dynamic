@@ -76,3 +76,12 @@ func TestWhatTheCreateCannotSayIsRefused(t *testing.T) {
 	}
 	x.was()
 }
+
+// The body of a change can say less of an object than the create does.
+func TestAChangeThatSaysNothingAboutAnObject(t *testing.T) {
+	disk := thing(`"properties": ` + thing(`"diskSize": {"type": "integer"}, "vmId": {"type": "string", "readOnly": true}`))
+	x := newAPI(t, one(disk, thing(`"properties": {"type": "object"}`), disk))
+	x.answers(200, `{"properties": {"diskSize": 2, "vmId": "9"}}`)
+	x.must(object{"thing": "a", "properties": object{"disk_size": 1, "vm_id": "9"}}, object{"thing": "a", "properties": object{"disk_size": 2, "vm_id": "9"}})
+	x.was(request{"PATCH", "/things/a", `{"properties": {"diskSize": 2}}`})
+}

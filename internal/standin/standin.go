@@ -75,6 +75,7 @@ type Standin struct {
 	place  string // where in it the thing is
 
 	nullIsUnset bool
+	merging     bool // the request on its way is a merge patch
 
 	// Forgive has the reasons that the stand-in doesn't insist on. It is for
 	// finding out what a fix would bring: with Query forgiven, a type goes on
@@ -96,6 +97,8 @@ type thing struct {
 	home *route // where it is read
 	// create is the body that the thing came from, for finding it in answers.
 	create any
+	// out is what was taken out, in the form of a body with nil in it.
+	out map[string]any
 	// unseen is how many reads find nothing yet.
 	unseen int
 	// before is what the next reads still show, while a change goes on.
@@ -182,6 +185,7 @@ func (s *Standin) serve(req *http.Request, raw []byte, e *Exchange) any {
 	}
 
 	var body any
+	merges := false
 	if len(raw) == 0 && o.bodyRequired && !s.Forgive[NoBody] {
 		return refuse(400, NoBody, "a body is required")
 	}
@@ -195,10 +199,13 @@ func (s *Standin) serve(req *http.Request, raw []byte, e *Exchange) any {
 		if err := dec.Decode(&body); err != nil {
 			return refuse(400, Value, "the body is no JSON: %v", err)
 		}
+		merges = o.merges || e.Type == "application/merge-patch+json"
+		s.merging = merges
 		kept, wrong := s.weigh(s.spec.shape(schema), body, "", 0)
 		wrong = slices.DeleteFunc(wrong, func(c complaint) bool {
 			return s.Forgive[c.reason] || o.partial && c.reason == Missing
 		})
+		s.merging = false
 		if len(wrong) > 0 {
 			var all []string
 			for _, c := range wrong {
@@ -261,11 +268,21 @@ func (s *Standin) serve(req *http.Request, raw []byte, e *Exchange) any {
 		if s.waits(o) {
 			t.before = t.body
 		}
-		if req.Method == "PUT" {
-			t.body = sent
-		} else {
-			t.body = merge(t.body, sent)
+		next := sent
+		if req.Method != "PUT" {
+			next = merge(t.body, sent, merges)
 		}
+		if merges {
+			// The spec of the create says what the thing can't be without.
+			_, wrong := s.check(s.spec.shape(t.create), next, "", 0)
+			for _, c := range wrong {
+				if c.reason == Missing {
+					return refuse(400, Null, "%s, and the null takes it out", c.text)
+				}
+			}
+		}
+		t.out = taken(t.body, next, sent, t.out)
+		t.body = next
 		return s.answer(o, t, e)
 	}
 
@@ -417,6 +434,7 @@ func (s *Standin) answer(o *operation, t *thing, e *Exchange) any {
 			}
 		}
 		s.lay(in, t.body, schema)
+		s.leaveOut(in, t.out, schema)
 		if t.id != "" {
 			if path := s.spec.whereID(o.answer, place, t.home); path != nil {
 				sh, _ := s.spec.at(o.answer, path)
@@ -504,7 +522,9 @@ func (s *Standin) lay(over, sent map[string]any, schema any) {
 	}
 }
 
-func merge(old, change map[string]any) map[string]any {
+// merge is old with a change in it. In a merge patch (RFC 7386) a null takes a
+// property out.
+func merge(old, change map[string]any, nulls bool) map[string]any {
 	out := maps.Clone(old)
 	if out == nil {
 		out = map[string]any{}
@@ -512,13 +532,59 @@ func merge(old, change map[string]any) map[string]any {
 	for k, v := range change {
 		inner, ok := v.(map[string]any)
 		under, had := out[k].(map[string]any)
-		if ok && had {
-			out[k] = merge(under, inner)
-		} else {
+		switch {
+		case v == nil && nulls:
+			delete(out, k)
+		case ok && (had || nulls):
+			out[k] = merge(under, inner, nulls)
+		default:
 			out[k] = v
 		}
 	}
 	return out
+}
+
+// taken adds to out what a write took out: what was there and isn't any more,
+// and what the write has a null for. What is there again is no longer in it.
+func taken(was, is, sent, out map[string]any) map[string]any {
+	next := map[string]any{}
+	for _, m := range []map[string]any{out, was, sent} {
+		for k := range m {
+			a, _ := was[k].(map[string]any)
+			b, _ := sent[k].(map[string]any)
+			o, _ := out[k].(map[string]any)
+			_, told := sent[k]
+			_, before := out[k]
+			in, isMap := is[k].(map[string]any)
+			switch {
+			case isMap:
+				if deeper := taken(a, in, b, o); len(deeper) > 0 {
+					next[k] = deeper
+				}
+			case is[k] == nil && (was[k] != nil || before || told && sent[k] == nil):
+				next[k] = nil
+			}
+		}
+	}
+	return next
+}
+
+// leaveOut takes what was taken out of an answer, which has everything that
+// the spec knows. What has a default gets it.
+func (s *Standin) leaveOut(from, out map[string]any, schema any) {
+	props := s.spec.allProps(schema)
+	for k, v := range out {
+		if deeper, ok := v.(map[string]any); ok {
+			if in, ok := from[k].(map[string]any); ok {
+				s.leaveOut(in, deeper, props[k])
+			}
+			continue
+		}
+		delete(from, k)
+		if d := s.spec.shape(props[k]).defaultTo; d != nil {
+			from[k] = d
+		}
+	}
 }
 
 func put(m map[string]any, path []string, v any) {

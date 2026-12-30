@@ -1,4 +1,4 @@
-# azure v2.1.0: 1106 types, 207 finish the circle
+# azure v2.1.0: 1106 types, 210 finish the circle
 # type, the step it stops at, and why (Reasons in circle.go). go test ./internal/circle -update writes this file.
 azure_advisor_arm_error_response	create	id_unsaid
 azure_advisor_suppression_contract	finished
@@ -192,7 +192,7 @@ azure_azurestackhci_virtualharddisks_virtual_hard_disks	read	waiting
 azure_batch_openapi_application	finished
 azure_batch_openapi_application_package	finished
 azure_batch_openapi_batch_account	read	waiting
-azure_batch_openapi_pool	change	missing
+azure_batch_openapi_pool	read_deleted	waiting
 azure_billing_openapi_associated_tenant	read	waiting
 azure_billing_openapi_billing_account	create	other
 azure_billing_openapi_billing_profile	read	waiting
@@ -345,7 +345,7 @@ azure_datafactory_openapi_data_flow_resource	finished
 azure_datafactory_openapi_dataset_resource	finished
 azure_datafactory_openapi_factory	create	other
 azure_datafactory_openapi_global_parameter_resource	change	nothing_to_change
-azure_datafactory_openapi_integration_runtime_resource	change	nothing_to_change
+azure_datafactory_openapi_integration_runtime_resource	finished
 azure_datafactory_openapi_linked_service_resource	finished
 azure_datafactory_openapi_managed_private_endpoint_resource	finished
 azure_datafactory_openapi_managed_virtual_network_resource	change	nothing_to_change
@@ -512,7 +512,7 @@ azure_logic_integration_account_schema	finished
 azure_logic_integration_account_session	finished
 azure_logic_integration_service_environment	read	waiting
 azure_logic_integration_service_environment_managed_api	read	waiting
-azure_logic_workflow	change	nothing_to_change
+azure_logic_workflow	finished
 azure_machinelearningservices_openapi_batch_deployment	read	waiting
 azure_machinelearningservices_openapi_batch_endpoint	create	no_attribute
 azure_machinelearningservices_openapi_capability_host	read	waiting
@@ -889,7 +889,7 @@ azure_signalr_replica	read	waiting
 azure_signalr_shared_private_link_resource	read	other
 azure_signalr_signal_rresource	read	waiting
 azure_solutions_managedapplications_application	create	other
-azure_solutions_managedapplications_application_definition	change	no_attribute
+azure_solutions_managedapplications_application_definition	finished
 azure_solutions_managedapplications_jit_request_definition	read	waiting
 azure_sql_backupshorttermretentionpolicies_backup_short_term_retention_policy	read	waiting
 azure_sql_blobauditing_database_blob_auditing_policy	delete	no_delete

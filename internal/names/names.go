@@ -42,7 +42,8 @@ type Name struct {
 	// the object that it is in. WriteOnly is what the API never shows again.
 	ReadOnly, CreateOnly, WriteOnly bool
 	// Required is that an object of this kind has to have the property.
-	Required bool
+	// Nullable is that the API takes a null for it.
+	Required, Nullable bool
 }
 
 // Hides says whether the API never shows some of what the names are for.
@@ -132,6 +133,20 @@ func Join(names, more Tree) Tree {
 		}
 	}
 	return names
+}
+
+// Clone is a copy that shares nothing with names.
+func (names Tree) Clone() Tree {
+	if names == nil {
+		return nil
+	}
+	out := Tree{}
+	for attr, n := range names {
+		one := *n
+		one.Children = n.Children.Clone()
+		out[attr] = &one
+	}
+	return out
 }
 
 // alwaysRequired collects what every value of s has to have. A branch of a

@@ -59,8 +59,9 @@ type ResourceType struct {
 
 	// Names has the API's own name for each attribute, at every depth.
 	Names names.Tree
-	// Create and Update are the requests that make and change one.
-	Create, Update *write
+	// Create is the request that makes one, and Updates the ones that change it.
+	Create  *write
+	Updates []*write
 
 	// Queries has the query of each operation on the paths of this type.
 	Queries map[*openapi3.Operation]query
@@ -185,7 +186,7 @@ func Build(doc *openapi3.T, providerName string, cfg config.Provider) (map[strin
 			Signals:             signals,
 			Queries:             queries(doc, res),
 		}
-		rt.nameAll()
+		rt.nameAll(doc)
 		out[res.TypeName] = rt
 		notes = append(notes, queryNotes(rt)...)
 	}

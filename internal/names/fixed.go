@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 
@@ -115,4 +116,39 @@ func onlyFixed(v any, names Tree) any {
 		}
 	}
 	return nil
+}
+
+// NothingSent says why a change that leaves nothing to send isn't done, or
+// nothing if the planned state is the same as the prior one. who is what the
+// API is called.
+func NothingSent(prior, planned tftypes.Value, names Tree, who string) (string, error) {
+	was, err := Object(prior)
+	if err != nil {
+		return "", fmt.Errorf("encode prior state: %w", err)
+	}
+	is, err := Object(planned)
+	if err != nil {
+		return "", fmt.Errorf("encode planned state: %w", err)
+	}
+	var owned, open []string
+	for _, attr := range slices.Sorted(maps.Keys(names)) {
+		v, known := is[attr]
+		switch {
+		case !known && was[attr] != nil && !names[attr].ReadOnly:
+			open = append(open, attr)
+		case known && !Same(was[attr], v):
+			owned = append(owned, attr)
+		}
+	}
+	var why []string
+	if len(owned) > 0 {
+		why = append(why, "Only "+who+" sets what is changed in "+strings.Join(owned, ", ")+".")
+	}
+	if len(open) > 0 {
+		why = append(why, "There is no value for "+strings.Join(open, ", ")+". A null takes it out.")
+	}
+	if len(why) == 0 {
+		return "", nil
+	}
+	return strings.Join(append(why, "Nothing was sent."), " "), nil
 }

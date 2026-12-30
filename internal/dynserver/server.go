@@ -10,6 +10,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 
+	"github.com/ubiquex/ubx-provider-dynamic/internal/names"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/restexec"
 )
 
@@ -477,32 +478,53 @@ func (s *Server) applyUpdate(ctx context.Context, rt *ResourceType, req *tfproto
 		)}, nil
 	}
 
+	refuse := func(summary, detail string) (*tfprotov6.ApplyResourceChangeResponse, error) {
+		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError(summary, detail)}, nil
+	}
+	prior, err := req.PriorState.Unmarshal(rt.ObjectType)
+	if err != nil {
+		return refuse("decode prior state", err.Error())
+	}
 	planned, err := req.PlannedState.Unmarshal(rt.ObjectType)
 	if err != nil {
-		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("decode planned state", err.Error())}, nil
+		return refuse("decode planned state", err.Error())
+	}
+	c, err := rt.difference(prior, planned)
+	if err != nil {
+		return refuse("update resource", err.Error())
+	}
+	if len(c.out)+len(c.other) == 0 {
+		why, err := names.NothingSent(prior, planned, rt.Names, "the API")
+		if err != nil {
+			return refuse("update resource", err.Error())
+		}
+		if why != "" {
+			return refuse("nothing to change", why)
+		}
+		return &tfprotov6.ApplyResourceChangeResponse{NewState: req.PriorState}, nil
+	}
+	w, body, cannot := c.request()
+	if w == nil {
+		return refuse("can't be changed", rt.cannot(cannot))
 	}
 
-	params, err := extractStringAttrs(planned, rt.PathParams, rt.PathParamAttr)
+	// The thing is where it was, whatever the plan says about its name.
+	params, err := extractStringAttrs(prior, rt.PathParams, rt.PathParamAttr)
 	if err != nil {
-		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("update resource", err.Error())}, nil
+		return refuse("update resource", err.Error())
 	}
-	path, err := rt.address(rt.ReadPath, rt.UpdateOperation, params)
+	path, err := rt.address(rt.ReadPath, w.op, params)
 	if err != nil {
-		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("build update request", err.Error())}, nil
-	}
-
-	body, err := rt.Update.body(planned, resolveAttrNames(rt.PathParams, rt.PathParamAttr))
-	if err != nil {
-		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("encode update request body", err.Error())}, nil
+		return refuse("build update request", err.Error())
 	}
 
 	doCtx, cancel := withOperationTimeout(ctx, rt.Timeouts.Update)
 	client, err := rt.requireClient()
 	if err != nil {
 		cancel()
-		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("update resource", err.Error())}, nil
+		return refuse("update resource", err.Error())
 	}
-	_, respBody, respHeader, err := client.Do(doCtx, rt.UpdateMethod, path, body)
+	_, respBody, respHeader, err := client.Do(doCtx, w.method, path, body)
 	cancel()
 	if err != nil {
 		diags, ambiguous := classifyRESTError("update resource", err)
@@ -531,6 +553,12 @@ func (s *Server) applyUpdate(ctx context.Context, rt *ResourceType, req *tfproto
 	}
 	if diags != nil {
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diags}, nil
+	}
+
+	if now, err := names.Object(final); err == nil && !goesOn(w.op) {
+		if kept := c.kept(now); len(kept) > 0 {
+			return refuse("not taken out", fmt.Sprintf("the API took the request to take out %s of %s and still shows what was there. If the API sets it by itself, write it as it is.", strings.Join(kept, ", "), rt.TypeName))
+		}
 	}
 
 	dv, err := tfprotov6.NewDynamicValue(rt.ObjectType, final)

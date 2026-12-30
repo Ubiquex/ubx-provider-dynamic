@@ -98,25 +98,24 @@ type Change struct {
 
 // Changes are what can be changed on the thing that was read last, one at a
 // time: the properties that the API takes in a change and shows in an answer,
-// without the ones that say which thing it is. The reason is Path if the API
-// has no way to change the thing, and Missing if there is nothing that it both
-// takes and shows.
+// without the ones that say which thing it is. A PATCH and a PUT count both,
+// and it is for the provider to use the one that takes the property. The
+// reason is Path if the API has no way to change the thing, and Missing if
+// there is nothing that it both takes and shows.
 //
 // They are in a fixed order, so that a run can be repeated: first the single
 // values, then what is in the input already, then what is less deep, then by
 // name.
 func (s *Standin) Changes(read string, in Input) ([]Change, Reason) {
 	item := s.spec.route(read)
-	o := item.ops["PATCH"]
-	if o == nil {
-		o = item.ops["PUT"]
+	var bodies []any
+	for _, method := range []string{"PATCH", "PUT"} {
+		if o := item.ops[method]; o != nil {
+			bodies = append(bodies, s.spec.bodyOf(o))
+		}
 	}
-	if o == nil {
+	if len(bodies) == 0 {
 		return nil, Path
-	}
-	body := s.spec.bodyOf(o)
-	if body == nil {
-		return nil, Missing
 	}
 	who := identity{}
 	for _, r := range s.spec.routes {
@@ -164,7 +163,11 @@ func (s *Standin) Changes(read string, in Input) ([]Change, Reason) {
 			}
 		}
 	}
-	walk(body, nil)
+	for _, body := range bodies {
+		if body != nil {
+			walk(body, nil)
+		}
+	}
 	if len(all) == 0 {
 		return nil, Missing
 	}
@@ -182,9 +185,11 @@ func (s *Standin) Changes(read string, in Input) ([]Change, Reason) {
 		}
 		return strings.Compare(strings.Join(a.change.Path, "."), strings.Join(b.change.Path, "."))
 	})
-	out := make([]Change, len(all))
+	var out []Change
 	for i, c := range all {
-		out[i] = c.change
+		if i == 0 || !slices.Equal(c.change.Path, all[i-1].change.Path) { // both operations can take it
+			out = append(out, c.change)
+		}
 	}
 	return out, ""
 }

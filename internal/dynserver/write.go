@@ -20,22 +20,35 @@ type write struct {
 	// takes has what the body of this operation can have. The operations of
 	// one resource don't take the same: a PATCH can be for the tags alone.
 	takes names.Tree
+	// merges is that the body is a JSON merge patch, where a null takes
+	// something out, and partial that nothing in it is required.
+	merges, partial bool
+	azure           bool
 }
 
 // nameAll finds the names for the resource and for each of its requests.
-func (rt *ResourceType) nameAll() {
+func (rt *ResourceType) nameAll(doc *openapi3.T) {
 	_, shown := resourcemap.ResponseSchema(rt.ReadOperation)
 	made := resourcemap.RequestBodySchema(rt.CreateOperation)
 	rt.Names = names.Join(rt.namesIn(shown), rt.namesIn(made))
 	rt.Create = &write{method: rt.CreateMethod, op: rt.CreateOperation, takes: rt.namesIn(made)}
 	requests := []names.Tree{rt.Create.takes}
-	if rt.UpdateOperation != nil {
-		takes := rt.namesIn(resourcemap.RequestBodySchema(rt.UpdateOperation))
-		if len(takes) == 0 { // Kubernetes says of the body of a PATCH only that it is an object
-			takes = rt.namesIn(made)
+	if item := doc.Paths.Find(rt.ReadPath); item != nil {
+		for _, w := range []*write{{method: "PATCH", op: item.Patch}, {method: "PUT", op: item.Put}} {
+			body := resourcemap.RequestBodySchema(w.op)
+			if body == nil {
+				continue // there is no such operation, or nothing that it takes
+			}
+			w.azure = azure(doc)
+			w.partial = w.op.Extensions["x-kubernetes-action"] == "patch"
+			w.merges = w.method == "PATCH" && (w.azure || w.partial)
+			w.takes = rt.namesIn(body)
+			if w.partial && len(w.takes) == 0 {
+				w.takes = rt.namesIn(made) // Kubernetes says of the body of a PATCH only that it is an object
+			}
+			rt.Updates = append(rt.Updates, w)
+			requests = append(requests, w.takes)
 		}
-		rt.Update = &write{method: rt.UpdateMethod, op: rt.UpdateOperation, takes: takes}
-		requests = append(requests, takes)
 	}
 	for _, takes := range requests {
 		complete(takes, rt.Names)
@@ -43,12 +56,19 @@ func (rt *ResourceType) nameAll() {
 	settle(rt.Names, requests)
 }
 
+// azure says whether this is an API of Azure Resource Manager. A PATCH there is
+// a JSON merge patch, whatever type the spec has for it:
+// https://github.com/microsoft/api-guidelines/blob/vNext/azure/Guidelines.md
+func azure(doc *openapi3.T) bool {
+	return slices.ContainsFunc(doc.Servers, func(s *openapi3.Server) bool { return strings.Contains(s.URL, "management.azure.com") })
+}
+
 // complete gives an object in a request the names of the answer where the
 // request says nothing about what is in it.
 func complete(takes, all names.Tree) {
 	for attr, n := range takes {
 		if one := all[attr]; one != nil && len(n.Children) == 0 {
-			n.Children = one.Children
+			n.Children = one.Children.Clone()
 		} else if one != nil {
 			complete(n.Children, one.Children)
 		}
@@ -115,7 +135,7 @@ func misses(v any, takes, all names.Tree, at string) []string {
 
 func (rt *ResourceType) namesIn(s *openapi3.Schema) names.Tree {
 	return names.Of(s, rt.ObjectType, func(p *openapi3.SchemaRef, n *names.Name) {
-		n.ReadOnly = uschema.ReadOnly(p)
+		n.ReadOnly, n.Nullable = uschema.ReadOnly(p), p.Value.Nullable
 	})
 }
 
@@ -126,10 +146,17 @@ func (w *write) body(v tftypes.Value, inPath []string) (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
-	for attr := range m {
-		if n := w.takes[attr]; slices.Contains(inPath, attr) && (n == nil || !n.Required) {
+	return w.put(m, inPath), nil
+}
+
+func (w *write) put(m map[string]any, inPath []string) map[string]any {
+	m = maps.Clone(m)
+	for _, attr := range inPath {
+		if n := w.takes[attr]; n == nil || !n.Required {
 			delete(m, attr)
 		}
 	}
-	return names.ToAPI(names.Settable(m, w.takes), w.takes).(map[string]any), nil
+	return names.ToAPI(names.Settable(m, w.takes), w.takes).(map[string]any)
 }
+
+func (rt *ResourceType) inPath() []string { return resolveAttrNames(rt.PathParams, rt.PathParamAttr) }
