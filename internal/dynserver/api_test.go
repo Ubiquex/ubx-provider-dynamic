@@ -24,12 +24,13 @@ type object = map[string]any
 // api is a server for the one resource type of a small spec, and the API
 // behind it. The API answers with what the test says and keeps what it got.
 type api struct {
-	t    *testing.T
-	s    *Server
-	rt   *ResourceType
-	got  []request
-	code int
-	body string // of the next answer
+	t       *testing.T
+	s       *Server
+	rt      *ResourceType
+	got     []request
+	headers []http.Header // of the same requests
+	code    int
+	body    string // of the next answer
 }
 
 type request struct{ method, url, body string }
@@ -51,6 +52,7 @@ func newAPI(t *testing.T, spec string) *api {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		raw, _ := io.ReadAll(r.Body)
 		x.got = append(x.got, request{r.Method, r.URL.RequestURI(), strings.TrimSpace(string(raw))})
+		x.headers = append(x.headers, r.Header)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(x.code)
 		_, _ = io.WriteString(w, x.body)
@@ -64,7 +66,7 @@ func newAPI(t *testing.T, spec string) *api {
 
 // answers sets what the API says to the next requests.
 func (x *api) answers(code int, body string) *api {
-	x.code, x.body, x.got = code, body, nil
+	x.code, x.body, x.got, x.headers = code, body, nil, nil
 	return x
 }
 

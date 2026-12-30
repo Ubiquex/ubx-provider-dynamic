@@ -21,6 +21,8 @@ type write struct {
 	// takes has what the body of this operation can have. The operations of
 	// one resource don't take the same: a PATCH can be for the tags alone.
 	takes names.Tree
+	// media is the type of the body.
+	media string
 	// merges is that the body is a JSON merge patch, where a null takes
 	// something out, and partial that nothing in it is required.
 	merges, partial bool
@@ -33,7 +35,7 @@ func (rt *ResourceType) nameAll(doc *openapi3.T) {
 	rt.states = words(shown, "properties", "provisioningState")
 	made := resourcemap.RequestBodySchema(rt.CreateOperation)
 	rt.Names = names.Join(rt.namesIn(shown), rt.namesIn(made))
-	rt.Create = &write{method: rt.CreateMethod, op: rt.CreateOperation, takes: rt.namesIn(made)}
+	rt.Create = &write{method: rt.CreateMethod, op: rt.CreateOperation, media: mediaOf(rt.CreateOperation), takes: rt.namesIn(made)}
 	var updates []names.Tree
 	if item := doc.Paths.Find(rt.ReadPath); item != nil {
 		for _, w := range []*write{{method: "PATCH", op: item.Patch}, {method: "PUT", op: item.Put}} {
@@ -43,7 +45,8 @@ func (rt *ResourceType) nameAll(doc *openapi3.T) {
 			}
 			w.azure = azure(doc)
 			w.partial = w.op.Extensions["x-kubernetes-action"] == "patch"
-			w.merges = w.method == "PATCH" && (w.azure || w.partial)
+			w.media = mediaOf(w.op)
+			w.merges = w.method == "PATCH" && (w.azure || w.media == mergePatch)
 			w.takes = rt.namesIn(body)
 			if w.partial && len(w.takes) == 0 {
 				w.takes = rt.namesIn(made) // Kubernetes says of the body of a PATCH only that it is an object
@@ -60,6 +63,37 @@ func (rt *ResourceType) nameAll(doc *openapi3.T) {
 	}
 	settle(rt.Names, rt.Create.takes, updates)
 	rt.settlePath()
+}
+
+const (
+	plainJSON  = "application/json"
+	mergePatch = "application/merge-patch+json"
+)
+
+// mediaOf is the type for the body of an operation. If a PATCH takes a merge
+// patch among others, that is the one: it says what a null means.
+//
+// The published snapshot of Kubernetes has "*/*" for every body. A server there
+// takes no application/json in a PATCH. It takes a merge patch for the built-in
+// types and for custom ones, and a strategic merge patch only for the first:
+// https://kubernetes.io/docs/reference/using-api/api-concepts/#patch-and-apply
+func mediaOf(op *openapi3.Operation) string {
+	if op == nil || op.RequestBody == nil || op.RequestBody.Value == nil {
+		return plainJSON
+	}
+	takes := op.RequestBody.Value.Content
+	switch {
+	case takes[mergePatch] != nil || op.Extensions["x-kubernetes-action"] == "patch":
+		return mergePatch
+	case takes[plainJSON] != nil:
+		return plainJSON
+	}
+	for _, media := range slices.Sorted(maps.Keys(takes)) {
+		if strings.HasSuffix(media, "+json") || media == "text/json" {
+			return media
+		}
+	}
+	return plainJSON
 }
 
 // words are the values that a schema has for the property at a path.

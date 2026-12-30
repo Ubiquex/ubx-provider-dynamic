@@ -438,7 +438,7 @@ func (s *Server) applyCreate(ctx context.Context, rt *ResourceType, req *tfproto
 		cancel()
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("create resource", err.Error())}, nil
 	}
-	status, respBody, respHeader, err := client.Do(doCtx, rt.CreateMethod, path, body)
+	status, respBody, respHeader, err := client.Send(doCtx, restexec.Call{Method: rt.CreateMethod, Path: path, Type: rt.Create.media, Body: body})
 	cancel()
 	if err != nil {
 		diags, ambiguous := classifyRESTError("create resource", err)
@@ -538,7 +538,7 @@ func (s *Server) applyUpdate(ctx context.Context, rt *ResourceType, req *tfproto
 		cancel()
 		return refuse("update resource", err.Error())
 	}
-	status, respBody, respHeader, err := client.Do(doCtx, w.method, path, body)
+	status, respBody, respHeader, err := client.Send(doCtx, restexec.Call{Method: w.method, Path: path, Type: w.media, Body: body})
 	cancel()
 	if err != nil {
 		diags, ambiguous := classifyRESTError("update resource", err)

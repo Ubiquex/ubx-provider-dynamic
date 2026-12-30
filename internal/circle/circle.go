@@ -43,7 +43,7 @@ var Reasons = map[standin.Reason]string{
 	standin.Names:    "the provider sends or looks for a property under another name (vm_size for vmSize)",
 	standin.Query:    "a query parameter is required and not sent",
 	standin.Header:   "a header is required and not sent",
-	standin.Media:    "the body is sent as application/json, and the API takes another type",
+	standin.Media:    "the body is sent with a type that the API doesn't take",
 	standin.NoBody:   "a body is required and not sent",
 	standin.Null:     "a nested property that nobody set is sent as null, and the API has no null there",
 	standin.Unknown:  "the body has a property that the API doesn't have there",
