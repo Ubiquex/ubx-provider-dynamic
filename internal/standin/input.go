@@ -24,13 +24,23 @@ type Input struct {
 // Smallest is the smallest valid input for a create, given by its method and
 // path, of a thing that is read at another path of the spec.
 func (s *Standin) Smallest(method, create, read string) (Input, error) {
+	return s.input(method, create, read, least)
+}
+
+// Fullest is the same with everything that a user can set. Of a oneOf it has the
+// first branch.
+func (s *Standin) Fullest(method, create, read string) (Input, error) {
+	return s.input(method, create, read, most)
+}
+
+func (s *Standin) input(method, create, read string, e extent) (Input, error) {
 	from, item := s.spec.route(create), s.spec.route(read)
 	if from == nil || from.ops[method] == nil || item == nil || item.ops["GET"] == nil {
 		return Input{}, fmt.Errorf("the spec has no %s %s that is read at %s", method, create, read)
 	}
 	o := from.ops[method]
 	in := Input{Path: map[string]string{}, Giver: Unsaid}
-	in.Body, _ = s.spec.smallest(s.spec.bodyOf(o)).(map[string]any)
+	in.Body, _ = s.spec.make(s.spec.shape(s.spec.bodyOf(o)), e, 0).(map[string]any)
 	if in.Body == nil {
 		in.Body = map[string]any{}
 	}
@@ -136,6 +146,10 @@ func (s *Standin) Changes(read string, in Input) ([]Change, Reason) {
 	if id != nil && s.place != "" && id[0] == s.place {
 		id = id[1:]
 	}
+	where := map[string]bool{} // what is in the address too
+	for _, name := range item.names() {
+		where[Letters(name)] = true
+	}
 	type candidate struct {
 		change Change
 		sent   bool
@@ -154,7 +168,7 @@ func (s *Standin) Changes(read string, in Input) ([]Change, Reason) {
 			if s.spec.fold && (name == "provisioningState" || strings.EqualFold(name, "etag")) {
 				continue // the API sets them, whatever a spec says
 			}
-			if sh.readOnly || sh.writeOnly || slices.Equal(at, who.inBody) || slices.Equal(at, id) || Letters(name) == Letters(in.Param) || s.spec.onlyCreated(at, marks) {
+			if sh.readOnly || sh.writeOnly || slices.Equal(at, who.inBody) || slices.Equal(at, id) || len(at) == 1 && where[Letters(name)] || Letters(name) == Letters(in.Param) || s.spec.onlyCreated(at, marks) {
 				continue
 			}
 			if len(s.spec.allProps(props[name])) > 0 && len(at) < 3 {
@@ -170,6 +184,9 @@ func (s *Standin) Changes(read string, in Input) ([]Change, Reason) {
 				if v = s.spec.toSend(sh, v); fmt.Sprint(s.spec.toSend(sh, now)) == fmt.Sprint(v) {
 					continue
 				}
+			}
+			if had, ok := valueAt(in.Body, at).(map[string]any); ok && s.hidesIn(had, at) {
+				continue // the answer has only a part of it, and the rest would be gone
 			}
 			if v != nil && s.showable(get, at, v) {
 				all = append(all, candidate{Change{at, v}, valueAt(in.Body, at) != nil, sh.kind != "array" && sh.kind != "object"})
@@ -245,7 +262,7 @@ func (s *Spec) onlyCreated(path []string, schemas []any) bool {
 		for _, name := range path {
 			schema = s.allProps(schema)[name]
 		}
-		if sh := s.shape(schema); schema != nil && sh.settable != nil && !sh.readOnly && !slices.Contains(sh.settable, "update") {
+		if sh := s.shape(schema); schema != nil && sh.fixed() {
 			return true
 		}
 	}
@@ -294,19 +311,49 @@ func (s *Standin) Adopting(param string) {
 	s.adoptAs = param
 }
 
-// Hides says whether the API never shows a property of the body.
+// Hides says whether the API never shows a property of the body: it is marked
+// so, or the answer has an object there that says what is in it, and this isn't.
 func (s *Standin) Hides(path []string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.hides(path)
+}
+
+func (s *Standin) hides(path []string) bool {
 	for _, t := range s.things {
-		schema := t.create
-		for _, name := range path {
-			if schema = s.spec.allProps(schema)[name]; schema == nil {
+		schema, shown := t.create, any(nil)
+		if t.home != nil && t.home.ops["GET"] != nil {
+			shown = s.spec.thingIn(t.home.ops["GET"], s.place)
+		}
+		for i, name := range path {
+			all := s.spec.allProps(schema)
+			if schema = all[name]; schema == nil {
 				return false
 			}
 			if sh := s.spec.shape(schema); sh.writeOnly && !sh.readOnly {
 				return true
 			}
+			is := s.spec.allProps(shown)
+			common := i > 0
+			for other := range is {
+				common = common || all[other] != nil
+			}
+			if len(is) > 0 && common && is[name] == nil {
+				return true
+			}
+			shown = is[name]
+		}
+	}
+	return false
+}
+
+// hidesIn says whether there is something in v that the API never shows.
+func (s *Standin) hidesIn(v map[string]any, path []string) bool {
+	for name, e := range v {
+		at := append(slices.Clone(path), name)
+		in, _ := e.(map[string]any)
+		if s.hides(at) || s.hidesIn(in, at) {
+			return true
 		}
 	}
 	return false
@@ -397,7 +444,7 @@ func another(s *Spec, sh *shape, now any) any {
 		}
 		for _, name := range sortedKeys(props) {
 			p := s.shape(props[name])
-			if now[name] == nil || p.readOnly || p.writeOnly || p.createOnly || isID(name) && !s.marked {
+			if now[name] == nil || p.readOnly || p.writeOnly || p.fixed() || isID(name) && !s.marked {
 				continue
 			}
 			if v := another(s, p, now[name]); v != nil {
@@ -407,7 +454,7 @@ func another(s *Spec, sh *shape, now any) any {
 			}
 		}
 		for _, name := range sortedKeys(props) { // nothing to change, so something to add
-			if p := s.shape(props[name]); s.marked && now[name] == nil && !p.readOnly && !p.writeOnly && !p.createOnly {
+			if p := s.shape(props[name]); s.marked && now[name] == nil && !p.readOnly && !p.writeOnly && !p.fixed() {
 				if v := s.smallest(props[name]); v != nil && !s.fixed(p, v) {
 					out := maps.Clone(now)
 					out[name] = v
@@ -432,7 +479,7 @@ func (s *Spec) fixed(sh *shape, v any) bool {
 	case map[string]any:
 		props := s.propsOf(sh, 0)
 		for name, e := range v {
-			if p := s.shape(props[name]); p.createOnly || s.fixed(p, e) {
+			if p := s.shape(props[name]); p.fixed() || s.fixed(p, e) {
 				return true
 			}
 		}

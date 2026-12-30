@@ -32,6 +32,11 @@ type shape struct {
 	settable   []string // x-ms-mutability
 }
 
+// fixed says whether only a create can set the property itself.
+func (s *shape) fixed() bool {
+	return s.createOnly || s.settable != nil && !s.readOnly && !slices.Contains(s.settable, "update")
+}
+
 // deepest is where generated values stop, except for what is required. No real
 // answer needs more to show how it is built, and some schemas contain
 // themselves.

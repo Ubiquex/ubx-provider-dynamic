@@ -63,6 +63,7 @@ var Reasons = map[standin.Reason]string{
 	Taken:            "a create with a PUT on an address where something is already isn't refused",
 	Lost:             "a value that was sent is in the answer of the API and not in the state",
 	NoChange:         "the API has no operation to change it",
+	Apart:            "no single request of the API can say all of the changes, and ubx refuses them with nothing sent",
 	Accepted:         "a change that the API can't make isn't refused",
 	NothingToChange:  "the API has an operation to change it, and no property that it both takes and shows",
 }
@@ -76,6 +77,7 @@ const (
 	Chance          standin.Reason = "chance"
 	Taken           standin.Reason = "taken"
 	Accepted        standin.Reason = "accepted"
+	Apart           standin.Reason = "apart"
 	Lost            standin.Reason = "lost"
 	NoChange        standin.Reason = "no_change"
 	NothingToChange standin.Reason = "nothing_to_change"
@@ -115,6 +117,7 @@ type logged interface {
 type api interface {
 	logged
 	Smallest(method, create, read string) (standin.Input, error)
+	Fullest(method, create, read string) (standin.Input, error)
 	Changes(read string, in standin.Input) ([]standin.Change, standin.Reason)
 	Shows(standin.Change) bool
 	Seen() (answer any, wrapper string)
@@ -183,6 +186,7 @@ func why(err error, a logged) standin.Reason {
 		{"requires the query parameter", standin.Query},
 		{"no update operation", NoChange},
 		{"fixed at creation", standin.Fixed},
+		{"no request to change", Apart},
 		{"value is null", standin.ID},
 		{"value is not known", standin.ID},
 	} {
@@ -220,14 +224,11 @@ func (r *round) run() Result {
 	if r.def.twice && !r.forgiven[Chance] {
 		return r.stop(Create, Chance, "POST %s and PUT %s answer with the same thing", r.def.createPath, r.def.createPath)
 	}
-	in, err := r.api.Smallest(r.def.method, r.def.createPath, r.def.readAt)
+	input := r.api.Smallest
 	if r.full {
-		all, ok := r.api.(interface{ Fullest() (standin.Input, error) })
-		if !ok {
-			return r.stop(Create, unclear, "the stand-in can't make an input with everything")
-		}
-		in, err = all.Fullest()
+		input = r.api.Fullest
 	}
+	in, err := input(r.def.method, r.def.createPath, r.def.readAt)
 	if err != nil {
 		return r.stop(Create, unclear, "%v", err)
 	}
@@ -457,7 +458,7 @@ func (r *round) write(in standin.Input) (map[string]any, bool) {
 			continue
 		}
 		if !ok {
-			r.stop(Create, NoAttribute, "the schema has no attribute for %s, which the API requires", name)
+			r.stop(Create, NoAttribute, "the schema has no attribute for %s", name)
 			return nil, true
 		}
 		out[a] = v

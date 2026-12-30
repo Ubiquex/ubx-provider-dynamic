@@ -1,4 +1,4 @@
-# azure v2.1.0: 961 types, 864 finish the circle, and 33 more work without a change
+# azure v2.1.0: 961 types, 865 finish the circle, and 33 more work without a change
 # type, the step it stops at, and why (Reasons in circle.go). go test ./internal/circle -update writes this file.
 azure_advisor_suppression_contract	finished
 azure_analysisservices_analysis_services_server	finished
@@ -720,7 +720,7 @@ azure_recoveryservicessiterecovery_service_network_mapping	finished
 azure_recoveryservicessiterecovery_service_policy	change	nothing_to_change
 azure_recoveryservicessiterecovery_service_protection_container_mapping	finished
 azure_recoveryservicessiterecovery_service_recovery_plan	finished
-azure_recoveryservicessiterecovery_service_recovery_services_provider	change	missing
+azure_recoveryservicessiterecovery_service_recovery_services_provider	finished
 azure_recoveryservicessiterecovery_service_replication_protected_item	finished
 azure_recoveryservicessiterecovery_service_replication_protection_cluster	finished
 azure_recoveryservicessiterecovery_service_storage_classification_mapping	finished

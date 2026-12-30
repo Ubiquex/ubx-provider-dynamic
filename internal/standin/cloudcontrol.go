@@ -355,7 +355,7 @@ func (t *Controlled) Shows(c Change) bool {
 // Fullest is a desired state with everything that a user can set, the tags
 // included. Of a oneOf it has the first branch. Two properties that AWS doesn't
 // take together are both in it if only the documentation says so.
-func (t *Controlled) Fullest() (Input, error) {
+func (t *Controlled) Fullest(_, _, _ string) (Input, error) {
 	in := Input{Made: true, Giver: ByAPI, Param: "Identifier"}
 	in.Body = asMap(t.spec.fullest(t.schema))
 	return in, nil
