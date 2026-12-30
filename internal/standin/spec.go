@@ -30,6 +30,8 @@ type Spec struct {
 	// marked is that the schema says of each property whether a change can have
 	// it. Without that a name like an ID is reason enough to leave it alone.
 	marked bool
+	// bare is that an answer is always the thing itself, as at Google.
+	bare bool
 }
 
 // route is one path of the spec with its operations.

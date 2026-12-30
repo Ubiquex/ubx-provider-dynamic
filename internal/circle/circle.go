@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"time"
@@ -59,8 +60,8 @@ var Reasons = map[standin.Reason]string{
 	AnswerKind:       "the answer has a value of another kind than the schema",
 	NoAttribute:      "the schema has no place for a property that the API requires",
 	Needless:         "the schema requires an attribute that the API doesn't",
-	Chance:           "the provider has two operations for the create and takes one by chance each time it starts",
 	Taken:            "a create with a PUT on an address where something is already isn't refused",
+	Unadopted:        "a read with nothing but what identifies it doesn't find it, or shows something else",
 	Lost:             "a value that was sent is in the answer of the API and not in the state",
 	NoChange:         "the API has no operation to change it",
 	Apart:            "no single request of the API can say all of the changes, and ubx refuses them with nothing sent",
@@ -74,11 +75,11 @@ const (
 	AnswerKind      standin.Reason = "answer_kind"
 	NoAttribute     standin.Reason = "no_attribute"
 	Needless        standin.Reason = "needless"
-	Chance          standin.Reason = "chance"
 	Taken           standin.Reason = "taken"
 	Accepted        standin.Reason = "accepted"
 	Apart           standin.Reason = "apart"
 	Lost            standin.Reason = "lost"
+	Unadopted       standin.Reason = "unadopted"
 	NoChange        standin.Reason = "no_change"
 	NothingToChange standin.Reason = "nothing_to_change"
 	unclear         standin.Reason = "unclear"
@@ -101,11 +102,9 @@ type Result struct {
 type definition struct {
 	name                       string
 	method, createPath, readAt string
-	// twice is that the path of the create has a second operation that the
-	// provider takes for one. Its choice then goes by the order of a Go map
-	// (resourcemap.Discover), so it isn't the same in this process and in the
-	// binary, and not the same in the binary tomorrow.
-	twice bool
+	// identity are the attributes that ubx finds one with, as the generator
+	// writes them into identity.json.
+	identity []string
 }
 
 // logged is a stand-in that says what was asked.
@@ -120,7 +119,7 @@ type api interface {
 	Fullest(method, create, read string) (standin.Input, error)
 	Changes(read string, in standin.Input) ([]standin.Change, standin.Reason)
 	Shows(standin.Change) bool
-	Seen() (answer any, wrapper string)
+	Seen() (answer any, wrapper []string)
 	Adopting(param string)
 }
 
@@ -221,9 +220,6 @@ func says(err error, a logged) string {
 // go through the circle.
 func (r *round) run() Result {
 	r.out.Type = r.def.name
-	if r.def.twice && !r.forgiven[Chance] {
-		return r.stop(Create, Chance, "POST %s and PUT %s answer with the same thing", r.def.createPath, r.def.createPath)
-	}
 	input := r.api.Smallest
 	if r.full {
 		input = r.api.Fullest
@@ -272,8 +268,8 @@ func (r *round) run() Result {
 		}
 	}
 	answer, place := r.api.Seen()
-	if m, ok := answer.(map[string]any); ok && place != "" && !r.forgiven[standin.Wrapper] {
-		answer = m[place]
+	if !r.forgiven[standin.Wrapper] {
+		answer = under(answer, place)
 	}
 	r.count(answer, first)
 
@@ -284,8 +280,12 @@ func (r *round) run() Result {
 	if !first.Equal(second) {
 		return r.stop(ReadAgain, Lost, "a second read isn't the same as the first")
 	}
-	if r.def.method == "PUT" && !r.forgiven[Taken] {
-		// Somebody else makes the same thing.
+	if !r.forgiven[Unadopted] && r.adopt(first) {
+		return r.out
+	}
+	if given := r.in.Giver == standin.ByAPI || r.in.Giver == standin.Unsaid; r.def.method == "PUT" && !given && !r.forgiven[Taken] {
+		// Somebody else makes the same thing. If the API gives the ID, that is
+		// another one.
 		had := writes(r.api.Log())
 		_, err := r.p.apply(r.ctx, r.def.name, null, plan)
 		if n := writes(r.api.Log()) - had; n > 0 || err == nil || !strings.Contains(err.Error(), "adopt it") {
@@ -360,6 +360,101 @@ func (r *round) run() Result {
 		return r.out
 	}
 	return r.stop(Finished, "", "")
+}
+
+// adopt reads the thing with what identifies it and nothing else, which is all
+// that ubx has when it takes over what somebody else has made.
+func (r *round) adopt(state tftypes.Value) (stopped bool) {
+	all, only := map[string]tftypes.Value{}, map[string]tftypes.Value{}
+	if err := state.As(&all); err != nil {
+		r.stop(ReadAgain, unclear, "%v", err)
+		return true
+	}
+	for name, v := range all {
+		only[name] = tftypes.NewValue(v.Type(), nil)
+		if slices.Contains(r.def.identity, name) {
+			only[name] = v
+		}
+	}
+	got, err := r.p.read(r.ctx, r.def.name, tftypes.NewValue(state.Type(), only))
+	adopted := map[string]tftypes.Value{}
+	if err == nil {
+		err = got.As(&adopted)
+	}
+	if err != nil || got.IsNull() {
+		r.stop(ReadAgain, Unadopted, "with %s alone, a read says %v", strings.Join(r.def.identity, ", "), err)
+		return true
+	}
+	for _, name := range slices.Sorted(keys(all)) {
+		if at := other(name, plain(all[name]), plain(adopted[name])); at != "" && !r.hidesIn(name) {
+			r.stop(ReadAgain, Unadopted, "with %s alone, a read shows another %s", strings.Join(r.def.identity, ", "), at)
+			return true
+		}
+	}
+	if r.full {
+		// Everything that is set has secrets in it too. The provider leaves them
+		// out, and the stand-in shows them, because the spec does.
+		return false
+	}
+	answer, place := r.api.Seen()
+	for _, sent := range leaves(r.in.Body, nil) {
+		v, ok := valueAt(got, sent.Path)
+		if under(under(answer, place), sent.Path) != nil && r.has(state, sent) && (!ok || plain(v) == nil) {
+			r.stop(ReadAgain, Unadopted, "with %s alone, a read doesn't show %s", strings.Join(r.def.identity, ", "), strings.Join(sent.Path, "."))
+			return true
+		}
+	}
+	return false
+}
+
+// other is where a state has another value than one that is known, or "". What
+// the API never shows is in the one and not in the other.
+func other(at string, was, is any) string {
+	if is == nil {
+		return ""
+	}
+	if a, ok := was.(map[string]any); ok {
+		b, _ := is.(map[string]any)
+		for _, name := range slices.Sorted(keys(b)) {
+			if in := other(at+"."+name, a[name], b[name]); in != "" {
+				return in
+			}
+		}
+		return ""
+	}
+	if a, ok := was.([]any); ok {
+		b, _ := is.([]any)
+		if len(a) != len(b) {
+			return at
+		}
+		for i := range a {
+			if in := other(fmt.Sprintf("%s[%d]", at, i), a[i], b[i]); in != "" {
+				return in
+			}
+		}
+		return ""
+	}
+	if !reflect.DeepEqual(was, is) {
+		return at
+	}
+	return ""
+}
+
+// under is what an answer has at a path.
+func under(answer any, path []string) any {
+	for _, name := range path {
+		m, _ := answer.(map[string]any)
+		answer = m[name]
+	}
+	return answer
+}
+
+// hidesIn is that something in a top level attribute is never shown.
+func (r *round) hidesIn(attribute string) bool {
+	return slices.ContainsFunc(leaves(r.in.Body, nil), func(sent standin.Change) bool {
+		a, _ := attrFor(r.schema.object.AttributeTypes, sent.Path[0])
+		return a == attribute && r.hides(sent.Path)
+	})
 }
 
 // unchanged is the end of the circle for a type without a change to see: a
@@ -582,7 +677,7 @@ func (r *round) missing(step Step, state tftypes.Value, c standin.Change) Result
 	answer, place := r.api.Seen()
 	raw, _ := json.Marshal(answer)
 	what := fmt.Sprintf("%s was sent as %v and isn't in the state. GET %s answers %s", strings.Join(c.Path, "."), c.Value, r.def.readAt, raw)
-	if place != "" && !r.forgiven[standin.Wrapper] {
+	if len(place) > 0 && !r.forgiven[standin.Wrapper] {
 		return r.stop(step, standin.Wrapper, "%s", what)
 	}
 	if a, ok := attrPath(state, c.Path); ok && a != strings.Join(c.Path, ".") {

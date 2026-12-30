@@ -31,7 +31,7 @@ type write struct {
 
 // nameAll finds the names for the resource and for each of its requests.
 func (rt *ResourceType) nameAll(doc *openapi3.T) {
-	_, shown := resourcemap.ResponseSchema(rt.ReadOperation)
+	shown := rt.shown
 	rt.states = words(shown, "properties", "provisioningState")
 	made := resourcemap.RequestBodySchema(rt.CreateOperation)
 	rt.Names = names.Join(rt.namesIn(shown), rt.namesIn(made))
@@ -213,6 +213,12 @@ func (rt *ResourceType) settlePath() {
 	owned := map[string]bool{}
 	for _, a := range rt.Schema.Block.Attributes {
 		owned[a.Name] = a.Computed && !a.Optional
+	}
+	if g := rt.given; g != nil {
+		if rt.Names[g.attr] == nil {
+			rt.Names[g.attr] = &names.Name{}
+		}
+		rt.Names[g.attr].ReadOnly = true
 	}
 	for _, attr := range slices.Concat(rt.inPath(), resolveAttrNames(rt.CreatePathParams, rt.CreatePathParamAttr)) {
 		if owned[attr] || slices.ContainsFunc(rt.Updates, func(w *write) bool { return w.takes[attr] != nil && !w.takes[attr].ReadOnly }) {

@@ -1,52 +1,52 @@
-# digitalocean v1.0.1: 50 types, 0 finish the circle, and 1 more work without a change
+# digitalocean v1.0.1: 50 types, 30 finish the circle, and 13 more work without a change
 # type, the step it stops at, and why (Reasons in circle.go). go test ./internal/circle -update writes this file.
-digitalocean_alert	create	id
-digitalocean_api_get_agent_output	create	id
-digitalocean_api_get_anthropic_apikey_output	create	id
-digitalocean_api_get_knowledge_base_output	create	id
-digitalocean_api_get_model_evaluation_run_output	create	id
-digitalocean_api_get_model_router_output	create	id
-digitalocean_api_get_open_aiapikey_output	create	id
-digitalocean_api_get_workspace_output	create	id
-digitalocean_app_response	create	id
-digitalocean_attachment	create	id
-digitalocean_autoscale	create	id
-digitalocean_byoip_prefix	create	id
-digitalocean_certificate	create	id
-digitalocean_check	create	id
-digitalocean_cluster	create	id
-digitalocean_database	create	id
-digitalocean_db	read	wrapper
-digitalocean_dedicated_inference	create	id
-digitalocean_destination	create	id
-digitalocean_domain	read	wrapper
-digitalocean_droplet	create	id
-digitalocean_endpoint	create	id
-digitalocean_firewall	create	id
-digitalocean_floating_ip	create	id
-digitalocean_image	create	id
-digitalocean_key	create	id
-digitalocean_load_balancer	create	id
+digitalocean_alert	finished
+digitalocean_api_get_agent_output	finished
+digitalocean_api_get_anthropic_apikey_output	finished
+digitalocean_api_get_knowledge_base_output	finished
+digitalocean_api_get_model_evaluation_run_output	finished
+digitalocean_api_get_model_router_output	finished
+digitalocean_api_get_open_aiapikey_output	finished
+digitalocean_api_get_workspace_output	finished
+digitalocean_app_response	finished
+digitalocean_attachment	finished
+digitalocean_autoscale	finished
+digitalocean_byoip_prefix	change	nothing_to_change
+digitalocean_certificate	change	no_change
+digitalocean_check	finished
+digitalocean_cluster	finished
+digitalocean_database	change	no_change
+digitalocean_db	change	no_change
+digitalocean_dedicated_inference	finished
+digitalocean_destination	change	no_change
+digitalocean_domain	change	no_change
+digitalocean_droplet	create	answer_kind
+digitalocean_endpoint	finished
+digitalocean_firewall	finished
+digitalocean_floating_ip	create	answer_kind
+digitalocean_image	finished
+digitalocean_key	finished
+digitalocean_load_balancer	create	answer_kind
 digitalocean_logsink_schema	create	id_unsaid
-digitalocean_namespace	create	id
-digitalocean_nfs_get_response	create	id
-digitalocean_node_pool	create	id
-digitalocean_pool	read	wrapper
-digitalocean_project	create	id
-digitalocean_record	create	id
-digitalocean_registry	read	wrapper
-digitalocean_replica	read	wrapper
-digitalocean_reserved_ip	create	id
-digitalocean_reserved_ipv6	create	id
-digitalocean_saa	create	id
+digitalocean_namespace	change	no_change
+digitalocean_nfs_get_response	change	no_change
+digitalocean_node_pool	finished
+digitalocean_pool	finished
+digitalocean_project	finished
+digitalocean_record	finished
+digitalocean_registry	change	no_change
+digitalocean_replica	change	no_change
+digitalocean_reserved_ip	create	answer_kind
+digitalocean_reserved_ipv6	change	no_change
+digitalocean_saa	finished
 digitalocean_schema_registry	change	no_change
 digitalocean_sink	create	id_unsaid
-digitalocean_tag	read	wrapper
-digitalocean_topic	read	wrapper
-digitalocean_trigger	read	wrapper
-digitalocean_user	read	wrapper
-digitalocean_vectordb_get_vector_dbresponse	create	id
-digitalocean_volume	create	id
-digitalocean_vpc	create	id
-digitalocean_vpc_nat_gateway	read	wrapper
-digitalocean_vpc_peering	create	id
+digitalocean_tag	change	no_change
+digitalocean_topic	finished
+digitalocean_trigger	finished
+digitalocean_user	finished
+digitalocean_vectordb_get_vector_dbresponse	finished
+digitalocean_volume	create	answer_kind
+digitalocean_vpc	finished
+digitalocean_vpc_nat_gateway	finished
+digitalocean_vpc_peering	finished

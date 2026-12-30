@@ -39,3 +39,17 @@ PR" step entirely. `PR #28`: `AssembleGroup` now forces at least a Patch bump
 when only `MinBinaryVersion` changed. Merged, `v1.0.1` cut, Kubernetes
 regenerated past the fallback and confirmed via a real, live, zero-network pin
 resolution — no more `UBX_PROVIDER_DYNAMIC_REPO` needed anywhere in that path.
+
+## UBI-400, first part (2026-12-30): IDs that the API gives
+
+388 of 506 types of GitHub, Datadog, Cloudflare and DigitalOcean stopped before
+the first request, because a user had to type an ID that only the API can give.
+Most of them also got the wrong create, or a schema of the envelope.
+
+Two rules say who gives an ID, one in the provider and one in the stand-in. If
+they shared the code, the circle couldn't see a mistake in it. They differ for
+six types, and `given_test.go` says who is right for each.
+
+The rule for wrappers looks at what the answer and the request share. A list of
+names wouldn't do: Datadog has `data` in the request too, and DigitalOcean names
+the wrapper after the type.

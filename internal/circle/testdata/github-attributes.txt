@@ -1,10 +1,9 @@
 # github: the properties in the requests and answers of its types, and the attributes for them (Losses in attributes.go).
 # Below the numbers is each type that loses some, how many, and the first of them. go test ./internal/circle -update writes this file.
-properties	3150
-with an attribute	2994
+properties	3045
+with an attribute	2889
 inside an open attribute	7
 doesn't say who sets it	0
-types skipped	0
 without an attribute: change	16
 without an attribute: twice	49
 without an attribute: union	14

@@ -168,3 +168,22 @@ func TestToJSON_Null(t *testing.T) {
 		t.Fatalf("expected nil, got %v", out)
 	}
 }
+
+// An ID can have more digits than a float64.
+func TestABigNumberKeepsItsDigits(t *testing.T) {
+	for in, want := range map[string]string{"12345678901234567": "12345678901234567", "-9223372036854775807": "-9223372036854775807", "7": "7", "0.1": "0.1"} {
+		for _, typ := range []tftypes.Type{tftypes.Number, tftypes.DynamicPseudoType} {
+			v, err := FromJSON(json.Number(in), typ)
+			if err != nil {
+				t.Fatal(err)
+			}
+			out, err := ToJSON(v)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if raw, _ := json.Marshal(out); string(raw) != want {
+				t.Errorf("%s as %s is %s", in, typ, raw)
+			}
+		}
+	}
+}

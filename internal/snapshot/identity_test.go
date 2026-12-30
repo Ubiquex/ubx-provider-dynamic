@@ -5,6 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/ubiquex/ubx-provider-dynamic/internal/config"
 )
 
 // Identity, and why it travels in the snapshot at all.
@@ -68,10 +70,17 @@ func cfnMember(t *testing.T, schemas ...string) *MemberSnapshot {
 	return &MemberSnapshot{SchemaSource: SchemaSourceCloudFormation, Mode: ModeResource, RawSpec: raw}
 }
 
+func identityOf(t *testing.T, member *MemberSnapshot) map[string][]string {
+	t.Helper()
+	got, err := collectIdentity(&Snapshot{Provider: "one", Members: map[string]*MemberSnapshot{"one": member}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return got
+}
+
 func TestCollectIdentity_CloudFormationPrimaryIdentifier(t *testing.T) {
-	got := collectIdentity(map[string]*MemberSnapshot{
-		"aws": cfnMember(t, identityQueueSchema, identityCompoundSchema),
-	})
+	got := identityOf(t, cfnMember(t, identityQueueSchema, identityCompoundSchema))
 
 	// The exact case that could not be deleted or drift-checked.
 	if want := []string{"queue_url"}; !equalStrs(got["aws_sqs_queue"], want) {
@@ -89,9 +98,7 @@ func TestCollectIdentity_CloudFormationPrimaryIdentifier(t *testing.T) {
 // guessing, so ubx falls back to its own derivation instead of being
 // handed a key that cannot re-find the resource.
 func TestCollectIdentity_NoPrimaryIdentifier_ReportsNothing(t *testing.T) {
-	got := collectIdentity(map[string]*MemberSnapshot{
-		"aws": cfnMember(t, `{"typeName":"AWS::Fake::Thing", "handlers": {"create": {}, "read": {}, "update": {}, "delete": {}, "list": {}},"properties":{"Name":{"type":"string"}}}`),
-	})
+	got := identityOf(t, cfnMember(t, `{"typeName":"AWS::Fake::Thing", "handlers": {"create": {}, "read": {}, "update": {}, "delete": {}, "list": {}},"properties":{"Name":{"type":"string"}}}`))
 	if len(got) != 0 {
 		t.Fatalf("expected no identity reported, got %v", got)
 	}
@@ -183,4 +190,56 @@ func equalStrs(a, b []string) bool {
 		}
 	}
 	return true
+}
+
+// thingSpec has a type whose ID the API gives, below a parent whose name is
+// something else in the answer.
+const thingSpec = `{"openapi": "3.0.0", "info": {"title": "t", "version": "1"}, "paths": {
+  "/o/{owner}/things": {"parameters": [{"name": "owner", "in": "path", "required": true, "schema": {"type": "string"}}],
+    "post": {"requestBody": {"content": {"application/json": {"schema": {"type": "object", "properties": {"size": {"type": "integer"}}}}}},
+      "responses": {"201": {"description": "ok", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/thing"}}}}}}},
+  "/o/{owner}/things/{thing_id}": {"parameters": [{"name": "owner", "in": "path", "required": true, "schema": {"type": "string"}}, {"name": "thing_id", "in": "path", "required": true, "schema": {"type": "integer"}}],
+    "get": {"responses": {"200": {"description": "ok", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/thing"}}}}}},
+    "delete": {"responses": {"204": {"description": "ok"}}}}},
+ "components": {"schemas": {"thing": {"type": "object", "properties": {"id": {"type": "integer"}, "size": {"type": "integer"},
+   "owner": {"type": "object", "properties": {"login": {"type": "string"}}}}}}}}`
+
+// ubx finds a thing by the names that are served, all of the path and in its
+// order, also the one that only the API sets.
+func TestTheIdentityOfAnOpenAPIGroup(t *testing.T) {
+	member, _, level, err := GenerateOpenAPIMember("one", "one", serveSpec(t, thingSpec), ModeResource, config.Provider{BaseURL: "https://api.one.example"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, err := AssembleGroup("one", nil, map[string]*MemberSnapshot{"one": member}, map[string]ChangeLevel{"one": level}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := first.Identity["one_thing"], []string{"owner_path", "thing_id"}; !equalStrs(got, want) {
+		t.Fatalf("the identity is %v, want %v", got, want)
+	}
+	types, _, _, err := MergeOpenAPIGroup(first)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range types["one_thing"].Schema.Block.Attributes {
+		if a.Name == "thing_id" && (a.Required || a.Optional || !a.Computed) {
+			t.Error("a user can set thing_id")
+		}
+	}
+
+	// One that was published without it gets a new version for it, and only once.
+	same := map[string]ChangeLevel{"one": NoChange}
+	first.Identity = nil
+	second, err := AssembleGroup("one", first, first.Members, same, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	third, err := AssembleGroup("one", second, first.Members, same, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if second.Version == first.Version || third.Version != second.Version {
+		t.Errorf("the versions are %s, %s with the identity, and %s", first.Version, second.Version, third.Version)
+	}
 }

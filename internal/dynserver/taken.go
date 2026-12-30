@@ -10,7 +10,6 @@ import (
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 
-	"github.com/ubiquex/ubx-provider-dynamic/internal/resourcemap"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/restexec"
 )
 
@@ -31,8 +30,7 @@ func (rt *ResourceType) lookFor(doc *openapi3.T) {
 	}
 	// A PUT to a list makes one thing in it, which is read below. Or it replaces
 	// the whole list, and then its body has nothing in common with one thing.
-	_, one := resourcemap.ResponseSchema(rt.ReadOperation)
-	for attr := range rt.namesIn(one) {
+	for attr := range rt.namesIn(rt.shown) {
 		if rt.Create.takes[attr] != nil {
 			rt.look = rt.ReadOperation
 		}
@@ -51,6 +49,18 @@ func (rt *ResourceType) free(ctx context.Context, planned tftypes.Value) error {
 	if rt.look == rt.ReadOperation {
 		at, names, attrs = rt.ReadPath, rt.PathParams, rt.PathParamAttr
 	}
+	var err error
+	if rt.given != nil && rt.look == rt.ReadOperation {
+		// The API gives a new one its ID, unless the body has one. Then it
+		// changes the one that has it.
+		id := rt.sent(planned)
+		if id == "" {
+			return nil
+		}
+		if planned, err = rt.given.put(planned, id); err != nil {
+			return err
+		}
+	}
 	params, err := extractStringAttrs(planned, names, attrs)
 	if err != nil {
 		return fmt.Errorf("nobody can see whether it is there already, and a create could overwrite it. Nothing was sent. %w", err)
@@ -59,7 +69,7 @@ func (rt *ResourceType) free(ctx context.Context, planned tftypes.Value) error {
 	if err != nil {
 		return err
 	}
-	switch _, _, _, err := rt.ask(ctx, restexec.Call{Method: http.MethodGet, Path: path}); {
+	switch _, _, _, err := rt.ask(ctx, rt.look, restexec.Call{Method: http.MethodGet, Path: path}); {
 	case restexec.IsNotFound(err):
 		return nil
 	case err != nil:

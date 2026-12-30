@@ -4,6 +4,8 @@ import (
 	"cmp"
 	"encoding/json"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/getkin/kin-openapi/openapi3"
@@ -77,8 +79,19 @@ func AssembleGroup(repoName string, prev *Snapshot, members map[string]*MemberSn
 	for _, o := range opts {
 		o(&cfg)
 	}
-	var version string
+	snap := &Snapshot{
+		SchemaFormat:             CurrentSchemaFormat,
+		Provider:                 repoName,
+		Members:                  members,
+		Exclude:                  exclude,
+		GeneratedByBinaryVersion: BinaryVersion,
+	}
 	var err error
+	if snap.Identity, err = collectIdentity(snap); err != nil {
+		return nil, fmt.Errorf("what identifies the resources of %q: %w", repoName, err)
+	}
+
+	var version string
 	if prev == nil {
 		version, err = NextVersion("", Minor)
 		if err != nil {
@@ -133,6 +146,11 @@ func AssembleGroup(repoName string, prev *Snapshot, members map[string]*MemberSn
 		if level == NoChange && prev.GeneratedByBinaryVersion == "" && BinaryVersion != "" {
 			level = Patch
 		}
+		// What identifies a resource is part of what is published, and it can
+		// change with this code alone. Without a new version nobody would get it.
+		if level == NoChange && !maps.EqualFunc(prev.Identity, snap.Identity, slices.Equal) {
+			level = Patch
+		}
 		// The explicit force, off unless the caller asked. See
 		// ForceBinaryVersionBump for why this is opt-in rather than the
 		// default, and what it cost to learn that.
@@ -145,15 +163,7 @@ func AssembleGroup(repoName string, prev *Snapshot, members map[string]*MemberSn
 		}
 	}
 
-	snap := &Snapshot{
-		SchemaFormat:             CurrentSchemaFormat,
-		Provider:                 repoName,
-		Version:                  version,
-		Members:                  members,
-		Exclude:                  exclude,
-		GeneratedByBinaryVersion: BinaryVersion,
-	}
-	snap.Identity = collectIdentity(members)
+	snap.Version = version
 	return snap, nil
 }
 
@@ -169,26 +179,30 @@ func AssembleGroup(repoName string, prev *Snapshot, members map[string]*MemberSn
 // lets ubx consume it without learning to parse CloudFormation, Smithy,
 // OpenAPI and discovery documents itself.
 //
-// Only CloudFormation members contribute today, and that is deliberate
-// scope rather than an oversight. CFN is where the gap actually bites:
-// its primaryIdentifier is readOnly, therefore Computed, therefore
-// excluded from ubx's own derivation, so 10% of AWS resource types get no
-// lookup key at all. The other sources already surface their identifying
-// values as Required attributes, which ubx's existing derivation does
-// pick up: smithy's ensureIdentifyingAttrsPresent synthesizes the read
-// operation's required input members, and dynserver's
-// ensurePathParamsPresent does the same for read-path parameters. They
-// can report here later, and the format is ready for them, but they are
-// not currently broken and a regeneration of all eight providers is not
-// free.
+// Two sources report here. CloudFormation has a primaryIdentifier, which is
+// often readOnly and so Computed, and ubx leaves that out of its own guess. For
+// OpenAPI it is every parameter of the path that a resource is read at. The last
+// one is often an ID that only the API gives, and then it is Computed too. The
+// names are the ones that are served, so a group is merged first.
 //
-// A member that cannot be reloaded is skipped rather than failing the
-// whole group: identity is an enhancement over an existing fallback, and
-// losing a snapshot cut over it would trade a soft limitation for a hard
-// one.
-func collectIdentity(members map[string]*MemberSnapshot) map[string][]string {
+// Smithy and discovery documents have theirs as Required attributes, which ubx
+// finds by itself.
+//
+// A CloudFormation member that can't be read again is left out, because ubx has
+// its guess for that. For OpenAPI the guess is wrong wherever the API gives the
+// ID, so there it is an error.
+func collectIdentity(snap *Snapshot) (map[string][]string, error) {
 	out := map[string][]string{}
-	for name, member := range members {
+	if src, err := snap.GroupSchemaSource(); err == nil && src == SchemaSourceOpenAPI {
+		types, _, _, err := MergeOpenAPIGroup(snap)
+		if err != nil {
+			return nil, err
+		}
+		for typeName, rt := range types {
+			out[typeName] = rt.IdentityAttrs()
+		}
+	}
+	for name, member := range snap.Members {
 		if member == nil || member.SchemaSource != SchemaSourceCloudFormation {
 			continue
 		}
@@ -203,9 +217,9 @@ func collectIdentity(members map[string]*MemberSnapshot) map[string][]string {
 		}
 	}
 	if len(out) == 0 {
-		return nil
+		return nil, nil
 	}
-	return out
+	return out, nil
 }
 
 // memberChangeLevel is every Generate<Source>Member's own shared "how

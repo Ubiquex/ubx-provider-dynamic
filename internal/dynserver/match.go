@@ -33,12 +33,12 @@ func (rt *ResourceType) match(ctx context.Context, op *openapi3.Operation, state
 		if err != nil {
 			return nil, err
 		}
-		_, body, header, err := rt.ask(ctx, restexec.Call{Method: "GET", Path: path})
+		_, body, header, err := rt.ask(ctx, rt.ReadOperation, restexec.Call{Method: "GET", Path: path})
 		if err != nil {
 			return nil, err
 		}
 		if tag = header.Get("ETag"); tag == "" {
-			tag = etag(body)
+			tag = etag(rt.thingIn(rt.ReadOperation, body))
 		}
 	}
 	if tag == "" {

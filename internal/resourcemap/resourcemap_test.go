@@ -172,7 +172,7 @@ func TestDiscover_ARMShapedCreateIsPUTOnTheSameItemPath(t *testing.T) {
 	}
 	// The identical real PUT operation ALSO serves as this resource's own
 	// update (ARM's real idempotent-upsert semantics: PUT creates if
-	// absent, replaces if present) -- both findCreate and findSibling
+	// absent, replaces if present) -- both the rule in create.go and findSibling
 	// independently arriving at the same real operation is correct, not
 	// a bug to reconcile away.
 	if r.UpdateMethod != "PUT" {
@@ -183,52 +183,13 @@ func TestDiscover_ARMShapedCreateIsPUTOnTheSameItemPath(t *testing.T) {
 	}
 }
 
-// TestDiscover_UBI181AllowlistedVerb_ActionSuffixOnSamePath mirrors this
-// corpus's own real, confirmed genuine case: Azure App Service's
-// "/sites/{name}/backups/{backupId}" (read, response type "Backup") has
-// no matching create at all (no POST/PUT anywhere returns a "Backup"),
-// but "/sites/{name}/backups/{backupId}/restore" -- the identical path
-// plus one real action suffix -- genuinely does recreate it. The narrow
-// create-verb allowlist (dsfilter.MatchesActionVerb, "restore") plus
-// SamePathAction's own single-action-suffix form is what promotes this
-// from a skip Note to a real resource; findCreate alone never would,
-// since the restore operation's own response type never matches the
-// read schema by construction (it just echoes it, not authoritative).
-func TestDiscover_UBI181AllowlistedVerb_ActionSuffixOnSamePath(t *testing.T) {
-	backupSchema := openapi3.NewObjectSchema().WithProperty("id", openapi3.NewStringSchema())
-	backupRef := openapi3.NewSchemaRef("#/components/schemas/Backup", backupSchema)
-
-	readOp := &openapi3.Operation{OperationID: "backups/get", Responses: responses200(backupRef)}
-	restoreOp := &openapi3.Operation{OperationID: "WebApps_RestoreSiteBackup", Responses: responses200(backupRef)}
-
-	doc := &openapi3.T{OpenAPI: "3.0.3", Info: &openapi3.Info{Title: "t", Version: "1"}}
-	doc.Paths = openapi3.NewPaths(
-		openapi3.WithPath("/sites/{name}/backups/{backupId}", &openapi3.PathItem{Get: readOp}),
-		openapi3.WithPath("/sites/{name}/backups/{backupId}/restore", &openapi3.PathItem{Post: restoreOp}),
-	)
-
-	resources, notes, err := Discover(doc, "azure")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(resources) != 1 {
-		t.Fatalf("expected the restore-shaped backup to be admitted as one real resource, got %d: %+v (notes: %+v)", len(resources), resources, notes)
-	}
-	r := resources[0]
-	if r.CreateMethod != "POST" || r.CreatePath != "/sites/{name}/backups/{backupId}/restore" {
-		t.Fatalf("expected create via the allowlisted restore operation, got %s %s", r.CreateMethod, r.CreatePath)
-	}
-}
-
 // TestDiscover_UBI181Allowlist_NeverCrossesIntoASiblingSubResource is the
 // real, confirmed misattribution case that first shipped broken: a
 // "create"-named operation living on a DEEPER, differently-parameterized
 // path than its own read candidate (a genuine, separate nested resource
 // -- Azure's own real SqlPoolSensitivityLabels_CreateOrUpdate, nested
 // two segments and a new path parameter below its own column) must
-// never be attributed to the shallower candidate. SamePathAction's own
-// exact-or-single-suffix rule is what keeps this excluded even with the
-// allowlist wired in.
+// never be attributed to the shallower candidate.
 func TestDiscover_UBI181Allowlist_NeverCrossesIntoASiblingSubResource(t *testing.T) {
 	columnSchema := openapi3.NewObjectSchema().WithProperty("name", openapi3.NewStringSchema())
 	columnRef := openapi3.NewSchemaRef("#/components/schemas/DatabaseColumn", columnSchema)
@@ -262,8 +223,7 @@ func TestDiscover_UBI181Allowlist_NeverCrossesIntoASiblingSubResource(t *testing
 	}
 }
 
-// TestFindCreate_PrefersPOSTOverPUTWhenBothMatch confirms the existing
-// fewest-path-params tiebreak still correctly favors a real
+// TestFindCreate_PrefersPOSTOverPUTWhenBothMatch confirms that the rule favors a real
 // POST-to-collection create endpoint over an item-path PUT when a
 // provider's own real spec offers both for the same resource shape (a
 // real, common combination: create via POST, full-replace via PUT) --
@@ -603,7 +563,7 @@ func fullyInlineEnvelope(resultProps ...string) *openapi3.SchemaRef {
 // the same POST /accounts/{accountId}/v1/images (Cloudflare Images
 // upload) purely because both sides share the generic
 // {result, success} shape with no $ref anywhere. A real path
-// relationship (pathIsAncestorOrSame) is the fix -- these two paths
+// relationship is the fix -- these two paths
 // share no real structural relationship at all.
 func TestFindCreate_InlineEnvelopeFallback_RequiresPathRelationship(t *testing.T) {
 	readOp := &openapi3.Operation{
@@ -672,30 +632,6 @@ func TestFindCreate_InlineEnvelopeFallback_MatchesFullyInlinePathRelatedPair(t *
 	}
 	if resources[0].CreatePath != "/accounts/{accountId}/v1/images" || resources[0].CreateMethod != "POST" {
 		t.Fatalf("expected create via POST /accounts/{accountId}/v1/images, got %s %s", resources[0].CreateMethod, resources[0].CreatePath)
-	}
-}
-
-func TestPathIsAncestorOrSame(t *testing.T) {
-	tests := []struct {
-		name          string
-		readPath      string
-		candidatePath string
-		want          bool
-	}{
-		{"identical", "/widgets/{id}", "/widgets/{id}", true},
-		{"real ancestor collection", "/accounts/{accountId}/v1/images/{imageId}", "/accounts/{accountId}/v1/images", true},
-		{"param name differs, still positionally aligned", "/accounts/{account_id}/v1/images/{imageId}", "/accounts/{accountId}/v1/images", true},
-		{"unrelated literal segment", "/radar/entities/asns/{asn}", "/accounts/{accountId}/v1/images", false},
-		{"candidate longer than read path", "/widgets", "/widgets/{id}", false},
-		{"literal where read has a param", "/widgets/{id}", "/widgets/static", false},
-		{"param where read has a literal", "/widgets/static", "/widgets/{id}", false},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := pathIsAncestorOrSame(tt.readPath, tt.candidatePath); got != tt.want {
-				t.Errorf("pathIsAncestorOrSame(%q, %q) = %v, want %v", tt.readPath, tt.candidatePath, got, tt.want)
-			}
-		})
 	}
 }
 

@@ -411,6 +411,11 @@ a config map and a namespace of Kubernetes go through more than that, in
 taken out, a change of what is fixed is refused with nothing sent, and a secret
 makes no difference, also if the API shows a mask for it.
 
+Eleven types of GitHub, Datadog, Cloudflare and DigitalOcean go through it too,
+among them a repository, a monitor, a zone and a cluster. For those whose ID the
+API gives, a create with the ID set is refused with nothing sent, the state has
+the ID, and the thing can be adopted by it.
+
 A type that is made with a PUT is made a second time in the circle. That is
 refused with nothing sent, and the thing is as it was.
 
@@ -420,6 +425,44 @@ anything is sent. A type that has nothing else stops at `no_change`, or at
 `nothing_to_change` if the API has an operation for it and shows nothing of what
 it takes. The first line of a result file counts both as types that work without
 a change: a change is refused, and a destroy and a create do the same.
+
+### Which operation creates a type
+
+The create is a POST to the collection that the thing is in, or a PUT to the path
+of the thing itself. What is further away counts only by the list in
+`internal/resourcemap/create.go`. An operation that restores, copies or renames
+something also answers with the thing, and doesn't count. The operations are read
+in a fixed order, so every start has the same types with the same operations.
+
+### An ID that the API gives
+
+The last parameter of the path that a thing is read at is computed if the API
+gives it. A user can't set it, and to take over what exists is an adoption. The
+parameters before it, like `owner` or `account_id`, are required.
+
+A spec has no word for who gives an ID. The rule is in
+`internal/dynserver/given.go`. The stand-in has its own in
+`internal/standin/who.go`, and `TestWhoGivesTheID` compares them for every type.
+Where they differ, somebody has looked, and the test has the list.
+
+If the API made a thing and the answer has no ID, that is an error that says so
+and what the answer had. The thing is there, and `ubx` doesn't know it.
+
+`identity.json` of a snapshot has all parameters of the read path for every type
+with an OpenAPI spec. The engine finds a thing with them. A snapshot that was
+generated before this has no such file, or one without these types, so a release
+of this provider needs new snapshots.
+
+### What an answer is wrapped in
+
+Cloudflare answers with the thing in `result`, and DigitalOcean with a droplet in
+`droplet`. A resource has the attributes of the thing, and none of what is around
+it. If the request has the same wrapper, it belongs to the resource and stays, as
+`data` does at Datadog. This comes from the spec (`internal/dynserver/thing.go`),
+and there is no list of providers. Data sources still have the wrapper.
+
+An answer with `success: false` is an error with the text of the API, also with a
+200.
 
 ### Which properties have an attribute
 

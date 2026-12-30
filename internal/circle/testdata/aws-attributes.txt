@@ -4,4 +4,3 @@ properties	127963
 with an attribute	127460
 inside an open attribute	503
 doesn't say who sets it	4
-types skipped	0

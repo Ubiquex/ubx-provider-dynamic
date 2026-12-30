@@ -1,66 +1,65 @@
-# github v2.0.0: 64 types, 12 finish the circle, and 7 more work without a change
+# github v2.0.0: 63 types, 39 finish the circle, and 16 more work without a change
 # type, the step it stops at, and why (Reasons in circle.go). go test ./internal/circle -update writes this file.
-github_actions_hosted_runner	create	id
+github_actions_hosted_runner	finished
 github_actions_secret	change	nothing_to_change
 github_actions_variable	finished
-github_autolink	create	id
-github_campaign_summary	create	id
-github_code_security_configuration	create	id
-github_codespace	create	id
+github_autolink	change	no_change
+github_campaign_summary	create	answer_kind
+github_code_security_configuration	finished
+github_codespace	create	answer_kind
 github_codespaces_org_secret	finished
 github_codespaces_secret	change	nothing_to_change
-github_commit_comment	create	id
-github_content	create	answer_kind
-github_copilot_space	create	id
-github_copilot_space_resource	create	id
+github_commit_comment	finished
+github_content	read	lost
+github_copilot_space	finished
+github_copilot_space_resource	finished
 github_custom_property	finished
 github_dependabot_alert_dismissal_request	change	nothing_to_change
 github_dependabot_secret	change	nothing_to_change
-github_deploy_key	create	id
-github_deployment	create	id
-github_deployment_branch_policy	create	id
-github_deployment_protection_rule	create	id
-github_enterprise_team_with_member_count	create	id
+github_deploy_key	change	no_change
+github_deployment	change	no_change
+github_deployment_branch_policy	finished
+github_deployment_protection_rule	change	no_change
+github_enterprise_team_with_member_count	finished
 github_environment	finished
 github_full_repository	finished
-github_get_audit_log_stream_config	create	id
-github_get_budget	create	id
-github_get_cost_center	create	id
-github_gist_comment	create	id
-github_gist_simple	create	id
-github_gpg_key	create	id
-github_hook	create	id
-github_installation	create	id
-github_issue_comment	create	other
-github_key	create	id
+github_get_audit_log_stream_config	finished
+github_get_budget	finished
+github_get_cost_center	finished
+github_gist_comment	finished
+github_gist_simple	finished
+github_gpg_key	change	no_change
+github_hook	finished
+github_installation	change	no_change
+github_issue_comment	finished
+github_key	change	no_change
 github_label	finished
-github_milestone	create	id
-github_network_configuration	create	id
-github_org_hook	create	id
+github_milestone	finished
+github_network_configuration	finished
+github_org_hook	finished
 github_org_membership	finished
-github_org_private_registry_configuration	create	id
+github_org_private_registry_configuration	finished
 github_organization_actions_secret	finished
 github_organization_actions_variable	finished
 github_organization_custom_property	finished
-github_organization_custom_repository_role	create	id
+github_organization_custom_repository_role	finished
 github_organization_dependabot_secret	finished
-github_organization_role	create	id
+github_organization_role	finished
 github_organization_simple	change	nothing_to_change
-github_package	create	other
-github_package_version	create	other
-github_projects_v2_item_with_content	create	id
-github_pull_request_review	create	id
-github_pull_request_review_comment	create	id
-github_release_asset	create	id
+github_projects_v2_item_with_content	change	nothing_to_change
+github_pull_request_review	finished
+github_pull_request_review_comment	finished
+github_release	finished
+github_release_asset	create	query
 github_repo_codespaces_secret	change	nothing_to_change
-github_repository_ruleset	create	id
-github_runner_groups_enterprise	create	id
-github_runner_groups_org	create	id
-github_scim_enterprise_group_response	create	id
-github_scim_enterprise_user_response	create	id
-github_scim_user	create	id
+github_repository_ruleset	change	missing
+github_runner_groups_enterprise	finished
+github_runner_groups_org	finished
+github_scim_enterprise_group_response	change	missing
+github_scim_enterprise_user_response	finished
+github_scim_user	create	answer_kind
 github_simple_user	change	nothing_to_change
-github_ssh_signing_key	create	id
-github_team_full	create	id
+github_ssh_signing_key	change	no_change
+github_team_full	finished
 github_team_membership	finished
 github_team_repository	create	needless

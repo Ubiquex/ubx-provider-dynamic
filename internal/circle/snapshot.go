@@ -85,7 +85,7 @@ func Open(binary, dir string) (*Snapshot, error) {
 		return nil, err
 	}
 	if s.aws == nil { // the provider asks AWS only every five seconds
-		s.p.patience = 20 * time.Second
+		s.p.patience = time.Minute
 	}
 	return s, nil
 }
@@ -148,7 +148,7 @@ func (s *Snapshot) define() error {
 				return err
 			}
 			for served, t := range types {
-				s.defs[name] = append(s.defs[name], definition{name: served, readAt: t.TypeName})
+				s.defs[name] = append(s.defs[name], definition{name: served, readAt: t.TypeName, identity: t.IdentityAttrs()})
 			}
 			s.aws, err = standin.NewCloudControl(m.RawSpec)
 			return err
@@ -163,7 +163,7 @@ func (s *Snapshot) define() error {
 	}
 	for name, t := range types {
 		m := memberOf[name]
-		s.defs[m] = append(s.defs[m], definition{name: name, method: t.CreateMethod, createPath: t.CreatePath, readAt: t.ReadPath})
+		s.defs[m] = append(s.defs[m], definition{name: name, method: t.CreateMethod, createPath: t.CreatePath, readAt: t.ReadPath, identity: t.IdentityAttrs()})
 	}
 	for m, defs := range s.defs {
 		slices.SortFunc(defs, func(a, b definition) int { return strings.Compare(a.name, b.name) })
@@ -172,9 +172,6 @@ func (s *Snapshot) define() error {
 			return fmt.Errorf("%s: %w", m, err)
 		}
 		s.apis[m] = standin.New(spec)
-		for i, d := range defs {
-			defs[i].twice = spec.Twin(d.createPath, d.readAt)
-		}
 	}
 	return nil
 }

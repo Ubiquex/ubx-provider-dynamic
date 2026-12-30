@@ -67,6 +67,16 @@ type ResourceType struct {
 	// look shows what the create would overwrite. See taken.go.
 	look *openapi3.Operation
 
+	// given is the ID of a new one, nil if the user gives it. See given.go.
+	given *given
+
+	// shown is the schema of the thing in the answer to a read, and places is
+	// where each answer has it. See thing.go.
+	shown  *openapi3.Schema
+	places map[*openapi3.Operation]place
+	who    giver
+	whoAt  []string
+
 	// Needs has what each operation on the paths of this type wants besides.
 	Needs map[*openapi3.Operation]needs
 
@@ -132,6 +142,8 @@ func Build(doc *openapi3.T, providerName string, cfg config.Provider) (map[strin
 			continue
 		}
 		tr := uschema.NewTranslator()
+		rt := &ResourceType{Resource: res}
+		rt.shown = rt.unwrap(doc)
 
 		var createAttrs []*tfprotov6.SchemaAttribute
 		var signals map[string]*uschema.FieldSignal
@@ -141,7 +153,7 @@ func Build(doc *openapi3.T, providerName string, cfg config.Provider) (map[strin
 		}
 
 		var readAttrs []*tfprotov6.SchemaAttribute
-		if _, respSchema := resourcemap.ResponseSchema(res.ReadOperation); respSchema != nil {
+		if respSchema := rt.shown; respSchema != nil {
 			readAttrs = tr.BuildTopLevel(respSchema, res.TypeName+".read")
 			signals = uschema.MergeSignalMaps(signals, uschema.CollectSignals(respSchema))
 		}
@@ -161,6 +173,9 @@ func Build(doc *openapi3.T, providerName string, cfg config.Provider) (map[strin
 			notes = append(notes, renameNotes(res.TypeName, createPathParamAttr)...)
 		}
 
+		rt.PathParamAttr, rt.CreatePathParamAttr = pathParamAttr, createPathParamAttr
+		rt.giveID(doc, merged)
+
 		block := &tfprotov6.SchemaBlock{Version: 1, Attributes: merged}
 		schemaOut := &tfprotov6.Schema{Version: 1, Block: block}
 
@@ -179,17 +194,8 @@ func Build(doc *openapi3.T, providerName string, cfg config.Provider) (map[strin
 			return nil, notes, fmt.Errorf("resource %s: resolve drift policy: %w", res.TypeName, err)
 		}
 
-		rt := &ResourceType{
-			Resource:            res,
-			Schema:              schemaOut,
-			ObjectType:          objType,
-			Timeouts:            timeouts,
-			Drift:               drift,
-			PathParamAttr:       pathParamAttr,
-			CreatePathParamAttr: createPathParamAttr,
-			Signals:             signals,
-			Needs:               needsOf(doc, res),
-		}
+		rt.Schema, rt.ObjectType, rt.Signals = schemaOut, objType, signals
+		rt.Timeouts, rt.Drift, rt.Needs = timeouts, drift, needsOf(doc, res)
 		rt.nameAll(doc)
 		rt.lookFor(doc)
 		out[res.TypeName] = rt
@@ -206,7 +212,10 @@ func Build(doc *openapi3.T, providerName string, cfg config.Provider) (map[strin
 // often don't (GitHub's own "repo" never appears as a field inside the
 // repository JSON object itself, only as a path segment), and a CRUD
 // executor genuinely cannot build a request URL without them being real,
-// settable resource attributes.
+// settable resource attributes. One that is there and only shown by the API,
+// such as the name of an Azure app service plan, is Required too: it isn't sent
+// in a body, and the address can't do without it. giveID then takes the one back
+// that the API gives and a user can't know.
 //
 // Real, confirmed finding, UBI-158 Phase 5 (the conformance gate): a path
 // parameter's own name can genuinely COLLIDE with an EXISTING, differently
@@ -244,6 +253,7 @@ func ensurePathParamsPresent(attrs *[]*tfprotov6.SchemaAttribute, pathParams []s
 			// incompatible type rather than panicking on a nil-interface
 			// method call.
 			if existing.Type != nil && (existing.Type.Is(tftypes.String) || existing.Type.Is(tftypes.Number)) {
+				existing.Required, existing.Optional, existing.Computed = true, false, false
 				continue
 			}
 			// UBI-206: a trailing "_" (this loop's own original collision

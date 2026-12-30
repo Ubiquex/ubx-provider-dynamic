@@ -73,8 +73,8 @@ type Standin struct {
 	log    []Exchange
 	made   []string // what the creates made, in words
 	homes  map[*route]bool
-	seen   any    // the last answer to a GET
-	place  string // where in it the thing is
+	seen   any      // the last answer to a GET
+	place  []string // where in it the thing is
 
 	nullIsUnset bool
 	merging     bool // the request on its way is a merge patch
@@ -146,7 +146,7 @@ func (s *Standin) Reset() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.things, s.homes = map[string]*thing{}, map[*route]bool{}
-	s.log, s.made, s.works, s.seen, s.place = nil, nil, nil, nil, ""
+	s.log, s.made, s.works, s.seen, s.place = nil, nil, nil, nil, nil
 }
 
 // Log is what was asked since the last Reset.
@@ -348,8 +348,8 @@ func (s *Standin) serve(header http.Header, req *http.Request, raw []byte, e *Ex
 	if len(homes) == 0 && req.Method == "PATCH" {
 		return refuse(404, Gone, "there is nothing at this address")
 	}
-	if len(homes) > 0 && req.Method == "PUT" && homes[0].route == r && s.madeByPost(r) {
-		return refuse(404, Other, "there is nothing at this address, and this PUT only changes what is there")
+	if len(homes) > 0 && homes[0].route == r && s.madeByPost(o) {
+		return refuse(404, Other, "there is nothing at this address, and this %s only changes what is there", o.method)
 	}
 	t = &thing{body: sent, create: s.spec.bodyOf(o)}
 	if len(homes) == 0 {
@@ -425,11 +425,12 @@ func (s *Standin) goes(w *work, header http.Header, e *Exchange) any {
 	return nil
 }
 
-// madeByPost says that the things at a path come from a POST above it, and that
-// a PUT is for changing them. "Create or update" in the words of the PUT says
-// otherwise.
-func (s *Standin) madeByPost(item *route) bool {
-	if strings.Contains(strings.ToLower(text(item.ops["PUT"].raw["summary"])), "create") {
+// madeByPost says that the things at the path of an operation come from a POST to
+// another one, and that it is for changing them. "Create or update" in its words
+// says otherwise.
+func (s *Standin) madeByPost(changes *operation) bool {
+	item := changes.route
+	if strings.Contains(strings.ToLower(text(changes.raw["summary"])), "create") {
 		return false
 	}
 	for _, r := range s.spec.routes {
@@ -519,12 +520,14 @@ func (s *Standin) answer(o *operation, t *thing, e *Exchange) any {
 	place := s.spec.place(o.answer, t.create)
 	if m, ok := out.(map[string]any); ok {
 		in, schema := m, o.answer
-		if place != "" {
-			schema = s.spec.allProps(o.answer)[place]
-			if in, ok = m[place].(map[string]any); !ok {
-				in = map[string]any{}
-				m[place] = in
+		for _, name := range place {
+			schema = s.spec.allProps(schema)[name]
+			next, ok := in[name].(map[string]any)
+			if !ok {
+				next = map[string]any{}
+				in[name] = next
 			}
+			in = next
 		}
 		s.agree(in, schema, t.create)
 		if t.home != nil {
@@ -554,7 +557,7 @@ func (s *Standin) answer(o *operation, t *thing, e *Exchange) any {
 				}
 			}
 		}
-		if place != "" && s.Forgive[Wrapper] {
+		if len(place) > 0 && s.Forgive[Wrapper] {
 			out = in
 		}
 	}
@@ -724,8 +727,8 @@ func (s *Standin) fixed(t *thing, was, is, sent map[string]any) []string {
 	if t.home != nil {
 		get := t.home.ops["GET"]
 		place := s.spec.place(get.answer, t.create)
-		if seen, _ = s.answer(get, t, &Exchange{}).(map[string]any); place != "" && !s.Forgive[Wrapper] {
-			seen, _ = seen[place].(map[string]any)
+		if seen, _ = s.answer(get, t, &Exchange{}).(map[string]any); len(place) > 0 && !s.Forgive[Wrapper] {
+			seen, _ = valueAt(seen, place).(map[string]any)
 		}
 		marks = append(marks, s.spec.thingIn(get, place), s.spec.bodyOf(t.home.ops["PATCH"]), s.spec.bodyOf(t.home.ops["PUT"]))
 	}
@@ -785,6 +788,10 @@ func (s *Standin) leaveOut(from, out map[string]any, schema any) {
 
 func put(m map[string]any, path []string, v any) {
 	for _, name := range path[:len(path)-1] {
+		if list, _ := m[name].([]any); len(list) > 0 && asMap(list[0]) != nil {
+			m = asMap(list[0])
+			continue
+		}
 		in, ok := m[name].(map[string]any)
 		if !ok {
 			in = map[string]any{}

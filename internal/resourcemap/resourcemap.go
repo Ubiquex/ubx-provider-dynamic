@@ -1,20 +1,11 @@
 // Package resourcemap discovers CRUD-shaped resources out of a real
 // OpenAPI 3.x document's own paths/operations -- UBI-158 Phase 1's layer 3.
 //
-// Real-world REST APIs are not path-symmetric the way a naive "singular
-// item path has GET/PATCH/DELETE, its own parent path has POST" heuristic
-// would assume -- confirmed directly against GitHub's own real spec while
-// building this: a repository is read at /repos/{owner}/{repo} but created
-// at /orgs/{org}/repos or /user/repos, never at /repos itself (that
-// collection path doesn't exist in GitHub's API at all). The one thing
-// that DOES reliably connect a create operation to the item it created,
-// across real APIs, is that both describe the same underlying resource
-// shape -- so this package's real pairing key is response-schema identity
-// (matching by the response body's own $ref component name), not path
-// structure. Path structure is still used, but only for the narrower,
-// reliable question "does this exact item path also have an update/delete
-// operation" -- a real, common REST convention this package found to hold
-// for both GitHub and Datadog wherever a read path exists at all.
+// A real API isn't symmetric: GitHub reads a repository at
+// /repos/{owner}/{repo} and creates it at /user/repos. So the path alone
+// doesn't say what creates a thing, and neither does the answer alone, because
+// what renames or restores a thing answers with it too. The rule that uses both
+// is in create.go. An update and a delete are only ever on the path of the read.
 package resourcemap
 
 import (
@@ -25,7 +16,6 @@ import (
 	"strings"
 
 	"github.com/getkin/kin-openapi/openapi3"
-	"github.com/ubiquex/ubx-provider-dynamic/internal/dsfilter"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/typename"
 )
 
@@ -91,8 +81,7 @@ type op struct {
 //
 // A "resource," for this package's purposes, requires at minimum a read
 // operation (a GET on a path ending in a trailing {param} segment) AND a
-// matching create operation (a POST or PUT anywhere in the document whose own
-// response references the identical component schema) -- read-only paths
+// create operation by the rule in create.go -- read-only paths
 // with no discoverable create are real (GitHub has many: rate_limit,
 // meta, ...) but are data sources, not resources, genuinely out of this
 // ticket's Phase 1 scope ("resource mapping," CRUD lifecycle), and are
@@ -102,21 +91,8 @@ func Discover(doc *openapi3.T, providerName string) ([]Resource, []Note, error) 
 		return nil, nil, fmt.Errorf("document has no paths")
 	}
 
-	var ops []op
-	for _, path := range doc.Paths.InMatchingOrder() {
-		item := doc.Paths.Find(path)
-		if item == nil {
-			continue
-		}
-		for method, sub := range map[string]*openapi3.Operation{
-			"GET": item.Get, "POST": item.Post, "PATCH": item.Patch,
-			"PUT": item.Put, "DELETE": item.Delete,
-		} {
-			if sub != nil {
-				ops = append(ops, op{method: method, path: path, sub: sub})
-			}
-		}
-	}
+	ops := operationsOf(doc)
+	by := index(ops)
 
 	var notes []Note
 	var resources []Resource
@@ -140,24 +116,18 @@ func Discover(doc *openapi3.T, providerName string) ([]Resource, []Note, error) 
 			notes = append(notes, Note{Path: rc.path, Detail: nounNote})
 		}
 
-		create, createOp := findCreate(ops, rc.path, refName, respSchema)
+		create, refused, why := by.creates(rc, noun)
 		if create == nil {
-			var excludedOpID string
-			var excludedReason dsfilter.Reason
-			create, createOp, excludedOpID, excludedReason = findAllowlistedCreate(ops, rc.path, noun, refName)
-			if create == nil {
-				if excludedOpID != "" {
-					notes = append(notes, Note{Path: rc.path, Detail: fmt.Sprintf("an alternate create-verb operation (%s) exists but is excluded by the five-rule filter (%s) -- read-only, modeled as a data source concern, not a resource", excludedOpID, excludedReason)})
-				} else {
-					notes = append(notes, Note{Path: rc.path, Detail: "no matching create (POST or PUT) operation found by response-schema, parent-collection-path, or UBI-181's narrow create-verb allowlist -- read-only, modeled as a data source concern, not a resource (out of Phase 1 scope)"})
-				}
-				continue
+			detail := "no matching create: nothing in the spec makes what is read here, by the rule in create.go -- read-only, a data source and not a resource"
+			if refused != "" {
+				detail = fmt.Sprintf("%s looks like its create and is excluded by the five-rule filter (%s) -- read-only, a data source and not a resource", refused, why)
 			}
-			notes = append(notes, Note{Path: rc.path, Detail: fmt.Sprintf("matched via UBI-181's narrow create-verb allowlist (%s), not a standard create/insert operation", createOp.sub.OperationID)})
+			notes = append(notes, Note{Path: rc.path, Detail: detail})
+			continue
 		}
 		baseTypeName := typename.Combine(providerName, service, noun)
 		cands = append(cands, candidate{
-			rc: rc, refName: refName, create: create, createOp: createOp,
+			rc: rc, refName: refName, create: create,
 			service: service, version: version, noun: noun,
 			baseTypeName: baseTypeName,
 		})
@@ -244,11 +214,11 @@ func Discover(doc *openapi3.T, providerName string) ([]Resource, []Note, error) 
 			TypeName:              finalTypeName[i],
 			ReadPath:              c.rc.path,
 			ReadOperation:         c.rc.sub,
-			CreatePath:            c.createOp.path,
-			CreateMethod:          c.createOp.method,
-			CreateOperation:       c.create,
+			CreatePath:            c.create.path,
+			CreateMethod:          c.create.method,
+			CreateOperation:       c.create.sub,
 			PathParams:            pathParams(c.rc.path),
-			CreatePathParams:      pathParams(c.createOp.path),
+			CreatePathParams:      pathParams(c.create.path),
 			ResponseSchemaRefName: c.refName,
 		}
 
@@ -282,8 +252,7 @@ func Discover(doc *openapi3.T, providerName string) ([]Resource, []Note, error) 
 type candidate struct {
 	rc                     op
 	refName                string
-	create                 *openapi3.Operation
-	createOp               *op
+	create                 *op
 	service, version, noun string
 	baseTypeName           string
 }
@@ -330,244 +299,7 @@ func findSibling(ops []op, path, method string) *openapi3.Operation {
 	return nil
 }
 
-// findCreate looks for a POST or PUT whose own response references the
-// identical component schema as the read path (the real, reliable
-// cross-API pairing key -- see the package doc comment), preferring the
-// fewest path parameters (the shallowest/most general creation endpoint
-// -- e.g. GitHub's own /user/repos over a more specific one, when both
-// exist) and, as a tie-break, the shortest path string, both purely for
-// determinism (CLAUDE.md's own standing rule) since either real match is
-// equally valid. PUT is a real, generic create signal, not an
-// Azure-specific special case: ARM's own real convention (and any REST
-// API's own idempotent-upsert convention -- ARM is not the only one) is
-// PUT-to-the-item-path-itself, not POST-to-a-collection -- confirmed
-// live against Azure's own real Microsoft.Compute spec, whose
-// virtualMachines item path's GET/PUT/PATCH operations all reference the
-// identical #/definitions/VirtualMachine response schema, so this same
-// response-schema-identity match already catches it correctly once PUT
-// is a candidate method, with no separate same-path special case needed.
-// The existing fewest-path-params tiebreak still correctly prefers a
-// real POST-to-collection endpoint over an item-path PUT whenever BOTH
-// exist for the same resource (an item path binds every one of its own
-// path params, so it can never have FEWER than its own creating
-// collection endpoint) -- confirmed by inspection, not just assumed:
-// GitHub's/Kubernetes'/Datadog's own real POST-based resources are
-// unaffected by this widening. Falls back to a POST on the read path's
-// own immediate parent collection (path with its trailing {param}
-// segment stripped) only when no response-schema match exists at all --
-// a real but weaker heuristic, since some real POST operations return
-// 202/204 with no body to match against.
-func findCreate(ops []op, readPath, refName string, readSchema *openapi3.Schema) (*openapi3.Operation, *op) {
-	var matches []op
-	for _, o := range ops {
-		if o.method != "POST" && o.method != "PUT" {
-			continue
-		}
-		candidateRef, candidateSchema := ResponseSchema(o.sub)
-		if candidateSchema == nil {
-			continue
-		}
-		if refName != "" && candidateRef != "" {
-			if candidateRef == refName {
-				matches = append(matches, o)
-			}
-			continue
-		}
-		// Neither side has a $ref name (both inline) -- the response
-		// shape alone is not a reliable signal here (see
-		// pathIsAncestorOrSame's own doc comment for why), so this
-		// branch also requires the candidate to sit on a real
-		// structural path relationship to the read path, on top of the
-		// existing top-level-property-name check.
-		if refName == "" && candidateRef == "" &&
-			pathIsSelfOrParentCollection(readPath, o.path) &&
-			sameTopLevelProperties(readSchema, candidateSchema) {
-			matches = append(matches, o)
-		}
-	}
-	if len(matches) > 0 {
-		sort.Slice(matches, func(i, j int) bool {
-			pi, pj := len(pathParams(matches[i].path)), len(pathParams(matches[j].path))
-			if pi != pj {
-				return pi < pj
-			}
-			return matches[i].path < matches[j].path
-		})
-		return matches[0].sub, &matches[0]
-	}
-
-	parent := parentCollectionPath(readPath)
-	for _, o := range ops {
-		if o.method == "POST" && o.path == parent {
-			return o.sub, &o
-		}
-	}
-	return nil, nil
-}
-
-// findAllowlistedCreate is Phase 1's own third, narrowest create
-// signal, tried only after findCreate's real schema-match and parent-
-// collection-path checks both come back empty: a same-path
-// (dsfilter.SamePathAction, never a prefix/sibling match -- see its own
-// doc comment for the real misattribution this closes, found live in
-// this exact corpus: Azure's SqlPoolSensitivityLabels_CreateOrUpdate
-// lives two segments and a new path parameter below its own read
-// candidate, a genuinely separate nested resource, not an action on it)
-// POST/PUT whose own operation ID matches UBI-181's narrow create-verb
-// allowlist (dsfilter.MatchesCreateVerb), gated through the five-rule
-// filter (dsfilter.Excluded) on the candidate's own noun so a
-// genuinely non-resource pattern (a watch path, an operation-status
-// shape, ...) that happens to carry an allowlisted-sounding verb
-// nearby is never promoted.
-//
-// excludedOpID/excludedReason are set (with a nil match) when an
-// allowlisted verb was found at the right path but the noun itself was
-// excluded -- the caller surfaces this as its own real, specific Note
-// rather than the generic "no matching create" one, the same "skip,
-// don't silently drop" discipline this whole file already follows.
-func findAllowlistedCreate(ops []op, readPath, noun, refName string) (matchOp *openapi3.Operation, matched *op, excludedOpID string, excludedReason dsfilter.Reason) {
-	for i := range ops {
-		o := ops[i]
-		if o.method != "POST" && o.method != "PUT" {
-			continue
-		}
-		if o.sub == nil || o.sub.OperationID == "" {
-			continue
-		}
-		// createFamilyTokens (bare "create"/"addorupdate") are
-		// genuinely ambiguous with a sibling collection's own create
-		// when matched via a path suffix (dsfilter.MatchesCreateVerb's
-		// own doc comment has the real, live-found case this guards --
-		// GitHub's "/orgs/{org}/repos" POST, misattributed to
-		// "/orgs/{org}" otherwise) -- restricted to an exact path
-		// match. actionVerbTokens (restore/initiate/...) are safe
-		// against SamePathAction's own single-action-suffix form too.
-		switch {
-		case o.path == readPath && dsfilter.MatchesCreateVerb(o.sub.OperationID):
-		case o.path != readPath && dsfilter.SamePathAction(readPath, o.path) && dsfilter.MatchesActionVerb(o.sub.OperationID):
-		default:
-			continue
-		}
-		reason, excluded := dsfilter.Excluded(dsfilter.Candidate{
-			Noun: noun, Path: readPath, OperationName: o.sub.OperationID, ResponseTypeName: refName,
-		})
-		if excluded {
-			if excludedOpID == "" {
-				excludedOpID, excludedReason = o.sub.OperationID, reason
-			}
-			continue
-		}
-		return o.sub, &ops[i], "", ""
-	}
-	return nil, nil, excludedOpID, excludedReason
-}
-
-func parentCollectionPath(path string) string {
-	segs := strings.Split(strings.TrimSuffix(path, "/"), "/")
-	if len(segs) == 0 {
-		return path
-	}
-	return strings.Join(segs[:len(segs)-1], "/")
-}
-
-// pathIsAncestorOrSame reports whether candidatePath is a genuine
-// structural ancestor of (or identical to) readPath: every literal
-// segment agrees, every {param} segment aligns positionally regardless
-// of its own literal name (Cloudflare's own real spec mixes
-// {accountId} and {account_id} for the same real path role across
-// different API generations, so param names can't be compared
-// literally), and candidatePath is never longer than readPath.
-//
-// findCreate's own inline-schema fallback (sameTopLevelProperties)
-// needs this on top of the shape check -- confirmed live, UBI-222:
-// with no path relationship required at all, that fallback matches
-// ANY POST/PUT in the whole spec whose response happens to share the
-// read's own top-level property names, tie-broken by fewest path
-// params then shortest path string. Cloudflare's real spec shares the
-// same generic inline envelope ("result"/"success", sometimes plus
-// "errors"/"messages") across nearly every operation, so the shape
-// check alone is close to meaningless there, and the tie-break just
-// converges on whichever matching-shaped POST/PUT happens to have the
-// globally shortest, least-parameterized path in the entire spec --
-// confirmed live, this made 41 completely unrelated resources (Radar
-// analytics reads, DNSSEC config, Zero Trust gateway, Magic WAN
-// routes, ...) all silently bind their own "create" to the same
-// POST /accounts/{accountId}/v1/images (Cloudflare Images upload),
-// the shortest fewest-param POST sharing that shape anywhere in the
-// spec. This is the same class of failure sameTopLevelProperties'
-// own $ref-identity check (see below) was built to close, just a
-// variant it can't see: that check has nothing to compare when
-// NEITHER side names its wrapped entity via $ref, which is
-// Cloudflare's dominant real pattern, not the exception. Path
-// structure is what every genuine create/read pair in this file
-// already relies on regardless (PUT-on-item is depth-equal to its own
-// read path; POST-on-collection is depth-minus-one via the read
-// path's own trailing {param}), so requiring it here closes the gap
-// at its real root instead of adding a third narrow shape-side guard
-// that the next generic envelope shape would just defeat again.
-// pathIsSelfOrParentCollection narrows pathIsAncestorOrSame to the only
-// two places a resource's own create can legitimately live: the read
-// path itself (a PUT-style create at a caller-chosen id) or its own
-// immediate parent collection (the ordinary POST). Anything further up
-// belongs to a DIFFERENT resource.
-//
-// Being an ancestor is not enough, and UBI-246 is what that costs.
-// pathIsAncestorOrSame was added by UBI-222 to stop the inline-schema
-// branch matching any POST in the spec, and it works, but it still
-// admits every ancestor at once. Cloudflare wraps every response in the
-// same envelope, so sameTopLevelProperties passes for all of them, and
-// the tie-break that follows prefers the FEWEST path params, which is
-// the FURTHEST ancestor rather than the nearest. Eight distinct AI
-// Gateway resources therefore all resolved to POST
-// /accounts/{account_id}/ai-gateway/gateways:
-//
-//	GET .../gateways/{gateway_id}/datasets/{id}       -> POST .../gateways
-//	GET .../gateways/{gateway_id}/routes/{id}         -> POST .../gateways
-//	GET .../gateways/{gateway_id}/evaluations/{id}    -> POST .../gateways
-//	...
-//
-// Their own real creates exist in the same spec (POST .../datasets,
-// POST .../routes, POST .../evaluations) and were passed over. This was
-// filed as a naming defect, ten unrelated generated names for what
-// looked like one resource, and the names were never the problem: these
-// are genuinely different resources, correctly named, that were each
-// wired to their grandparent's create. Applying a cloudflare_dataset
-// would have posted to the gateways collection and created a gateway.
-//
-// Restricting to self-or-parent-collection leaves the ordinary shape
-// untouched. For a read at /things/{id} the candidates are still
-// /things/{id} and /things, and the fewest-params tie-break still
-// prefers POST /things over a same-path PUT, exactly as before.
-func pathIsSelfOrParentCollection(readPath, candidatePath string) bool {
-	if !pathIsAncestorOrSame(readPath, candidatePath) {
-		return false
-	}
-	readSegs := len(strings.Split(strings.Trim(readPath, "/"), "/"))
-	candSegs := len(strings.Split(strings.Trim(candidatePath, "/"), "/"))
-	return candSegs >= readSegs-1
-}
-
-func pathIsAncestorOrSame(readPath, candidatePath string) bool {
-	readSegs := strings.Split(strings.Trim(readPath, "/"), "/")
-	candidateSegs := strings.Split(strings.Trim(candidatePath, "/"), "/")
-	if len(candidateSegs) > len(readSegs) {
-		return false
-	}
-	for i, c := range candidateSegs {
-		r := readSegs[i]
-		cParam := strings.HasPrefix(c, "{") && strings.HasSuffix(c, "}")
-		rParam := strings.HasPrefix(r, "{") && strings.HasSuffix(r, "}")
-		if cParam != rParam {
-			return false
-		}
-		if !cParam && c != r {
-			return false
-		}
-	}
-	return true
-}
-
-// sameTopLevelProperties is findCreate's own inline-schema fallback
+// sameTopLevelProperties is the inline-schema fallback of creates
 // signal: cheap, real enough to catch an inline-schema'd create/read
 // pair without a full deep-equality comparison -- as long as matching
 // property NAMES alone is not the whole check. Confirmed live,
@@ -625,14 +357,17 @@ func ResponseSchema(op *openapi3.Operation) (refName string, schema *openapi3.Sc
 	if op == nil || op.Responses == nil {
 		return "", nil
 	}
+	said := false
 	for _, code := range []int{200, 201, 202, 203, 204} {
 		if rr := op.Responses.Status(code); rr != nil && rr.Value != nil {
+			said = true
 			if ref, s := mediaTypeSchema(rr.Value.Content); s != nil {
 				return ref, s
 			}
 		}
 	}
-	if rr := op.Responses.Default(); rr != nil && rr.Value != nil {
+	// Beside a success, the default is the error.
+	if rr := op.Responses.Default(); !said && rr != nil && rr.Value != nil {
 		return mediaTypeSchema(rr.Value.Content)
 	}
 	return "", nil
