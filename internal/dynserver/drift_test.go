@@ -16,14 +16,14 @@ func buildDriftTestServer(t *testing.T, baseURL string, drift config.DriftConfig
 	t.Helper()
 	cfg := config.Provider{
 		Resources: map[string]config.ResourceConfig{
-			"test_repository": {Drift: drift},
+			"test_repo": {Drift: drift},
 		},
 	}
 	resources, notes, err := Build(buildTestDoc(), "test", cfg)
 	if err != nil {
 		t.Fatalf("Build: %v (notes: %v)", err, notes)
 	}
-	rt := resources["test_repository"]
+	rt := resources["test_repo"]
 	client := restexec.NewClient(baseURL, nil)
 	client.Retry = restexec.RetryPolicy{MaxAttempts: 1}
 	rt.Client = client
@@ -58,7 +58,7 @@ func TestReadResource_DriftIgnore_NeverReportsConfiguredFields(t *testing.T) {
 	})
 
 	resp, err := srv.ReadResource(t.Context(), &tfprotov6.ReadResourceRequest{
-		TypeName:     "test_repository",
+		TypeName:     "test_repo",
 		CurrentState: mustDV(t, rt, current),
 	})
 	if err != nil {
@@ -106,7 +106,7 @@ func TestApplyResourceChange_Create_DriftNormalize_LowercasesBeforeRecording(t *
 	})
 
 	resp, err := srv.ApplyResourceChange(t.Context(), &tfprotov6.ApplyResourceChangeRequest{
-		TypeName:     "test_repository",
+		TypeName:     "test_repo",
 		PriorState:   mustDV(t, rt, tftypes.NewValue(rt.ObjectType, nil)),
 		PlannedState: mustDV(t, rt, planned),
 	})

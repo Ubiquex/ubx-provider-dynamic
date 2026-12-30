@@ -23,7 +23,16 @@ import (
 
 // Resource is one discovered CRUD-shaped resource type.
 type Resource struct {
-	TypeName string // <provider>_<noun>, ubx's own snake_case convention
+	// TypeName is what people and ledgers know the type by. It is from the
+	// address, see internal/typename.
+	TypeName string
+
+	// SchemaTypeName is the name that the schema of the answer would give. The
+	// table exclude of a published snapshot has these.
+	SchemaTypeName string
+
+	// APIVersion is what the document calls its version.
+	APIVersion string
 
 	ReadPath      string
 	ReadOperation *openapi3.Operation
@@ -95,6 +104,10 @@ func Discover(doc *openapi3.T, providerName string) ([]Resource, []Note, error) 
 
 	ops := operationsOf(doc)
 	by := index(ops)
+	var apiVersion string
+	if doc.Info != nil {
+		apiVersion = doc.Info.Version
+	}
 
 	var notes []Note
 	var resources []Resource
@@ -208,12 +221,18 @@ func Discover(doc *openapi3.T, providerName string) ([]Resource, []Note, error) 
 		}
 	}
 
+	names, err := nameAll(ops, cands, finalTypeName, providerName)
+	if err != nil {
+		return nil, nil, err
+	}
 	for i, c := range cands {
 		if finalTypeName[i] == "" {
 			continue // lost the collision, already noted above
 		}
 		res := Resource{
-			TypeName:              finalTypeName[i],
+			TypeName:              names[i],
+			SchemaTypeName:        finalTypeName[i],
+			APIVersion:            apiVersion,
 			ReadPath:              c.rc.path,
 			ReadOperation:         c.rc.sub,
 			CreatePath:            c.create.path,
@@ -243,6 +262,46 @@ func Discover(doc *openapi3.T, providerName string) ([]Resource, []Note, error) 
 
 	sort.Slice(resources, func(i, j int) bool { return resources[i].TypeName < resources[j].TypeName })
 	return resources, notes, nil
+}
+
+// nameAll gives every candidate its name, in the order of the slice. The ones
+// that can be deleted choose first, because the others aren't offered, and of
+// those the newest version of an API.
+func nameAll(ops []op, cands []candidate, kept []string, provider string) ([]string, error) {
+	var order []int
+	deletes := map[int]bool{}
+	for i, c := range cands {
+		if kept[i] != "" {
+			order = append(order, i)
+			deletes[i] = findSibling(ops, c.rc.path, "DELETE") != nil
+		}
+	}
+	sort.SliceStable(order, func(a, b int) bool {
+		i, j := order[a], order[b]
+		if deletes[i] != deletes[j] {
+			return deletes[i]
+		}
+		return versionPriority(typename.Version(cands[i].rc.path)).higherThan(versionPriority(typename.Version(cands[j].rc.path)))
+	})
+	fixed, taken := typename.FixedNames(provider), map[string]string{}
+	out := make([]string, len(cands))
+	for _, i := range order {
+		name, err := fixed.Choose(typename.Address(cands[i].rc.path), namesFor(provider, cands[i].rc), taken)
+		if err != nil {
+			return nil, err
+		}
+		out[i] = name
+	}
+	return out, nil
+}
+
+// namesFor is what the thing that o reads can be called.
+func namesFor(provider string, o op) []string {
+	if kind, ok := o.sub.Extensions["x-kubernetes-group-version-kind"].(map[string]any); ok {
+		part := func(name string) string { s, _ := kind[name].(string); return s }
+		return typename.KindNames(provider, part("group"), part("version"), part("kind"))
+	}
+	return typename.Names(provider, typename.Address(o.path))
 }
 
 // candidate is one real read candidate that cleared Phase 1 (has a

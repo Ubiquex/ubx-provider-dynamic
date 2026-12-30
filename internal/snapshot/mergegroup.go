@@ -14,6 +14,7 @@ import (
 	"github.com/ubiquex/ubx-provider-dynamic/internal/dynserver"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/resourcemap"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/smithy"
+	"github.com/ubiquex/ubx-provider-dynamic/internal/typename"
 )
 
 // UBI-182 real, follow-up finding, closed here rather than left as two
@@ -260,6 +261,22 @@ func MergeOpenAPIGroup(snap *Snapshot) (resources map[string]*dynserver.Resource
 		if err != nil {
 			return nil, nil, nil, fmt.Errorf("member %q: %w", name, err)
 		}
+		for typeName, rt := range built {
+			if isExcluded(snap.Exclude, name, rt.SchemaTypeName) {
+				delete(built, typeName)
+			}
+			// Two members can have the same address, each from a specification of
+			// its own, as Azure's managed applications do. That is one type, and the
+			// newer specification has it.
+			if other := resources[typeName]; other != nil && sameAddress(other.ReadPath, rt.ReadPath) {
+				if other.APIVersion > rt.APIVersion {
+					delete(built, typeName)
+				} else if other.APIVersion < rt.APIVersion {
+					delete(resources, typeName)
+					delete(resourcePlacedBy, typeName)
+				}
+			}
+		}
 		if err := mergeWithExclude(resources, resourcePlacedBy, built, name, snap.Exclude, "resource"); err != nil {
 			return nil, nil, nil, err
 		}
@@ -277,6 +294,10 @@ func MergeOpenAPIGroup(snap *Snapshot) (resources map[string]*dynserver.Resource
 		}
 	}
 	return resources, dataSources, resourcePlacedBy, nil
+}
+
+func sameAddress(a, b string) bool {
+	return strings.EqualFold(typename.Address(a), typename.Address(b))
 }
 
 // MergeDiscoveryDocGroup mirrors MergeOpenAPIGroup for discoverydoc-sourced

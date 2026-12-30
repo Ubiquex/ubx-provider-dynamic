@@ -19,6 +19,7 @@ import (
 	"github.com/ubiquex/ubx-provider-dynamic/internal/resourcemap"
 	uschema "github.com/ubiquex/ubx-provider-dynamic/internal/schema"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/smithy"
+	"github.com/ubiquex/ubx-provider-dynamic/internal/typename"
 )
 
 // AssembleGroup combines already-generated member snapshots into one
@@ -455,12 +456,34 @@ func NotOffered(name string, member *MemberSnapshot) (map[string]string, error) 
 	return out, nil
 }
 
+// mayHave says whether a type can be from a member of Azure, which has hundreds.
+// It looks only at the paths, because reading all of every one takes long.
+func mayHave(member *MemberSnapshot, provider, typeName string) bool {
+	if typename.Family(provider) == provider {
+		return strings.HasPrefix(typeName, provider[:strings.IndexByte(provider+"_", '_')])
+	}
+	var doc struct {
+		Paths map[string]json.RawMessage `json:"paths"`
+	}
+	if !strings.HasPrefix(typeName, typename.Family(provider)+"_") || json.Unmarshal(member.RawSpec, &doc) != nil {
+		return false
+	}
+	fixed := typename.FixedNames(provider)
+	for path := range doc.Paths {
+		address := typename.Address(path)
+		if fixed.At(address) == typeName || slices.Contains(typename.Names(provider, address), typeName) {
+			return true
+		}
+	}
+	return false
+}
+
 // WhyNotOffered is the reason for one type of a group, or "". It reads only the
 // members that the type can come from.
 func WhyNotOffered(snap *Snapshot, typeName string) string {
 	for _, name := range snap.MemberNamesByMode(ModeResource) {
 		member := snap.Members[name]
-		if !strings.HasPrefix(typeName, cmp.Or(member.WireName, name)+"_") {
+		if !mayHave(member, cmp.Or(member.WireName, name), typeName) {
 			continue
 		}
 		if all, err := NotOffered(name, member); err == nil && all[typeName] != "" {

@@ -213,7 +213,7 @@ func TestAPutThatMakesAnID(t *testing.T) {
 
 	_, refused := x.answers(200, is).apply(nil, object{"org": "mine", "thing_id": "?", "data": object{"id": "a7", "size": 1}})
 	x.was(request{"GET", "/o/mine/things/a7", ""})
-	if !strings.Contains(refused, "there is a test_thing at /o/mine/things/a7 already") {
+	if !strings.Contains(refused, "there is a test_o_thing at /o/mine/things/a7 already") {
 		t.Errorf("the create says %q", refused)
 	}
 }
@@ -222,7 +222,7 @@ func TestAPutThatMakesAnID(t *testing.T) {
 func TestAnAnswerThatCantBeRead(t *testing.T) {
 	x := newAPI(t, made("thing_id", "string", thing(hasSize), thing(hasID+`, `+hasSize), thing(hasID+`, `+hasSize)))
 	resp, err := x.s.ApplyResourceChange(t.Context(), x.answers(201, `{"id": "a7", "size": {"slug": "small"}}`).creates(object{"org": "mine", "size": 1}))
-	if err == nil || !strings.Contains(err.Error(), "the API made a test_thing") || !strings.Contains(err.Error(), "It is at /o/mine/things/a7.") {
+	if err == nil || !strings.Contains(err.Error(), "the API made a test_o_thing") || !strings.Contains(err.Error(), "It is at /o/mine/things/a7.") {
 		t.Errorf("the create says %v, %v", resp, err)
 	}
 }

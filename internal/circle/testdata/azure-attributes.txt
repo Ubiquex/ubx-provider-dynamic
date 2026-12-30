@@ -1,6 +1,6 @@
 # azure: the properties in the requests and answers of its types, and the attributes for them (Losses in attributes.go).
 # Below the numbers is each type that loses some, how many, and the first of them. go test ./internal/circle -update writes this file.
-properties	919227
-with an attribute	918471
+properties	919093
+with an attribute	918337
 inside an open attribute	756
 doesn't say who sets it	31

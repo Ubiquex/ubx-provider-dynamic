@@ -288,6 +288,11 @@ func TestSplitQualifiedRefName_NonQualifiedNamesUnaffected(t *testing.T) {
 	}
 }
 
+// kind is how Kubernetes' spec says what an operation is about.
+func kind(group, version, name string) map[string]any {
+	return map[string]any{"x-kubernetes-group-version-kind": map[string]any{"group": group, "version": version, "kind": name}}
+}
+
 // TestDiscover_VersionCollisionRecoveredNotDropped is UBI-176's own real
 // regression test: a stable v1 and a beta v1beta1 sibling of the same real
 // Kind (identical response schema shape, e.g. Kubernetes'
@@ -307,17 +312,17 @@ func TestDiscover_VersionCollisionRecoveredNotDropped(t *testing.T) {
 	stableSchemaRef := schemaRefFor("io.k8s.api.apps.v1.Deployment")
 	betaSchemaRef := schemaRefFor("io.k8s.api.apps.v1beta1.Deployment")
 
-	stableRead := &openapi3.Operation{OperationID: "apps-v1/read", Responses: responses200(stableSchemaRef)}
+	stableRead := &openapi3.Operation{Extensions: kind("apps", "v1", "Deployment"), OperationID: "apps-v1/read", Responses: responses200(stableSchemaRef)}
 	stableCreate := &openapi3.Operation{OperationID: "apps-v1/create", Responses: responses201(stableSchemaRef)}
-	betaRead := &openapi3.Operation{OperationID: "apps-v1beta1/read", Responses: responses200(betaSchemaRef)}
+	betaRead := &openapi3.Operation{Extensions: kind("apps", "v1beta1", "Deployment"), OperationID: "apps-v1beta1/read", Responses: responses200(betaSchemaRef)}
 	betaCreate := &openapi3.Operation{OperationID: "apps-v1beta1/create", Responses: responses201(betaSchemaRef)}
 
 	doc := &openapi3.T{OpenAPI: "3.0.3", Info: &openapi3.Info{Title: "t", Version: "1"}}
 	doc.Paths = openapi3.NewPaths(
-		openapi3.WithPath("/apis/apps/v1/deployments/{name}", &openapi3.PathItem{Get: stableRead}),
-		openapi3.WithPath("/apis/apps/v1/deployments", &openapi3.PathItem{Post: stableCreate}),
-		openapi3.WithPath("/apis/apps/v1beta1/deployments/{name}", &openapi3.PathItem{Get: betaRead}),
-		openapi3.WithPath("/apis/apps/v1beta1/deployments", &openapi3.PathItem{Post: betaCreate}),
+		openapi3.WithPath("/apis/apps/v1/namespaces/{namespace}/deployments/{name}", &openapi3.PathItem{Get: stableRead}),
+		openapi3.WithPath("/apis/apps/v1/namespaces/{namespace}/deployments", &openapi3.PathItem{Post: stableCreate}),
+		openapi3.WithPath("/apis/apps/v1beta1/namespaces/{namespace}/deployments/{name}", &openapi3.PathItem{Get: betaRead}),
+		openapi3.WithPath("/apis/apps/v1beta1/namespaces/{namespace}/deployments", &openapi3.PathItem{Post: betaCreate}),
 	)
 
 	resources, notes, err := Discover(doc, "kubernetes")
@@ -365,9 +370,9 @@ func TestDiscover_HigherMajorVersionWinsThePlainNameOverPathSortOrder(t *testing
 	v1Ref := schemaRefFor("io.k8s.api.autoscaling.v1.HorizontalPodAutoscaler")
 	v2Ref := schemaRefFor("io.k8s.api.autoscaling.v2.HorizontalPodAutoscaler")
 
-	v1Read := &openapi3.Operation{OperationID: "hpa-v1/read", Responses: responses200(v1Ref)}
+	v1Read := &openapi3.Operation{Extensions: kind("autoscaling", "v1", "HorizontalPodAutoscaler"), OperationID: "hpa-v1/read", Responses: responses200(v1Ref)}
 	v1Create := &openapi3.Operation{OperationID: "hpa-v1/create", Responses: responses201(v1Ref)}
-	v2Read := &openapi3.Operation{OperationID: "hpa-v2/read", Responses: responses200(v2Ref)}
+	v2Read := &openapi3.Operation{Extensions: kind("autoscaling", "v2", "HorizontalPodAutoscaler"), OperationID: "hpa-v2/read", Responses: responses200(v2Ref)}
 	v2Create := &openapi3.Operation{OperationID: "hpa-v2/create", Responses: responses201(v2Ref)}
 
 	doc := &openapi3.T{OpenAPI: "3.0.3", Info: &openapi3.Info{Title: "t", Version: "1"}}

@@ -1,0 +1,247 @@
+# The names of the types of cloudflare, each with its address, and why it isn't the shortest name of the rule if it isn't (Reasons in fixed.go).
+# A name that is here stays. UBX_SCHEMAS=<dir> go test ./internal/snapshot -run Names -update adds new ones, and changes none.
+cloudflare_access_ai_control_mcp_portal	/accounts/{}/access/ai-controls/mcp/portals/{}
+cloudflare_access_ai_control_mcp_server	/accounts/{}/access/ai-controls/mcp/servers/{}
+cloudflare_access_app	/accounts/{}/access/apps/{}
+cloudflare_access_app_policy	/accounts/{}/access/apps/{}/policies/{}
+cloudflare_access_bookmark	/accounts/{}/access/bookmarks/{}
+cloudflare_access_certificate	/accounts/{}/access/certificates/{}
+cloudflare_access_custom_page	/accounts/{}/access/custom_pages/{}
+cloudflare_access_group	/accounts/{}/access/groups/{}
+cloudflare_access_identity_provider	/accounts/{}/access/identity_providers/{}
+cloudflare_access_idp_federation_grant	/accounts/{}/access/idp_federation_grants/{}
+cloudflare_access_policy	/accounts/{}/access/policies/{}
+cloudflare_access_service_token	/accounts/{}/access/service_tokens/{}
+cloudflare_access_tag	/accounts/{}/access/tags/{}
+cloudflare_access_user	/accounts/{}/access/users/{}
+cloudflare_account	/accounts/{}
+cloudflare_account_image	/accounts/{}/images/v1/{}	place
+cloudflare_account_load_balancer	/accounts/{}/load_balancers/{}	trap
+cloudflare_account_logpush_job	/accounts/{}/logpush/jobs/{}	place
+cloudflare_account_member	/accounts/{}/members/{}	known
+cloudflare_account_ruleset	/accounts/{}/rulesets/{}	place
+cloudflare_account_subscription	/accounts/{}/subscriptions/{}	known
+cloudflare_account_token	/accounts/{}/tokens/{}	known
+cloudflare_acm_custom_trust_store	/zones/{}/acm/custom_trust_store/{}
+cloudflare_addressing_address_map	/accounts/{}/addressing/address_maps/{}
+cloudflare_addressing_prefix	/accounts/{}/addressing/prefixes/{}
+cloudflare_addressing_prefix_bgp_prefix	/accounts/{}/addressing/prefixes/{}/bgp/prefixes/{}
+cloudflare_addressing_prefix_binding	/accounts/{}/addressing/prefixes/{}/bindings/{}
+cloudflare_addressing_regional_hostname	/zones/{}/addressing/regional_hostnames/{}
+cloudflare_agent_memory_namespace	/accounts/{}/agent-memory/namespaces/{}
+cloudflare_ai_gateway	/accounts/{}/ai-gateway/gateways/{}
+cloudflare_ai_gateway_custom_domain	/accounts/{}/ai-gateway/gateways/{}/custom-domains/{}
+cloudflare_ai_gateway_custom_provider	/accounts/{}/ai-gateway/custom-providers/{}
+cloudflare_ai_gateway_custom_provider_cost	/accounts/{}/ai-gateway/custom-providers/costs/{}
+cloudflare_ai_gateway_dataset	/accounts/{}/ai-gateway/gateways/{}/datasets/{}
+cloudflare_ai_gateway_evaluation	/accounts/{}/ai-gateway/gateways/{}/evaluations/{}
+cloudflare_ai_gateway_route	/accounts/{}/ai-gateway/gateways/{}/routes/{}
+cloudflare_ai_search_instance	/accounts/{}/ai-search/instances/{}
+cloudflare_ai_search_namespace_instance_item	/accounts/{}/ai-search/namespaces/{}/instances/{}/items/{}
+cloudflare_ai_search_token	/accounts/{}/ai-search/tokens/{}
+cloudflare_alerting_destination_webhook	/accounts/{}/alerting/v3/destinations/webhooks/{}
+cloudflare_alerting_policy	/accounts/{}/alerting/v3/policies/{}
+cloudflare_alerting_silence	/accounts/{}/alerting/v3/silences/{}
+cloudflare_api_gateway_operation	/zones/{}/api_gateway/operations/{}
+cloudflare_api_gateway_user_label	/zones/{}/api_gateway/labels/user/{}	clear
+cloudflare_api_gateway_user_schema	/zones/{}/api_gateway/user_schemas/{}
+cloudflare_artifact_namespace_repo	/accounts/{}/artifacts/namespaces/{}/repos/{}
+cloudflare_brand_protection_logo	/accounts/{}/brand-protection/logos/{}
+cloudflare_browser_rendering_crawl	/accounts/{}/browser-rendering/crawl/{}
+cloudflare_build_worker	/accounts/{}/builds/workers/{}
+cloudflare_build_worker_deploy_hook	/accounts/{}/builds/workers/{}/deploy_hooks/{}
+cloudflare_cache_origin_cloud_region	/zones/{}/cache/origin_cloud_regions/{}
+cloudflare_calls_sfu_app	/accounts/{}/calls/apps/{}	known
+cloudflare_calls_turn_key	/accounts/{}/calls/turn_keys/{}	known
+cloudflare_client_certificate	/zones/{}/client_certificates/{}
+cloudflare_cloudforce_one_brand_protection_letter_template	/accounts/{}/cloudforce-one/v2/brand-protection/letter/templates/{}
+cloudflare_cloudforce_one_brand_protection_takedown_notice	/accounts/{}/cloudforce-one/v2/brand-protection/takedown-notices/{}
+cloudflare_cloudforce_one_brand_protection_takedown_notice_letter	/accounts/{}/cloudforce-one/v2/brand-protection/takedown-notices/{}/letters/{}
+cloudflare_cloudforce_one_collection	/accounts/{}/cloudforce-one/v2/collections/{}
+cloudflare_cloudforce_one_event_category	/accounts/{}/cloudforce-one/events/categories/{}
+cloudflare_cloudforce_one_event_dataset_indicator	/accounts/{}/cloudforce-one/events/dataset/{}/indicators/{}
+cloudflare_cloudforce_one_event_group	/accounts/{}/cloudforce-one/events/dataset/-/groups/{}	clear
+cloudflare_cloudforce_one_event_query	/accounts/{}/cloudforce-one/events/queries/{}
+cloudflare_cloudforce_one_event_tag	/accounts/{}/cloudforce-one/events/tags/{}
+cloudflare_cloudforce_one_request	/accounts/{}/cloudforce-one/requests/{}
+cloudflare_cloudforce_one_request_asset	/accounts/{}/cloudforce-one/requests/{}/asset/{}
+cloudflare_cloudforce_one_request_priority	/accounts/{}/cloudforce-one/requests/priority/{}
+cloudflare_cloudforce_one_structured_rule	/accounts/{}/cloudforce-one/rules/structured/{}	clear
+cloudflare_cni	/accounts/{}/cni/cnis/{}
+cloudflare_cni_interconnect	/accounts/{}/cni/interconnects/{}
+cloudflare_connectivity_directory_service	/accounts/{}/connectivity/directory/services/{}
+cloudflare_container_application	/accounts/{}/containers/applications/{}
+cloudflare_custom_certificate	/zones/{}/custom_certificates/{}
+cloudflare_custom_csr	/accounts/{}/custom_csrs/{}
+cloudflare_custom_hostname	/zones/{}/custom_hostnames/{}
+cloudflare_custom_page_asset	/accounts/{}/custom_pages/assets/{}
+cloudflare_d1_database	/accounts/{}/d1/database/{}
+cloudflare_data_security_posture_policy	/accounts/{}/data-security/posture/policies/{}
+cloudflare_data_security_posture_webhook	/accounts/{}/data-security/posture/webhooks/{}
+cloudflare_device_deployment_group	/accounts/{}/devices/deployment-groups/{}
+cloudflare_device_ip_profile	/accounts/{}/devices/ip-profiles/{}
+cloudflare_device_network	/accounts/{}/devices/networks/{}
+cloudflare_device_policy	/accounts/{}/devices/policy/{}
+cloudflare_device_posture	/accounts/{}/devices/posture/{}
+cloudflare_device_posture_integration	/accounts/{}/devices/posture/integration/{}
+cloudflare_dex_device_dex_test	/accounts/{}/dex/devices/dex_tests/{}
+cloudflare_dex_rule	/accounts/{}/dex/rules/{}
+cloudflare_diagnostic_endpoint_healthcheck	/accounts/{}/diagnostics/endpoint-healthchecks/{}
+cloudflare_dlp_custom_profile	/accounts/{}/dlp/profiles/custom/{}	clear
+cloudflare_dlp_custom_prompt_topic	/accounts/{}/dlp/custom_prompt_topics/{}
+cloudflare_dlp_data_class	/accounts/{}/dlp/data_classes/{}
+cloudflare_dlp_data_tag_category	/accounts/{}/dlp/data_tag_categories/{}
+cloudflare_dlp_data_tag_category_data_tag	/accounts/{}/dlp/data_tag_categories/{}/data_tags/{}
+cloudflare_dlp_document_fingerprint	/accounts/{}/dlp/document_fingerprints/{}
+cloudflare_dlp_entry	/accounts/{}/dlp/entries/{}
+cloudflare_dlp_predefined_profile	/accounts/{}/dlp/profiles/predefined/{}	clear
+cloudflare_dlp_sensitivity_group	/accounts/{}/dlp/sensitivity_groups/{}
+cloudflare_dlp_sensitivity_group_level	/accounts/{}/dlp/sensitivity_groups/{}/levels/{}
+cloudflare_dls_regional_service_prefix_binding	/accounts/{}/dls/regional_services/prefix_bindings/{}
+cloudflare_dns_firewall	/accounts/{}/dns_firewall/{}
+cloudflare_dns_record	/zones/{}/dns_records/{}
+cloudflare_dns_setting_view	/accounts/{}/dns_settings/views/{}
+cloudflare_email_routing_address	/accounts/{}/email/routing/addresses/{}
+cloudflare_email_routing_rule	/zones/{}/email/routing/rules/{}
+cloudflare_email_routing_suppression	/accounts/{}/email/routing/suppression/{}
+cloudflare_email_security_allow_policy	/accounts/{}/email-security/settings/allow_policies/{}
+cloudflare_email_security_block_sender	/accounts/{}/email-security/settings/block_senders/{}
+cloudflare_email_security_content_policy	/accounts/{}/email-security/settings/content_policies/{}
+cloudflare_email_security_domain	/accounts/{}/email-security/settings/domains/{}
+cloudflare_email_security_impersonation_registry	/accounts/{}/email-security/settings/impersonation_registry/{}
+cloudflare_email_security_investigate_bulk	/accounts/{}/email-security/investigate/bulk/{}
+cloudflare_email_security_sending_domain_restriction	/accounts/{}/email-security/settings/sending_domain_restrictions/{}
+cloudflare_email_security_trusted_domain	/accounts/{}/email-security/settings/trusted_domains/{}
+cloudflare_email_security_url_ignore_pattern	/accounts/{}/email-security/settings/url_ignore_patterns/{}
+cloudflare_email_sending_subdomain	/zones/{}/email/sending/subdomains/{}
+cloudflare_event_subscription	/accounts/{}/event_subscriptions/subscriptions/{}
+cloudflare_filter	/zones/{}/filters/{}
+cloudflare_firewall_access_rule	/accounts/{}/firewall/access_rules/rules/{}
+cloudflare_firewall_lockdown	/zones/{}/firewall/lockdowns/{}
+cloudflare_firewall_rule	/zones/{}/firewall/rules/{}
+cloudflare_firewall_ua_rule	/zones/{}/firewall/ua_rules/{}
+cloudflare_firewall_waf_override	/zones/{}/firewall/waf/overrides/{}
+cloudflare_flagship_app	/accounts/{}/flagship/apps/{}
+cloudflare_flagship_app_flag	/accounts/{}/flagship/apps/{}/flags/{}
+cloudflare_gateway_certificate	/accounts/{}/gateway/certificates/{}
+cloudflare_gateway_list	/accounts/{}/gateway/lists/{}
+cloudflare_gateway_location	/accounts/{}/gateway/locations/{}
+cloudflare_gateway_pacfile	/accounts/{}/gateway/pacfiles/{}
+cloudflare_gateway_proxy_endpoint	/accounts/{}/gateway/proxy_endpoints/{}
+cloudflare_gateway_rule	/accounts/{}/gateway/rules/{}
+cloudflare_healthcheck_preview	/zones/{}/healthchecks/preview/{}
+cloudflare_hostname_tls_setting	/zones/{}/hostnames/settings/{}/{}	known
+cloudflare_hyperdrive_config	/accounts/{}/hyperdrive/configs/{}
+cloudflare_iam_resource_group	/accounts/{}/iam/resource_groups/{}
+cloudflare_iam_user_group	/accounts/{}/iam/user_groups/{}
+cloudflare_iam_user_group_member	/accounts/{}/iam/user_groups/{}/members/{}
+cloudflare_image	/accounts/{}/v1/images/{}
+cloudflare_image_sourcingkit_migration	/accounts/{}/images/v2/sourcingkit/migrations/{}
+cloudflare_image_sourcingkit_source	/accounts/{}/images/v2/sourcingkit/sources/{}
+cloudflare_image_variant	/accounts/{}/images/v1/variants/{}
+cloudflare_infrastructure_target	/accounts/{}/infrastructure/targets/{}
+cloudflare_intel_sinkhole	/accounts/{}/intel/sinkholes/{}
+cloudflare_intel_sinkhole_ingress	/zones/{}/intel/sinkholes/{}/ingresses/{}
+cloudflare_keyless_certificate	/zones/{}/keyless_certificates/{}
+cloudflare_leaked_credential_check_detection	/zones/{}/leaked-credential-checks/detections/{}
+cloudflare_list	/accounts/{}/rules/lists/{}	known
+cloudflare_load_balancer_monitor	/accounts/{}/load_balancers/monitors/{}
+cloudflare_load_balancer_monitor_group	/accounts/{}/load_balancers/monitor_groups/{}
+cloudflare_load_balancer_pool	/accounts/{}/load_balancers/pools/{}
+cloudflare_log_explorer_dataset	/accounts/{}/logs/explorer/datasets/{}
+cloudflare_logpush_transformer	/accounts/{}/logpush/transformers/{}
+cloudflare_magic_advanced_dns_protection_rule	/accounts/{}/magic/advanced_dns_protection/configs/dns_protection/rules/{}
+cloudflare_magic_advanced_tcp_protection_allowlist	/accounts/{}/magic/advanced_tcp_protection/configs/allowlist/{}
+cloudflare_magic_advanced_tcp_protection_prefix	/accounts/{}/magic/advanced_tcp_protection/configs/prefixes/{}
+cloudflare_magic_advanced_tcp_protection_syn_protection_filter	/accounts/{}/magic/advanced_tcp_protection/configs/syn_protection/filters/{}
+cloudflare_magic_advanced_tcp_protection_syn_protection_rule	/accounts/{}/magic/advanced_tcp_protection/configs/syn_protection/rules/{}
+cloudflare_magic_advanced_tcp_protection_tcp_flow_protection_rule	/accounts/{}/magic/advanced_tcp_protection/configs/tcp_flow_protection/rules/{}
+cloudflare_magic_bgp_filter_profile	/accounts/{}/magic/bgp/filter_profiles/{}
+cloudflare_magic_cf1_site	/accounts/{}/magic/cf1_sites/{}
+cloudflare_magic_cf1_site_ramp	/accounts/{}/magic/cf1_sites/{}/ramps/{}
+cloudflare_magic_cloud_catalog_sync	/accounts/{}/magic/cloud/catalog-syncs/{}
+cloudflare_magic_cloud_onramp	/accounts/{}/magic/cloud/onramps/{}
+cloudflare_magic_cloud_provider	/accounts/{}/magic/cloud/providers/{}
+cloudflare_magic_connector	/accounts/{}/magic/connectors/{}
+cloudflare_magic_gre_tunnel	/accounts/{}/magic/gre_tunnels/{}
+cloudflare_magic_ipsec_tunnel	/accounts/{}/magic/ipsec_tunnels/{}
+cloudflare_magic_network_monitoring_rule	/accounts/{}/mnm/rules/{}	known
+cloudflare_magic_redundancy_group	/accounts/{}/magic/redundancy_groups/{}
+cloudflare_magic_route	/accounts/{}/magic/routes/{}
+cloudflare_magic_site	/accounts/{}/magic/sites/{}
+cloudflare_magic_site_acl	/accounts/{}/magic/sites/{}/acls/{}
+cloudflare_magic_site_lan	/accounts/{}/magic/sites/{}/lans/{}
+cloudflare_magic_site_wan	/accounts/{}/magic/sites/{}/wans/{}
+cloudflare_moq_relay	/accounts/{}/moq/relays/{}
+cloudflare_mtls_certificate	/accounts/{}/mtls_certificates/{}
+cloudflare_oauth_client	/accounts/{}/oauth_clients/{}
+cloudflare_one_integration	/accounts/{}/one/integrations/{}
+cloudflare_organization	/organizations/{}
+cloudflare_origin_ca_certificate	/certificates/{}	known
+cloudflare_origin_tls_client_auth_certificate	/zones/{}/origin_tls_client_auth/{}	clear
+cloudflare_origin_tls_client_auth_hostname_certificate	/zones/{}/origin_tls_client_auth/hostnames/certificates/{}
+cloudflare_page_rule	/zones/{}/pagerules/{}
+cloudflare_page_shield_policy	/zones/{}/page_shield/policies/{}
+cloudflare_pages_project	/accounts/{}/pages/projects/{}
+cloudflare_pages_project_deployment	/accounts/{}/pages/projects/{}/deployments/{}
+cloudflare_payment_method	/accounts/{}/payment-methods/{}
+cloudflare_pipeline	/accounts/{}/pipelines/v1/pipelines/{}
+cloudflare_pipeline_sink	/accounts/{}/pipelines/v1/sinks/{}
+cloudflare_pipeline_stream	/accounts/{}/pipelines/v1/streams/{}
+cloudflare_queue	/accounts/{}/queues/{}
+cloudflare_queue_consumer	/accounts/{}/queues/{}/consumers/{}
+cloudflare_r2_bucket	/accounts/{}/r2/buckets/{}
+cloudflare_rate_limit	/zones/{}/rate_limits/{}
+cloudflare_realtime_kit_meeting_participant	/accounts/{}/realtime/kit/{}/meetings/{}/participants/{}
+cloudflare_realtime_kit_preset	/accounts/{}/realtime/kit/{}/presets/{}
+cloudflare_realtime_kit_webhook	/accounts/{}/realtime/kit/{}/webhooks/{}
+cloudflare_resource_library_application	/accounts/{}/resource-library/applications/{}
+cloudflare_schema_validation_schema	/zones/{}/schema_validation/schemas/{}
+cloudflare_scim_group	/accounts/{}/scim/v2/Groups/{}
+cloudflare_scim_user	/accounts/{}/scim/v2/Users/{}
+cloudflare_secondary_dns_acl	/accounts/{}/secondary_dns/acls/{}
+cloudflare_secondary_dns_peer	/accounts/{}/secondary_dns/peers/{}
+cloudflare_secondary_dns_tsig	/accounts/{}/secondary_dns/tsigs/{}
+cloudflare_secrets_store	/accounts/{}/secrets_store/stores/{}
+cloudflare_secrets_store_secret	/accounts/{}/secrets_store/stores/{}/secrets/{}
+cloudflare_share	/accounts/{}/shares/{}
+cloudflare_share_excluded_recipient	/accounts/{}/shares/{}/excluded-recipients/{}
+cloudflare_share_recipient	/accounts/{}/shares/{}/recipients/{}
+cloudflare_share_resource	/accounts/{}/shares/{}/resources/{}
+cloudflare_smart_shield_healthcheck	/zones/{}/smart_shield/healthchecks/{}
+cloudflare_spectrum_application	/zones/{}/spectrum/apps/{}	known
+cloudflare_speed_test_schedule	/zones/{}/speed_api/schedule/{}	clear
+cloudflare_sso_connector	/accounts/{}/sso_connectors/{}
+cloudflare_stream	/accounts/{}/stream/{}
+cloudflare_stream_caption	/accounts/{}/stream/{}/captions/{}
+cloudflare_stream_live_input	/accounts/{}/stream/live_inputs/{}
+cloudflare_stream_watermark	/accounts/{}/stream/watermarks/{}
+cloudflare_tunnel	/accounts/{}/cfd_tunnel/{}	clear
+cloudflare_tunnel_route	/accounts/{}/teamnet/routes/{}	clear
+cloudflare_tunnel_virtual_network	/accounts/{}/teamnet/virtual_networks/{}	clear
+cloudflare_tunnel_warp_connector	/accounts/{}/warp_connector/{}	clear
+cloudflare_turnstile_widget	/accounts/{}/challenges/widgets/{}	known
+cloudflare_user_firewall_access_rule	/user/firewall/access_rules/rules/{}	place
+cloudflare_user_membership	/memberships/{}	clear
+cloudflare_vectorize_v1_index	/accounts/{}/vectorize/indexes/{}	version
+cloudflare_vulnerability_scanner_credential_set	/accounts/{}/vuln_scanner/credential_sets/{}
+cloudflare_vulnerability_scanner_credential_set_credential	/accounts/{}/vuln_scanner/credential_sets/{}/credentials/{}
+cloudflare_vulnerability_scanner_target_environment	/accounts/{}/vuln_scanner/target_environments/{}
+cloudflare_waiting_room	/zones/{}/waiting_rooms/{}
+cloudflare_waiting_room_event	/zones/{}/waiting_rooms/{}/events/{}
+cloudflare_web3_hostname	/zones/{}/web3/hostnames/{}
+cloudflare_web3_hostname_ipfs_universal_path_content_list_entry	/zones/{}/web3/hostnames/{}/ipfs_universal_path/content_list/entries/{}
+cloudflare_web_analytics_site	/accounts/{}/rum/site_info/{}	known
+cloudflare_workers_dispatch_namespace	/accounts/{}/workers/dispatch/namespaces/{}
+cloudflare_workers_script_triggers	/accounts/{}/triggers/{}	clear
+cloudflare_workflow	/accounts/{}/workflows/{}
+cloudflare_zero_trust_hostname_route	/accounts/{}/zerotrust/routes/hostname/{}	clear
+cloudflare_zero_trust_risk_scoring_integration	/accounts/{}/zt_risk_scoring/integrations/{}
+cloudflare_zone	/zones/{}
+cloudflare_zone_access_app	/zones/{}/access/apps/{}	place
+cloudflare_zone_access_app_policy	/zones/{}/access/apps/{}/policies/{}	place
+cloudflare_zone_access_certificate	/zones/{}/access/certificates/{}	place
+cloudflare_zone_access_group	/zones/{}/access/groups/{}	place
+cloudflare_zone_access_identity_provider	/zones/{}/access/identity_providers/{}	place
+cloudflare_zone_access_service_token	/zones/{}/access/service_tokens/{}	place
+cloudflare_zone_custom_csr	/zones/{}/custom_csrs/{}	place

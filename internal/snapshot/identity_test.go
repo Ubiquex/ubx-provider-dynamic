@@ -215,14 +215,14 @@ func TestTheIdentityOfAnOpenAPIGroup(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, want := first.Identity["one_thing"], []string{"owner_path", "thing_id"}; !equalStrs(got, want) {
+	if got, want := first.Identity["one_o_thing"], []string{"owner_path", "thing_id"}; !equalStrs(got, want) {
 		t.Fatalf("the identity is %v, want %v", got, want)
 	}
 	types, _, _, err := MergeOpenAPIGroup(first)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, a := range types["one_thing"].Schema.Block.Attributes {
+	for _, a := range types["one_o_thing"].Schema.Block.Attributes {
 		if a.Name == "thing_id" && (a.Required || a.Optional || !a.Computed) {
 			t.Error("a user can set thing_id")
 		}

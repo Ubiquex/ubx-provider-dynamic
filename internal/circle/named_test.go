@@ -33,26 +33,26 @@ type one struct {
 var team = map[string]any{"team": "a", "costCenter": "7"}
 
 var named = map[string]one{
-	"azure_network_virtualnetwork_virtual_network": {
+	"azure_network_virtual_network": {
 		write: map[string]any{"location": "westeurope", "tags": team, "properties": map[string]any{"flowTimeoutInMinutes": json.Number("10"), "addressSpace": map[string]any{"addressPrefixes": []any{"10.0.0.0/16"}},
 			"virtualNetworkPeerings": []any{map[string]any{"id": "/one/peering", "name": "peering", "properties": map[string]any{"remoteVirtualNetwork": map[string]any{"id": "/another/network"}}}}}},
 		labels: "tags", out: []string{"properties.flowTimeoutInMinutes", "tags"},
 	},
-	"azure_storage_openapi_storage_account": {
+	"azure_storage_account": {
 		write:  map[string]any{"location": "westeurope", "tags": team, "properties": map[string]any{"minimumTlsVersion": "TLS1_2", "allowBlobPublicAccess": false}},
 		labels: "tags", out: []string{"properties.minimumTlsVersion", "tags"},
 	},
-	"azure_virtual_machine": {
+	"azure_compute_virtual_machine": {
 		write: map[string]any{"location": "westeurope", "tags": team, "properties": map[string]any{"licenseType": "None", "hardwareProfile": map[string]any{"vmSize": "Standard_D2s_v3"},
 			"storageProfile": map[string]any{"osDisk": map[string]any{"createOption": "Attach", "managedDisk": map[string]any{"id": "/one/disk"}}},
 			"osProfile":      map[string]any{"computerName": "vm", "adminUsername": "someone", "adminPassword": "made-up-1"}}},
 		labels: "tags", out: []string{"properties.licenseType", "tags"}, fixed: map[string]any{"location": "northeurope"}, secret: "properties.osProfile.adminPassword",
 	},
-	"azure_sql_servers_server": {
+	"azure_sql_server": {
 		write:  map[string]any{"location": "westeurope", "tags": team, "properties": map[string]any{"version": "12.0", "administratorLogin": "someone", "administratorLoginPassword": "made-up-1"}},
 		labels: "tags", out: []string{"properties.version", "tags"}, fixed: map[string]any{"location": "northeurope", "properties.administratorLogin": "another"}, secret: "properties.administratorLoginPassword",
 	},
-	"azure_postgresql_openapi_server": {
+	"azure_db_for_postgresql_flexible_server": {
 		write:  map[string]any{"location": "westeurope", "tags": team, "properties": map[string]any{"version": "17", "administratorLogin": "someone", "administratorLoginPassword": "made-up-1"}},
 		labels: "tags", out: []string{"properties.version", "tags"}, fixed: map[string]any{"location": "northeurope", "properties.administratorLogin": "another"}, secret: "properties.administratorLoginPassword",
 	},
@@ -79,7 +79,7 @@ func init() {
 		return map[string]any{"data": map[string]any{"attributes": attributes}}
 	}
 	for name, what := range map[string]one{
-		"github_full_repository": {
+		"github_repository": {
 			write:  map[string]any{"description": "one", "private": true, "has_issues": true},
 			change: map[string]any{"description": "two", "has_issues": false},
 		},
@@ -87,11 +87,11 @@ func init() {
 			write:  map[string]any{"color": "ff0000", "description": "one"},
 			change: map[string]any{"color": "00ff00"},
 		},
-		"github_hook": {
+		"github_repository_webhook": {
 			write:  map[string]any{"active": true, "events": []any{"push"}, "config": map[string]any{"url": "https://example.com/one", "content_type": "json"}},
 			change: map[string]any{"events": []any{"push", "issues"}, "active": false}, id: "hook_id",
 		},
-		"github_repository_ruleset": {
+		"github_enterprise_ruleset": {
 			write:  map[string]any{"name": "one", "target": "branch", "enforcement": "active", "rules": []any{map[string]any{"type": "deletion"}}},
 			change: map[string]any{"name": "two", "enforcement": "disabled"}, id: "ruleset_id",
 		},
@@ -103,20 +103,20 @@ func init() {
 			write:  map[string]any{"title": "one", "layout_type": "ordered", "widgets": []any{map[string]any{"definition": map[string]any{"type": "note", "content": "x"}}}},
 			change: map[string]any{"title": "two"}, id: "dashboard_id",
 		},
-		"datadog_role_response": {
+		"datadog_role": {
 			write: data(map[string]any{"name": "one"}), change: map[string]any{"data.attributes.name": "two"}, id: "role_id",
 		},
 		"cloudflare_zone": {
 			write:  map[string]any{"name": "example.com", "account": map[string]any{"id": "023e105f4ecef8ad9ca31a8372d0c353"}, "type": "full"},
 			change: map[string]any{"type": "partial"}, id: "zone_id",
 		},
-		"cloudflare_dns_records_dns_response_single": {
+		"cloudflare_dns_record": {
 			write:  map[string]any{"type": "A", "name": "www.example.com", "content": "192.0.2.1", "ttl": n("300"), "proxied": false},
 			change: map[string]any{"content": "192.0.2.2", "proxied": true}, id: "dns_record_id",
 		},
 		// Nothing changes these three. What resizes a droplet is an action.
-		"cloudflare_bucket":   {},
-		"digitalocean_domain": {},
+		"cloudflare_r2_bucket": {},
+		"digitalocean_domain":  {},
 		"digitalocean_droplet": {
 			write: map[string]any{"name": "one", "region": "nyc3", "size": "s-1vcpu-1gb", "image": "ubuntu-24-04-x64", "tags": []any{"team:a"}}, id: "droplet_id",
 		},
@@ -125,11 +125,11 @@ func init() {
 				"entry_protocol": "http", "entry_port": n("80"), "target_protocol": "http", "target_port": n("80")}}},
 			change: map[string]any{"name": "two", "size_unit": n("3")}, id: "lb_id",
 		},
-		"digitalocean_record": {
+		"digitalocean_domain_record": {
 			write:  map[string]any{"type": "A", "name": "www", "data": "192.0.2.1", "ttl": n("300")},
 			change: map[string]any{"data": "192.0.2.2", "ttl": n("600")}, id: "domain_record_id",
 		},
-		"digitalocean_cluster": {
+		"digitalocean_kubernetes_cluster": {
 			write: map[string]any{"name": "one", "region": "fra1", "version": "1.33.1-do.0", "tags": []any{"team:a"},
 				"node_pools": []any{map[string]any{"name": "a", "size": "s-1vcpu-2gb", "count": n("2")}}},
 			change: map[string]any{"tags": []any{"team:b"}}, id: "cluster_id",

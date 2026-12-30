@@ -28,7 +28,7 @@ func buildTestServerWithClient(t *testing.T, client *restexec.Client) (*Server, 
 	if err != nil {
 		t.Fatalf("Build: %v (notes: %v)", err, notes)
 	}
-	rt := resources["test_repository"]
+	rt := resources["test_repo"]
 	rt.Client = client
 	return &Server{ProviderName: "test", Resources: resources}, rt
 }
@@ -56,7 +56,7 @@ func TestApplyResourceChange_Create_TerminalStatus_ReturnsDiagnosticsNoError(t *
 	})
 
 	resp, err := srv.ApplyResourceChange(t.Context(), &tfprotov6.ApplyResourceChangeRequest{
-		TypeName:     "test_repository",
+		TypeName:     "test_repo",
 		PriorState:   mustDV(t, rt, tftypes.NewValue(rt.ObjectType, nil)),
 		PlannedState: mustDV(t, rt, planned),
 	})
@@ -81,7 +81,7 @@ func TestApplyResourceChange_Create_AmbiguousStatus_ReturnsErrorNoDiagnostics(t 
 	})
 
 	resp, err := srv.ApplyResourceChange(t.Context(), &tfprotov6.ApplyResourceChangeRequest{
-		TypeName:     "test_repository",
+		TypeName:     "test_repo",
 		PriorState:   mustDV(t, rt, tftypes.NewValue(rt.ObjectType, nil)),
 		PlannedState: mustDV(t, rt, planned),
 	})
@@ -120,7 +120,7 @@ func TestApplyResourceChange_Update_TerminalVsAmbiguous(t *testing.T) {
 			})
 
 			resp, err := srv.ApplyResourceChange(t.Context(), &tfprotov6.ApplyResourceChangeRequest{
-				TypeName:     "test_repository",
+				TypeName:     "test_repo",
 				PriorState:   mustDV(t, rt, state),
 				PlannedState: mustDV(t, rt, renamed),
 			})
@@ -159,7 +159,7 @@ func TestApplyResourceChange_Destroy_TerminalVsAmbiguous(t *testing.T) {
 			})
 
 			planResp, err := srv.PlanResourceChange(t.Context(), &tfprotov6.PlanResourceChangeRequest{
-				TypeName:         "test_repository",
+				TypeName:         "test_repo",
 				PriorState:       mustDV(t, rt, state),
 				ProposedNewState: mustDV(t, rt, tftypes.NewValue(rt.ObjectType, nil)),
 			})
@@ -168,7 +168,7 @@ func TestApplyResourceChange_Destroy_TerminalVsAmbiguous(t *testing.T) {
 			}
 
 			resp, err := srv.ApplyResourceChange(t.Context(), &tfprotov6.ApplyResourceChangeRequest{
-				TypeName:       "test_repository",
+				TypeName:       "test_repo",
 				PriorState:     mustDV(t, rt, state),
 				PlannedState:   mustDV(t, rt, tftypes.NewValue(rt.ObjectType, nil)),
 				PlannedPrivate: planResp.PlannedPrivate,
@@ -197,7 +197,7 @@ func TestReadResource_AmbiguousStatus_ReturnsErrorNoResponse(t *testing.T) {
 	})
 
 	resp, err := srv.ReadResource(t.Context(), &tfprotov6.ReadResourceRequest{
-		TypeName:     "test_repository",
+		TypeName:     "test_repo",
 		CurrentState: mustDV(t, rt, current),
 	})
 	if err == nil {

@@ -16,7 +16,7 @@ import (
 // about who gives the ID, or where the answer has it. Somebody has read the
 // spec for each, and says here who is right.
 var lookedAt = map[string]string{
-	"datadog_historical_metrics_configuration_response": "the stand-in: the id in data is the name of a metric. The user writes it with both",
+	"datadog_metric_historical_metrics_configuration": "the stand-in: the id in data is the name of a metric. The user writes it with both",
 }
 
 // TestWhoGivesTheID compares the rule of the provider with the one of the
