@@ -1,0 +1,326 @@
+package standin
+
+import (
+	"encoding/json"
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
+)
+
+// Input is what a client has to say to make a thing.
+type Input struct {
+	// Path has the values of the parameters in the path of the create and in
+	// the path that the thing is read at, as far as a client can know them.
+	Path map[string]string
+	Body map[string]any
+	// Giver says who gives the ID, which is the value of the parameter Param.
+	Giver Giver
+	Param string
+	// Made is false if the create doesn't make what is read there.
+	Made bool
+}
+
+// Smallest is the smallest valid input for a create, given by its method and
+// path, of a thing that is read at another path of the spec.
+func (s *Standin) Smallest(method, create, read string) (Input, error) {
+	from, item := s.spec.route(create), s.spec.route(read)
+	if from == nil || from.ops[method] == nil || item == nil || item.ops["GET"] == nil {
+		return Input{}, fmt.Errorf("the spec has no %s %s that is read at %s", method, create, read)
+	}
+	o := from.ops[method]
+	in := Input{Path: map[string]string{}, Giver: Unsaid}
+	in.Body, _ = s.spec.smallest(s.spec.bodyOf(o)).(map[string]any)
+	if in.Body == nil {
+		in.Body = map[string]any{}
+	}
+	names := item.names()
+	in.Param = names[len(names)-1]
+	for _, op := range []*operation{o, item.ops["GET"]} {
+		for _, p := range op.params {
+			if p.in != "path" || in.Path[p.name] != "" {
+				continue
+			}
+			switch v := s.spec.smallest(p.schema); {
+			case p.raw:
+				in.Path[p.name] = "subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/example"
+			case v == nil || v == "":
+				in.Path[p.name] = "example"
+			default:
+				in.Path[p.name] = fmt.Sprint(v)
+			}
+		}
+	}
+	known := slices.Contains(from.names(), in.Param)
+
+	i := slices.IndexFunc(s.spec.makes(o), func(h home) bool { return h.route == item })
+	if in.Made = i >= 0; !in.Made {
+		if !known {
+			delete(in.Path, in.Param)
+		} else {
+			in.Giver = ByAddress
+		}
+		return in, nil
+	}
+	if h := s.spec.makes(o)[i]; h.fill != nil {
+		for _, name := range []string{"name", "tag_name", "ref"} {
+			if p := s.spec.allProps(s.spec.bodyOf(o))[name]; p != nil && in.Body[name] == nil {
+				in.Body[name] = s.spec.smallest(p)
+			}
+		}
+		if ref := text(in.Body["ref"]); ref != "" && !strings.HasPrefix(ref, "refs/") {
+			in.Body["ref"] = "refs/heads/" + ref
+		}
+		maps.Copy(in.Path, h.fill(in.Body))
+		in.Giver = ByBody
+		return in, nil
+	}
+	who := s.spec.identify(item, o)
+	switch in.Giver = who.giver; in.Giver {
+	case ByBody:
+		body := s.spec.bodyOf(o)
+		if valueAt(in.Body, who.inBody) == nil {
+			sh, _ := s.spec.at(body, who.inBody)
+			put(in.Body, who.inBody, s.spec.make(sh, true, 0))
+		}
+		in.Path[in.Param] = fmt.Sprint(valueAt(in.Body, who.inBody))
+	case ByAPI, Unsaid:
+		delete(in.Path, in.Param)
+	}
+	return in, nil
+}
+
+// Change is one property of a body with a new value.
+type Change struct {
+	Path  []string
+	Value any
+}
+
+// Changes are what can be changed on the thing that was read last, one at a
+// time: the properties that the API takes in a change and shows in an answer,
+// without the ones that say which thing it is. The reason is Path if the API
+// has no way to change the thing, and Missing if there is nothing that it both
+// takes and shows.
+//
+// They are in a fixed order, so that a run can be repeated: first the single
+// values, then what is in the input already, then what is less deep, then by
+// name.
+func (s *Standin) Changes(read string, in Input) ([]Change, Reason) {
+	item := s.spec.route(read)
+	o := item.ops["PATCH"]
+	if o == nil {
+		o = item.ops["PUT"]
+	}
+	if o == nil {
+		return nil, Path
+	}
+	body := s.spec.bodyOf(o)
+	if body == nil {
+		return nil, Missing
+	}
+	who := identity{}
+	for _, r := range s.spec.routes {
+		for _, c := range r.ops {
+			for _, h := range s.spec.makes(c) {
+				if h.route == item && h.fill == nil && who.inBody == nil {
+					who = s.spec.identify(item, c)
+				}
+			}
+		}
+	}
+	get := item.ops["GET"]
+	id := s.spec.whereID(get.answer, s.place, get.route)
+	if id != nil && s.place != "" && id[0] == s.place {
+		id = id[1:]
+	}
+	type candidate struct {
+		change Change
+		sent   bool
+		plain  bool // one value, not an object or an array
+	}
+	var all []candidate
+	var walk func(schema any, path []string)
+	walk = func(schema any, path []string) {
+		props := s.spec.allProps(schema)
+		for _, name := range sortedKeys(props) {
+			sh := s.spec.shape(props[name])
+			at := append(slices.Clone(path), name)
+			if s.nullIsUnset && len(at) == 1 && (name == "apiVersion" || name == "kind") {
+				continue // Kubernetes: they say what the object is
+			}
+			if sh.readOnly || sh.writeOnly || slices.Equal(at, who.inBody) || slices.Equal(at, id) || Letters(name) == Letters(in.Param) || sh.settable != nil && !slices.Contains(sh.settable, "update") {
+				continue
+			}
+			if len(s.spec.allProps(props[name])) > 0 && len(at) < 3 {
+				walk(props[name], at)
+				continue
+			}
+			now := s.shown(at)
+			if now == nil {
+				continue
+			}
+			if v := another(s.spec, sh, now); v != nil && s.showable(get, at, v) {
+				all = append(all, candidate{Change{at, v}, valueAt(in.Body, at) != nil, sh.kind != "array" && sh.kind != "object"})
+			}
+		}
+	}
+	walk(body, nil)
+	if len(all) == 0 {
+		return nil, Missing
+	}
+	slices.SortStableFunc(all, func(a, b candidate) int {
+		for _, is := range [][2]bool{{a.plain, b.plain}, {a.sent, b.sent}} {
+			if is[0] != is[1] {
+				if is[0] {
+					return -1
+				}
+				return 1
+			}
+		}
+		if d := len(a.change.Path) - len(b.change.Path); d != 0 {
+			return d
+		}
+		return strings.Compare(strings.Join(a.change.Path, "."), strings.Join(b.change.Path, "."))
+	})
+	out := make([]Change, len(all))
+	for i, c := range all {
+		out[i] = c.change
+	}
+	return out, ""
+}
+
+// showable says whether the answer can have this value at all. Datadog has
+// another type for the request than for the answer in a few places.
+func (s *Standin) showable(get *operation, path []string, v any) bool {
+	if s.place != "" {
+		path = append([]string{s.place}, path...)
+	}
+	sh := s.spec.shape(get.answer)
+	for _, name := range path {
+		p, ok := s.spec.propsOf(sh, 0)[name]
+		if !ok {
+			return sh.values != nil || len(sh.props) == 0
+		}
+		sh = s.spec.shape(p)
+	}
+	plain := *sh
+	plain.readOnly = false
+	_, wrong := s.check(&plain, v, "", 0)
+	return len(wrong) == 0
+}
+
+// shown is what the last answer to a GET has for a property of the body.
+func (s *Standin) shown(path []string) any {
+	in, _ := s.seen.(map[string]any)
+	if s.place != "" && !s.Forgive[Wrapper] {
+		in, _ = in[s.place].(map[string]any)
+	}
+	if s.Forgive[Names] && s.Spell != nil {
+		path = slices.Clone(path)
+		for i := range path {
+			path[i] = s.Spell(path[i])
+		}
+	}
+	return valueAt(in, path)
+}
+
+// Adopting says which parameter the made-up ID is for, if ID is forgiven.
+func (s *Standin) Adopting(param string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.adoptAs = param
+}
+
+// Shows says whether the last answer to a GET has this value for a property
+// of the body.
+func (s *Standin) Shows(c Change) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	now := s.shown(c.Path)
+	a, _ := json.Marshal(now)
+	b, _ := json.Marshal(c.Value)
+	return now != nil && string(a) == string(b)
+}
+
+// Seen is the last answer to a GET, and the name of the wrapper in it that has
+// the thing, if there is one.
+func (s *Standin) Seen() (any, string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.seen, s.place
+}
+
+// another is a value that isn't now, or nil if there is only one.
+func another(s *Spec, sh *shape, now any) any {
+	for _, e := range sh.enum {
+		if e != nil && fmt.Sprint(e) != fmt.Sprint(now) {
+			return e
+		}
+	}
+	if sh.enum != nil {
+		return nil
+	}
+	switch now := now.(type) {
+	case bool:
+		return !now
+	case json.Number:
+		if i, err := now.Int64(); err == nil {
+			return json.Number(fmt.Sprint(i + 1))
+		}
+	case string:
+		switch sh.format {
+		case "date-time":
+			return "2026-02-03T04:05:06Z"
+		case "date":
+			return "2026-02-03"
+		case "uuid":
+			return "16fd2706-8baf-433b-82eb-8c7fada847da"
+		case "ipv4":
+			return "192.0.2.2"
+		case "email":
+			return "other@example.com"
+		}
+		if strings.HasSuffix(now, "2") {
+			return now[:len(now)-1] + "3"
+		}
+		if sh.maxLength > 0 && len(now) >= sh.maxLength {
+			return now[:len(now)-1] + "2"
+		}
+		return now + "2"
+	case map[string]any:
+		if v := s.shape(sh.values); sh.values != nil && v.kind == "string" && v.enum == nil {
+			return map[string]any{"changed": "yes"}
+		}
+		props := s.propsOf(sh, 0)
+		for _, name := range sortedKeys(props) {
+			p := s.shape(props[name])
+			if now[name] == nil || p.readOnly || p.writeOnly || isID(name) {
+				continue
+			}
+			if v := another(s, p, now[name]); v != nil {
+				out := maps.Clone(now)
+				out[name] = v
+				return out
+			}
+		}
+	case []any:
+		if len(now) == 0 || sh.items == nil {
+			return nil
+		}
+		if v := another(s, s.shape(sh.items), now[0]); v != nil {
+			return append([]any{v}, now[1:]...)
+		}
+	}
+	return nil
+}
+
+func valueAt(m map[string]any, path []string) any {
+	var at any = m
+	for _, name := range path {
+		in, _ := at.(map[string]any)
+		if at = in[name]; at == nil {
+			return nil
+		}
+	}
+	return at
+}
