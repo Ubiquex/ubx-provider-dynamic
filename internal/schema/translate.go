@@ -20,6 +20,7 @@ package schema
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -494,20 +495,30 @@ func (t *Translator) buildUnion(branches openapi3.SchemaRefs, kind, path string)
 // must guard on s itself (the real, stable, $ref-deduped pointer),
 // never on this function's own return value, matching
 // buildComposedType's own doc comment.
+//
+// A part can have parts itself. If a property is in more than one place, its own
+// counts before that of a part, that of a part before that of a part of a part,
+// and that of a later part before that of an earlier one as deep.
 func mergeAllOf(s *openapi3.Schema) *openapi3.Schema {
-	merged := &openapi3.Schema{Properties: openapi3.Schemas{}, Required: append([]string{}, s.Required...)}
-	for _, branch := range s.AllOf {
-		bs := deref(branch)
-		if bs == nil {
-			continue
+	merged, seen := &openapi3.Schema{Properties: openapi3.Schemas{}}, map[*openapi3.Schema]bool{}
+	for level := []*openapi3.Schema{s}; len(level) > 0; {
+		var deeper []*openapi3.Schema
+		for _, part := range level {
+			if part == nil || seen[part] {
+				continue
+			}
+			seen[part] = true
+			for name, ref := range part.Properties {
+				if merged.Properties[name] == nil {
+					merged.Properties[name] = ref
+				}
+			}
+			merged.Required = append(merged.Required, part.Required...)
+			for _, p := range slices.Backward(part.AllOf) {
+				deeper = append(deeper, p.Value)
+			}
 		}
-		for name, ref := range bs.Properties {
-			merged.Properties[name] = ref
-		}
-		merged.Required = append(merged.Required, bs.Required...)
-	}
-	for name, ref := range s.Properties {
-		merged.Properties[name] = ref
+		level = deeper
 	}
 	return merged
 }

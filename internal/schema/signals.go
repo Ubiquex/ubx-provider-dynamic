@@ -75,17 +75,7 @@ func collectSignals(s *openapi3.Schema, active []*openapi3.Schema) map[string]*F
 	}
 	active = append(active, s)
 
-	props := map[string]*openapi3.SchemaRef{}
-	for name, ref := range s.Properties {
-		props[name] = ref
-	}
-	for _, branch := range s.AllOf {
-		if bs := deref(branch); bs != nil {
-			for name, ref := range bs.Properties {
-				props[name] = ref
-			}
-		}
-	}
+	props := mergeAllOf(s).Properties
 	// oneOf/anyOf: only merge branches that are ALL objects (mirrors
 	// translate.go's own buildUnion "allObjects" case exactly) -- a
 	// mixed or all-scalar union has no per-field signal to attach at
