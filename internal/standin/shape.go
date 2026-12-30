@@ -62,6 +62,11 @@ func (s *Spec) shape(v any) *shape {
 	case map[string]any:
 		own.values = extra
 	}
+	if by := asMap(m["patternProperties"]); len(by) > 0 {
+		// The name says which schema a property has. For a value that can be
+		// sent any of them will do.
+		own.closed, own.values = false, by[sortedKeys(by)[0]]
+	}
 	if own.items = m["items"]; own.kind == "" && own.items != nil {
 		own.kind = "array"
 	}

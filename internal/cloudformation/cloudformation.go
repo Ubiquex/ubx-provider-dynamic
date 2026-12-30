@@ -59,6 +59,13 @@ type rawSchema struct {
 	OneOf       []*rawSchema          `json:"oneOf"`
 	AnyOf       []*rawSchema          `json:"anyOf"`
 	AllOf       []*rawSchema          `json:"allOf"`
+
+	// These two say which other properties an object takes: false, or a schema
+	// for them, and a schema by a pattern for the name. The first is false in
+	// hundreds of maps that have the second, so one without the other misleads.
+	// The provider doesn't use them. They are in the snapshot for who does.
+	AdditionalProperties json.RawMessage       `json:"additionalProperties,omitempty"`
+	PatternProperties    map[string]*rawSchema `json:"patternProperties,omitempty"`
 }
 
 // flexType is CFN's own real "type" field -- almost always a bare
@@ -105,6 +112,31 @@ type ResourceSchema struct {
 	ReadOnlyProperties   []string              `json:"readOnlyProperties"`
 	CreateOnlyProperties []string              `json:"createOnlyProperties"`
 	PrimaryIdentifier    []string              `json:"primaryIdentifier"`
+
+	// WriteOnlyProperties are the ones that AWS takes and never shows again.
+	WriteOnlyProperties  []string        `json:"writeOnlyProperties,omitempty"`
+	AdditionalProperties json.RawMessage `json:"additionalProperties,omitempty"`
+
+	// Handlers has what AWS can do with the type: create, read, update, delete
+	// and list, each with the permissions that it takes. It is empty for a type
+	// that Cloud Control can't do anything with, and nil in a snapshot of v4.0.0
+	// or older, which doesn't say.
+	Handlers map[string]json.RawMessage `json:"handlers"`
+}
+
+// lacks are the operations that a type can't be offered without and that AWS
+// doesn't have for it.
+func (rs *ResourceSchema) lacks() []string {
+	var out []string
+	if rs.Handlers == nil {
+		return nil
+	}
+	for _, op := range []string{"create", "read", "delete"} {
+		if _, ok := rs.Handlers[op]; !ok {
+			out = append(out, op)
+		}
+	}
+	return out
 }
 
 // ParseResourceSchema parses one real, raw CFN schema file's bytes.
@@ -115,6 +147,9 @@ func ParseResourceSchema(data []byte) (*ResourceSchema, error) {
 	}
 	if rs.TypeName == "" {
 		return nil, fmt.Errorf("parse CFN resource schema: missing typeName")
+	}
+	if rs.Handlers == nil {
+		rs.Handlers = map[string]json.RawMessage{} // AWS says nothing, and that is how it says none
 	}
 	return &rs, nil
 }
@@ -150,8 +185,18 @@ type wireName struct {
 	Children WireNames
 	// ReadOnly is what only AWS sets, and CreateOnly what a change can't touch.
 	// Each is about this property and what is inside it, and not about the
-	// object that it is in.
-	ReadOnly, CreateOnly bool
+	// object that it is in. WriteOnly is what AWS never shows again.
+	ReadOnly, CreateOnly, WriteOnly bool
+}
+
+// Hides says whether AWS never shows some of what the names are for.
+func (names WireNames) Hides() bool {
+	for _, n := range names {
+		if n.WriteOnly || n.Children.Hides() {
+			return true
+		}
+	}
+	return false
 }
 
 // Note mirrors every other real schema-source package's identical real
@@ -182,14 +227,29 @@ func Build(files map[string]*ResourceSchema) (map[string]*BuiltResource, []Note,
 
 	for _, typeName := range typeNames {
 		rs := files[typeName]
+		if lacks := rs.lacks(); len(lacks) > 0 {
+			notes = append(notes, Note{TypeName: typeName, Detail: "not offered, because AWS has no " + strings.Join(lacks, ", ") + " for it"})
+			continue
+		}
 		tr := uschema.NewTranslator()
 
 		root := convertSchema(&rawSchema{Type: "object", Properties: rs.Properties, Required: rs.Required}, rs.Definitions, map[string]bool{})
 		applyReadOnly(root, rs.ReadOnlyProperties)
-		for _, ptr := range rs.CreateOnlyProperties {
-			mark(root, strings.Split(strings.TrimPrefix(ptr, "/"), "/"), func(s *openapi3.Schema) {
-				s.Extensions = map[string]any{createOnly: true}
-			})
+		fixed := slices.Clone(rs.CreateOnlyProperties)
+		if _, ok := rs.Handlers["update"]; !ok && rs.Handlers != nil {
+			for name := range rs.Properties { // AWS has no way to change any of them
+				fixed = append(fixed, "/properties/"+name)
+			}
+		}
+		for word, ptrs := range map[string][]string{createOnly: fixed, writeOnly: rs.WriteOnlyProperties} {
+			for _, ptr := range ptrs {
+				mark(root, strings.Split(strings.TrimPrefix(ptr, "/"), "/"), func(s *openapi3.Schema) {
+					if s.Extensions == nil {
+						s.Extensions = map[string]any{}
+					}
+					s.Extensions[word] = true
+				})
+			}
 		}
 
 		attrs := tr.BuildTopLevel(root, typeName)
@@ -252,8 +312,15 @@ func SplitTypeName(typeName string) (namespace, resourceType string) {
 	return parts[1], parts[2]
 }
 
-// createOnly is the extension that says so on a property.
-const createOnly = "createOnly"
+// createOnly and writeOnly are the extensions that say so on a property.
+//
+// openapi3.Schema has a WriteOnly of its own, and it isn't used. For the
+// translator that is an attribute that Terraform keeps out of the state, and
+// ubx needs the value there to see that it is still the same.
+const (
+	createOnly = "createOnly"
+	writeOnly  = "writeOnly"
+)
 
 // mark calls f for the property at a path, such as [properties Endpoint
 // Address] or [properties Rules * Id], in every branch that has it.
@@ -393,7 +460,7 @@ func namesOf(s *openapi3.Schema, t tftypes.Type) WireNames {
 			return
 		}
 		if out[attr] == nil {
-			out[attr] = &wireName{Real: name, ReadOnly: p.ReadOnly, CreateOnly: p.Extensions[createOnly] != nil}
+			out[attr] = &wireName{Real: name, ReadOnly: p.ReadOnly, CreateOnly: p.Extensions[createOnly] != nil, WriteOnly: p.Extensions[writeOnly] != nil}
 		}
 		// Two branches can have the property, each with something else in it.
 		for child, n := range namesOf(p, at) {
@@ -587,18 +654,15 @@ func (b *BuiltResource) IdentityAttrs() []string {
 // own predicate split, which landed first precisely so this change would
 // not silently suppress drift on ~8,000 attributes).
 //
-// WriteOnly is excluded for the same reason inverted: a write-only
-// attribute is never returned, so the provider cannot be said to supply
-// its value. CloudFormation drops writeOnlyProperties at parse time today
-// and produces none, so this guard is currently unreachable; it is here so
-// the rule stays correct if that changes rather than quietly becoming
-// wrong.
+// A property that AWS never shows again (writeOnlyProperties) is one of these
+// too. What is left out of a program then keeps the value that the state has,
+// and the state has the one that was sent.
 func markServerDefaultable(attrs []*tfprotov6.SchemaAttribute) {
 	for _, a := range attrs {
 		if a == nil {
 			continue
 		}
-		if a.Optional && !a.Computed && !a.WriteOnly {
+		if a.Optional && !a.Computed {
 			a.Computed = true
 		}
 		if a.NestedType != nil {

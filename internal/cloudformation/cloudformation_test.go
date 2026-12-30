@@ -247,7 +247,7 @@ func TestBuild_NestedOptionalPropertiesAreServerDefaultable(t *testing.T) {
 }
 
 func TestBuild_NamesInListsAndBranches(t *testing.T) {
-	rs, err := ParseResourceSchema([]byte(`{"typeName": "AWS::Test::Thing", "properties": {
+	rs, err := ParseResourceSchema([]byte(`{"typeName": "AWS::Test::Thing", "handlers": {"create": {}, "read": {}, "update": {}, "delete": {}, "list": {}}, "properties": {
 	  "Tags": {"type": "array", "items": {"$ref": "#/definitions/Tag"}},
 	  "Labels": {"type": "object"},
 	  "Code": {"type": "object",
@@ -280,7 +280,7 @@ func TestBuild_NamesInListsAndBranches(t *testing.T) {
 }
 
 func TestBuild_ReadOnlyAndCreateOnlyByWholePath(t *testing.T) {
-	rs, err := ParseResourceSchema([]byte(`{"typeName": "AWS::Test::Thing", "properties": {
+	rs, err := ParseResourceSchema([]byte(`{"typeName": "AWS::Test::Thing", "handlers": {"create": {}, "read": {}, "update": {}, "delete": {}, "list": {}}, "properties": {
 	  "Endpoint": {"$ref": "#/definitions/Endpoint"},
 	  "Other": {"$ref": "#/definitions/Endpoint"},
 	  "Status": {"type": "object", "properties": {"Code": {"type": "string"}, "Text": {"type": "string"}}},

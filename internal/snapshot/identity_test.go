@@ -25,7 +25,7 @@ import (
 // goes there.
 
 const identityQueueSchema = `{
-  "typeName": "AWS::SQS::Queue",
+  "typeName": "AWS::SQS::Queue", "handlers": {"create": {}, "read": {}, "update": {}, "delete": {}, "list": {}},
   "properties": {
     "QueueName": {"type": "string"},
     "QueueUrl": {"type": "string"},
@@ -39,7 +39,7 @@ const identityQueueSchema = `{
 // must survive, in the resource's own declared order, or the joined
 // CCAPI Identifier cannot be reconstructed.
 const identityCompoundSchema = `{
-  "typeName": "AWS::ApiGateway::Deployment",
+  "typeName": "AWS::ApiGateway::Deployment", "handlers": {"create": {}, "read": {}, "update": {}, "delete": {}, "list": {}},
   "properties": {
     "RestApiId": {"type": "string"},
     "DeploymentId": {"type": "string"},
@@ -90,7 +90,7 @@ func TestCollectIdentity_CloudFormationPrimaryIdentifier(t *testing.T) {
 // handed a key that cannot re-find the resource.
 func TestCollectIdentity_NoPrimaryIdentifier_ReportsNothing(t *testing.T) {
 	got := collectIdentity(map[string]*MemberSnapshot{
-		"aws": cfnMember(t, `{"typeName":"AWS::Fake::Thing","properties":{"Name":{"type":"string"}}}`),
+		"aws": cfnMember(t, `{"typeName":"AWS::Fake::Thing", "handlers": {"create": {}, "read": {}, "update": {}, "delete": {}, "list": {}},"properties":{"Name":{"type":"string"}}}`),
 	})
 	if len(got) != 0 {
 		t.Fatalf("expected no identity reported, got %v", got)

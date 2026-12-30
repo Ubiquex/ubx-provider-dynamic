@@ -1,4 +1,4 @@
-# aws v4.0.0: 1728 types, 1529 finish the circle
+# aws v4.0.0: 1728 types, 1540 finish the circle
 # type, the step it stops at, and why (Reasons in circle.go). go test ./internal/circle -update writes this file.
 aws_access_analyzer_analyzer	finished
 aws_access_analyzer_archive_rule	finished
@@ -85,7 +85,7 @@ aws_app_runner_auto_scaling_configuration	change	no_change
 aws_app_runner_observability_configuration	change	no_change
 aws_app_runner_service	finished
 aws_app_runner_vpc_connector	change	no_change
-aws_app_runner_vpc_ingress_connection	change	nothing_to_change
+aws_app_runner_vpc_ingress_connection	finished
 aws_app_stream_app_block	finished
 aws_app_stream_app_block_builder	finished
 aws_app_stream_application	finished
@@ -235,7 +235,7 @@ aws_cassandra_type	change	no_change
 aws_ce_anomaly_monitor	finished
 aws_ce_anomaly_subscription	finished
 aws_ce_cost_category	finished
-aws_certificate_manager_account	change	nothing_to_change
+aws_certificate_manager_account	finished
 aws_certificate_manager_acme_domain_validation	finished
 aws_certificate_manager_acme_endpoint	finished
 aws_certificate_manager_acme_external_account_binding	finished
@@ -292,7 +292,7 @@ aws_cloud_front_distribution_tenant	finished
 aws_cloud_front_function	finished
 aws_cloud_front_key_group	finished
 aws_cloud_front_key_value_store	finished
-aws_cloud_front_monitoring_subscription	change	nothing_to_change
+aws_cloud_front_monitoring_subscription	finished
 aws_cloud_front_origin_access_control	finished
 aws_cloud_front_origin_request_policy	finished
 aws_cloud_front_public_key	finished
@@ -383,7 +383,7 @@ aws_connect_contact_flow_version	change	no_change
 aws_connect_data_lake_association	change	no_change
 aws_connect_data_table	finished
 aws_connect_data_table_attribute	finished
-aws_connect_data_table_record	change	nothing_to_change
+aws_connect_data_table_record	finished
 aws_connect_email_address	finished
 aws_connect_evaluation_form	finished
 aws_connect_hours_of_operation	finished
@@ -490,7 +490,7 @@ aws_dev_ops_agent_service	finished
 aws_dev_ops_agent_trigger	finished
 aws_dev_ops_guru_log_anomaly_detection_integration	change	no_change
 aws_dev_ops_guru_notification_channel	change	no_change
-aws_dev_ops_guru_resource_collection	change	nothing_to_change
+aws_dev_ops_guru_resource_collection	finished
 aws_direct_connect_connection	finished
 aws_direct_connect_direct_connect_gateway	finished
 aws_direct_connect_direct_connect_gateway_association	finished
@@ -673,7 +673,7 @@ aws_elastic_beanstalk_configuration_template	finished
 aws_elastic_beanstalk_environment	finished
 aws_elastic_load_balancing_load_balancer	finished
 aws_elastic_load_balancing_v2_listener	finished
-aws_elastic_load_balancing_v2_listener_certificate	change	nothing_to_change
+aws_elastic_load_balancing_v2_listener_certificate	finished
 aws_elastic_load_balancing_v2_listener_rule	finished
 aws_elastic_load_balancing_v2_load_balancer	finished
 aws_elastic_load_balancing_v2_target_group	finished
@@ -759,7 +759,7 @@ aws_glue_classifier	finished
 aws_glue_connection	finished
 aws_glue_crawler	finished
 aws_glue_custom_entity_type	finished
-aws_glue_data_catalog_encryption_settings	change	nothing_to_change
+aws_glue_data_catalog_encryption_settings	finished
 aws_glue_data_quality_ruleset	finished
 aws_glue_database	finished
 aws_glue_dev_endpoint	finished
@@ -773,7 +773,7 @@ aws_glue_registry	finished
 aws_glue_schema	finished
 aws_glue_schema_version	change	no_change
 aws_glue_schema_version_metadata	change	no_change
-aws_glue_security_configuration	change	nothing_to_change
+aws_glue_security_configuration	finished
 aws_glue_session	finished
 aws_glue_table	finished
 aws_glue_table_optimizer	finished
@@ -960,11 +960,11 @@ aws_kendra_ranking_execution_plan	finished
 aws_kendra_thesaurus	finished
 aws_key_pair	change	no_change
 aws_kinesis_analytics_application	finished
-aws_kinesis_analytics_application_output	change	nothing_to_change
+aws_kinesis_analytics_application_output	finished
 aws_kinesis_analytics_application_reference_data_source	finished
 aws_kinesis_analytics_v2_application	finished
 aws_kinesis_analytics_v2_application_cloud_watch_logging_option	finished
-aws_kinesis_analytics_v2_application_output	change	nothing_to_change
+aws_kinesis_analytics_v2_application_output	finished
 aws_kinesis_analytics_v2_application_reference_data_source	finished
 aws_kinesis_firehose_delivery_stream	finished
 aws_kinesis_resource_policy	finished
@@ -1044,7 +1044,7 @@ aws_logs_resource_policy	finished
 aws_logs_scheduled_query	finished
 aws_logs_storage_tier_policy	change	nothing_to_change
 aws_logs_subscription_filter	finished
-aws_logs_transformer	change	nothing_to_change
+aws_logs_transformer	finished
 aws_lookout_equipment_inference_scheduler	finished
 aws_lookout_vision_project	change	no_change
 aws_m2_application	finished

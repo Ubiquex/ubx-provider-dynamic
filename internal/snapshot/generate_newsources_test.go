@@ -24,7 +24,7 @@ import (
 // adds a purely additive field on top of V1, matching the same real
 // minor-bump shape internal/snapshot's own openapi tests already prove.
 const widgetCFNSchemaV1 = `{
-  "typeName": "AWS::Widget::Thing",
+  "typeName": "AWS::Widget::Thing", "handlers": {"create": {}, "read": {}, "update": {}, "delete": {}, "list": {}},
   "properties": {
     "id": {"type": "string"},
     "name": {"type": "string"}
@@ -35,7 +35,7 @@ const widgetCFNSchemaV1 = `{
 }`
 
 const widgetCFNSchemaV2AddsField = `{
-  "typeName": "AWS::Widget::Thing",
+  "typeName": "AWS::Widget::Thing", "handlers": {"create": {}, "read": {}, "update": {}, "delete": {}, "list": {}},
   "properties": {
     "id": {"type": "string"},
     "name": {"type": "string"},

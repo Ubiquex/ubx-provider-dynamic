@@ -23,7 +23,7 @@ import (
 // matching the same real shape cloudformation's own package-internal
 // fixture exercises.
 const testQueueSchemaJSON = `{
-  "typeName": "AWS::SQS::Queue",
+  "typeName": "AWS::SQS::Queue", "handlers": {"create": {}, "read": {}, "update": {}, "delete": {}, "list": {}},
   "properties": {
     "QueueName": {"type": "string"},
     "DelaySeconds": {"type": "integer"},

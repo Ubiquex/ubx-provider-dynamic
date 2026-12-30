@@ -26,27 +26,7 @@ const queue = `{"AWS::Test::Queue": {
 // The actions and the order of the answers are from the documentation of Cloud
 // Control: https://docs.aws.amazon.com/cloudcontrolapi/latest/APIReference/API_Operations.html
 func TestCloudControl(t *testing.T) {
-	c, err := NewCloudControl([]byte(queue))
-	if err != nil {
-		t.Fatal(err)
-	}
-	srv := httptest.NewServer(c)
-	defer srv.Close()
-	call := func(action string, in map[string]string) (int, string) {
-		t.Helper()
-		in["TypeName"] = "AWS::Test::Queue"
-		raw, _ := json.Marshal(in)
-		req, _ := http.NewRequest("POST", srv.URL, strings.NewReader(string(raw)))
-		req.Header.Set("Content-Type", "application/x-amz-json-1.0")
-		req.Header.Set("X-Amz-Target", "CloudApiService."+action)
-		res, err := http.DefaultClient.Do(req)
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer res.Body.Close()
-		out, _ := io.ReadAll(res.Body)
-		return res.StatusCode, string(out)
-	}
+	call := calls(t, "AWS::Test::Queue", queue)
 	const create, change, read, remove, ask = "CreateResource", "UpdateResource", "GetResource", "DeleteResource", "GetResourceRequestStatus"
 	token := func(op string) map[string]string {
 		return map[string]string{"RequestToken": "AWS::Test::Queue " + op}
@@ -78,6 +58,73 @@ func TestCloudControl(t *testing.T) {
 		{"a read of what is gone", read, map[string]string{"Identifier": "arn-1001"}, 400, "ResourceNotFoundException"},
 	} {
 		if status, answer := call(x.action, x.in); status != x.status || !strings.Contains(answer, x.answer) {
+			t.Errorf("%s: got %d %s, want %d and %s", x.does, status, answer, x.status, x.answer)
+		}
+	}
+}
+
+// calls starts a stand-in for one type and returns how to ask it something.
+func calls(t *testing.T, typeName, schema string) func(action string, in map[string]string) (int, string) {
+	t.Helper()
+	c, err := NewCloudControl([]byte(schema))
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(c)
+	t.Cleanup(srv.Close)
+	return func(action string, in map[string]string) (int, string) {
+		t.Helper()
+		in["TypeName"] = typeName
+		raw, _ := json.Marshal(in)
+		req, _ := http.NewRequest("POST", srv.URL, strings.NewReader(string(raw)))
+		req.Header.Set("Content-Type", "application/x-amz-json-1.0")
+		req.Header.Set("X-Amz-Target", "CloudApiService."+action)
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		out, _ := io.ReadAll(res.Body)
+		return res.StatusCode, string(out)
+	}
+}
+
+// The answers to a patch are the ones that people got from AWS:
+// https://github.com/hashicorp/terraform-provider-aws/issues/50629 and
+// https://github.com/go-to-k/cdkd/issues/4423
+func TestCloudControlHides(t *testing.T) {
+	call := calls(t, "AWS::Test::Login", `{"AWS::Test::Login": {
+ "typeName": "AWS::Test::Login",
+ "properties": {"Id": {"type": "string"}, "Password": {"type": "string"}, "Host": {"type": "string"}, "Token": {"type": "string"},
+  "User": {"type": "object", "properties": {"Name": {"type": "string"}, "Key": {"type": "string"}}, "required": ["Name", "Key"]},
+  "Labels": {"type": "object", "patternProperties": {".*": {"type": "string"}}, "additionalProperties": false}},
+ "readOnlyProperties": ["/properties/Id"], "createOnlyProperties": ["/properties/Token"],
+ "writeOnlyProperties": ["/properties/Password", "/properties/Token", "/properties/User/Key"],
+ "primaryIdentifier": ["/properties/Id"],
+ "handlers": {"create": {}, "read": {}, "update": {}}}}`)
+	patch := func(ops string) map[string]string {
+		return map[string]string{"Identifier": "id-1001", "PatchDocument": ops}
+	}
+	for _, x := range []struct {
+		does, action string
+		in           map[string]string
+		status       int
+		answer       string
+	}{
+		{"a create", "CreateResource", map[string]string{"DesiredState": `{"Host":"h","Password":"p","Token":"t","User":{"Name":"n","Key":"k"},"Labels":{"any":"thing"}}`}, 200, "IN_PROGRESS"},
+		{"a question too early", "GetResourceRequestStatus", map[string]string{"RequestToken": "AWS::Test::Login CREATE"}, 200, "IN_PROGRESS"},
+		{"a question", "GetResourceRequestStatus", map[string]string{"RequestToken": "AWS::Test::Login CREATE"}, 200, "SUCCESS"},
+		{"a read", "GetResource", patch(""), 200, `"Properties":"{\"Host\":\"h\",\"Id\":\"id-1001\",\"Labels\":{\"any\":\"thing\"},\"User\":{\"Name\":\"n\"}}"`},
+		{"a replace", "UpdateResource", patch(`[{"op":"replace","path":"/Password","value":"q"}]`), 400, "writeOnlyProperties [/Password] can only be updated using 'add' operation"},
+		{"a remove", "UpdateResource", patch(`[{"op":"remove","path":"/Password"}]`), 400, "can only be updated using 'add' operation"},
+		{"a replace around one", "UpdateResource", patch(`[{"op":"replace","path":"/User","value":{"Name":"n","Key":"k"}}]`), 400, "writeOnlyProperties [/User/Key]"},
+		{"an add without a required one", "UpdateResource", patch(`[{"op":"add","path":"/User","value":{"Name":"m"}}]`), 400, "User.Key is required"},
+		{"a fixed one with the same value", "UpdateResource", patch(`[{"op":"add","path":"/Token","value":"t"}]`), 400, "Token can't be changed"},
+		{"a change of something else", "UpdateResource", patch(`[{"op":"replace","path":"/Host","value":"i"}]`), 200, "IN_PROGRESS"},
+		{"an add", "UpdateResource", patch(`[{"op":"add","path":"/Password","value":"q"}]`), 200, "IN_PROGRESS"},
+		{"what AWS can't do with it", "DeleteResource", patch(""), 400, "AWS::Test::Login has no Delete"},
+	} {
+		if status, answer := call(x.action, x.in); status != x.status || !strings.Contains(strings.ReplaceAll(answer, `\u003c`, "<"), x.answer) {
 			t.Errorf("%s: got %d %s, want %d and %s", x.does, status, answer, x.status, x.answer)
 		}
 	}

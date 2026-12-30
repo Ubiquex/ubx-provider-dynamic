@@ -132,6 +132,13 @@ func desiredStateJSON(planned tftypes.Value, rt *cloudformation.BuiltResource) (
 //
 // An attribute that is unknown gives no operation: it is a value that AWS
 // decides, and never one to send.
+//
+// AWS applies the patch to what it shows. What it never shows isn't there, so
+// it takes only an add for it, and says so ("writeOnlyProperties [...] can only
+// be updated using 'add' operation"). An add of something that is there replaces
+// it (RFC 6902, 4.1). Such a value is sent if it changed, or something else in
+// the same attribute did: the attribute is sent as a whole, and without the
+// value AWS would take it for one that was taken out.
 func buildPatch(prior, planned tftypes.Value, rt *cloudformation.BuiltResource) (string, error) {
 	priorMap, err := objectAsMap(prior)
 	if err != nil {
@@ -155,11 +162,12 @@ func buildPatch(prior, planned tftypes.Value, rt *cloudformation.BuiltResource) 
 			continue
 		}
 		before, after := priorMap[attr], plannedMap[attr]
-		switch value := rekeyToReal(after, n.Children); {
+		value := rekeyToReal(after, patchable(n.Children, n.WriteOnly, false))
+		switch {
 		case after == nil && before != nil:
 			ops = append(ops, op{Op: "remove", Path: "/" + n.Real})
-		case after == nil || sameJSON(value, rekeyToReal(before, n.Children)):
-		case before == nil:
+		case after == nil || sameJSON(rekeyToReal(after, n.Children), rekeyToReal(before, n.Children)):
+		case before == nil || n.WriteOnly || n.Children.Hides():
 			ops = append(ops, op{Op: "add", Path: "/" + n.Real, Value: value})
 		default:
 			ops = append(ops, op{Op: "replace", Path: "/" + n.Real, Value: value})

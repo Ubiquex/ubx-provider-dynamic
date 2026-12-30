@@ -186,6 +186,18 @@ see `config.Provider.TargetPrefix`'s own doc comment.
     people know them that way from HashiCorp's provider. `naming.go` has the
     list. If two types end up with one name, the snapshot isn't generated.
 
+    AWS says which operations a type has (`handlers`). One without a create, a
+    read or a delete isn't offered. Who asks for `aws_sqs_queue_policy` or a few
+    others hears which type to take in its place.
+
+    AWS takes some properties and never shows them again
+    (`writeOnlyProperties`), most passwords among them. The state keeps the
+    value that was sent, so the same program gives no difference on the next
+    plan. It goes to AWS again only if it changed, or if something else in the
+    same attribute did. A password that somebody changed elsewhere can't be
+    seen. Snapshots up to v4.0.0 have neither of the two fields. With them all
+    types are offered, and such a value is a difference in each plan.
+
     Real execution goes through Cloud Control API's own real, fixed,
     generic operation set (CreateResource/GetResource/UpdateResource/
     DeleteResource/ListResources), never the per-resource-type Smithy/REST

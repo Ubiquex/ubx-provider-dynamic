@@ -22,6 +22,7 @@ import (
 // What the provider sends goes to the strict stand-in for Cloud Control.
 
 const serviceSchema = `{"typeName": "AWS::Test::Service",
+ "handlers": {"create": {}, "read": {}, "update": {}, "delete": {}, "list": {}},
  "properties": {
   "Arn": {"type": "string"},
   "Name": {"type": "string"},
@@ -344,6 +345,7 @@ func TestNothingToSendIsNotDone(t *testing.T) {
 // object, as AWS::QuickSight::RefreshSchedule by Schedule.ScheduleId.
 func TestIdentifierInside(t *testing.T) {
 	x := newService(t, `{"typeName": "AWS::Test::Schedule",
+ "handlers": {"create": {}, "read": {}, "update": {}, "delete": {}, "list": {}},
  "properties": {
   "Account": {"type": "string"},
   "Schedule": {"type": "object", "properties": {"ScheduleId": {"type": "string"}, "Group": {"type": "string"}, "Hour": {"type": "integer"}}}},

@@ -25,6 +25,9 @@ type Spec struct {
 	routes []*route
 	shapes map[string]*shape // by reference
 	fold   bool              // paths are the same in any case
+	// marked is that the schema says of each property whether a change can have
+	// it. Without that a name like an ID is reason enough to leave it alone.
+	marked bool
 }
 
 // route is one path of the spec with its operations.

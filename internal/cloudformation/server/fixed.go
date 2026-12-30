@@ -121,13 +121,24 @@ func onlyFixed(v any, names cloudformation.WireNames) any {
 
 // refuseFixed is the answer to a change of something that is fixed at
 // creation. AWS would refuse it, and without it the change would look done.
-func refuseFixed(rt *cloudformation.BuiltResource, paths [][]string) []*tfprotov6.Diagnostic {
-	names := make([]string, len(paths))
-	for i, p := range paths {
-		names[i] = strings.Join(p, ".")
+//
+// The state has no value for one that AWS never shows if the resource wasn't
+// created with it here. Then nobody can say whether this is a change at all.
+func refuseFixed(rt *cloudformation.BuiltResource, paths [][]string, prior tftypes.Value) []*tfprotov6.Diagnostic {
+	was, _ := objectAsMap(prior)
+	var names, open []string
+	for _, p := range paths {
+		name := strings.Join(p, ".")
+		names = append(names, name)
+		if hiddenAndUnset(was, p, rt.WireNames) {
+			open = append(open, name)
+		}
 	}
-	return diagError("fixed at creation", fmt.Sprintf(
-		"AWS takes %s only in the create of %s. This change takes a destroy and a create. Nothing was sent.", strings.Join(names, ", "), rt.TypeName))
+	text := fmt.Sprintf("AWS takes %s only in the create of %s. This change takes a destroy and a create. Nothing was sent.", strings.Join(names, ", "), rt.TypeName)
+	if len(open) > 0 {
+		text += fmt.Sprintf(" AWS never shows %s, and the state has no value for it. If the resource has this value already, leave it out here.", strings.Join(open, ", "))
+	}
+	return diagError("fixed at creation", text)
 }
 
 // nothingSent is the answer to a change that leaves nothing to send. It is
