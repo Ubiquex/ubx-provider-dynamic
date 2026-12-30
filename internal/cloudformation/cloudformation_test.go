@@ -75,7 +75,7 @@ func TestBuild_RealSQSQueueShapedFixture(t *testing.T) {
 	if got, want := rt.PrimaryIdentifier, []string{"queue_url"}; len(got) != 1 || got[0] != want[0] {
 		t.Fatalf("PrimaryIdentifier = %v, want %v", got, want)
 	}
-	if !rt.CreateOnlyProperties["queue_name"] {
+	if !rt.WireNames["queue_name"].CreateOnly {
 		t.Fatalf("expected queue_name to be create-only")
 	}
 
@@ -303,5 +303,52 @@ func TestBuild_NamesInListsAndBranches(t *testing.T) {
 	want := "code.image_uri.osname=OSName code.image_uri=ImageURI code.s3.key=Key code.s3=S3 code=Code host.cputype=CPUType host=Host labels=Labels tags.key=Key tags=Tags"
 	if got := strings.Join(flat, " "); got != want {
 		t.Errorf("the names are\n%s, want\n%s", got, want)
+	}
+}
+
+func TestBuild_ReadOnlyAndCreateOnlyByWholePath(t *testing.T) {
+	rs, err := ParseResourceSchema([]byte(`{"typeName": "AWS::Test::Thing", "properties": {
+	  "Endpoint": {"$ref": "#/definitions/Endpoint"},
+	  "Other": {"$ref": "#/definitions/Endpoint"},
+	  "Status": {"type": "object", "properties": {"Code": {"type": "string"}, "Text": {"type": "string"}}},
+	  "Rules": {"type": "array", "items": {"type": "object", "properties": {"Id": {"type": "string"}, "Port": {"type": "integer"}}}},
+	  "Source": {"type": "object", "oneOf": [{"type": "object", "properties": {"Image": {"$ref": "#/definitions/Endpoint"}}}]}},
+	 "definitions": {"Endpoint": {"type": "object", "properties": {"Address": {"type": "string"}, "Port": {"type": "integer"}}}},
+	 "readOnlyProperties": ["/properties/Endpoint/Address", "/properties/Status/Code", "/properties/Status/Text", "/properties/Rules/*/Id", "/properties/Source/Image/Address"],
+	 "createOnlyProperties": ["/properties/Endpoint/Port", "/properties/Rules/*/Port", "/properties/Source"]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	built, _, err := Build(map[string]*ResourceSchema{rs.TypeName: rs}, smithy.KnownNames{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rt := built["aws_test_thing"]
+	var readOnly, fixed []string
+	var walk func(at string, names WireNames)
+	walk = func(at string, names WireNames) {
+		for attr, n := range names {
+			if n.ReadOnly {
+				readOnly = append(readOnly, at+attr)
+			}
+			if n.CreateOnly {
+				fixed = append(fixed, at+attr)
+			}
+			walk(at+attr+".", n.Children)
+		}
+	}
+	walk("", rt.WireNames)
+	sort.Strings(readOnly)
+	sort.Strings(fixed)
+	if got, want := strings.Join(readOnly, " "), "endpoint.address rules.id source.image.address status status.code status.text"; got != want {
+		t.Errorf("read-only are %s, want %s", got, want)
+	}
+	if got, want := strings.Join(fixed, " "), "endpoint.port rules.port source"; got != want {
+		t.Errorf("fixed at creation are %s, want %s", got, want)
+	}
+	for _, a := range rt.Schema.Block.Attributes {
+		if only := a.Computed && !a.Optional; only != (a.Name == "status") {
+			t.Errorf("only AWS sets %s: %v", a.Name, only)
+		}
 	}
 }

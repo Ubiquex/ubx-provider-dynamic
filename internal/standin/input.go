@@ -294,7 +294,7 @@ func another(s *Spec, sh *shape, now any) any {
 		props := s.propsOf(sh, 0)
 		for _, name := range sortedKeys(props) {
 			p := s.shape(props[name])
-			if now[name] == nil || p.readOnly || p.writeOnly || isID(name) {
+			if now[name] == nil || p.readOnly || p.writeOnly || p.createOnly || isID(name) {
 				continue
 			}
 			if v := another(s, p, now[name]); v != nil {

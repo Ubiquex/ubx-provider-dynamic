@@ -9,25 +9,26 @@ import (
 
 // shape is a schema with what it refers to and its allOf put together.
 type shape struct {
-	kind      string // object, array, string, integer, number, boolean, or "" for anything
-	props     map[string]any
-	required  map[string]bool
-	closed    bool // additionalProperties: false
-	values    any  // the schema of additionalProperties
-	items     any
-	branches  []any // of oneOf or anyOf
-	enum      []any
-	format    string
-	pattern   string
-	defaultTo any
-	example   any
-	minLength int
-	maxLength int
-	minimum   json.Number
-	readOnly  bool
-	writeOnly bool
-	nullable  bool
-	settable  []string // x-ms-mutability
+	kind       string // object, array, string, integer, number, boolean, or "" for anything
+	props      map[string]any
+	required   map[string]bool
+	closed     bool // additionalProperties: false
+	values     any  // the schema of additionalProperties
+	items      any
+	branches   []any // of oneOf or anyOf
+	enum       []any
+	format     string
+	pattern    string
+	defaultTo  any
+	example    any
+	minLength  int
+	maxLength  int
+	minimum    json.Number
+	readOnly   bool
+	writeOnly  bool
+	createOnly bool // CloudFormation's createOnlyProperties
+	nullable   bool
+	settable   []string // x-ms-mutability
 }
 
 // deepest is where generated values stop, except for what is required. No real
@@ -77,6 +78,7 @@ func (s *Spec) shape(v any) *shape {
 	own.minimum, _ = m["minimum"].(json.Number)
 	own.readOnly, _ = m["readOnly"].(bool)
 	own.writeOnly, _ = m["writeOnly"].(bool)
+	own.createOnly, _ = m["createOnly"].(bool)
 	own.nullable, _ = m["nullable"].(bool)
 	for _, how := range list(m["x-ms-mutability"]) {
 		own.settable = append(own.settable, text(how))
@@ -103,6 +105,7 @@ func (s *shape) add(o *shape) {
 	s.closed = s.closed || o.closed
 	s.readOnly = s.readOnly || o.readOnly
 	s.writeOnly = s.writeOnly || o.writeOnly
+	s.createOnly = s.createOnly || o.createOnly
 	s.nullable = s.nullable || o.nullable
 	if o.values != nil {
 		s.values = o.values

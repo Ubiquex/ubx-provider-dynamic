@@ -122,14 +122,13 @@ func ParseResourceSchema(data []byte) (*ResourceSchema, error) {
 // BuiltResource is one real CFN resource type, translated and ready for
 // internal/cloudformation/server to serve real tfplugin6 RPCs against.
 type BuiltResource struct {
-	TypeName             string // real "AWS::<Namespace>::<Type>"
-	ResourceTypeName     string // ubx-provider-dynamic's own real resource type key (naming.go's Resolve)
-	NamingStrategy       smithy.Strategy
-	Schema               *tfprotov6.Schema
-	ObjectType           tftypes.Type
-	PrimaryIdentifier    []string // ubx attribute names, already snake_cased by Build (e.g. "queue_url")
-	CreateOnlyProperties map[string]bool
-	WireNames            WireNames // real, recursive snake_case -> CFN-cased property name map
+	TypeName          string // real "AWS::<Namespace>::<Type>"
+	ResourceTypeName  string // ubx-provider-dynamic's own real resource type key (naming.go's Resolve)
+	NamingStrategy    smithy.Strategy
+	Schema            *tfprotov6.Schema
+	ObjectType        tftypes.Type
+	PrimaryIdentifier []string // ubx attribute names, already snake_cased by Build (e.g. "queue_url")
+	WireNames         WireNames
 }
 
 // WireNames has AWS's own name for each attribute of an object, by the name of
@@ -147,6 +146,10 @@ type WireNames map[string]*wireName
 type wireName struct {
 	Real     string
 	Children WireNames
+	// ReadOnly is what only AWS sets, and CreateOnly what a change can't touch.
+	// Each is about this property and what is inside it, and not about the
+	// object that it is in.
+	ReadOnly, CreateOnly bool
 }
 
 // Note mirrors every other real schema-source package's identical real
@@ -179,6 +182,11 @@ func Build(files map[string]*ResourceSchema, known smithy.KnownNames) (map[strin
 
 		root := convertSchema(&rawSchema{Type: "object", Properties: rs.Properties, Required: rs.Required}, rs.Definitions, map[string]bool{})
 		applyReadOnly(root, rs.ReadOnlyProperties)
+		for _, ptr := range rs.CreateOnlyProperties {
+			mark(root, strings.Split(strings.TrimPrefix(ptr, "/"), "/"), func(s *openapi3.Schema) {
+				s.Extensions = map[string]any{createOnly: true}
+			})
+		}
 
 		attrs := tr.BuildTopLevel(root, typeName)
 		markServerDefaultable(attrs)
@@ -208,22 +216,15 @@ func Build(files map[string]*ResourceSchema, known smithy.KnownNames) (map[strin
 				primaryID = append(primaryID, uschema.ToSnakeCase(name))
 			}
 		}
-		createOnly := map[string]bool{}
-		for _, ptr := range rs.CreateOnlyProperties {
-			if name, ok := topLevelPropertyFromPointer(ptr); ok {
-				createOnly[uschema.ToSnakeCase(name)] = true
-			}
-		}
 
 		out[resolvedName] = &BuiltResource{
-			TypeName:             typeName,
-			ResourceTypeName:     resolvedName,
-			NamingStrategy:       strategy,
-			Schema:               schema,
-			ObjectType:           objType,
-			PrimaryIdentifier:    primaryID,
-			CreateOnlyProperties: createOnly,
-			WireNames:            wireNames,
+			TypeName:          typeName,
+			ResourceTypeName:  resolvedName,
+			NamingStrategy:    strategy,
+			Schema:            schema,
+			ObjectType:        objType,
+			PrimaryIdentifier: primaryID,
+			WireNames:         wireNames,
 		}
 	}
 
@@ -248,14 +249,8 @@ func SplitTypeName(typeName string) (namespace, resourceType string) {
 	return parts[1], parts[2]
 }
 
-// topLevelPropertyFromPointer reads a real CFN JSON-Pointer property
-// reference ("/properties/QueueUrl") and returns its real top-level
-// property name. Real, deliberate scope narrowing: a pointer reaching
-// deeper than one level ("/properties/Foo/Bar", confirmed rare in the
-// real registry) resolves to its own top-level segment only -- marking
-// the whole nested Foo object, not the specific Bar field, ReadOnly/
-// CreateOnly. Flagged here, not hidden: a real, future refinement, not
-// attempted this pass.
+// topLevelPropertyFromPointer is the first property in a pointer such as
+// /properties/QueueUrl.
 func topLevelPropertyFromPointer(ptr string) (string, bool) {
 	segs := strings.Split(strings.TrimPrefix(ptr, "/"), "/")
 	if len(segs) < 2 || segs[0] != "properties" {
@@ -264,22 +259,53 @@ func topLevelPropertyFromPointer(ptr string) (string, bool) {
 	return segs[1], true
 }
 
-// applyReadOnly marks root's own direct child properties named by ptrs
-// (top-level segment only, see topLevelPropertyFromPointer) ReadOnly --
-// CFN carries this as a separate, resource-level pointer list rather
-// than OpenAPI/Discovery-Document's own inline per-property boolean, so
-// it has to be layered on after the object tree is built, not read
-// during conversion the way convertSchema reads type/properties/items.
-func applyReadOnly(root *openapi3.Schema, ptrs []string) {
-	for _, ptr := range ptrs {
-		name, ok := topLevelPropertyFromPointer(ptr)
-		if !ok {
-			continue
-		}
-		if ref, ok := root.Properties[name]; ok && ref.Value != nil {
-			ref.Value.ReadOnly = true
+// createOnly is the extension that says so on a property.
+const createOnly = "createOnly"
+
+// mark calls f for the property at a path, such as [properties Endpoint
+// Address] or [properties Rules * Id], in every branch that has it.
+// convertSchema makes a schema of its own for each use of a definition, so
+// this is about the one path only.
+func mark(s *openapi3.Schema, path []string, f func(*openapi3.Schema)) {
+	if len(path) == 0 {
+		f(s)
+		return
+	}
+	switch p := s.Properties[path[0]]; {
+	case p != nil:
+		mark(p.Value, path[1:], f)
+	case (path[0] == "*" || path[0] == "items") && s.Items != nil:
+		mark(s.Items.Value, path[1:], f)
+	case path[0] == "properties":
+		mark(s, path[1:], f)
+	}
+	for _, branches := range []openapi3.SchemaRefs{s.OneOf, s.AnyOf, s.AllOf} {
+		for _, b := range branches {
+			mark(b.Value, path, f)
 		}
 	}
+}
+
+// applyReadOnly marks the properties that only AWS sets. An object with
+// nothing but such properties is one itself, and so is a list of them.
+func applyReadOnly(root *openapi3.Schema, ptrs []string) {
+	for _, ptr := range ptrs {
+		mark(root, strings.Split(strings.TrimPrefix(ptr, "/"), "/"), func(s *openapi3.Schema) { s.ReadOnly = true })
+	}
+	var whole func(s *openapi3.Schema) bool
+	whole = func(s *openapi3.Schema) bool {
+		if s.Items != nil {
+			s.ReadOnly = whole(s.Items.Value) || s.ReadOnly
+		}
+		n, all := 0, true
+		eachProperty(s, func(_ string, p *openapi3.Schema) {
+			n++
+			all = whole(p) && all
+		})
+		s.ReadOnly = s.ReadOnly || n > 0 && all
+		return s.ReadOnly
+	}
+	whole(root)
 }
 
 // convertSchema converts one real CFN schema node into a real, already-
@@ -374,7 +400,7 @@ func namesOf(s *openapi3.Schema, t tftypes.Type) WireNames {
 			return
 		}
 		if out[attr] == nil {
-			out[attr] = &wireName{Real: name}
+			out[attr] = &wireName{Real: name, ReadOnly: p.ReadOnly, CreateOnly: p.Extensions[createOnly] != nil}
 		}
 		// Two branches can have the property, each with something else in it.
 		for child, n := range namesOf(p, at) {

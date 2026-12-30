@@ -40,9 +40,9 @@ const serviceSchema = `{"typeName": "AWS::Test::Service",
     "Zone": {"type": "string"},
     "HostName": {"type": "string"},
     "Rules": {"type": "array", "items": {"$ref": "#/definitions/Rule"}}}},
-  "Rule": {"type": "object", "properties": {"FromPort": {"type": "integer"}, "RuleId": {"type": "string"}}}},
- "readOnlyProperties": ["/properties/Arn"],
- "createOnlyProperties": ["/properties/Name"],
+  "Rule": {"type": "object", "properties": {"FromPort": {"type": "integer"}, "ToPort": {"type": "integer"}, "RuleId": {"type": "string"}}}},
+ "readOnlyProperties": ["/properties/Arn", "/properties/Network/HostName", "/properties/Network/Rules/*/RuleId"],
+ "createOnlyProperties": ["/properties/Name", "/properties/Network/Zone", "/properties/Network/Rules/*/FromPort"],
  "primaryIdentifier": ["/properties/Arn"]}`
 
 // service is one resource type, with a provider and a stand-in for AWS.
@@ -197,17 +197,32 @@ func TestNullsInsideAreNotSent(t *testing.T) {
 func TestTakingSomethingOut(t *testing.T) {
 	x := newService(t, serviceSchema)
 	state := x.must(nil, object{
-		"network": object{"port": 80, "host_name": "h", "rules": []any{object{"from_port": 1, "rule_id": "r"}}},
+		"network": object{"port": 80, "subnet_ids": []any{"a"}, "rules": []any{object{"from_port": 1, "to_port": 2}}},
 		"tags":    []any{object{"key": "team", "value": "a"}},
 	})
 
 	inside := x.must(state, state.with(object{
-		"network": object{"port": 80, "host_name": nil, "rules": []any{object{"from_port": 1, "rule_id": nil}}}}))
+		"network": object{"port": 80, "subnet_ids": nil, "rules": []any{object{"from_port": 1, "to_port": nil}}}}))
 	x.wasSent("UpdateResource", `[{"op":"replace","path":"/Network","value":{"Port":80,"Rules":[{"FromPort":1}]}}]`)
-	equal(t, "network", inside["network"], object{"port": 80, "host_name": nil, "zone": nil, "subnet_ids": nil,
-		"rules": []any{object{"from_port": 1, "rule_id": nil}}})
+	equal(t, "network", inside["network"], object{"port": 80, "host_name": "example", "zone": nil, "subnet_ids": nil,
+		"rules": []any{object{"from_port": 1, "to_port": nil, "rule_id": "example"}}})
 
 	top := x.must(inside, inside.with(object{"tags": nil}))
 	x.wasSent("UpdateResource", `[{"op":"remove","path":"/Tags"}]`)
 	equal(t, "tags", top["tags"], nil)
+}
+
+// Only the property itself is AWS's, or fixed. The rest of its object is sent,
+// in a create and in a change.
+func TestReadOnlyAndFixedInside(t *testing.T) {
+	x := newService(t, serviceSchema)
+	state := x.must(nil, object{"arn": "mine", "network": object{"port": 80, "zone": "z", "host_name": "mine",
+		"rules": []any{object{"from_port": 1, "rule_id": "mine"}}}})
+	x.wasSent("CreateResource", `{"Network":{"Port":80,"Rules":[{"FromPort":1}],"Zone":"z"}}`)
+	network := object(state["network"].(map[string]any))
+	equal(t, "host_name", network["host_name"], "example")
+
+	state = x.must(state, state.with(object{"network": network.with(object{"port": 81})}))
+	x.wasSent("UpdateResource", `[{"op":"replace","path":"/Network","value":{"Port":81,"Rules":[{"FromPort":1}],"Zone":"z"}}]`)
+	equal(t, "network", state["network"], network.with(object{"port": 81}))
 }

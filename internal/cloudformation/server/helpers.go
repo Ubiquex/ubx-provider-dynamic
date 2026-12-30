@@ -3,9 +3,10 @@ package server
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 
-	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 
 	"github.com/ubiquex/ubx-provider-dynamic/internal/cloudformation"
@@ -107,42 +108,18 @@ func objectAsMap(v tftypes.Value) (map[string]any, error) {
 	return out, nil
 }
 
-// desiredStateJSON builds CCAPI's own real, JSON-string-encoded
-// "DesiredState" from planned -- every non-null, non-Computed top-level
-// attribute, real-cased via rt.WireNames.
+// desiredStateJSON is what a create sends: every property that has a value and
+// that AWS doesn't set itself.
 func desiredStateJSON(planned tftypes.Value, rt *cloudformation.BuiltResource) (string, error) {
 	m, err := objectAsMap(planned)
 	if err != nil {
 		return "", fmt.Errorf("encode planned state: %w", err)
 	}
-	computed := computedAttrNames(rt.Schema.Block.Attributes)
-
-	real := map[string]any{}
-	for snake, val := range m {
-		if val == nil || computed[snake] {
-			continue
-		}
-		wn, ok := rt.WireNames[snake]
-		if !ok {
-			continue
-		}
-		real[wn.Real] = rekeyToReal(val, wn.Children)
-	}
-	b, err := json.Marshal(real)
+	b, err := json.Marshal(rekeyToReal(m, rt.WireNames))
 	if err != nil {
 		return "", fmt.Errorf("marshal desired state: %w", err)
 	}
 	return string(b), nil
-}
-
-func computedAttrNames(attrs []*tfprotov6.SchemaAttribute) map[string]bool {
-	out := make(map[string]bool, len(attrs))
-	for _, a := range attrs {
-		if a.Computed && !a.Optional && !a.Required {
-			out[a.Name] = true
-		}
-	}
-	return out
 }
 
 // buildPatch builds a real, top-level-only RFC 6902 JSON Patch document
@@ -168,7 +145,6 @@ func buildPatch(prior, planned tftypes.Value, rt *cloudformation.BuiltResource) 
 	if err != nil {
 		return "", fmt.Errorf("encode planned state: %w", err)
 	}
-	computed := computedAttrNames(rt.Schema.Block.Attributes)
 
 	type op struct {
 		Op    string `json:"op"`
@@ -177,31 +153,21 @@ func buildPatch(prior, planned tftypes.Value, rt *cloudformation.BuiltResource) 
 	}
 	var ops []op
 
-	for snake, newVal := range plannedMap {
-		if computed[snake] || rt.CreateOnlyProperties[snake] {
+	for _, attr := range slices.Sorted(maps.Keys(plannedMap)) {
+		n := rt.WireNames[attr]
+		if n == nil || n.ReadOnly || n.CreateOnly {
 			continue
 		}
-		wn, ok := rt.WireNames[snake]
-		if !ok {
-			continue
+		before, after := priorMap[attr], plannedMap[attr]
+		switch value := rekeyToReal(after, n.Children); {
+		case after == nil && before != nil:
+			ops = append(ops, op{Op: "remove", Path: "/" + n.Real})
+		case after == nil || sameJSON(value, rekeyToReal(before, n.Children)):
+		case before == nil:
+			ops = append(ops, op{Op: "add", Path: "/" + n.Real, Value: value})
+		default:
+			ops = append(ops, op{Op: "replace", Path: "/" + n.Real, Value: value})
 		}
-		oldVal, existed := priorMap[snake]
-		if newVal == nil {
-			if existed && oldVal != nil {
-				ops = append(ops, op{Op: "remove", Path: "/" + wn.Real})
-			}
-			continue
-		}
-		newB, _ := json.Marshal(rekeyToReal(newVal, wn.Children))
-		oldB, _ := json.Marshal(rekeyToReal(oldVal, wn.Children))
-		if string(newB) == string(oldB) {
-			continue
-		}
-		action := "replace"
-		if !existed || oldVal == nil {
-			action = "add"
-		}
-		ops = append(ops, op{Op: action, Path: "/" + wn.Real, Value: rekeyToReal(newVal, wn.Children)})
 	}
 
 	b, err := json.Marshal(ops)
@@ -211,12 +177,21 @@ func buildPatch(prior, planned tftypes.Value, rt *cloudformation.BuiltResource) 
 	return string(b), nil
 }
 
+func sameJSON(a, b any) bool {
+	x, _ := json.Marshal(a)
+	y, _ := json.Marshal(b)
+	return string(x) == string(y)
+}
+
 // rekeyToReal gives the keys of a value the names that AWS has for them. A value
 // without names stays as it is.
 //
 // A property that is null is one that nobody set: every attribute of an object
 // has a value on the way here, set or not. AWS takes no null for it, so it is
 // left out. Where a user writes a null in a value without names, it stays.
+//
+// What only AWS sets is left out too, and only that: the rest of an object that
+// has such a property inside is sent.
 func rekeyToReal(v any, names cloudformation.WireNames) any {
 	if len(names) == 0 {
 		return v
@@ -225,7 +200,7 @@ func rekeyToReal(v any, names cloudformation.WireNames) any {
 	case map[string]any:
 		out := make(map[string]any, len(t))
 		for k, val := range t {
-			if n := names[k]; n != nil && val != nil {
+			if n := names[k]; n != nil && val != nil && !n.ReadOnly {
 				out[n.Real] = rekeyToReal(val, n.Children)
 			}
 		}

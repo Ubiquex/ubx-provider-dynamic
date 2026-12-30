@@ -1,6 +1,7 @@
 package standin
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -74,8 +75,11 @@ func NewCloudControl(raw []byte) (*CloudControl, error) {
 		for _, d := range sortedKeys(asMap(t.schema["definitions"])) {
 			t.close(asMap(t.schema["definitions"])[d])
 		}
-		for p := range t.readOnly {
-			t.mark(t.schema, strings.Split(p, "/"))
+		for _, p := range sortedKeys(t.readOnly) {
+			t.schema = t.mark(t.schema, strings.Split(p, "/"), "readOnly")
+		}
+		for _, p := range sortedKeys(t.createOnly) {
+			t.schema = t.mark(t.schema, strings.Split(p, "/"), "createOnly")
 		}
 		t.schema = map[string]any{"type": "object", "properties": t.schema["properties"], "required": t.schema["required"], "additionalProperties": false}
 		t.Reset()
@@ -137,27 +141,96 @@ func (t *Controlled) close(v any) {
 	}
 }
 
-// mark makes the property at path one that is only for reading.
-func (t *Controlled) mark(schema any, path []string) {
-	m := t.spec.follow(schema)
-	if path[0] == "*" {
-		if len(path) > 1 {
-			t.mark(m["items"], path[1:])
+// mark is the schema with one more word on the property at path. What is on the
+// way there is copied, because another property can have the same definition.
+func (t *Controlled) mark(schema any, path []string, word string) map[string]any {
+	m := maps.Clone(t.spec.follow(schema))
+	if len(path) == 0 {
+		m[word] = true
+		return m
+	}
+	props := asMap(m["properties"])
+	switch {
+	case props[path[0]] != nil:
+		props = maps.Clone(props)
+		props[path[0]] = t.mark(props[path[0]], path[1:], word)
+		m["properties"] = props
+	case (path[0] == "*" || path[0] == "items") && m["items"] != nil:
+		m["items"] = t.mark(m["items"], path[1:], word)
+	case path[0] == "properties" && len(path) > 1:
+		return t.mark(m, path[1:], word)
+	}
+	for _, kind := range []string{"oneOf", "anyOf", "allOf"} {
+		if m[kind] != nil {
+			var branches []any
+			for _, b := range list(m[kind]) {
+				branches = append(branches, t.mark(b, path, word))
+			}
+			m[kind] = branches
+		}
+	}
+	return m
+}
+
+// at has every value at a path of the schema, by where it is.
+func at(v any, path []string, where string, out map[string]any) {
+	if len(path) == 0 {
+		if v != nil {
+			out[where] = v
 		}
 		return
 	}
-	p := asMap(asMap(m["properties"])[path[0]])
-	switch {
-	case p == nil:
-	case len(path) > 1:
-		t.mark(p, path[1:])
-	default:
-		p = maps.Clone(p)
-		if ref := text(p["$ref"]); ref != "" { // what is beside a $ref doesn't count
-			p = map[string]any{"allOf": []any{map[string]any{"$ref": ref}}}
+	switch v := v.(type) {
+	case []any:
+		if path[0] == "*" || path[0] == "items" {
+			path = path[1:]
 		}
-		p["readOnly"] = true
-		asMap(m["properties"])[path[0]] = p
+		for i, e := range v {
+			at(e, path, fmt.Sprintf("%s.%d", where, i), out)
+		}
+	case map[string]any:
+		if path[0] == "properties" && v["properties"] == nil {
+			path = path[1:]
+		}
+		at(v[path[0]], path[1:], strings.TrimPrefix(where+"."+path[0], "."), out)
+	}
+}
+
+// only is the first property in a request that is only for reading.
+func (t *Controlled) only(sent any) string {
+	for _, p := range sortedKeys(t.readOnly) {
+		found := map[string]any{}
+		if at(sent, strings.Split(p, "/"), "", found); len(found) > 0 {
+			return p
+		}
+	}
+	return ""
+}
+
+// again gives back what only the API sets inside something that was sent.
+func (t *Controlled) again(from map[string]any) {
+	for p := range t.readOnly {
+		had := map[string]any{}
+		at(from, strings.Split(p, "/"), "", had)
+		for where, v := range had {
+			path := strings.Split(where, ".")
+			var in any = t.model
+			for _, name := range path[:len(path)-1] {
+				switch x := in.(type) {
+				case map[string]any:
+					in = x[name]
+				case []any:
+					if i, err := strconv.Atoi(name); err != nil || i >= len(x) {
+						in = nil
+					} else {
+						in = x[i]
+					}
+				}
+			}
+			if m := asMap(in); m != nil && m[path[len(path)-1]] == nil {
+				m[path[len(path)-1]] = v
+			}
+		}
 	}
 }
 
@@ -186,7 +259,7 @@ func (t *Controlled) Changes(_ string, in Input) ([]Change, Reason) {
 	props := asMap(t.schema["properties"])
 	for _, name := range sortedKeys(props) {
 		sh := t.spec.shape(props[name])
-		if sh.readOnly || t.createOnly[name] || slices.Contains(t.identifier, name) {
+		if sh.readOnly || sh.createOnly || slices.Contains(t.identifier, name) {
 			continue
 		}
 		open = true
@@ -270,10 +343,8 @@ func (t *Controlled) do(action string, in map[string]string, e *Exchange) any {
 		if err := decode(in["DesiredState"], &state); err != nil {
 			return e.refuse("InvalidRequestException", Value, "DesiredState: %v", err)
 		}
-		for name := range asMap(state) {
-			if t.readOnly[name] {
-				return e.refuse("InvalidRequestException", Unknown, "%s is only for reading", name)
-			}
+		if p := t.only(state); p != "" {
+			return e.refuse("InvalidRequestException", Unknown, "%s is only for reading", p)
 		}
 		kept, wrong := t.check(t.spec.shape(t.schema), state, "", 0)
 		if len(wrong) > 0 {
@@ -304,11 +375,19 @@ func (t *Controlled) do(action string, in map[string]string, e *Exchange) any {
 		}
 		for _, op := range ops {
 			path := strings.Split(strings.TrimPrefix(op.Path, "/"), "/")
-			if t.readOnly[path[0]] || t.createOnly[path[0]] {
-				return e.refuse("NotUpdatableException", Unknown, "%s can't be changed", path[0])
+			if p := t.only(map[string]any{path[0]: op.Value}); p != "" || t.readOnly[path[0]] {
+				return e.refuse("NotUpdatableException", Unknown, "%s is only for reading", cmp.Or(p, path[0]))
 			}
 			if err := patch(next, op.Op, path, op.Value); err != nil {
 				return e.refuse("InvalidRequestException", Value, "%s %s: %v", op.Op, op.Path, err)
+			}
+		}
+		for p := range t.createOnly {
+			was, is := map[string]any{}, map[string]any{}
+			at(t.model, strings.Split(p, "/"), "", was)
+			at(next, strings.Split(p, "/"), "", is)
+			if a, b := fmt.Sprint(was), fmt.Sprint(is); a != b {
+				return e.refuse("NotUpdatableException", Unknown, "%s can't be changed", p)
 			}
 		}
 		sent := map[string]any{}
@@ -320,7 +399,11 @@ func (t *Controlled) do(action string, in map[string]string, e *Exchange) any {
 		if _, wrong := t.check(t.spec.shape(t.schema), sent, "", 0); len(wrong) > 0 {
 			return e.refuse("InvalidRequestException", wrong[0].reason, "%s", wrong[0].text)
 		}
-		return starts("UPDATE", func() { t.model = next })
+		return starts("UPDATE", func() {
+			before := t.model
+			t.model = next
+			t.again(before)
+		})
 	case "DeleteResource":
 		return starts("DELETE", func() { t.model = nil })
 	case "GetResourceRequestStatus":
@@ -352,7 +435,9 @@ func (t *Controlled) progress(status string) any {
 // rest that the schema has.
 func (t *Controlled) make(sent map[string]any) {
 	t.model = asMap(t.spec.full(t.schema))
+	all := asMap(clone(t.model))
 	maps.Copy(t.model, sent)
+	t.again(all)
 	var parts []string
 	for _, name := range t.identifier {
 		path := strings.Split(name, "/")
