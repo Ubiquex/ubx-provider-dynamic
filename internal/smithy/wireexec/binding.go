@@ -24,6 +24,7 @@
 package wireexec
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/url"
 	"sort"
@@ -166,6 +167,8 @@ func scalarToString(v any) (string, error) {
 		return strconv.FormatBool(t), nil
 	case float64:
 		return strconv.FormatFloat(t, 'f', -1, 64), nil
+	case json.Number:
+		return t.String(), nil
 	default:
 		return "", fmt.Errorf("value of type %T is not a valid scalar for a path/query/header binding", v)
 	}

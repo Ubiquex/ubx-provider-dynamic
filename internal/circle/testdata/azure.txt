@@ -1,4 +1,4 @@
-# azure v2.1.0: 969 types, 932 finish the circle, and 28 more work without a change
+# azure v2.1.0: 969 types, 932 finish the circle, and 31 more work without a change
 # type, the step it stops at, and why (Reasons in circle.go). go test ./internal/circle -update writes this file.
 azure_advisor_suppression_contract	finished
 azure_analysisservices_analysis_services_server	finished
@@ -102,7 +102,7 @@ azure_appconfiguration_configuration_store	finished
 azure_appconfiguration_key_value	finished
 azure_appconfiguration_private_endpoint_connection	finished
 azure_appconfiguration_replica	change	nothing_to_change
-azure_applicationinsights_apikeys_application_insights_component_apikey	create	id
+azure_applicationinsights_apikeys_application_insights_component_apikey	change	no_change
 azure_applicationinsights_components_application_insights_component	finished
 azure_applicationinsights_webtests_web_test	finished
 azure_applicationinsights_workbooks_workbook	finished
@@ -848,7 +848,7 @@ azure_sql_managedserverdnsaliases_managed_server_dns_alias	change	nothing_to_cha
 azure_sql_outboundfirewallrules_outbound_firewall_rule	change	nothing_to_change
 azure_sql_privateendpointconnections_private_endpoint_connection	finished
 azure_sql_replicationlinks_replication_link	finished
-azure_sql_restorepoints_restore_point	create	id
+azure_sql_restorepoints_restore_point	change	no_change
 azure_sql_sensitivitylabels_sensitivity_label_2	finished
 azure_sql_serverazureadadministrators_server_azure_adadministrator	finished
 azure_sql_serverazureadonlyauthentications_server_azure_adonly_authentication	finished
@@ -893,7 +893,7 @@ azure_synapse_integrationruntime_integration_runtime_resource	finished
 azure_synapse_keys_key	finished
 azure_synapse_privateendpointconnections_private_endpoint_connection_2	finished
 azure_synapse_privatelinkhub_private_link_hub	finished
-azure_synapse_sqlpool_restore_point	create	id
+azure_synapse_sqlpool_restore_point	change	no_change
 azure_synapse_sqlpool_sensitivity_label	finished
 azure_synapse_sqlpool_sql_pool	finished
 azure_synapse_sqlpool_sql_pool_vulnerability_assessment	finished

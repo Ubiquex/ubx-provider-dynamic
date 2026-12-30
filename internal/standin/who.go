@@ -139,6 +139,35 @@ func (s *Spec) whereID(answer any, place string, item *route) []string {
 			}
 		}
 	}
+	schema, from := answer, []string(nil)
+	if place != "" {
+		schema, from = top[place], []string{place}
+	}
+	for _, kind := range s.shape(schema).branches { // each kind of a thing can have one
+		if found := s.search(kind, "", append(meanings(x), idWords...)); found != nil && isID(found[len(found)-1]) {
+			return append(from, found...)
+		}
+	}
+	// Some creates take one and answer with a list of it, as Datadog's
+	// POST /api/v1/slo, and one answers with nothing but the ID, as Cloudflare's
+	// POST …/crawl.
+	var alone []string
+	for _, name := range sortedKeys(top) {
+		sh := s.shape(top[name])
+		if sh.kind == "string" {
+			alone = append(alone, name)
+		}
+		if sh.kind == "array" && sh.items != nil && (place == "" || name == place) {
+			for _, names := range [][]string{meanings(x), idWords} {
+				if found := s.search(sh.items, "", names); found != nil && isID(found[len(found)-1]) {
+					return append([]string{name}, found...)
+				}
+			}
+		}
+	}
+	if w := words(x); len(alone) == 1 && Letters(alone[0]) == "result" && slices.Contains(idWords, w[len(w)-1]) {
+		return alone
+	}
 	return nil
 }
 
@@ -208,6 +237,9 @@ func (s *Spec) same(body any, found []string) []string {
 func (s *Spec) at(schema any, path []string) (sh *shape, required bool) {
 	sh, required = s.shape(schema), true
 	for _, name := range path {
+		if sh.items != nil {
+			sh, schema = s.shape(sh.items), sh.items
+		}
 		required = required && sh.required[name]
 		sh = s.shape(s.allProps(schema)[name])
 		schema = s.allProps(schema)[name]

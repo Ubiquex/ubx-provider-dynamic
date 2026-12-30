@@ -1,0 +1,396 @@
+package dynserver
+
+import (
+	"encoding/json"
+	"fmt"
+	"maps"
+	"math/big"
+	"slices"
+	"strings"
+
+	"github.com/getkin/kin-openapi/openapi3"
+	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
+
+	"github.com/ubiquex/ubx-provider-dynamic/internal/resourcemap"
+	uschema "github.com/ubiquex/ubx-provider-dynamic/internal/schema"
+)
+
+// giver says who gives a new thing its ID, which is the last parameter of the
+// path that it is read at.
+type giver string
+
+const (
+	byUser giver = "user"
+	byAPI  giver = "api"
+	// unsaid: the API gives it, and the spec doesn't say where the answer has it.
+	unsaid giver = "unsaid"
+)
+
+// The rule for who gives the ID. A spec has no word for it.
+//
+//   - The user does, if it is in the path of the create, or if the create takes
+//     it: the body requires a property with the name of the parameter, or it has
+//     the one that the answer shows it in. An ID isn't one of those unless the
+//     body requires it, because an API that makes IDs gives one if there is none.
+//   - Otherwise the API does, and the answer to the create has it.
+//
+// The property of the answer that has it is the one with the name of the
+// parameter ({hook_id} is hook_id), then with the end of that name ({hook_id} is
+// id, {issue_number} is number, {team_slug} is slug), then any ID, then the
+// name. It can be in the thing itself, in its data, its metadata or its
+// attributes. If the parameter is a number, it isn't a text.
+//
+// If nothing in the spec says where it is, the user has to write it, as before.
+//
+// internal/standin has a rule of its own for this, from the documentation of
+// the APIs. TestWhoGivesTheID in internal/circle compares the two for every
+// type, and somebody has looked at each one where they differ.
+func whoGives(doc *openapi3.T, res resourcemap.Resource) (who giver, at []string) {
+	if len(res.PathParams) == 0 {
+		return byUser, nil
+	}
+	param := res.PathParams[len(res.PathParams)-1]
+	if slices.Contains(res.CreatePathParams, param) || samePlace(res.CreatePath, res.ReadPath) {
+		return byUser, nil
+	}
+	body := resourcemap.RequestBodySchema(res.CreateOperation)
+	_, made := resourcemap.ResponseSchema(res.CreateOperation)
+	_, shown := resourcemap.ResponseSchema(res.ReadOperation)
+	kind := kindOf(doc, res, param)
+
+	at = find(made, body, param, kind)
+	where := at
+	if at == nil {
+		where = find(shown, body, param, kind)
+	}
+	if at == nil && len(propertiesOf(made)) == 0 {
+		at = where // the spec says nothing about the answer to the create
+	}
+	if own := written(body, param); own != "" && slices.Contains(uschema.Object(body, false).Required, own) {
+		return byUser, nil
+	}
+	if where != nil {
+		in := where
+		if h := holder(shown, body); len(in) > 1 && propertiesOf(body)[in[0]] == nil && (h == in[0] || holder(made, body) == in[0]) {
+			in = in[1:]
+		}
+		if p, required := taken(body, in); p != nil && !onlyAPI(p) && (required || !isID(wordsOf(in[len(in)-1]))) {
+			return byUser, nil
+		}
+	} else if found := find(body, body, param, kind); found != nil {
+		if p, required := taken(body, found); !onlyAPI(p) && (required || !isID(wordsOf(found[len(found)-1]))) {
+			return byUser, nil
+		}
+	}
+	if at == nil {
+		return unsaid, nil
+	}
+	return byAPI, at
+}
+
+// onlyAPI is that a request can't set a property, also if a part of it says so.
+func onlyAPI(p *openapi3.SchemaRef) bool {
+	return uschema.ReadOnly(p) || p.Value != nil && slices.ContainsFunc(p.Value.AllOf, onlyAPI)
+}
+
+// written is the property of a request with this name, however it is written.
+func written(s *openapi3.Schema, name string) string {
+	want := strings.Join(wordsOf(name), "")
+	for n, p := range propertiesOf(s) {
+		if strings.Join(wordsOf(n), "") == want && isPlain(p) && !onlyAPI(p) {
+			return n
+		}
+	}
+	return ""
+}
+
+// taken is the property of a body at a path, and whether the body can't do
+// without it.
+func taken(body *openapi3.Schema, path []string) (p *openapi3.SchemaRef, required bool) {
+	required = true
+	for _, name := range path {
+		var o *openapi3.Schema
+		if body != nil {
+			o = uschema.Object(body, false)
+		}
+		if o == nil || o.Properties[name] == nil {
+			return nil, false
+		}
+		p, required = o.Properties[name], required && slices.Contains(o.Required, name)
+		body = p.Value
+	}
+	return p, required
+}
+
+// find is where an answer has the value of a parameter.
+func find(answer, body *openapi3.Schema, param, kind string) []string {
+	if answer == nil {
+		return nil
+	}
+	type found struct {
+		rank int
+		path []string
+	}
+	var best *found
+	look := func(props openapi3.Schemas, deep int, at ...string) {
+		for name, p := range props {
+			rank := means(wordsOf(name), wordsOf(param))
+			if rank < 0 || !isPlain(p) {
+				continue
+			}
+			if rank > 0 {
+				rank += 100 * deep // the thing's own ID is a better one than an ID in it
+			}
+			if kind == "integer" && uschema.Said(p.Value).Type.Is("string") {
+				rank += 1000 // GitHub's {gpg_key_id} is the number in id, and not the text in key_id
+			}
+			path := append(slices.Clone(at), name)
+			if best == nil || rank < best.rank || rank == best.rank && strings.Join(path, ".") < strings.Join(best.path, ".") {
+				best = &found{rank, path}
+			}
+		}
+	}
+	var at []string
+	thing := propertiesOf(answer)
+	if h := holder(answer, body); h != "" {
+		at, thing = []string{h}, ofOne(thing[h].Value)
+	}
+	look(thing, 0, at...)
+	for _, path := range [][]string{{"data"}, {"metadata"}, {"attributes"}, {"data", "attributes"}} {
+		in := thing
+		for _, name := range path {
+			if in[name] == nil {
+				in = nil
+				break
+			}
+			in = ofOne(in[name].Value)
+		}
+		look(in, len(path), append(slices.Clone(at), path...)...)
+	}
+	if best != nil {
+		return best.path
+	}
+	if made := propertiesOf(answer); len(at) == 0 && isID(wordsOf(param)) && saysWhetherItWorked(answer) && isPlain(made["result"]) {
+		return []string{"result"} // the answer is the ID and nothing else
+	}
+	return nil
+}
+
+// ofOne are the properties of an object, or of what a list is of: a create can
+// answer with a list of the one thing that it made.
+func ofOne(s *openapi3.Schema) openapi3.Schemas {
+	if list := uschema.Said(s); list.Type.Is("array") && list.Items != nil {
+		s = list.Items.Value
+	}
+	return propertiesOf(s)
+}
+
+// means says how well the name of a property fits the one of a parameter, 0 is
+// best and -1 not at all.
+func means(name, param []string) int {
+	whole, last := strings.Join(name, ""), param[len(param)-1]
+	for i := range param {
+		if whole == strings.Join(param[i:], "") {
+			return i
+		}
+	}
+	const (
+		alike = 10 // after any end of the name
+		other = 20
+	)
+	id := slices.Index(ids, whole)
+	switch {
+	case isID(param) && id >= 0:
+		return alike + id
+	case isID(param) && len(param) > 1 && whole == strings.Join(param[:len(param)-1], ""), // {account_identifier} is account
+		strings.HasPrefix(last, "ip") && whole == "ip",                  // {reserved_ipv6}
+		last == "username" && whole == "login",                          // of GitHub
+		whole == last+"name" || whole == strings.Join(param, "")+"name": // {dispatch_namespace} is namespace_name
+		return alike + len(ids)
+	case whole == "name" && !isID(param): // {repo} is the name of a repository, which has an id too
+		return alike + len(ids) + 1
+	case id >= 0 && last != "name": // and {cni} an id
+		return other + id
+	case whole == "name":
+		return other + len(ids)
+	}
+	return -1
+}
+
+var ids = []string{"id", "uuid", "uid", "guid", "identifier"}
+
+// isID is that a name is one of something that an API makes up.
+func isID(words []string) bool {
+	last := words[len(words)-1]
+	return slices.Contains(ids, last) || last == "number" || last == "sha" || last == "token"
+}
+
+func kindOf(doc *openapi3.T, res resourcemap.Resource, param string) string {
+	refs := slices.Clone(res.ReadOperation.Parameters)
+	if item := doc.Paths.Value(res.ReadPath); item != nil {
+		refs = append(refs, item.Parameters...)
+	}
+	for _, ref := range refs {
+		if p := ref.Value; p != nil && p.In == openapi3.ParameterInPath && p.Name == param && p.Schema != nil && p.Schema.Value != nil && uschema.Said(p.Schema.Value).Type.Is("integer") {
+			return "integer"
+		}
+	}
+	return ""
+}
+
+// samePlace is that two paths are the same but for the names of parameters.
+func samePlace(a, b string) bool {
+	return slices.EqualFunc(strings.Split(a, "/"), strings.Split(b, "/"), func(a, b string) bool {
+		return strings.EqualFold(a, b) || strings.HasPrefix(a, "{") && strings.HasPrefix(b, "{")
+	})
+}
+
+// given is the ID that the API gives a new thing.
+type given struct {
+	param, attr string
+	// at is where the answer to the create has it.
+	at []string
+}
+
+// giveID makes the attribute for the ID one that only the API sets, if the API
+// gives it.
+func (rt *ResourceType) giveID(doc *openapi3.T, attrs []*tfprotov6.SchemaAttribute) {
+	rt.who, rt.whoAt = whoGives(doc, rt.Resource)
+	if rt.who != byAPI {
+		return
+	}
+	rt.given = &given{param: rt.PathParams[len(rt.PathParams)-1], attr: rt.inPath()[len(rt.PathParams)-1], at: rt.whoAt}
+	for _, a := range attrs {
+		if a.Name == rt.given.attr {
+			a.Required, a.Optional, a.Computed = false, false, true
+			if strings.HasPrefix(a.Description, "path parameter") {
+				a.Description = "the ID, which the API gives when it is created: " + strings.Join(rt.whoAt, ".") + " in its answer"
+			}
+		}
+	}
+}
+
+// IdentityAttrs are the attributes that one of this type is found with: the
+// parameters of the path that it is read at.
+func (rt *ResourceType) IdentityAttrs() []string { return rt.inPath() }
+
+// WhoGivesTheID is the rule above for this type, for comparing it with another one.
+func (rt *ResourceType) WhoGivesTheID() (who string, at []string) {
+	return string(rt.who), rt.whoAt
+}
+
+// from is the ID in an answer, or "". A list has to have one thing in it.
+func (g *given) from(rt *ResourceType, body any) string {
+	for _, name := range g.at {
+		if list, _ := body.([]any); len(list) == 1 {
+			body = list[0]
+		}
+		m, _ := body.(map[string]any)
+		body = m[name]
+	}
+	if list, _ := body.([]any); len(list) == 1 {
+		body = list[0]
+	}
+	switch v := body.(type) {
+	case json.Number:
+		return v.String()
+	case string:
+		// The id of Azure is the whole path of the thing.
+		parts, read := strings.Split(strings.Trim(v, "/"), "/"), strings.Split(strings.Trim(rt.ReadPath, "/"), "/")
+		if len(parts) > 1 && len(parts) == len(read) && slices.EqualFunc(parts, read, func(is, of string) bool { return strings.HasPrefix(of, "{") || strings.EqualFold(is, of) }) {
+			return parts[len(parts)-1]
+		}
+		return v
+	}
+	return ""
+}
+
+// put is a state with the ID in it.
+func (g *given) put(state tftypes.Value, id string) (tftypes.Value, error) {
+	var m map[string]tftypes.Value
+	if err := state.As(&m); err != nil {
+		return state, err
+	}
+	m = maps.Clone(m)
+	if m[g.attr].Type().Is(tftypes.Number) {
+		n, _, err := big.ParseFloat(id, 10, 512, big.ToNearestEven)
+		if err != nil {
+			return state, fmt.Errorf("the API gave the ID %q, and it is to be a number", id)
+		}
+		m[g.attr] = tftypes.NewValue(tftypes.Number, n)
+	} else {
+		m[g.attr] = tftypes.NewValue(tftypes.String, id)
+	}
+	return tftypes.NewValue(state.Type(), m), nil
+}
+
+// sent is the ID that a create has in its body, or "".
+func (rt *ResourceType) sent(planned tftypes.Value) string {
+	body, err := rt.Create.body(planned, nil)
+	if err != nil {
+		return ""
+	}
+	for i := range min(2, len(rt.given.at)) { // the request can be without the wrapper
+		if id := (&given{at: rt.given.at[i:]}).from(rt, body); id != "" {
+			return id
+		}
+	}
+	return ""
+}
+
+// written refuses a create that has the ID already.
+func (g *given) written(planned tftypes.Value) error {
+	var m map[string]tftypes.Value
+	if err := planned.As(&m); err != nil {
+		return err
+	}
+	if v := m[g.attr]; v.IsKnown() && !v.IsNull() {
+		return fmt.Errorf("%s can't be set, because the API gives it when the thing is created. Nothing was sent. To take over one that is there, adopt it", g.attr)
+	}
+	return nil
+}
+
+// lostID is that the API made something and nobody knows its ID. It is an error
+// and no diagnostic: what is there has to be looked for, and a second create
+// would make a second one. The names are in it and not the values, because the
+// answer to a create can have a key that is shown once.
+func (rt *ResourceType) lostID(a answer) error {
+	had := "nothing"
+	if names := namesOf(a.body, 2); names != "" {
+		had = names
+	} else if a.body != nil {
+		had = "something without names"
+	}
+	return fmt.Errorf("the API made a %s with %s %s, and its ID isn't in the answer. It was to be at %s, and the answer has %s. "+
+		"So it is there, and ubx doesn't know it. Look for it at the API, and adopt it by its %s or delete it",
+		rt.TypeName, rt.CreateMethod, rt.CreatePath, strings.Join(rt.given.at, "."), had, rt.given.attr)
+}
+
+// unread is that the API made something and the provider can't read what it
+// answers. ubx has no state for it then, so the text says how to find it.
+func (rt *ResourceType) unread(state tftypes.Value, err error) error {
+	found := ""
+	if params, err := extractStringAttrs(state, rt.PathParams, rt.PathParamAttr); err == nil {
+		if path, err := rt.address(rt.ReadPath, rt.ReadOperation, params); err == nil {
+			found = " It is at " + path + "."
+		}
+	}
+	return fmt.Errorf("the API made a %s, and ubx can't read the answer.%s Look for it at the API, and delete it if nothing else needs it. %w", rt.TypeName, found, err)
+}
+
+// namesOf are the names in an answer, as in result{name, type}, success.
+func namesOf(v any, deep int) string {
+	if list, _ := v.([]any); len(list) > 0 {
+		return namesOf(list[0], deep)
+	}
+	m, _ := v.(map[string]any)
+	var out []string
+	for _, name := range slices.Sorted(maps.Keys(m)) {
+		if in := namesOf(m[name], deep-1); deep > 1 && in != "" {
+			name += "{" + in + "}"
+		}
+		out = append(out, name)
+	}
+	return strings.Join(out, ", ")
+}

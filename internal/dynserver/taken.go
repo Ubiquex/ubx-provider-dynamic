@@ -51,6 +51,18 @@ func (rt *ResourceType) free(ctx context.Context, planned tftypes.Value) error {
 	if rt.look == rt.ReadOperation {
 		at, names, attrs = rt.ReadPath, rt.PathParams, rt.PathParamAttr
 	}
+	var err error
+	if rt.given != nil && rt.look == rt.ReadOperation {
+		// The API gives a new one its ID, unless the body has one. Then it
+		// changes the one that has it.
+		id := rt.sent(planned)
+		if id == "" {
+			return nil
+		}
+		if planned, err = rt.given.put(planned, id); err != nil {
+			return err
+		}
+	}
 	params, err := extractStringAttrs(planned, names, attrs)
 	if err != nil {
 		return fmt.Errorf("nobody can see whether it is there already, and a create could overwrite it. Nothing was sent. %w", err)

@@ -56,8 +56,7 @@ func ToJSON(v tftypes.Value) (any, error) {
 		if err := v.As(&f); err != nil {
 			return nil, err
 		}
-		out, _ := f.Float64()
-		return out, nil
+		return number(&f), nil
 	case t.Is(tftypes.Bool):
 		var b bool
 		if err := v.As(&b); err != nil {
@@ -100,6 +99,15 @@ func ToJSON(v tftypes.Value) (any, error) {
 	return nil, fmt.Errorf("wire: no JSON conversion for tftypes.Type %s", t)
 }
 
+// number is a float64, unless that has other digits: an ID can have nineteen.
+func number(f *big.Float) any {
+	out, _ := f.Float64()
+	if f.IsInt() && big.NewFloat(out).Cmp(f) != 0 {
+		return json.Number(f.Text('f', 0))
+	}
+	return out
+}
+
 // dynamicToJSON is ToJSON's own DynamicPseudoType counterpart -- see its
 // call site's comment for why a concrete type-switch doesn't work here.
 func dynamicToJSON(v tftypes.Value) (any, error) {
@@ -109,8 +117,7 @@ func dynamicToJSON(v tftypes.Value) (any, error) {
 	}
 	var f big.Float
 	if err := v.As(&f); err == nil {
-		out, _ := f.Float64()
-		return out, nil
+		return number(&f), nil
 	}
 	var b bool
 	if err := v.As(&b); err == nil {

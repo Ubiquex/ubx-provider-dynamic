@@ -127,7 +127,7 @@ func TestMergeOpenAPIGroup_ResourceMemberOf_MatchesRealDivergentOrigins(t *testi
 // shape Datadog's own live v1/v2 group has (both members share
 // wireName "widgetco", both generated from the identical real spec, so
 // both produce the identical real "widgetco_widget" type name).
-func realDatadogLikeCollidingGroup(t *testing.T, exclude map[string][]string) *Snapshot {
+func realDatadogLikeCollidingGroup(t *testing.T, exclude map[string][]string) (*Snapshot, error) {
 	t.Helper()
 	execCfg := config.Provider{BaseURL: "https://api.widgetco.example"}
 	memberA, _, _, err := GenerateOpenAPIMember("widgetco", "widgetco", serveSpec(t, widgetSpecV1), ModeResource, execCfg, nil)
@@ -138,11 +138,7 @@ func realDatadogLikeCollidingGroup(t *testing.T, exclude map[string][]string) *S
 	if err != nil {
 		t.Fatalf("generate member B: %v", err)
 	}
-	group, err := AssembleGroup("widgetco", nil, map[string]*MemberSnapshot{"widgetco": memberA, "widgetco_v2": memberB}, map[string]ChangeLevel{"widgetco": Minor, "widgetco_v2": Minor}, exclude)
-	if err != nil {
-		t.Fatalf("AssembleGroup: %v", err)
-	}
-	return group
+	return AssembleGroup("widgetco", nil, map[string]*MemberSnapshot{"widgetco": memberA, "widgetco_v2": memberB}, map[string]ChangeLevel{"widgetco": Minor, "widgetco_v2": Minor}, exclude)
 }
 
 // TestMergeOpenAPIGroup_DuplicateResourceWireType_RealFailLoud is the
@@ -153,9 +149,7 @@ func realDatadogLikeCollidingGroup(t *testing.T, exclude map[string][]string) *S
 // another's -- the exact real failure mode the wire_name bug was
 // producing before Exclude existed at all.
 func TestMergeOpenAPIGroup_DuplicateResourceWireType_RealFailLoud(t *testing.T) {
-	group := realDatadogLikeCollidingGroup(t, nil)
-
-	_, _, _, err := MergeOpenAPIGroup(group)
+	_, err := realDatadogLikeCollidingGroup(t, nil)
 	if err == nil {
 		t.Fatal("expected a real error for two resource-mode members producing the identical wire type name with no Exclude entry")
 	}
@@ -171,9 +165,12 @@ func TestMergeOpenAPIGroup_DuplicateResourceWireType_RealFailLoud(t *testing.T) 
 // mirroring Datadog's own real "v1 wins" rule) -- the merge must now
 // succeed, keeping memberA's own value under the contested type name.
 func TestMergeOpenAPIGroup_DuplicateResourceWireType_ResolvedByExclude(t *testing.T) {
-	group := realDatadogLikeCollidingGroup(t, map[string][]string{
+	group, err := realDatadogLikeCollidingGroup(t, map[string][]string{
 		"widgetco_v2": {"widgetco_widget"},
 	})
+	if err != nil {
+		t.Fatalf("AssembleGroup: %v", err)
+	}
 
 	resources, _, _, err := MergeOpenAPIGroup(group)
 	if err != nil {
@@ -189,11 +186,9 @@ func TestMergeOpenAPIGroup_DuplicateResourceWireType_ResolvedByExclude(t *testin
 // alone -- excluding a DIFFERENT member for the SAME contested type name
 // does not accidentally resolve this real collision.
 func TestMergeOpenAPIGroup_ExcludeOnWrongMember_StillFailsLoud(t *testing.T) {
-	group := realDatadogLikeCollidingGroup(t, map[string][]string{
+	_, err := realDatadogLikeCollidingGroup(t, map[string][]string{
 		"widgetco_v2": {"some_other_type_name_entirely"},
 	})
-
-	_, _, _, err := MergeOpenAPIGroup(group)
 	if err == nil {
 		t.Fatal("expected a real error -- the real Exclude entry names a different type name, not the one that actually collided")
 	}
@@ -266,9 +261,12 @@ func TestSummarize_RealTwoMemberGroup_MatchesMergeOpenAPIGroup(t *testing.T) {
 // AFTER exclude resolution, not before -- the real, collision-losing
 // copy must not be double-counted.
 func TestSummarize_RealCollisionResolvedByExclude(t *testing.T) {
-	group := realDatadogLikeCollidingGroup(t, map[string][]string{
+	group, err := realDatadogLikeCollidingGroup(t, map[string][]string{
 		"widgetco_v2": {"widgetco_widget"},
 	})
+	if err != nil {
+		t.Fatalf("AssembleGroup: %v", err)
+	}
 	resources, _, err := Summarize(group)
 	if err != nil {
 		t.Fatalf("Summarize: %v", err)

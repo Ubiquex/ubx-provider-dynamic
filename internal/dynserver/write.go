@@ -214,6 +214,12 @@ func (rt *ResourceType) settlePath() {
 	for _, a := range rt.Schema.Block.Attributes {
 		owned[a.Name] = a.Computed && !a.Optional
 	}
+	if g := rt.given; g != nil {
+		if rt.Names[g.attr] == nil {
+			rt.Names[g.attr] = &names.Name{}
+		}
+		rt.Names[g.attr].ReadOnly = true
+	}
 	for _, attr := range slices.Concat(rt.inPath(), resolveAttrNames(rt.CreatePathParams, rt.CreatePathParamAttr)) {
 		if owned[attr] || slices.ContainsFunc(rt.Updates, func(w *write) bool { return w.takes[attr] != nil && !w.takes[attr].ReadOnly }) {
 			continue

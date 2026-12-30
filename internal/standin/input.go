@@ -17,6 +17,8 @@ type Input struct {
 	// Giver says who gives the ID, which is the value of the parameter Param.
 	Giver Giver
 	Param string
+	// At is where the answer to the create has it, if the API does.
+	At []string
 	// Made is false if the create doesn't make what is read there.
 	Made bool
 }
@@ -96,6 +98,7 @@ func (s *Standin) input(method, create, read string, e extent) (Input, error) {
 		in.Path[in.Param] = fmt.Sprint(valueAt(in.Body, who.inBody))
 	case ByAPI, Unsaid:
 		delete(in.Path, in.Param)
+		in.At = s.spec.whereID(o.answer, s.spec.place(o.answer, s.spec.bodyOf(o)), item)
 	}
 	return in, nil
 }

@@ -357,14 +357,17 @@ func ResponseSchema(op *openapi3.Operation) (refName string, schema *openapi3.Sc
 	if op == nil || op.Responses == nil {
 		return "", nil
 	}
+	said := false
 	for _, code := range []int{200, 201, 202, 203, 204} {
 		if rr := op.Responses.Status(code); rr != nil && rr.Value != nil {
+			said = true
 			if ref, s := mediaTypeSchema(rr.Value.Content); s != nil {
 				return ref, s
 			}
 		}
 	}
-	if rr := op.Responses.Default(); rr != nil && rr.Value != nil {
+	// Beside a success, the default is the error.
+	if rr := op.Responses.Default(); !said && rr != nil && rr.Value != nil {
 		return mediaTypeSchema(rr.Value.Content)
 	}
 	return "", nil

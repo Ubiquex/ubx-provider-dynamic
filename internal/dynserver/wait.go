@@ -71,13 +71,34 @@ func (a answer) unsaid() bool {
 func (s *Server) after(ctx context.Context, rt *ResourceType, a answer, verb string, planned tftypes.Value, had map[string]any) (tftypes.Value, []*tfprotov6.Diagnostic, error) {
 	var v tftypes.Value
 	var err error
+	creates := verb == "create"
+	var id string
+	if rt.given != nil {
+		if id = rt.given.from(rt, a.body); id == "" && creates && !a.goesOn() {
+			return v, nil, rt.lostID(a)
+		}
+		if id != "" {
+			// A change can give a thing another one: the slug of a team comes
+			// from its name.
+			if planned, err = rt.given.put(planned, id); err != nil {
+				return v, nil, err
+			}
+		}
+	}
 	if a.goesOn() || a.body == nil {
-		now, diags, err := s.there(ctx, rt, a, verb == "create", planned, had)
+		now, id, diags, err := s.there(ctx, rt, a, creates, planned, had)
 		if err != nil || diags != nil {
 			return v, diags, err
 		}
 		v = *now
-	} else if v, err = valueFromResponse(a.body, rt, had); err != nil {
+		if id != "" {
+			if planned, err = rt.given.put(planned, id); err != nil {
+				return v, nil, err
+			}
+		}
+	} else if v, err = valueFromResponse(a.body, rt, had); err != nil && creates {
+		return v, nil, rt.unread(planned, fmt.Errorf("decode create response: %w", err))
+	} else if err != nil {
 		return v, diagError("decode "+verb+" response", err.Error()), nil
 	}
 	if v, err = applyNormalizers(v, rt.Drift.Normalize); err != nil {
@@ -102,10 +123,11 @@ func (e errUnsaid) Unwrap() error { return e.why }
 
 // ended waits for the end of the work, as far as the API has an address for
 // asking. known is that it said so. If it isn't, the thing itself has to say it.
-func (s *Server) ended(ctx context.Context, rt *ResourceType, a answer) (known bool, err error) {
+// result is the answer that the write has at its end, if there is one.
+func (s *Server) ended(ctx context.Context, rt *ResourceType, a answer) (known bool, result any, err error) {
 	address, status := a.follow()
 	if address == "" {
-		return false, nil
+		return false, nil, nil
 	}
 	err = s.until(ctx, a.header, func() (bool, http.Header, error) {
 		code, body, header, err := rt.ask(ctx, restexec.Call{Method: "GET", Address: address})
@@ -127,6 +149,7 @@ func (s *Server) ended(ctx context.Context, rt *ResourceType, a answer) (known b
 		}
 		said := text(body, "status")
 		if !status {
+			result = body
 			said = text(body, "properties", "provisioningState")
 			if next := header.Get("Location"); next != "" {
 				address = next
@@ -145,9 +168,9 @@ func (s *Server) ended(ctx context.Context, rt *ResourceType, a answer) (known b
 	})
 	var unsaid errUnsaid
 	if errors.As(err, &unsaid) {
-		return false, nil // the thing itself can still say it
+		return false, nil, nil // the thing itself can still say it
 	}
-	return err == nil, err
+	return err == nil, result, err
 }
 
 // until is wait.Until with the pause that the API asks for.
@@ -177,32 +200,45 @@ func (rt *ResourceType) ask(ctx context.Context, call restexec.Call) (int, any, 
 
 // there waits until a write is done, and then reads the thing. at is a state
 // that has its path. There are three ends: the thing as it is now, the
-// diagnostics of a write that failed, and an error for not knowing.
-func (s *Server) there(ctx context.Context, rt *ResourceType, a answer, creates bool, at tftypes.Value, had map[string]any) (*tftypes.Value, []*tfprotov6.Diagnostic, error) {
+// diagnostics of a write that failed, and an error for not knowing. id is the
+// ID of a new thing, if the API gives one and says it only at the end.
+func (s *Server) there(ctx context.Context, rt *ResourceType, a answer, creates bool, at tftypes.Value, had map[string]any) (now *tftypes.Value, id string, diags []*tfprotov6.Diagnostic, err error) {
 	what := "change " + rt.TypeName
 	if creates {
 		what = "create " + rt.TypeName
 	}
-	fail := func(err error) (*tftypes.Value, []*tfprotov6.Diagnostic, error) {
+	fail := func(err error) (*tftypes.Value, string, []*tfprotov6.Diagnostic, error) {
 		var f failure
 		if !errors.As(err, &f) {
-			return nil, nil, unknown(what, err)
+			return nil, "", nil, unknown(what, err)
 		}
 		if creates {
 			f.text += "\nWhat it made until then can still be there."
 		}
-		return nil, diagError(what+" failed", f.text), nil
+		return nil, "", diagError(what+" failed", f.text), nil
 	}
 
+	known, result, err := s.ended(ctx, rt, a)
+	if err != nil {
+		return fail(err)
+	}
+	if rt.given != nil && creates && rt.given.from(rt, a.body) == "" {
+		if where := a.header.Get("Location"); result == nil && known && where != "" {
+			// Azure can have a status at one address and the answer at another.
+			_, result, _, _ = rt.ask(ctx, restexec.Call{Method: "GET", Address: where})
+		}
+		if id = rt.given.from(rt, result); id == "" {
+			return nil, "", nil, rt.lostID(answer{body: result})
+		}
+		if at, err = rt.given.put(at, id); err != nil {
+			return fail(err)
+		}
+	}
 	params, err := extractStringAttrs(at, rt.PathParams, rt.PathParamAttr)
 	if err != nil {
 		return fail(err)
 	}
 	path, err := rt.address(rt.ReadPath, rt.ReadOperation, params)
-	if err != nil {
-		return fail(err)
-	}
-	known, err := s.ended(ctx, rt, a)
 	if err != nil {
 		return fail(err)
 	}
@@ -242,10 +278,12 @@ func (s *Server) there(ctx context.Context, rt *ResourceType, a answer, creates 
 		return fail(err)
 	}
 	v, err := valueFromResponse(body, rt, had)
-	if err != nil {
-		return nil, diagError("decode API response", err.Error()), nil
+	if err != nil && creates {
+		return nil, "", nil, rt.unread(at, fmt.Errorf("decode API response: %w", err))
+	} else if err != nil {
+		return nil, "", diagError("decode API response", err.Error()), nil
 	}
-	return &v, nil, nil
+	return &v, id, nil, nil
 }
 
 // soon is how many reads can find nothing after the API said that a thing is
@@ -263,7 +301,7 @@ func (s *Server) gone(ctx context.Context, rt *ResourceType, a answer, path stri
 		}
 		return nil, unknown(what, err)
 	}
-	known, err := s.ended(ctx, rt, a)
+	known, _, err := s.ended(ctx, rt, a)
 	if err != nil {
 		return fail(err)
 	}

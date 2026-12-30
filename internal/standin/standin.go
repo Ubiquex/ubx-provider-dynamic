@@ -786,6 +786,10 @@ func (s *Standin) leaveOut(from, out map[string]any, schema any) {
 
 func put(m map[string]any, path []string, v any) {
 	for _, name := range path[:len(path)-1] {
+		if list, _ := m[name].([]any); len(list) > 0 && asMap(list[0]) != nil {
+			m = asMap(list[0])
+			continue
+		}
 		in, ok := m[name].(map[string]any)
 		if !ok {
 			in = map[string]any{}
