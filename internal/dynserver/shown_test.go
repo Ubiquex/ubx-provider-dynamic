@@ -205,7 +205,9 @@ func TestAnAnswerWithTooLittle(t *testing.T) {
 // What an answer never has is kept in the elements of a list too, by what the
 // answer has of each one.
 func TestWhatIsNeverShownInAList(t *testing.T) {
-	list := func(in string) string { return thing(hasID + `, "members": ` + listOf(thing(in))) }
+	list := func(in string) string { // GitHub's groups have it in an allOf
+		return thing(hasID + `, "members": {"allOf": [` + listOf(thing(in)) + `]}`)
+	}
 	const member, title = `"value": {"type": "string"}`, `"title": {"type": "string"}`
 	x := newAPI(t, made("thing_id", "string", list(member+`, `+title), list(member), list(member)))
 	state := object{"org": "mine", "thing_id": "a7", "members": []any{object{"value": "a", "title": "A"}, object{"value": "b", "title": "B"}}}
