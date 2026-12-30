@@ -211,22 +211,19 @@ func buildPatch(prior, planned tftypes.Value, rt *cloudformation.BuiltResource) 
 	return string(b), nil
 }
 
-// rekeyToReal recursively remaps a decoded/JSON-shaped value's own map
-// keys from ubx's own snake_case to the resource's real CFN-cased
-// property names, using names (this level's own real WireNames -- see
-// that type's own doc comment for why this exists instead of an
-// algorithmic case reversal).
+// rekeyToReal gives the keys of a value the names that AWS has for them. A value
+// without names stays as it is.
 func rekeyToReal(v any, names cloudformation.WireNames) any {
+	if len(names) == 0 {
+		return v
+	}
 	switch t := v.(type) {
 	case map[string]any:
 		out := make(map[string]any, len(t))
 		for k, val := range t {
-			wn, ok := names[k]
-			if !ok {
-				out[k] = val
-				continue
+			if n := names[k]; n != nil {
+				out[n.Real] = rekeyToReal(val, n.Children)
 			}
-			out[wn.Real] = rekeyToReal(val, wn.Children)
 		}
 		return out
 	case []any:
@@ -235,51 +232,31 @@ func rekeyToReal(v any, names cloudformation.WireNames) any {
 			out[i] = rekeyToReal(e, names)
 		}
 		return out
-	default:
+	}
+	return v
+}
+
+// rekeyToSnake is the way back. It leaves out what AWS answers with and the
+// schema doesn't have.
+func rekeyToSnake(v any, names cloudformation.WireNames) any {
+	if len(names) == 0 {
 		return v
 	}
-}
-
-// rekeyToSnake recursively remaps a decoded CCAPI response's own real
-// CFN-cased map keys back to ubx's own snake_case attribute names, the
-// reverse of rekeyToReal -- wire.FromJSON needs keys matching the
-// resource's own real ObjectType attribute names (always snake_case).
-func rekeyToSnake(v any, names cloudformation.WireNames) any {
-	reverse := make(map[string]string, len(names))
-	children := make(map[string]cloudformation.WireNames, len(names))
-	for snake, wn := range names {
-		reverse[wn.Real] = snake
-		children[wn.Real] = wn.Children
-	}
-	return rekeyToSnakeWith(v, reverse, children)
-}
-
-func rekeyToSnakeWith(v any, reverse map[string]string, children map[string]cloudformation.WireNames) any {
 	switch t := v.(type) {
 	case map[string]any:
 		out := make(map[string]any, len(t))
-		for k, val := range t {
-			snake, ok := reverse[k]
-			if !ok {
-				continue
+		for attr, n := range names {
+			if val, ok := t[n.Real]; ok {
+				out[attr] = rekeyToSnake(val, n.Children)
 			}
-			childNames := children[k]
-			childReverse := make(map[string]string, len(childNames))
-			childChildren := make(map[string]cloudformation.WireNames, len(childNames))
-			for s, wn := range childNames {
-				childReverse[wn.Real] = s
-				childChildren[wn.Real] = wn.Children
-			}
-			out[snake] = rekeyToSnakeWith(val, childReverse, childChildren)
 		}
 		return out
 	case []any:
 		out := make([]any, len(t))
 		for i, e := range t {
-			out[i] = rekeyToSnakeWith(e, reverse, children)
+			out[i] = rekeyToSnake(e, names)
 		}
 		return out
-	default:
-		return v
 	}
+	return v
 }

@@ -132,22 +132,17 @@ type BuiltResource struct {
 	WireNames            WireNames // real, recursive snake_case -> CFN-cased property name map
 }
 
-// WireNames is a real, recursive map from ubx's own snake_case attribute
-// name to the resource's real, original CFN property name (e.g.
-// "queue_arn" -> "QueueArn") at the SAME object level, plus each
-// object-typed child's own WireNames -- built alongside convertSchema,
-// since internal/schema.Translator's own BuildProperties snake-cases
-// every name itself and does not hand the real original one back. Real,
-// deliberate reason this exists at all rather than reverse-computing
-// PascalCase from snake_case algorithmically: confirmed live, AWS's own
-// real CFN property casing is not uniformly reversible from
-// ToSnakeCase's output (an acronym run like "ARN" round-trips to
-// "Arn", not "ARN", under a naive capitalize-each-segment reversal --
-// sometimes correct by coincidence, "KmsMasterKeyId" -> "kms_master_key_id"
-// -> "KmsMasterKeyId", sometimes not) -- guessing would silently send a
-// real, wrong property name to CCAPI. WireNames records the truth
-// instead.
-type WireNames map[string]wireName
+// WireNames has AWS's own name for each attribute of an object, by the name of
+// the attribute ("queue_arn" -> "QueueArn"), and the same for what is inside it.
+// A list has the names of its elements.
+//
+// The names are recorded and not computed, because snake_case can't be turned
+// back: "kms_key_arn" can have been KmsKeyArn or KmsKeyARN.
+//
+// Something without names here is a single value, or one that the schema leaves
+// open (a map, a JSON policy). Its keys belong to the user and go both ways as
+// they are.
+type WireNames map[string]*wireName
 
 type wireName struct {
 	Real     string
@@ -198,7 +193,7 @@ func Build(files map[string]*ResourceSchema, known smithy.KnownNames) (map[strin
 		block := &tfprotov6.SchemaBlock{Version: 1, Attributes: attrs}
 		schema := &tfprotov6.Schema{Version: 1, Block: block}
 		objType := attrsObjectType(attrs)
-		wireNames := buildWireNames(rs.Properties, rs.Definitions, map[string]bool{})
+		wireNames := namesOf(root, objType)
 
 		ns, resourceType := SplitTypeName(typeName)
 		resolvedName, strategy := Resolve(ns, resourceType, known)
@@ -360,49 +355,56 @@ func convertSchema(raw *rawSchema, definitions map[string]*rawSchema, active map
 	return s
 }
 
-// buildWireNames walks props (an object schema's own real "properties"
-// map) and builds the real snake_case -> CFN-cased WireNames tree for
-// this level, recursing into any real, resolvable object-typed child
-// (through $ref/definitions, mirroring convertSchema's own identical
-// real cycle guard). A non-object property (scalar/array-of-scalar) has
-// no Children, only its own Real name.
-func buildWireNames(props map[string]*rawSchema, definitions map[string]*rawSchema, active map[string]bool) WireNames {
-	out := make(WireNames, len(props))
-	for name, raw := range props {
-		resolved, childActive := resolveForWireNames(raw, definitions, active)
-		wn := wireName{Real: name}
-		if resolved != nil && resolved.Type == "object" && len(resolved.Properties) > 0 {
-			wn.Children = buildWireNames(resolved.Properties, definitions, childActive)
-		}
-		out[uschema.ToSnakeCase(name)] = wn
+// namesOf has the names for a value of type t, which the translator made from
+// s. It goes by the type, so that it has a name wherever the translator made an
+// attribute and nowhere else.
+func namesOf(s *openapi3.Schema, t tftypes.Type) WireNames {
+	if l, ok := t.(tftypes.List); ok && s.Items != nil {
+		return namesOf(s.Items.Value, l.ElementType)
 	}
+	obj, ok := t.(tftypes.Object)
+	if !ok {
+		return nil
+	}
+	out := WireNames{}
+	eachProperty(s, func(name string, p *openapi3.Schema) {
+		attr := uschema.ToSnakeCase(name)
+		at, ok := obj.AttributeTypes[attr]
+		if !ok {
+			return
+		}
+		if out[attr] == nil {
+			out[attr] = &wireName{Real: name}
+		}
+		// Two branches can have the property, each with something else in it.
+		for child, n := range namesOf(p, at) {
+			if out[attr].Children == nil {
+				out[attr].Children = WireNames{}
+			}
+			if out[attr].Children[child] == nil {
+				out[attr].Children[child] = n
+			}
+		}
+	})
 	return out
 }
 
-// resolveForWireNames follows a real $ref (if any) to its own real
-// definition, exactly like convertSchema's own identical resolution --
-// restated here rather than shared, since it also needs to hand back the
-// active-cycle-guard map for the caller's own recursive Children call
-// (convertSchema's own version returns a built *openapi3.Schema instead,
-// a different real return shape for a different real caller).
-func resolveForWireNames(raw *rawSchema, definitions map[string]*rawSchema, active map[string]bool) (*rawSchema, map[string]bool) {
-	if raw == nil || raw.Ref == "" {
-		return raw, active
+// eachProperty calls f for every property of an object, those of its oneOf,
+// anyOf and allOf included. Its own come first.
+func eachProperty(s *openapi3.Schema, f func(name string, p *openapi3.Schema)) {
+	names := make([]string, 0, len(s.Properties))
+	for name := range s.Properties {
+		names = append(names, name)
 	}
-	defName := strings.TrimPrefix(raw.Ref, "#/definitions/")
-	if active[defName] {
-		return nil, active
+	sort.Strings(names)
+	for _, name := range names {
+		f(name, s.Properties[name].Value)
 	}
-	target, ok := definitions[defName]
-	if !ok {
-		return nil, active
+	for _, branches := range []openapi3.SchemaRefs{s.OneOf, s.AnyOf, s.AllOf} {
+		for _, b := range branches {
+			eachProperty(b.Value, f)
+		}
 	}
-	next := make(map[string]bool, len(active)+1)
-	for k, v := range active {
-		next[k] = v
-	}
-	next[defName] = true
-	return target, next
 }
 
 func sortedRawSchemaKeys(m map[string]*rawSchema) []string {

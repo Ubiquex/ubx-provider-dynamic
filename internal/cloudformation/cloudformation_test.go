@@ -1,6 +1,8 @@
 package cloudformation
 
 import (
+	"sort"
+	"strings"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
@@ -268,5 +270,38 @@ func TestBuild_NestedOptionalPropertiesAreServerDefaultable(t *testing.T) {
 			t.Fatalf("redrive_policy.%s: optional=%v computed=%v, want both -- the rule must recurse",
 				a.Name, a.Optional, a.Computed)
 		}
+	}
+}
+
+func TestBuild_NamesInListsAndBranches(t *testing.T) {
+	rs, err := ParseResourceSchema([]byte(`{"typeName": "AWS::Test::Thing", "properties": {
+	  "Tags": {"type": "array", "items": {"$ref": "#/definitions/Tag"}},
+	  "Labels": {"type": "object"},
+	  "Code": {"type": "object",
+	    "oneOf": [{"$ref": "#/definitions/Image"}, {"type": "object", "properties": {"S3": {"type": "array", "items": {"$ref": "#/definitions/Tag"}}}}]},
+	  "Host": {"type": "object", "allOf": [{"type": "object", "properties": {"CPUType": {"type": "string"}}}]}},
+	 "definitions": {
+	  "Tag": {"type": "object", "properties": {"Key": {"type": "string"}}},
+	  "Image": {"type": "object", "properties": {"ImageURI": {"type": "object", "properties": {"OSName": {"type": "string"}}}}}}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	built, _, err := Build(map[string]*ResourceSchema{rs.TypeName: rs}, smithy.KnownNames{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var flat []string
+	var walk func(at string, names WireNames)
+	walk = func(at string, names WireNames) {
+		for attr, n := range names {
+			flat = append(flat, at+attr+"="+n.Real)
+			walk(at+attr+".", n.Children)
+		}
+	}
+	walk("", built["aws_test_thing"].WireNames)
+	sort.Strings(flat)
+	want := "code.image_uri.osname=OSName code.image_uri=ImageURI code.s3.key=Key code.s3=S3 code=Code host.cputype=CPUType host=Host labels=Labels tags.key=Key tags=Tags"
+	if got := strings.Join(flat, " "); got != want {
+		t.Errorf("the names are\n%s, want\n%s", got, want)
 	}
 }

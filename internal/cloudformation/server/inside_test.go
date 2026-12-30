@@ -1,0 +1,174 @@
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"net/http/httptest"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
+
+	"github.com/ubiquex/ubx-provider-dynamic/internal/cloudformation"
+	"github.com/ubiquex/ubx-provider-dynamic/internal/cloudformation/ccapi"
+	"github.com/ubiquex/ubx-provider-dynamic/internal/smithy"
+	"github.com/ubiquex/ubx-provider-dynamic/internal/standin"
+	"github.com/ubiquex/ubx-provider-dynamic/internal/wire"
+)
+
+// These tests are about what is inside a property: lists, maps and objects.
+// What the provider sends goes to the strict stand-in for Cloud Control.
+
+const serviceSchema = `{"typeName": "AWS::Test::Service",
+ "properties": {
+  "Arn": {"type": "string"},
+  "Name": {"type": "string"},
+  "Tags": {"type": "array", "items": {"$ref": "#/definitions/Tag"}},
+  "Variables": {"type": "object"},
+  "Source": {"type": "object", "oneOf": [{"$ref": "#/definitions/Image"}, {"$ref": "#/definitions/Bucket"}]},
+  "Network": {"$ref": "#/definitions/Network"}},
+ "definitions": {
+  "Tag": {"type": "object", "properties": {"Key": {"type": "string"}, "Value": {"type": "string"}}, "required": ["Key", "Value"]},
+  "Image": {"type": "object", "properties": {"ImageURI": {"type": "string"}}, "required": ["ImageURI"]},
+  "Bucket": {"type": "object", "properties": {"S3Bucket": {"type": "string"}, "Grants": {"type": "array", "items": {"$ref": "#/definitions/Tag"}}}, "required": ["S3Bucket"]},
+  "Network": {"type": "object", "properties": {
+    "SubnetIds": {"type": "array", "items": {"type": "string"}},
+    "Port": {"type": "integer"},
+    "Zone": {"type": "string"},
+    "HostName": {"type": "string"},
+    "Rules": {"type": "array", "items": {"$ref": "#/definitions/Rule"}}}},
+  "Rule": {"type": "object", "properties": {"FromPort": {"type": "integer"}, "RuleId": {"type": "string"}}}},
+ "readOnlyProperties": ["/properties/Arn"],
+ "createOnlyProperties": ["/properties/Name"],
+ "primaryIdentifier": ["/properties/Arn"]}`
+
+// service is one resource type, with a provider and a stand-in for AWS.
+type service struct {
+	t  *testing.T
+	s  *Server
+	rt *cloudformation.BuiltResource
+	*standin.Controlled
+}
+
+func newService(t *testing.T, schema string) *service {
+	t.Helper()
+	rs, err := cloudformation.ParseResourceSchema([]byte(schema))
+	if err != nil {
+		t.Fatal(err)
+	}
+	built, _, err := cloudformation.Build(map[string]*cloudformation.ResourceSchema{rs.TypeName: rs}, smithy.KnownNames{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	aws, err := standin.NewCloudControl([]byte(`{"` + rs.TypeName + `": ` + schema + `}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(aws)
+	t.Cleanup(srv.Close)
+	s := New("aws", built, ccapi.NewClient(srv.URL, nil))
+	s.PollInterval = time.Millisecond
+	for _, rt := range built {
+		return &service{t, s, rt, aws.Type(rs.TypeName)}
+	}
+	t.Fatal("nothing was built")
+	return nil
+}
+
+type object = map[string]any
+
+func (x *service) value(v object) *tfprotov6.DynamicValue {
+	x.t.Helper()
+	val := tftypes.NewValue(x.rt.ObjectType, nil)
+	if v != nil {
+		var plain any
+		raw, _ := json.Marshal(v)
+		_ = json.Unmarshal(raw, &plain)
+		var err error
+		if val, err = wire.FromJSON(plain, x.rt.ObjectType); err != nil {
+			x.t.Fatal(err)
+		}
+	}
+	dv, err := tfprotov6.NewDynamicValue(x.rt.ObjectType, val)
+	if err != nil {
+		x.t.Fatal(err)
+	}
+	return &dv
+}
+
+func (x *service) plain(dv *tfprotov6.DynamicValue) object {
+	x.t.Helper()
+	val, err := dv.Unmarshal(x.rt.ObjectType)
+	if err != nil {
+		x.t.Fatal(err)
+	}
+	v, err := wire.ToJSON(val)
+	if err != nil {
+		x.t.Fatal(err)
+	}
+	return v.(object)
+}
+
+// apply creates or changes, and says what the provider says if it refuses.
+func (x *service) apply(prior, planned object) (object, string) {
+	x.t.Helper()
+	res, err := x.s.ApplyResourceChange(context.Background(), &tfprotov6.ApplyResourceChangeRequest{
+		TypeName: x.rt.ResourceTypeName, PriorState: x.value(prior), PlannedState: x.value(planned)})
+	if err != nil {
+		x.t.Fatal(err)
+	}
+	if len(res.Diagnostics) > 0 {
+		return nil, res.Diagnostics[0].Summary + ": " + res.Diagnostics[0].Detail
+	}
+	return x.plain(res.NewState), ""
+}
+
+// must is apply for what has to work.
+func (x *service) must(prior, planned object) object {
+	x.t.Helper()
+	state, refused := x.apply(prior, planned)
+	if refused != "" {
+		x.t.Fatal(refused)
+	}
+	return state
+}
+
+// sent is the desired state or the patch in the last request for the action.
+func (x *service) sent(action string) string {
+	log := x.Log()
+	for i := len(log) - 1; i >= 0; i-- {
+		if strings.HasSuffix(log[i].Path, action) {
+			var body map[string]string
+			_ = json.Unmarshal([]byte(log[i].Body), &body)
+			return body["DesiredState"] + body["PatchDocument"]
+		}
+	}
+	return ""
+}
+
+func (x *service) wasSent(action, want string) {
+	x.t.Helper()
+	if got := x.sent(action); got != want {
+		x.t.Errorf("%s sent\n%s, want\n%s", action, got, want)
+	}
+}
+
+func equal(t *testing.T, what string, got, want any) {
+	t.Helper()
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("%s is %v, want %v", what, got, want)
+	}
+}
+
+func TestNamesInside(t *testing.T) {
+	x := newService(t, serviceSchema)
+	tags := []any{object{"key": "team", "value": "a"}}
+	variables := object{"key": "x", "Some.Name": "y", "inner": object{"camelCase": true}}
+	state := x.must(nil, object{"tags": tags, "variables": variables})
+	x.wasSent("CreateResource", `{"Tags":[{"Key":"team","Value":"a"}],"Variables":{"Some.Name":"y","inner":{"camelCase":true},"key":"x"}}`)
+	equal(t, "tags", state["tags"], tags)
+	equal(t, "variables", state["variables"], variables)
+}
