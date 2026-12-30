@@ -31,23 +31,6 @@ initial_backoff = "not-a-duration"
 	}
 }
 
-func TestLoadNamed_RejectsAsyncEnabledWithoutPollPath(t *testing.T) {
-	dir := t.TempDir()
-	writeConfig(t, dir, `
-[dynamic_providers.github]
-schema_source = "openapi"
-schema_url = "https://example.invalid/openapi.json"
-base_url = "https://api.github.com"
-
-[dynamic_providers.github.resources.github_widget.async]
-enabled = true
-operation_id_field = "id"
-`)
-	if _, err := LoadNamed(dir, "github"); err == nil {
-		t.Fatal("expected an error for async enabled with no poll_path_template")
-	}
-}
-
 func TestLoadNamed_RealExecutionConfigShape(t *testing.T) {
 	dir := t.TempDir()
 	writeConfig(t, dir, `
@@ -68,16 +51,6 @@ rate_limit_reset_header = "X-RateLimit-Reset"
 create = "90s"
 read = "20s"
 default = "30s"
-
-[dynamic_providers.github.resources.github_widget.async]
-enabled = true
-operation_id_field = "id"
-poll_path_template = "/jobs/{operation_id}"
-status_field = "status"
-terminal_success_values = ["succeeded"]
-terminal_failure_values = ["failed", "cancelled"]
-poll_interval = "2s"
-poll_timeout = "5m"
 
 [dynamic_providers.github.resources.github_widget.drift]
 ignore = ["updated_at"]
@@ -100,12 +73,6 @@ homepage = "lowercase"
 	rc, ok := p.Resources["github_widget"]
 	if !ok {
 		t.Fatalf("expected github_widget resource config, got %+v", p.Resources)
-	}
-	if !rc.Async.Enabled || rc.Async.PollPathTemplate != "/jobs/{operation_id}" {
-		t.Fatalf("async: %+v", rc.Async)
-	}
-	if len(rc.Async.TerminalFailureValues) != 2 {
-		t.Fatalf("terminal failure values: %+v", rc.Async.TerminalFailureValues)
 	}
 	if len(rc.Drift.Ignore) != 1 || rc.Drift.Ignore[0] != "updated_at" {
 		t.Fatalf("drift ignore: %+v", rc.Drift.Ignore)

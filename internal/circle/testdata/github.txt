@@ -1,8 +1,8 @@
-# github v2.0.0: 91 types, 9 finish the circle
+# github v2.0.0: 91 types, 11 finish the circle
 # type, the step it stops at, and why (Reasons in circle.go). go test ./internal/circle -update writes this file.
 github_actions_hosted_runner	create	id
 github_actions_secret	change	nothing_to_change
-github_actions_variable	change	no_answer
+github_actions_variable	finished
 github_attestation	create	id
 github_autolink	create	id
 github_blob	create	id
@@ -47,7 +47,7 @@ github_hook	create	id
 github_installation	create	id
 github_issue	create	id
 github_issue_comment	read	other
-github_job	read	id
+github_job	create	id
 github_key	create	id
 github_label	finished
 github_migration	create	other
@@ -57,7 +57,7 @@ github_org_hook	create	id
 github_org_membership	finished
 github_org_private_registry_configuration	create	id
 github_organization_actions_secret	change	missing
-github_organization_actions_variable	change	no_answer
+github_organization_actions_variable	finished
 github_organization_custom_property	finished
 github_organization_custom_repository_role	create	id
 github_organization_dependabot_secret	finished

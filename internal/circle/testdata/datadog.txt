@@ -1,4 +1,4 @@
-# datadog v3.0.0: 178 types, 12 finish the circle
+# datadog v3.0.0: 178 types, 13 finish the circle
 # type, the step it stops at, and why (Reasons in circle.go). go test ./internal/circle -update writes this file.
 datadog_ai_custom_rule_response	change	no_change
 datadog_ai_custom_rule_revision_response	create	id
@@ -14,7 +14,7 @@ datadog_auth_nmapping_response	create	id
 datadog_automation_rule_response	create	id
 datadog_aws_cur_config_response	create	id
 datadog_aws_on_demand_response	create	id
-datadog_aws_scan_options_response	change	no_answer
+datadog_aws_scan_options_response	finished
 datadog_awsaccount_response	create	id
 datadog_awscloud_auth_persona_mapping_response	create	id
 datadog_azure_scan_options	create	id

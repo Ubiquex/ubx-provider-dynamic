@@ -164,6 +164,11 @@ func without(v any) any {
 	return v
 }
 
+// creates is the request to make planned.
+func (x *api) creates(planned object) *tfprotov6.ApplyResourceChangeRequest {
+	return &tfprotov6.ApplyResourceChangeRequest{TypeName: x.rt.TypeName, PriorState: x.value(nil), PlannedState: x.value(planned)}
+}
+
 // apply sends a change and gives back the new state or the text of the refusal.
 func (x *api) apply(prior, planned object) (object, string) {
 	x.t.Helper()

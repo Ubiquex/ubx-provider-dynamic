@@ -150,6 +150,19 @@ func clampDuration(d, max time.Duration) time.Duration {
 	return d
 }
 
+// RetryAfter is how long the API wants a client to wait before it asks how some
+// work goes on, or 0 if it doesn't say. Azure can say it in milliseconds too:
+// https://github.com/Azure/azure-sdk-for-go/blob/main/sdk/azcore/internal/shared/shared.go
+func RetryAfter(header http.Header) time.Duration {
+	for _, name := range []string{"Retry-After-Ms", "X-Ms-Retry-After-Ms"} {
+		if ms, err := strconv.Atoi(header.Get(name)); err == nil && ms > 0 {
+			return time.Duration(ms) * time.Millisecond
+		}
+	}
+	d, _ := parseRetryAfter(header.Get("Retry-After"))
+	return d
+}
+
 // parseRetryAfter handles both real Retry-After forms RFC 9110 §10.2.3
 // permits: delay-seconds ("120") and an HTTP-date. Empty/unparseable
 // returns ok=false so the caller falls through to its own schedule.

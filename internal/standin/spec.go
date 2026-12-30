@@ -55,7 +55,18 @@ type operation struct {
 	partial bool // the body is a part of the thing, and nothing in it is required
 	merges  bool // the body is a JSON merge patch, and a null in it takes something out
 	goesOn  bool
+	asks    progress
 }
+
+// progress is how one finds out that the work of an operation is done.
+type progress int
+
+const (
+	byNothing  progress = iota // only the thing shows it, as it is or not there
+	byStatus                   // an address with a document that has a status
+	byLocation                 // an address that answers 202 until it is done
+	byState                    // the provisioningState of the thing
+)
 
 type param struct {
 	name, in string
@@ -170,8 +181,47 @@ func (s *Spec) operation(r *route, method string, item, op map[string]any) *oper
 	// answer of such an operation: "the request has been accepted for
 	// processing, but the processing has not been completed" (RFC 9110).
 	o.goesOn, _ = op["x-ms-long-running-operation"].(bool)
+	if o.goesOn {
+		o.asks = s.progress(o, responses)
+	}
 	o.goesOn = o.goesOn || (method != "GET" && len(good) == 1 && good[0] == "202")
 	return o
+}
+
+// progress is what a marked operation of Azure answers with, first by the
+// headers that the spec has for it, then by final-state-via. Few specs have
+// neither, and then the thing has a provisioningState, or the answer has a
+// Location: "If Azure-AsyncOperation isn't one of the header values, then look
+// for Location".
+// https://learn.microsoft.com/azure/azure-resource-manager/management/async-operations
+func (s *Spec) progress(o *operation, responses map[string]any) progress {
+	has := map[string]bool{}
+	for _, r := range responses {
+		headers, _ := s.follow(r)["headers"].(map[string]any)
+		for name := range headers {
+			has[strings.ToLower(name)] = true
+		}
+	}
+	via := text(asMap(o.raw["x-ms-long-running-operation-options"])["final-state-via"])
+	switch {
+	case has["azure-asyncoperation"]:
+		return byStatus
+	case has["location"]:
+		return byLocation
+	case via == "azure-async-operation":
+		return byStatus
+	case via == "location" || o.method == "DELETE" || s.states(o.answer) == nil:
+		return byLocation
+	}
+	return byState
+}
+
+// states is the schema of the provisioningState in an answer, or nil.
+func (s *Spec) states(answer any) *shape {
+	if p := s.allProps(s.allProps(answer)["properties"])["provisioningState"]; p != nil {
+		return s.shape(p)
+	}
+	return nil
 }
 
 // allows says whether a query parameter can have a value. Azure has one spec

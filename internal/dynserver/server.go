@@ -55,6 +55,9 @@ type Server struct {
 	// data sources needing no real wire execution at all.
 	DataSources map[string]*ResourceType
 
+	// WaitLimit is how long a write can go on after its answer, wait.Limit if 0.
+	WaitLimit time.Duration
+
 	// PlannedPrivateMarker is echoed by PlanResourceChange and required
 	// (non-empty) by ApplyResourceChange on a destroy -- see
 	// PlanResourceChange's own doc comment. Not a real secret, just a
@@ -435,7 +438,7 @@ func (s *Server) applyCreate(ctx context.Context, rt *ResourceType, req *tfproto
 		cancel()
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("create resource", err.Error())}, nil
 	}
-	_, respBody, respHeader, err := client.Do(doCtx, rt.CreateMethod, path, body)
+	status, respBody, respHeader, err := client.Do(doCtx, rt.CreateMethod, path, body)
 	cancel()
 	if err != nil {
 		diags, ambiguous := classifyRESTError("create resource", err)
@@ -459,20 +462,7 @@ func (s *Server) applyCreate(ctx context.Context, rt *ResourceType, req *tfproto
 	if err != nil {
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("decode planned state", err.Error())}, nil
 	}
-	newVal, err := valueFromResponse(respBody, rt, sent)
-	if err != nil {
-		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("decode create response", err.Error())}, nil
-	}
-	normalized, err := applyNormalizers(newVal, rt.Drift.Normalize)
-	if err != nil {
-		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("normalize create result", err.Error())}, nil
-	}
-	merged, err := mergeCarryForward(normalized, planned, carryForwardFields(rt))
-	if err != nil {
-		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("merge create result", err.Error())}, nil
-	}
-
-	final, diags, err := s.finalizeAfterWrite(ctx, rt, respBody, respHeader, merged)
+	final, diags, err := s.after(ctx, rt, answer{rt.CreateOperation, status, respBody, respHeader}, "create", planned, sent)
 	if err != nil {
 		return nil, err
 	}
@@ -548,7 +538,7 @@ func (s *Server) applyUpdate(ctx context.Context, rt *ResourceType, req *tfproto
 		cancel()
 		return refuse("update resource", err.Error())
 	}
-	_, respBody, respHeader, err := client.Do(doCtx, w.method, path, body)
+	status, respBody, respHeader, err := client.Do(doCtx, w.method, path, body)
 	cancel()
 	if err != nil {
 		diags, ambiguous := classifyRESTError("update resource", err)
@@ -558,20 +548,8 @@ func (s *Server) applyUpdate(ctx context.Context, rt *ResourceType, req *tfproto
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diags}, nil
 	}
 
-	newVal, err := valueFromResponse(respBody, rt, c.is)
-	if err != nil {
-		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("decode update response", err.Error())}, nil
-	}
-	normalized, err := applyNormalizers(newVal, rt.Drift.Normalize)
-	if err != nil {
-		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("normalize update result", err.Error())}, nil
-	}
-	merged, err := mergeCarryForward(normalized, planned, carryForwardFields(rt))
-	if err != nil {
-		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("merge update result", err.Error())}, nil
-	}
-
-	final, diags, err := s.finalizeAfterWrite(ctx, rt, respBody, respHeader, merged)
+	a := answer{w.op, status, respBody, respHeader}
+	final, diags, err := s.after(ctx, rt, a, "update", planned, c.is)
 	if err != nil {
 		return nil, err
 	}
@@ -579,7 +557,7 @@ func (s *Server) applyUpdate(ctx context.Context, rt *ResourceType, req *tfproto
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diags}, nil
 	}
 
-	if now, err := names.Object(final); err == nil && !goesOn(w.op) {
+	if now, err := names.Object(final); err == nil && !a.unsaid() {
 		if kept := c.kept(now); len(kept) > 0 {
 			return refuse("not taken out", fmt.Sprintf("the API took the request to take out %s of %s and still shows what was there. If the API sets it by itself, write it as it is.", strings.Join(kept, ", "), rt.TypeName))
 		}
@@ -628,7 +606,7 @@ func (s *Server) applyDestroy(ctx context.Context, rt *ResourceType, req *tfprot
 		cancel()
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("destroy resource", err.Error())}, nil
 	}
-	_, _, _, err = client.Do(doCtx, "DELETE", path, nil)
+	status, respBody, respHeader, err := client.Do(doCtx, "DELETE", path, nil)
 	cancel()
 	if err != nil && !restexec.IsNotFound(err) {
 		// Already gone (IsNotFound) is a real, honest destroy, not a lie
@@ -654,13 +632,20 @@ func (s *Server) applyDestroy(ctx context.Context, rt *ResourceType, req *tfprot
 		}
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diags}, nil
 	}
-	// A clean response here (success, or already-gone) is NOT the final
-	// word for a destroy -- core's own ReadResource-based post-destroy
-	// read-back (UBI-44, docs/executor.md) verifies it independently
-	// before ever recording `destroyed`. This provider does not need its
-	// own read-back: returning a clean response is exactly what triggers
-	// core's universal one.
-	return &tfprotov6.ApplyResourceChangeResponse{}, nil
+	if err != nil {
+		return &tfprotov6.ApplyResourceChangeResponse{}, nil // it was gone already
+	}
+	// ubx reads after this and only then records that the thing is gone. That
+	// read has a few seconds, and a delete can take an hour.
+	at, err := rt.address(rt.ReadPath, rt.ReadOperation, params)
+	if err != nil {
+		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("destroy resource", err.Error())}, nil
+	}
+	diags, err := s.gone(ctx, rt, answer{rt.DeleteOperation, status, respBody, respHeader}, at, prior)
+	if err != nil {
+		return nil, err
+	}
+	return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diags}, nil
 }
 
 // --- Not supported in this provider (advertised capabilities are all

@@ -192,6 +192,16 @@ func why(err error, a logged) standin.Reason {
 	return unclear
 }
 
+// lastWrite is the last request that wasn't a question.
+func lastWrite(log []standin.Exchange) standin.Exchange {
+	for _, e := range slices.Backward(log) {
+		if e.Method != "GET" {
+			return e
+		}
+	}
+	return standin.Exchange{}
+}
+
 func says(err error, a logged) string {
 	if log := a.Log(); len(log) > 0 {
 		last := log[len(log)-1]
@@ -308,7 +318,7 @@ func (r *round) run() Result {
 			if last := log[len(log)-1]; last.Reason == standin.Waiting {
 				return r.stop(ReadChanged, standin.Waiting, "%s", last)
 			}
-			sent := log[len(log)-2]
+			sent := lastWrite(log)
 			reason := standin.Reason(Lost)
 			if a, ok := attrPath(second, change.Path); ok && a != strings.Join(change.Path, ".") {
 				reason = standin.Names

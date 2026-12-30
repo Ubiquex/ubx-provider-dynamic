@@ -69,6 +69,7 @@ type Standin struct {
 	mu   sync.Mutex
 
 	things map[string]*thing // by address
+	works  []*work           // by the number in the address for asking
 	log    []Exchange
 	made   []string // what the creates made, in words
 	homes  map[*route]bool
@@ -103,12 +104,25 @@ type thing struct {
 	create any
 	// out is what was taken out, in the form of a body with nil in it.
 	out map[string]any
-	// unseen is how many reads find nothing yet.
-	unseen int
-	// before is what the next reads still show, while a change goes on.
-	before map[string]any
-	// leaving is how many reads still find it after it was deleted.
-	leaving int
+	// work is what goes on with it, and gone is that it was deleted.
+	work *work
+	gone bool
+}
+
+// work is what an operation still does after its answer.
+type work struct {
+	asks   progress
+	method string // of the operation
+	of     *thing
+	before map[string]any // what a change changes, until it is done
+	at     string         // the address for asking
+	asked  bool           // there, and it wasn't done yet
+}
+
+func (w *work) done() {
+	if w.of.work == w {
+		w.of.work, w.of.gone = nil, w.method == "DELETE"
+	}
 }
 
 // New is the stand-in for a spec.
@@ -128,7 +142,7 @@ func (s *Standin) Reset() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.things, s.homes = map[string]*thing{}, map[*route]bool{}
-	s.log, s.made, s.seen, s.place = nil, nil, nil, ""
+	s.log, s.made, s.works, s.seen, s.place = nil, nil, nil, nil, ""
 }
 
 // Log is what was asked since the last Reset.
@@ -146,7 +160,7 @@ func (s *Standin) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	if req.URL.RawQuery != "" {
 		e.Path += "?" + req.URL.RawQuery
 	}
-	answer := s.serve(req, raw, &e)
+	answer := s.serve(w.Header(), req, raw, &e)
 	if e.Reason != "" && answer == nil {
 		answer = map[string]any{"message": e.Text}
 	}
@@ -162,10 +176,15 @@ func (s *Standin) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	s.log = append(s.log, e)
 }
 
-func (s *Standin) serve(req *http.Request, raw []byte, e *Exchange) any {
+func (s *Standin) serve(header http.Header, req *http.Request, raw []byte, e *Exchange) any {
 	refuse := func(status int, reason Reason, format string, args ...any) any {
 		e.Status, e.Reason, e.Text = status, reason, fmt.Sprintf(format, args...)
 		return nil
+	}
+	for _, w := range s.works {
+		if e.Path == w.at && req.Method == "GET" {
+			return s.goes(w, header, e)
+		}
 	}
 	r, values := s.spec.find(req.URL.EscapedPath())
 	if r == nil {
@@ -228,8 +247,11 @@ func (s *Standin) serve(req *http.Request, raw []byte, e *Exchange) any {
 			t = one // a type makes one thing at a time
 		}
 	}
-	if t != nil && t.leaving < 0 {
+	if t != nil && t.gone {
 		t = nil
+	}
+	if t != nil && req.Method != "GET" && t.work != nil && t.work.asks != byNothing {
+		return refuse(409, Waiting, "another operation on it is in progress")
 	}
 	switch {
 	case req.Method == "GET":
@@ -243,29 +265,33 @@ func (s *Standin) serve(req *http.Request, raw []byte, e *Exchange) any {
 			}
 			return refuse(404, reason, "%s", text)
 		}
-		if t.unseen > 0 {
-			t.unseen--
-			return refuse(404, Waiting, "the create goes on, and there is nothing to see yet")
-		}
-		if t.leaving > 0 {
-			if t.leaving--; t.leaving == 0 {
-				t.leaving = -1
+		show, w := *t, t.work
+		if w != nil {
+			if w.method != "DELETE" && w.before == nil && w.asks != byState {
+				if w.asks == byNothing {
+					w.done()
+				}
+				return refuse(404, Waiting, "the create goes on, and there is nothing to see yet")
 			}
 			e.Reason, e.Text = Waiting, "the delete goes on, and the thing is still there"
-		}
-		show := *t
-		if t.before != nil {
-			show.body, t.before = t.before, nil
-			e.Reason, e.Text = Waiting, "the change goes on, and the old values are still there"
+			if w.method != "DELETE" {
+				e.Text = "the write goes on, and what is there isn't the end of it"
+			}
+			if w.before != nil {
+				show.body = w.before
+			}
 		}
 		s.seen, s.place = s.answer(o, &show, e), s.spec.place(o.answer, t.create)
+		if w != nil && (w.asks == byNothing || w.asks == byState) {
+			w.done() // the next read shows the end
+		}
 		return s.seen
 	case req.Method == "DELETE":
 		if t == nil {
 			return refuse(404, Gone, "there is nothing at this address")
 		}
-		if t.leaving = -1; s.waits(o) {
-			t.leaving = 1
+		if !s.begins(o, t, nil, header, req) {
+			t.gone = true
 		}
 		return s.answer(o, t, e)
 	case t != nil:
@@ -286,11 +312,13 @@ func (s *Standin) serve(req *http.Request, raw []byte, e *Exchange) any {
 		if at := s.fixed(t, t.body, next, sent); at != nil {
 			return refuse(409, Fixed, "%s can't be changed after the create", strings.Join(at, "."))
 		}
-		if s.waits(o) {
-			t.before = t.body
-		}
+		was := *t
 		t.out = taken(t.body, next, sent, t.out)
 		t.body = next
+		if s.begins(o, t, was.body, header, req) {
+			was.work = t.work
+			return s.answer(o, &was, e)
+		}
 		return s.answer(o, t, e)
 	}
 
@@ -322,19 +350,58 @@ func (s *Standin) serve(req *http.Request, raw []byte, e *Exchange) any {
 				t.id, t.name = id, x
 			}
 		}
-		if s.waits(o) {
-			t.unseen = 1
-		}
 		if s.homes[h.route] = true; t.home == nil {
 			t.home = h.route
 		}
 		s.things[s.address(h.route, at)] = t
 		s.made = append(s.made, fmt.Sprintf("%s %s made a thing that is read at %s.", o.method, r.template, s.address(h.route, at)))
 	}
+	s.begins(o, t, nil, header, req)
 	return s.answer(o, t, e)
 }
 
-func (s *Standin) waits(o *operation) bool { return o.goesOn && !s.Forgive[Waiting] }
+// begins says whether the work of an operation goes on after the answer. The
+// answer then says where to ask, if it is an API that does.
+func (s *Standin) begins(o *operation, t *thing, before map[string]any, header http.Header, req *http.Request) bool {
+	// What is deleted in Kubernetes ends first, or has finalizers.
+	lingers := o.method == "DELETE" && o.raw["x-kubernetes-action"] != nil
+	if !o.goesOn && !lingers || s.Forgive[Waiting] {
+		return false
+	}
+	w := &work{asks: o.asks, method: o.method, of: t, before: before}
+	if w.asks == byStatus || w.asks == byLocation {
+		w.at = fmt.Sprintf("/standin/operations/%d?api-version=1", len(s.works))
+		name := map[progress]string{byStatus: "Azure-AsyncOperation", byLocation: "Location"}[w.asks]
+		whole, _, _ := strings.Cut(req.RequestURI, "?")
+		header.Set(name, "http://"+req.Host+strings.TrimSuffix(whole, req.URL.EscapedPath())+w.at)
+		header.Set("X-Ms-Retry-After-Ms", "1")
+		s.works = append(s.works, w)
+	}
+	t.work = w
+	return true
+}
+
+// goes is the answer to the question how the work goes.
+func (s *Standin) goes(w *work, header http.Header, e *Exchange) any {
+	header.Set("X-Ms-Retry-After-Ms", "1")
+	done := w.asked
+	if w.asked = true; done {
+		w.done()
+	}
+	switch {
+	case w.asks == byStatus && done:
+		e.Status = 200
+		return map[string]any{"status": "Succeeded"}
+	case w.asks == byStatus:
+		e.Status = 200
+		return map[string]any{"status": "InProgress"}
+	case done:
+		e.Status = 204
+	default:
+		e.Status = 202
+	}
+	return nil
+}
 
 // madeByPost says that the things at a path come from a POST above it, and that
 // a PUT is for changing them. "Create or update" in the words of the PUT says
@@ -443,6 +510,7 @@ func (s *Standin) answer(o *operation, t *thing, e *Exchange) any {
 		}
 		s.lay(in, t.body, schema)
 		s.leaveOut(in, t.out, schema)
+		s.state(in, schema, t)
 		if t.id != "" {
 			if path := s.spec.whereID(o.answer, place, t.home); path != nil {
 				sh, _ := s.spec.at(o.answer, path)
@@ -463,6 +531,34 @@ func (s *Standin) answer(o *operation, t *thing, e *Exchange) any {
 		out = respell(out, s.Spell)
 	}
 	return out
+}
+
+// state sets the provisioningState of a thing. The made-up one can be any of
+// its words.
+func (s *Standin) state(in map[string]any, schema any, t *thing) {
+	sh, props := s.spec.states(schema), asMap(in["properties"])
+	if !s.spec.fold || sh == nil || props == nil {
+		return
+	}
+	words := []string{"Succeeded", "Updating"}
+	if sh.enum != nil {
+		words = nil
+	}
+	for _, v := range sh.enum {
+		words = append(words, text(v))
+	}
+	ends := func(word string) bool {
+		return strings.EqualFold(word, "Succeeded") || strings.EqualFold(word, "Completed")
+	}
+	if i := slices.IndexFunc(words, func(w string) bool { return ends(w) == (t.work == nil) && !fails(w) }); i >= 0 {
+		props["provisioningState"] = words[i]
+	} else if i := slices.IndexFunc(words, func(w string) bool { return !fails(w) }); i >= 0 {
+		props["provisioningState"] = words[i]
+	}
+}
+
+func fails(word string) bool {
+	return strings.EqualFold(word, "Failed") || strings.HasPrefix(strings.ToLower(word), "cancel")
 }
 
 // agree puts a value that a request can have in the place of a made-up one that

@@ -80,6 +80,9 @@ func Open(binary, dir string) (*Snapshot, error) {
 		s.Close()
 		return nil, err
 	}
+	if s.aws == nil { // the provider asks AWS only every five seconds
+		s.p.patience = 20 * time.Second
+	}
 	return s, nil
 }
 

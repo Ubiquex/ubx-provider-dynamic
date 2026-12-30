@@ -30,32 +30,31 @@ type one struct {
 
 // The passwords are made up.
 var (
-	inAzure = []standin.Reason{standin.Waiting, standin.NoAnswer}
-	inKube  = []standin.Reason{standin.Media}
-	team    = map[string]any{"team": "a", "costCenter": "7"}
+	inKube = []standin.Reason{standin.Media}
+	team   = map[string]any{"team": "a", "costCenter": "7"}
 )
 
 var named = map[string]one{
 	"azure_network_virtualnetwork_virtual_network": {
 		write:  map[string]any{"location": "westeurope", "tags": team, "properties": map[string]any{"flowTimeoutInMinutes": json.Number("10"), "addressSpace": map[string]any{"addressPrefixes": []any{"10.0.0.0/16"}}}},
-		labels: "tags", out: []string{"properties.flowTimeoutInMinutes", "tags"}, forgive: inAzure,
+		labels: "tags", out: []string{"properties.flowTimeoutInMinutes", "tags"},
 	},
 	"azure_storage_openapi_storage_account": {
 		write:  map[string]any{"location": "westeurope", "tags": team, "properties": map[string]any{"minimumTlsVersion": "TLS1_2", "allowBlobPublicAccess": false}},
-		labels: "tags", out: []string{"properties.minimumTlsVersion", "tags"}, forgive: inAzure,
+		labels: "tags", out: []string{"properties.minimumTlsVersion", "tags"},
 	},
 	"azure_virtual_machine": {
 		write: map[string]any{"location": "westeurope", "tags": team, "properties": map[string]any{"licenseType": "None", "hardwareProfile": map[string]any{"vmSize": "Standard_D2s_v3"},
 			"osProfile": map[string]any{"computerName": "vm", "adminUsername": "someone", "adminPassword": "made-up-1"}}},
-		labels: "tags", out: []string{"properties.licenseType", "tags"}, fixed: map[string]any{"location": "northeurope"}, secret: "properties.osProfile.adminPassword", forgive: inAzure,
+		labels: "tags", out: []string{"properties.licenseType", "tags"}, fixed: map[string]any{"location": "northeurope"}, secret: "properties.osProfile.adminPassword",
 	},
 	"azure_sql_servers_server": {
 		write:  map[string]any{"location": "westeurope", "tags": team, "properties": map[string]any{"version": "12.0", "administratorLogin": "someone", "administratorLoginPassword": "made-up-1"}},
-		labels: "tags", out: []string{"properties.version", "tags"}, fixed: map[string]any{"location": "northeurope", "properties.administratorLogin": "another"}, secret: "properties.administratorLoginPassword", forgive: inAzure,
+		labels: "tags", out: []string{"properties.version", "tags"}, fixed: map[string]any{"location": "northeurope", "properties.administratorLogin": "another"}, secret: "properties.administratorLoginPassword",
 	},
 	"azure_postgresql_openapi_server": {
 		write:  map[string]any{"location": "westeurope", "tags": team, "properties": map[string]any{"version": "17", "administratorLogin": "someone", "administratorLoginPassword": "made-up-1"}},
-		labels: "tags", out: []string{"properties.version", "tags"}, fixed: map[string]any{"location": "northeurope", "properties.administratorLogin": "another"}, secret: "properties.administratorLoginPassword", forgive: inAzure,
+		labels: "tags", out: []string{"properties.version", "tags"}, fixed: map[string]any{"location": "northeurope", "properties.administratorLogin": "another"}, secret: "properties.administratorLoginPassword",
 	},
 	"kubernetes_apps_deployment": {
 		write: map[string]any{"metadata": map[string]any{"name": "example", "labels": team, "annotations": map[string]any{"example.com/noteOne": "x"}},
@@ -196,8 +195,7 @@ func (what one) try(s *Snapshot, member string, def definition) error {
 		if err := step(map[string]any{}); err != nil {
 			return fmt.Errorf("with a new secret: %w", err)
 		}
-		log := api.Log()
-		if sent := log[len(log)-2]; !strings.Contains(sent.Body, "made-up-2") {
+		if sent := lastWrite(api.Log()); !strings.Contains(sent.Body, "made-up-2") {
 			return fmt.Errorf("a new secret wasn't sent: %s", sent)
 		}
 	}

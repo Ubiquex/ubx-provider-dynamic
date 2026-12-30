@@ -56,5 +56,5 @@ digitalocean_user	read	wrapper
 digitalocean_vectordb_get_vector_dbresponse	create	id
 digitalocean_volume	create	no_attribute
 digitalocean_vpc	create	id
-digitalocean_vpc_nat_gateway	read	waiting
+digitalocean_vpc_nat_gateway	read	wrapper
 digitalocean_vpc_peering	create	id

@@ -21,19 +21,11 @@
 // retry/backoff, the identical real transport every other real wire
 // protocol in this codebase already shares).
 //
-// Real, confirmed, honestly-scoped-out difference from every other real
-// async mechanism this provider has (internal/dynserver's own Phase 3
-// AsyncConfig/awaitAsyncOperation): that machinery's own doc comment
-// (internal/config/execution.go) already named this exact gap before
-// this package existed -- "AWS CloudControl's progress tokens are UBI-158
-// Phase 4's own separate concern" -- confirmed correct, not just assumed,
-// once CCAPI's own real shape was read directly: PollPathTemplate/
-// StatusField assume a REST GET to a templated job-status URL; CCAPI's
-// real polling mechanism is a SEPARATE, fixed JSON-RPC operation
-// (GetResourceRequestStatus) keyed by RequestToken, with its own real,
-// fixed OperationStatus enum, not a per-provider-configurable dot-path.
-// AwaitTerminal below is this package's own, real, small poller for
-// exactly that shape -- not a retrofit of dynserver's.
+// How the work goes on is asked with an operation of its own
+// (GetResourceRequestStatus, by the RequestToken of the answer), and not at an
+// address like in other APIs. So AwaitTerminal is the poller of this package.
+// internal/dynserver/wait.go has the other one, and both wait as long as
+// internal/wait says.
 package ccapi
 
 import (
@@ -47,6 +39,7 @@ import (
 	"time"
 
 	"github.com/ubiquex/ubx-provider-dynamic/internal/restexec"
+	"github.com/ubiquex/ubx-provider-dynamic/internal/wait"
 )
 
 // TargetPrefix is CCAPI's own real, fixed awsJson1_0 target prefix --
@@ -264,33 +257,33 @@ func (c *Client) GetResourceRequestStatus(ctx context.Context, requestToken stri
 // real OperationStatus reaches a real terminal value (SUCCESS/FAILED/
 // CANCEL_COMPLETE), or timeout elapses -- CCAPI's own real async
 // contract (RequestToken -> poll a SEPARATE operation, never a REST GET
-// to a job-status path), deliberately not internal/dynserver's own
-// AsyncConfig/awaitAsyncOperation (see this package's own doc comment
-// for why that machinery's own author already flagged this as separate,
-// real, out-of-scope work before this package existed). Returns the
+// to a job-status path). An error of the connection, or of AWS itself, says
+// nothing about the work, so it goes on asking. Returns the
 // real, final ProgressEvent regardless of outcome -- callers check
 // OperationStatus themselves (FAILED is a real, certain, terminal
 // Diagnostic-shaped outcome, not an error the caller must additionally
 // classify).
 func (c *Client) AwaitTerminal(ctx context.Context, requestToken string, interval, timeout time.Duration) (*ProgressEvent, error) {
-	deadline := time.Now().Add(timeout)
-	for {
+	var last *ProgressEvent
+	err := wait.Until(ctx, timeout, func() (bool, time.Duration, error) {
 		pe, err := c.GetResourceRequestStatus(ctx, requestToken)
+		if err != nil && (restexec.IsTerminal(err) || ctx.Err() != nil) {
+			return false, 0, err
+		}
 		if err != nil {
-			return nil, fmt.Errorf("await terminal status for %s: %w", requestToken, err)
+			return false, interval, nil // the connection, or AWS, is away for now
 		}
-		if isTerminal(pe.OperationStatus) {
-			return pe, nil
+		last = pe
+		return isTerminal(pe.OperationStatus), interval, nil
+	})
+	if err != nil {
+		seen := ""
+		if last != nil {
+			seen = fmt.Sprintf(", last observed status %q", last.OperationStatus)
 		}
-		if time.Now().Add(interval).After(deadline) {
-			return nil, fmt.Errorf("await terminal status for %s: poll timeout (%s) exceeded, last observed status %q", requestToken, timeout, pe.OperationStatus)
-		}
-		select {
-		case <-time.After(interval):
-		case <-ctx.Done():
-			return nil, fmt.Errorf("await terminal status for %s: %w", requestToken, ctx.Err())
-		}
+		return nil, fmt.Errorf("await terminal status for %s: %w%s", requestToken, err, seen)
 	}
+	return last, nil
 }
 
 // IsNotFound reports whether err is CCAPI's own "this resource does not

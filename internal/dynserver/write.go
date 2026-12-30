@@ -1,6 +1,7 @@
 package dynserver
 
 import (
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -29,6 +30,7 @@ type write struct {
 // nameAll finds the names for the resource and for each of its requests.
 func (rt *ResourceType) nameAll(doc *openapi3.T) {
 	_, shown := resourcemap.ResponseSchema(rt.ReadOperation)
+	rt.states = words(shown, "properties", "provisioningState")
 	made := resourcemap.RequestBodySchema(rt.CreateOperation)
 	rt.Names = names.Join(rt.namesIn(shown), rt.namesIn(made))
 	rt.Create = &write{method: rt.CreateMethod, op: rt.CreateOperation, takes: rt.namesIn(made)}
@@ -58,6 +60,40 @@ func (rt *ResourceType) nameAll(doc *openapi3.T) {
 	}
 	settle(rt.Names, rt.Create.takes, updates)
 	rt.settlePath()
+}
+
+// words are the values that a schema has for the property at a path.
+func words(s *openapi3.Schema, path ...string) []string {
+	for _, name := range path {
+		if s = property(s, name); s == nil {
+			return nil
+		}
+	}
+	var out []string
+	for _, v := range s.Enum {
+		out = append(out, fmt.Sprint(v))
+	}
+	for _, ref := range s.AllOf {
+		if ref.Value != nil {
+			out = append(out, words(ref.Value)...)
+		}
+	}
+	return out
+}
+
+func property(s *openapi3.Schema, name string) *openapi3.Schema {
+	if s == nil {
+		return nil
+	}
+	if ref := s.Properties[name]; ref != nil {
+		return ref.Value
+	}
+	for _, ref := range s.AllOf {
+		if p := property(ref.Value, name); p != nil {
+			return p
+		}
+	}
+	return nil
 }
 
 // azure says whether this is an API of Azure Resource Manager. A PATCH there is

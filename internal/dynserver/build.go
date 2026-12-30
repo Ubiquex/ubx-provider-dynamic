@@ -23,17 +23,14 @@ import (
 // CRUD operations (resourcemap.Resource), its final, merged tfplugin
 // schema, and its own resolved UBI-158 Phase 3 execution policy (Timeouts
 // are provider-wide, so every ResourceType shares one resolved value;
-// Async/Drift are genuinely per-resource-type, resolved from
-// cfg.Resources[TypeName] if present, zero-value otherwise -- Async's own
-// zero value has Enabled=false, Drift's own zero value ignores/normalizes
-// nothing, both real, safe "do nothing extra" defaults for a resource a
-// config author hasn't configured either for).
+// Drift is genuinely per-resource-type, resolved from
+// cfg.Resources[TypeName] if present, and its zero value ignores and
+// normalizes nothing).
 type ResourceType struct {
 	resourcemap.Resource
 	Schema     *tfprotov6.Schema
 	ObjectType tftypes.Object
 	Timeouts   Timeouts
-	Async      AsyncPolicy
 	Drift      DriftPolicy
 
 	// Client is UBI-193's own real fix: resolved PER RESOURCE TYPE, from
@@ -62,6 +59,10 @@ type ResourceType struct {
 	// Create is the request that makes one, and Updates the ones that change it.
 	Create  *write
 	Updates []*write
+
+	// states are the words that a provisioningState of this type can have, if the
+	// spec has them.
+	states []string
 
 	// Queries has the query of each operation on the paths of this type.
 	Queries map[*openapi3.Operation]query
@@ -99,7 +100,7 @@ type ResourceType struct {
 // Note collected along the way (translation decisions, skipped/heuristic
 // resource-mapping calls) -- the real substance of Phase 1's own "report
 // back" requirement. cfg supplies Phase 3's own execution-semantics
-// config (retry/timeouts/async/drift); the retry policy itself is
+// config (retry/timeouts/drift); the retry policy itself is
 // resolved by the caller (main.go) directly onto the restexec.Client, not
 // here -- Build's own job is per-resource-type policy, retry is
 // provider-wide and belongs on the Client that already carries BaseURL/
@@ -165,10 +166,6 @@ func Build(doc *openapi3.T, providerName string, cfg config.Provider) (map[strin
 		}
 
 		resCfg := cfg.Resources[res.TypeName]
-		async, err := resolveAsyncPolicy(resCfg.Async)
-		if err != nil {
-			return nil, notes, fmt.Errorf("resource %s: resolve async policy: %w", res.TypeName, err)
-		}
 		drift, err := resolveDriftPolicy(resCfg.Drift)
 		if err != nil {
 			return nil, notes, fmt.Errorf("resource %s: resolve drift policy: %w", res.TypeName, err)
@@ -179,7 +176,6 @@ func Build(doc *openapi3.T, providerName string, cfg config.Provider) (map[strin
 			Schema:              schemaOut,
 			ObjectType:          objType,
 			Timeouts:            timeouts,
-			Async:               async,
 			Drift:               drift,
 			PathParamAttr:       pathParamAttr,
 			CreatePathParamAttr: createPathParamAttr,
