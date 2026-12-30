@@ -110,7 +110,7 @@ func NewCloudControl(raw []byte) (*CloudControl, error) {
 	return c, nil
 }
 
-// filled is a schema without the fields that are empty. The snapshot writes
+// filled is a schema without the fields that are empty. A snapshot writes
 // all of them out, a $ref to nothing included.
 func filled(v any) any {
 	if l, ok := v.([]any); ok {

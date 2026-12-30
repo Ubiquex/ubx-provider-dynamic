@@ -44,6 +44,10 @@ type Snapshot struct {
 	p    *provider
 	srv  *httptest.Server
 	dir  string
+	// google has the types of a provider that nothing can be sent to, by member,
+	// and docs what the stand-in reads of their specs.
+	google map[string][]definition
+	docs   map[string]*standin.Standin
 }
 
 // Open copies the snapshot at dir with the address of a stand-in in it and no
@@ -150,9 +154,8 @@ func (s *Snapshot) define() error {
 			return err
 		}
 	}
-	src, err := s.snap.GroupSchemaSource()
-	if err != nil || src != snapshot.SchemaSourceOpenAPI {
-		return nil // Google
+	if src, err := s.snap.GroupSchemaSource(); err != nil || src != snapshot.SchemaSourceOpenAPI {
+		return cmpFirst(err, s.defineGoogle())
 	}
 	types, _, memberOf, err := snapshot.MergeOpenAPIGroup(s.snap)
 	if err != nil {
@@ -171,6 +174,26 @@ func (s *Snapshot) define() error {
 		s.apis[m] = standin.New(spec)
 		for i, d := range defs {
 			defs[i].twice = spec.Twin(d.createPath, d.readAt)
+		}
+	}
+	return nil
+}
+
+func (s *Snapshot) defineGoogle() error {
+	s.google, s.docs = map[string][]definition{}, map[string]*standin.Standin{}
+	for _, name := range s.snap.MemberNamesByMode(snapshot.ModeResource) {
+		m := s.snap.Members[name]
+		types, _, err := snapshot.LoadDiscoveryDocMember(name, m)
+		if err != nil {
+			return err
+		}
+		spec, err := standin.ReadDiscovery(m.RawSpec)
+		if err != nil {
+			return fmt.Errorf("%s: %w", name, err)
+		}
+		s.docs[name] = standin.New(spec)
+		for served, t := range types {
+			s.google[name] = append(s.google[name], definition{name: served, method: t.Resource.CreateMethod, createPath: t.Resource.CreatePath, readAt: t.Resource.ReadPath})
 		}
 	}
 	return nil

@@ -31,6 +31,9 @@ type attribute struct {
 	typ      tftypes.Type
 	required bool
 	computed bool
+	// in has the attributes of an object, or of the elements of a list or a map,
+	// if the schema says more of them than their type.
+	in []attribute
 }
 
 // schema is a resource type as the provider serves it.
@@ -172,6 +175,7 @@ func attributes(l protoreflect.List) ([]attribute, error) {
 			if err != nil {
 				return nil, fmt.Errorf("%s: %w", a.name, err)
 			}
+			a.in = in
 			switch obj := objectOf(in); field(nested, "nesting").Enum() {
 			case 2:
 				a.typ = tftypes.List{ElementType: obj}

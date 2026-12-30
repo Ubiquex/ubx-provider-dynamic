@@ -39,6 +39,7 @@
 package discoverydoc
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -92,6 +93,10 @@ type rawMethod struct {
 	Request        *rawRef              `json:"request"`
 	Response       *rawRef              `json:"response"`
 }
+
+// path is where the method is. Two documents, storage and siteverification, have
+// no flatPath, and their path has nothing in it to expand.
+func (m *rawMethod) path() string { return cmp.Or(m.FlatPath, m.Path) }
 
 type rawParam struct {
 	Type     string `json:"type"`
@@ -388,9 +393,9 @@ func Discover(doc *Document, providerName string, versionQualifier string) ([]Re
 						update, updateFound := firstMethod(r.Methods, "patch", "update")
 						res := Resource{
 							TypeName:     typeName,
-							ReadPath:     get.FlatPath,
+							ReadPath:     get.path(),
 							ReadMethod:   get,
-							CreatePath:   create.FlatPath,
+							CreatePath:   create.path(),
 							CreateMethod: strings.ToUpper(create.HTTPMethod),
 							createMethod: create,
 						}
