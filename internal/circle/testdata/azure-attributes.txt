@@ -1,17 +1,6 @@
 # azure: the properties in the requests and answers of its types, and the attributes for them (Losses in attributes.go).
 # Below the numbers is each type that loses some, how many, and the first of them. go test ./internal/circle -update writes this file.
 properties	919575
-with an attribute	918639
+with an attribute	918819
 inside an open attribute	756
 doesn't say who sets it	31
-without an attribute: change	180
-azure_azurestackhci_hci_arc_setting	1	tags
-azure_datadog_monitor_resource	2	properties.cspm
-azure_datafactory_openapi_integration_runtime_resource	2	autoUpdate
-azure_eventgrid_event_subscription	81	deadLetterDestination
-azure_management_group	2	displayName
-azure_recoveryservicessiterecovery_service_migration_item	9	properties.providerSpecificDetails.vmDisks
-azure_recoveryservicessiterecovery_service_policy	23	properties.replicationProviderSettings
-azure_recoveryservicessiterecovery_service_protection_container_mapping	1	properties.providerSpecificInput.enableAgentAutoUpgrade
-azure_recoveryservicessiterecovery_service_replication_protected_item	57	properties.enableRdpOnTargetOption
-azure_synapse_integrationruntime_integration_runtime_resource	2	autoUpdate

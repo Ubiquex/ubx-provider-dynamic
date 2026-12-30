@@ -477,17 +477,21 @@ of its kinds. In Swagger 2 a base with a `discriminator` doesn't say which kinds
 it has. The provider looks for the schemas that have the base in their `allOf`.
 All of it is in `internal/schema/object.go`.
 
-If one property is in two places, this one counts:
+If one property is in two places, the rule depends on where:
 
-- the object's own, then that of the nearest part, and of two parts as near the
-  later one
-- that of a part before that of a branch
-- that of an earlier branch before that of a later one, if each branch lists all
-  of its properties itself
+- The object's own counts before that of a part.
+- All parts hold at once. Objects, and lists of objects, have what each part
+  says. If that isn't possible, the later part counts, unless it says less than
+  the earlier one.
+- That of a part counts before that of a branch.
+- Only one branch holds, and nobody knows which. The attribute has what all of
+  them have inside of the property. If they can't agree on a type, it is open
+  (dynamic).
 
-The last rule loses what only the later branch has inside the property. For kinds
-and for branches that are put together from parts, the attribute has what all of
-them have. If they can't agree on a type, it is open (dynamic).
+A property that only a change takes has an attribute too, like `archived` of a
+repository at GitHub. A create that has one is refused with nothing sent, and a
+change after it can set it. A new name for the thing, like `new_name` of a label,
+has none: the thing would be at another address.
 
 An object, a list of objects and a map of them are nested attributes, and each
 attribute in them says whether the user has to set it, can set it, or only the
@@ -507,6 +511,16 @@ value. The state keeps what was sent, so somebody who changes a password
 elsewhere isn't seen. The same goes for what a request takes and the answer to a
 read doesn't have in its schema, like the password of a certificate in Azure or
 the value of a secret in GitHub. If the API shows one all the same, that counts.
+
+### A create never makes two
+
+If the connection is lost after a POST, nobody knows whether the API made the
+thing. The provider sends a create again only if the API surely didn't make it:
+no connection came about, or the answer is a 429, or a 503 with `Retry-After`.
+Otherwise the end isn't known, and `ubx` hears that (`internal/restexec/making.go`).
+A PUT to the address of the thing makes the same one again, so it is sent again.
+AWS gets a `ClientToken`, and makes one thing of two requests with the same one.
+No other API here has a key like that for its creates.
 
 ### When something is there already
 

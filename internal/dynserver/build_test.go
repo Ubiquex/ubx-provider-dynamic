@@ -7,51 +7,24 @@ import (
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
 
-// TestEnsurePathParamsPresent_SecondRenameSurvivesPascalCase is UBI-206's
-// own real regression: calling ensurePathParamsPresent twice against the
-// same attrs slice (Build's own real shape -- once for PathParams, once
-// for CreatePathParams) for a resource whose Create and Read share the
-// identical path, where the colliding path-param name ("owner") needs
-// renaming both times, must produce two names that stay genuinely
-// distinct after ubiquex's own real Go codegen (sdk/codegen/templates/
-// go/go.go's splitWireName, which tolerates and drops a trailing
-// underscore) -- not "owner_path" and "owner_path_", which both
-// PascalCase to the identical "OwnerPath" and silently redeclare a Go
-// struct field.
-func TestEnsurePathParamsPresent_SecondRenameSurvivesPascalCase(t *testing.T) {
-	objectType := tftypes.Object{AttributeTypes: map[string]tftypes.Type{}}
-	attrs := []*tfprotov6.SchemaAttribute{
-		{Name: "owner", NestedType: &tfprotov6.SchemaObject{}}, // real, live shape: NestedType set, Type nil
+// The answer has an owner that is an object, and the paths of the create and of
+// the read have an {owner} that is a name. Both mean the same one, so the user
+// gives it once. If the API has an owner_path of its own, the name gets a number
+// and not another underscore: an SDK makes OwnerPath of owner_path_ too.
+func TestAParameterUnderATakenName(t *testing.T) {
+	noText := func(string) bool { return false }
+	for want, attrs := range map[string][]*tfprotov6.SchemaAttribute{
+		"owner_path":  {{Name: "owner", NestedType: &tfprotov6.SchemaObject{}}},
+		"owner_path2": {{Name: "owner", NestedType: &tfprotov6.SchemaObject{}}, {Name: "owner_path", Type: tftypes.Bool}},
+	} {
+		n := len(attrs)
+		for _, path := range []string{"read", "create"} {
+			if got := ensurePathParamsPresent(&attrs, []string{"owner"}, noText)["owner"]; got != want {
+				t.Errorf("the owner in the path of the %s is %q, want %q", path, got, want)
+			}
+		}
+		if len(attrs) != n+1 {
+			t.Errorf("%s: %d attributes were added", want, len(attrs)-n)
+		}
 	}
-	_ = objectType
-
-	renames1 := ensurePathParamsPresent(&attrs, []string{"owner"})
-	renames2 := ensurePathParamsPresent(&attrs, []string{"owner"})
-
-	first := renames1["owner"]
-	second := renames2["owner"]
-	if first == "" || second == "" {
-		t.Fatalf("expected both calls to rename \"owner\", got %q and %q", first, second)
-	}
-	if first == second {
-		t.Fatalf("expected two distinct renamed names, got the same %q twice", first)
-	}
-
-	// The real, load-bearing check: after ubiquex's own real splitWireName
-	// (trailing/doubled underscores tolerated and dropped), these must
-	// still differ.
-	if stripTrailingUnderscores(first) == stripTrailingUnderscores(second) {
-		t.Fatalf("names %q and %q collapse to the identical Go identifier after trailing-underscore stripping", first, second)
-	}
-}
-
-// stripTrailingUnderscores mirrors sdk/codegen's own real splitWireName
-// tolerance (ubiquex, sdk/codegen/templates/go/go.go) closely enough to
-// catch the real regression this test guards -- not a full reimplementation,
-// just the one behavior that mattered here.
-func stripTrailingUnderscores(s string) string {
-	for len(s) > 0 && s[len(s)-1] == '_' {
-		s = s[:len(s)-1]
-	}
-	return s
 }

@@ -71,11 +71,9 @@ func TestEveryPropertyHasAnAttribute(t *testing.T) {
 			"Thing": {"properties": {"check": {"oneOf": [{"$ref": "#/components/schemas/Web"}, {"$ref": "#/components/schemas/Mail"}]}}}}`,
 			[]string{"check.from String", "check.path String", "check.port Number", "check.rule.a String", "check.rule.b String"}},
 
-		// The value of the first of two branches that list their properties has
-		// counted before, and it still does.
 		"the same property in two branches": {`{
 			"Thing": {"properties": {"either": {"oneOf": [{"properties": {"a": {"type": "integer"}, "x": {"properties": {"p": {"type": "string"}}}}}, {"properties": {"a": {"type": "string"}, "x": {"properties": {"q": {"type": "string"}}}}}]}}}}`,
-			[]string{"either.a Number", "either.x.p String"}},
+			[]string{"either.a DynamicPseudoType", "either.x.p String", "either.x.q String"}},
 
 		// Its own, then the nearest part, then the later one.
 		"the same property in two parts": {`{
@@ -84,6 +82,24 @@ func TestEveryPropertyHasAnAttribute(t *testing.T) {
 			"Second": {"allOf": [{"$ref": "#/components/schemas/Deep"}], "properties": {"later": {"type": "string"}}},
 			"Thing": {"allOf": [{"$ref": "#/components/schemas/First"}, {"$ref": "#/components/schemas/Second"}], "properties": {"own": {"type": "string"}}}}`,
 			[]string{"later String", "near String", "own String"}},
+
+		// All parts hold at once. The result of Cloudflare is a list in one part,
+		// and in a later one anything.
+		"objects and lists in two parts": {`{
+			"Common": {"properties": {"result": {"anyOf": [{"type": "object"}, {"type": "array", "items": {"type": "object"}}]}, "more": {"type": "object"}, "size": {"type": "integer"}}},
+			"Thing": {"allOf": [
+				{"properties": {"result": {"properties": {"a": {"type": "string"}}}, "more": {"properties": {"b": {"type": "string"}}}, "size": {"properties": {"c": {"type": "string"}}}, "list": {"type": "array", "items": {"properties": {"d": {"type": "string"}}}}}},
+				{"properties": {"more": {"properties": {"e": {"type": "string"}}}, "list": {"type": "array", "items": {"properties": {"f": {"type": "string"}}}}}},
+				{"$ref": "#/components/schemas/Common"}]}}`,
+			[]string{"list[].d String", "list[].f String", "more.b String", "more.e String", "result.a String", "size Number"}},
+
+		// Each group is another kind of condition, and has conditions.
+		"branches that are inside themselves": {`{
+			"Group": {"properties": {"conditions": {"type": "array", "items": {"$ref": "#/components/schemas/Condition"}}, "kind": {"type": "string"}}},
+			"Single": {"properties": {"conditions": {"type": "array", "items": {"properties": {"value": {"type": "string"}}}}}},
+			"Condition": {"oneOf": [{"$ref": "#/components/schemas/Single"}, {"$ref": "#/components/schemas/Group"}]},
+			"Thing": {"properties": {"condition": {"$ref": "#/components/schemas/Condition"}}}}`,
+			[]string{"condition.conditions[].conditions DynamicPseudoType", "condition.conditions[].kind String", "condition.conditions[].value String", "condition.kind String"}},
 
 		"the kinds of a thing": {`{
 			"Link": {"type": "object", "discriminator": {"propertyName": "kind"}, "required": ["kind"], "properties": {"kind": {"type": "string"}}},
@@ -95,15 +111,13 @@ func TestEveryPropertyHasAnAttribute(t *testing.T) {
 				"file.kind String", "file.more.path String", "file.open Bool", // nothing of the other kinds
 				"links[].cert String", "links[].kind String", "links[].more.path String", "links[].more.url String", "links[].open DynamicPseudoType"}},
 
-		// What is inside something that is joined is joined too, and what comes
-		// after it isn't.
 		"branches inside of kinds": {`{
 			"Link": {"type": "object", "discriminator": {"propertyName": "kind"}, "properties": {"kind": {"type": "string"}}},
 			"Web": {"allOf": [{"$ref": "#/components/schemas/Link"}], "properties": {"any": {"type": "array", "items": {"$ref": "#/components/schemas/Either"}}, "in": {"properties": {"either": {"$ref": "#/components/schemas/Either"}}}}},
 			"File": {"allOf": [{"$ref": "#/components/schemas/Link"}], "properties": {"any": {"type": "array", "items": {"properties": {"r": {"type": "string"}}}}}},
 			"Either": {"oneOf": [{"properties": {"x": {"properties": {"p": {"type": "string"}}}}}, {"properties": {"x": {"properties": {"q": {"type": "string"}}}}}]},
 			"Thing": {"properties": {"a": {"$ref": "#/components/schemas/Link"}, "b": {"$ref": "#/components/schemas/Either"}}}}`,
-			[]string{"a.any[].r String", "a.any[].x.p String", "a.any[].x.q String", "a.in.either.x.p String", "a.in.either.x.q String", "a.kind String", "b.x.p String"}},
+			[]string{"a.any[].r String", "a.any[].x.p String", "a.any[].x.q String", "a.in.either.x.p String", "a.in.either.x.q String", "a.kind String", "b.x.p String", "b.x.q String"}},
 
 		// An object without properties says nothing of what is in it.
 		"a list that is inside itself": {`{

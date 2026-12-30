@@ -1,6 +1,7 @@
 package schema
 
 import (
+	"slices"
 	"sort"
 
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
@@ -143,4 +144,57 @@ func MergeResourceAttributes(create, read []*tfprotov6.SchemaAttribute) []*tfpro
 		}
 	}
 	return out
+}
+
+// AddChanges is create with what only a change takes, which the user can set
+// then, like the archived of a repository at GitHub. The create itself has
+// nothing to say it with, and a program that wants it there is refused.
+//
+// If a read shows something else under the name, it stays that: one attribute
+// can't be both.
+func AddChanges(create, change, read []*tfprotov6.SchemaAttribute) []*tfprotov6.SchemaAttribute {
+	named := func(in []*tfprotov6.SchemaAttribute, name string) *tfprotov6.SchemaAttribute {
+		for _, a := range in {
+			if a.Name == name {
+				return a
+			}
+		}
+		return nil
+	}
+	inside := func(a *tfprotov6.SchemaAttribute) []*tfprotov6.SchemaAttribute {
+		if a == nil || a.NestedType == nil {
+			return nil
+		}
+		return a.NestedType.Attributes
+	}
+	out := slices.Clone(create)
+	for _, a := range change {
+		c, r := named(create, a.Name), named(read, a.Name)
+		switch {
+		case a.Computed:
+		case c == nil && (r == nil || alike(a, r)):
+			out = append(out, optional(a))
+		case c != nil && c.NestedType != nil && a.NestedType != nil && c.NestedType.Nesting == a.NestedType.Nesting:
+			more := *c
+			more.NestedType = &tfprotov6.SchemaObject{Nesting: c.NestedType.Nesting, Attributes: AddChanges(inside(c), inside(a), inside(r))}
+			out[slices.Index(out, c)] = &more
+		}
+	}
+	return out
+}
+
+// alike is that two attributes can hold the same values.
+func alike(a, b *tfprotov6.SchemaAttribute) bool {
+	if a.NestedType != nil && b.NestedType != nil {
+		return a.NestedType.Nesting == b.NestedType.Nesting
+	}
+	return a.NestedType == nil && b.NestedType == nil && a.Type.Equal(b.Type)
+}
+
+// optional is a without what it requires: what a change can't do without is no
+// matter for a create.
+func optional(a *tfprotov6.SchemaAttribute) *tfprotov6.SchemaAttribute {
+	out := *a
+	out.Optional, out.Required = out.Optional || out.Required, false
+	return &out
 }

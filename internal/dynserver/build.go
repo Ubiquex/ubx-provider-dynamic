@@ -6,6 +6,7 @@ package dynserver
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 
 	"github.com/getkin/kin-openapi/openapi3"
@@ -158,17 +159,28 @@ func Build(doc *openapi3.T, providerName string, cfg config.Provider) (map[strin
 			signals = uschema.MergeSignalMaps(signals, uschema.CollectSignals(respSchema))
 		}
 
+		if item := doc.Paths.Find(res.ReadPath); item != nil {
+			for _, op := range []*openapi3.Operation{item.Patch, item.Put} {
+				if body := resourcemap.RequestBodySchema(op); body != nil {
+					changes := slices.DeleteFunc(tr.BuildTopLevel(body, res.TypeName+".change"), func(a *tfprotov6.SchemaAttribute) bool { return renames(a.Name, res.PathParams) })
+					createAttrs = uschema.AddChanges(createAttrs, changes, readAttrs)
+				}
+			}
+		}
 		merged := uschema.MergeResourceAttributes(createAttrs, readAttrs)
 		if len(merged) == 0 {
 			notes = append(notes, fmt.Sprintf("[schema] %s: neither the create request body nor the read response yielded any attributes -- skipped, no usable schema", res.TypeName))
 			continue
 		}
 
-		pathParamAttr := ensurePathParamsPresent(&merged, res.PathParams)
+		// A number has no place for a text: the account_id in a query of Cloudflare
+		// is another one than the account that the query is in.
+		isText := func(param string) bool { return kindOf(doc, res, param) == "string" }
+		pathParamAttr := ensurePathParamsPresent(&merged, res.PathParams, isText)
 		if len(pathParamAttr) > 0 {
 			notes = append(notes, renameNotes(res.TypeName, pathParamAttr)...)
 		}
-		createPathParamAttr := ensurePathParamsPresent(&merged, res.CreatePathParams)
+		createPathParamAttr := ensurePathParamsPresent(&merged, res.CreatePathParams, isText)
 		if len(createPathParamAttr) > 0 {
 			notes = append(notes, renameNotes(res.TypeName, createPathParamAttr)...)
 		}
@@ -205,6 +217,13 @@ func Build(doc *openapi3.T, providerName string, cfg config.Provider) (map[strin
 	return out, notes, nil
 }
 
+// renames says whether a property of a change is a new name for the thing, like
+// the new_name of a label at GitHub. The thing would be at another address then,
+// and the state would have the old one.
+func renames(attr string, pathParams []string) bool {
+	return len(pathParams) > 0 && attr == "new_"+uschema.ToSnakeCase(pathParams[len(pathParams)-1])
+}
+
 // ensurePathParamsPresent guarantees every read-path {param} segment has a
 // corresponding, real STRING-or-number attribute in the merged set,
 // Required+Computed-free (plain Required string) if the OpenAPI schemas
@@ -237,13 +256,17 @@ func Build(doc *openapi3.T, providerName string, cfg config.Provider) (map[strin
 // name) becomes ResourceType.PathParamAttr/CreatePathParamAttr, since
 // Resource.PathParams/CreatePathParams themselves must stay literal (they
 // match ReadPath/CreatePath's own real "{name}" URL template segments).
-func ensurePathParamsPresent(attrs *[]*tfprotov6.SchemaAttribute, pathParams []string) map[string]string {
+func ensurePathParamsPresent(attrs *[]*tfprotov6.SchemaAttribute, pathParams []string, isText func(string) bool) map[string]string {
 	have := map[string]*tfprotov6.SchemaAttribute{}
 	for _, a := range *attrs {
 		have[a.Name] = a
 	}
 	renames := map[string]string{}
 	for _, p := range pathParams {
+		if i := slices.IndexFunc(*attrs, func(a *tfprotov6.SchemaAttribute) bool { return a.Description == renamed(p) }); i >= 0 {
+			renames[p] = (*attrs)[i].Name // the path of the read has it too
+			continue
+		}
 		if existing, ok := have[p]; ok {
 			// existing.Type is nil for a NestedType-shaped attribute (a
 			// real, common case -- GitHub's own "owner" is exactly this:
@@ -252,38 +275,21 @@ func ensurePathParamsPresent(attrs *[]*tfprotov6.SchemaAttribute, pathParams []s
 			// parameter regardless, so treat nil the same as any other
 			// incompatible type rather than panicking on a nil-interface
 			// method call.
-			if existing.Type != nil && (existing.Type.Is(tftypes.String) || existing.Type.Is(tftypes.Number)) {
+			if existing.Type != nil && (existing.Type.Is(tftypes.String) || existing.Type.Is(tftypes.Number) && !isText(p)) {
 				existing.Required, existing.Optional, existing.Computed = true, false, false
 				continue
 			}
-			// UBI-206: a trailing "_" (this loop's own original collision
-			// suffix) is real, live-found unsafe here -- ubiquex's own
-			// codegen (sdk/codegen/templates/go/go.go's splitWireName)
-			// deliberately tolerates and DROPS a trailing/doubled
-			// underscore ("to tolerate a leading/trailing/doubled
-			// underscore rather than hard-failing on it"), so "owner_path"
-			// and "owner_path_" both PascalCase to the identical Go
-			// identifier "OwnerPath" -- two real, distinct wire attribute
-			// names silently collapsing into one redeclared Go struct
-			// field, confirmed live: GitHub's own real
-			// teams/add-or-update-repo-permissions-in-org (Create and Read
-			// sharing one path, both needing "owner" renamed) is the first
-			// real resource ever shaped this way. A numeric suffix
-			// survives every real wire-name splitter this project has
-			// (splitWireName keeps embedded digits as part of the
-			// preceding segment, never treats them as their own token),
-			// so "owner_path2" stays genuinely distinct from "owner_path"
-			// after PascalCase, not just at the wire-name string level.
+			// A number and not another underscore: the SDKs make the same
+			// OwnerPath of owner_path and owner_path_ (UBI-206).
 			newName := p + "_path"
 			for n := 2; have[newName] != nil; n++ {
 				newName = fmt.Sprintf("%s_path%d", p, n)
 			}
 			synthetic := &tfprotov6.SchemaAttribute{
-				Name:     newName,
-				Type:     tftypes.String,
-				Required: true,
-				Description: "path parameter, not part of the API's own resource representation " +
-					"(renamed from \"" + p + "\": that name is already used by a differently-typed, real response attribute)",
+				Name:        newName,
+				Type:        tftypes.String,
+				Required:    true,
+				Description: renamed(p),
 			}
 			*attrs = append(*attrs, synthetic)
 			have[newName] = synthetic
@@ -300,6 +306,11 @@ func ensurePathParamsPresent(attrs *[]*tfprotov6.SchemaAttribute, pathParams []s
 		have[p] = synthetic
 	}
 	return renames
+}
+
+func renamed(param string) string {
+	return "path parameter, not part of the API's own resource representation " +
+		"(renamed from \"" + param + "\": that name is already used by a differently-typed, real response attribute)"
 }
 
 // renameNotes reports every real path-parameter rename ensurePathParamsPresent

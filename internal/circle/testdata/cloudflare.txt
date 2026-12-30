@@ -1,4 +1,4 @@
-# cloudflare v1.0.2: 245 types, 151 finish the circle, and 34 more work without a change
+# cloudflare v1.0.2: 245 types, 153 finish the circle, and 34 more work without a change
 # type, the step it stops at, and why (Reasons in circle.go). go test ./internal/circle -update writes this file.
 cloudflare_aaa_schemas_single_response	finished
 cloudflare_aaa_silence_components_schemas_response_collection	create	id
@@ -119,7 +119,7 @@ cloudflare_item	create	media
 cloudflare_letter	change	no_change
 cloudflare_level	finished
 cloudflare_lex_dataset_detail_response	finished
-cloudflare_lists_list_response_collection	create	id
+cloudflare_lists_list_response_collection	finished
 cloudflare_load_balancing_load_balancer_components_schemas_single_response	finished
 cloudflare_load_balancing_monitor_group_single_response	finished
 cloudflare_load_balancing_monitor_response_single	delete	no_body
@@ -161,7 +161,7 @@ cloudflare_predefined	finished
 cloudflare_preset	finished
 cloudflare_priority	change	value
 cloudflare_project	finished
-cloudflare_query	create	no_attribute
+cloudflare_query	finished
 cloudflare_queue	finished
 cloudflare_realtimekit_webhook_success_response	finished
 cloudflare_regional_hostname	finished

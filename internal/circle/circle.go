@@ -666,7 +666,7 @@ func drop(v any, path []string) bool {
 // pathAttribute is the attribute for a parameter of a path. The provider
 // calls it <name>_path if the answer has something else under the name.
 func pathAttribute(types map[string]tftypes.Type, param string) string {
-	for _, name := range []string{param, param + "_path", param + "_path2"} {
+	for _, name := range []string{param + "_path", param, param + "_path2"} {
 		if t, ok := types[name]; ok && (t.Is(tftypes.String) || t.Is(tftypes.Number)) {
 			return name
 		}

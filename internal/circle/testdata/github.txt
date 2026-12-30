@@ -1,4 +1,4 @@
-# github v2.0.0: 63 types, 39 finish the circle, and 16 more work without a change
+# github v2.0.0: 63 types, 41 finish the circle, and 17 more work without a change
 # type, the step it stops at, and why (Reasons in circle.go). go test ./internal/circle -update writes this file.
 github_actions_hosted_runner	finished
 github_actions_secret	change	nothing_to_change
@@ -52,14 +52,14 @@ github_pull_request_review_comment	finished
 github_release	finished
 github_release_asset	create	query
 github_repo_codespaces_secret	change	nothing_to_change
-github_repository_ruleset	change	missing
+github_repository_ruleset	finished
 github_runner_groups_enterprise	finished
 github_runner_groups_org	finished
-github_scim_enterprise_group_response	change	missing
+github_scim_enterprise_group_response	finished
 github_scim_enterprise_user_response	finished
 github_scim_user	create	answer_kind
 github_simple_user	change	nothing_to_change
 github_ssh_signing_key	change	no_change
 github_team_full	finished
 github_team_membership	finished
-github_team_repository	create	needless
+github_team_repository	change	nothing_to_change

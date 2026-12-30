@@ -169,7 +169,7 @@ func propertiesOf(s *openapi3.Schema) openapi3.Schemas {
 	if s == nil {
 		return nil
 	}
-	o := uschema.Object(s, false)
+	o := uschema.Object(s)
 	if o == nil {
 		return nil
 	}

@@ -48,6 +48,7 @@ func (rt *ResourceType) nameAll(doc *openapi3.T) {
 			w.media = mediaOf(w.op)
 			w.merges = w.method == "PATCH" && (w.azure || w.media == mergePatch)
 			w.takes = rt.namesIn(body)
+			rt.Names = names.Join(rt.Names, rt.namesIn(body))
 			if w.partial && len(w.takes) == 0 {
 				w.takes = rt.namesIn(made) // Kubernetes says of the body of a PATCH only that it is an object
 			}
@@ -117,7 +118,7 @@ func words(s *openapi3.Schema, path ...string) []string {
 }
 
 func property(s *openapi3.Schema, name string) *openapi3.Schema {
-	if o := uschema.Object(s, false); o != nil && o.Properties[name] != nil {
+	if o := uschema.Object(s); o != nil && o.Properties[name] != nil {
 		return o.Properties[name].Value
 	}
 	return nil

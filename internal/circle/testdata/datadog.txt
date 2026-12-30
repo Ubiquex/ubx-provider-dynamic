@@ -1,7 +1,7 @@
-# datadog v3.0.0: 150 types, 121 finish the circle, and 18 more work without a change
+# datadog v3.0.0: 150 types, 124 finish the circle, and 18 more work without a change
 # type, the step it stops at, and why (Reasons in circle.go). go test ./internal/circle -update writes this file.
 datadog_ai_custom_rule_response	change	no_change
-datadog_ai_custom_ruleset_response	create	missing
+datadog_ai_custom_ruleset_response	finished
 datadog_api_key_response	finished
 datadog_apikey_response	finished
 datadog_application_key_response	change	nothing_to_change
@@ -24,7 +24,7 @@ datadog_cloud_workload_security_agent_rule_response	finished
 datadog_cloudflare_account_response	finished
 datadog_confluent_account_response	finished
 datadog_confluent_resource_response	finished
-datadog_custom_destination_response	change	missing
+datadog_custom_destination_response	finished
 datadog_custom_rule_response	change	no_change
 datadog_custom_ruleset_response	finished
 datadog_dashboard	finished
@@ -37,7 +37,7 @@ datadog_dem_journey_response	finished
 datadog_deployment_gate_response	finished
 datadog_deployment_rule_response	finished
 datadog_downtime	finished
-datadog_downtime_response	change	missing
+datadog_downtime_response	finished
 datadog_due_date_rule_response	finished
 datadog_elastic_cloud_integration_account_response	finished
 datadog_entity_integration_config_response	change	nothing_to_change

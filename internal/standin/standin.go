@@ -570,7 +570,9 @@ func (s *Standin) answer(o *operation, t *thing, e *Exchange) any {
 		s.agree(in, schema, t.create)
 		if t.home != nil {
 			for _, method := range []string{"PATCH", "PUT"} {
-				s.agree(in, schema, s.spec.bodyOf(t.home.ops[method]))
+				body := s.spec.bodyOf(t.home.ops[method])
+				s.agree(in, schema, body)
+				s.unmake(in, t.body, body)
 			}
 		}
 		s.lay(in, t.body, schema)
@@ -661,6 +663,32 @@ func (s *Standin) agree(made any, answer, body any) {
 				continue
 			}
 			s.agree(v, shows[name], takes[name])
+		}
+	}
+}
+
+// unmake takes out of an answer what nobody sent and what isn't whole for a
+// request, like the members of a group without the name that a member has to have.
+// The API has none of these by itself, and somebody who made one has said the name.
+func (s *Standin) unmake(made, sent map[string]any, body any) {
+	sh := s.spec.kindOfThing(s.spec.shape(body), made)
+	for name, p := range s.spec.propsOf(sh, 0) {
+		v, ps := made[name], s.spec.shape(p)
+		if sent[name] != nil || sh.required[name] || ps.readOnly {
+			if in, ok := v.(map[string]any); ok {
+				s.unmake(in, asMap(sent[name]), p)
+			}
+			continue
+		}
+		switch in := v.(type) {
+		case map[string]any:
+			s.unmake(in, nil, p)
+		case []any:
+		default:
+			continue
+		}
+		if _, wrong := s.check(ps, v, "", 0); slices.ContainsFunc(wrong, func(c complaint) bool { return c.reason == Missing }) {
+			delete(made, name)
 		}
 	}
 }

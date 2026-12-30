@@ -67,7 +67,7 @@ func whoGives(doc *openapi3.T, res resourcemap.Resource) (who giver, at []string
 	if at == nil && len(propertiesOf(made)) == 0 {
 		at = where // the spec says nothing about the answer to the create
 	}
-	if own := written(body, param); own != "" && slices.Contains(uschema.Object(body, false).Required, own) {
+	if own := written(body, param); own != "" && slices.Contains(uschema.Object(body).Required, own) {
 		return byUser, nil
 	}
 	if where != nil {
@@ -110,7 +110,7 @@ func taken(body *openapi3.Schema, path []string) (p *openapi3.SchemaRef, require
 	for _, name := range path {
 		var o *openapi3.Schema
 		if body != nil {
-			o = uschema.Object(body, false)
+			o = uschema.Object(body)
 		}
 		if o == nil || o.Properties[name] == nil {
 			return nil, false
@@ -229,14 +229,25 @@ func isID(words []string) bool {
 	return slices.Contains(ids, last) || last == "number" || last == "sha" || last == "token"
 }
 
+// kindOf is whether a parameter of the path is a number or a text, or "" if the
+// spec doesn't say.
 func kindOf(doc *openapi3.T, res resourcemap.Resource, param string) string {
 	refs := slices.Clone(res.ReadOperation.Parameters)
-	if item := doc.Paths.Value(res.ReadPath); item != nil {
-		refs = append(refs, item.Parameters...)
+	if res.CreateOperation != nil {
+		refs = append(refs, res.CreateOperation.Parameters...)
+	}
+	for _, path := range []string{res.ReadPath, res.CreatePath} {
+		if item := doc.Paths.Value(path); item != nil {
+			refs = append(refs, item.Parameters...)
+		}
 	}
 	for _, ref := range refs {
-		if p := ref.Value; p != nil && p.In == openapi3.ParameterInPath && p.Name == param && p.Schema != nil && p.Schema.Value != nil && uschema.Said(p.Schema.Value).Type.Is("integer") {
-			return "integer"
+		if p := ref.Value; p != nil && p.In == openapi3.ParameterInPath && p.Name == param && p.Schema != nil && p.Schema.Value != nil {
+			for _, kind := range []string{"integer", "string"} {
+				if uschema.Said(p.Schema.Value).Type.Is(kind) {
+					return kind
+				}
+			}
 		}
 	}
 	return ""
@@ -270,6 +281,28 @@ func (rt *ResourceType) giveID(doc *openapi3.T, attrs []*tfprotov6.SchemaAttribu
 			if strings.HasPrefix(a.Description, "path parameter") {
 				a.Description = "the ID, which the API gives when it is created: " + strings.Join(rt.whoAt, ".") + " in its answer"
 			}
+		}
+	}
+	// A change can have it in its body too. It is the same ID there.
+	at := rt.whoAt
+	for _, op := range []*openapi3.Operation{rt.CreateOperation, rt.ReadOperation} {
+		if in := rt.places[op].in; len(in) > 0 && len(at) > len(in) && slices.Equal(at[:len(in)], in) {
+			at = at[len(in):]
+			break
+		}
+	}
+	if p, _ := taken(resourcemap.RequestBodySchema(rt.CreateOperation), at); p != nil {
+		return
+	}
+	for i, name := range at {
+		k := slices.IndexFunc(attrs, func(a *tfprotov6.SchemaAttribute) bool { return a.Name == uschema.ToSnakeCase(name) })
+		if k < 0 {
+			return
+		}
+		if i == len(at)-1 {
+			attrs[k].Required, attrs[k].Optional, attrs[k].Computed = false, false, true
+		} else if attrs[k].NestedType != nil {
+			attrs = attrs[k].NestedType.Attributes
 		}
 	}
 }

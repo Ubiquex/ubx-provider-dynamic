@@ -84,10 +84,6 @@ func (names Tree) For(objects ...map[string]any) Tree {
 // goes by the type, so that it has a name wherever the translator made an
 // attribute and nowhere else. about says of a property who sets it and the rest.
 func Of(s *openapi3.Schema, t tftypes.Type, about func(*openapi3.SchemaRef, *Name)) Tree {
-	return of(s, t, about, false)
-}
-
-func of(s *openapi3.Schema, t tftypes.Type, about func(*openapi3.SchemaRef, *Name), inside bool) Tree {
 	if s == nil {
 		return nil
 	}
@@ -96,12 +92,12 @@ func of(s *openapi3.Schema, t tftypes.Type, about func(*openapi3.SchemaRef, *Nam
 		if s = uschema.Said(s); s.Items == nil {
 			return nil
 		}
-		return of(s.Items.Value, t.ElementType, about, inside)
+		return Of(s.Items.Value, t.ElementType, about)
 	case tftypes.Map:
 		if s = uschema.Said(s); s.AdditionalProperties.Schema == nil {
 			return nil
 		}
-		in := of(s.AdditionalProperties.Schema.Value, t.ElementType, about, inside)
+		in := Of(s.AdditionalProperties.Schema.Value, t.ElementType, about)
 		if len(in) == 0 {
 			return nil
 		}
@@ -111,7 +107,7 @@ func of(s *openapi3.Schema, t tftypes.Type, about func(*openapi3.SchemaRef, *Nam
 	if !ok {
 		return nil
 	}
-	o := uschema.Object(s, inside)
+	o := uschema.Object(s)
 	if o == nil {
 		return nil
 	}
@@ -119,7 +115,7 @@ func of(s *openapi3.Schema, t tftypes.Type, about func(*openapi3.SchemaRef, *Nam
 	for _, name := range slices.Sorted(maps.Keys(o.Properties)) {
 		p, attr := o.Properties[name], uschema.ToSnakeCase(name)
 		if at, ok := obj.AttributeTypes[attr]; ok && p.Value != nil && out[attr] == nil {
-			out[attr] = &Name{Real: name, Required: slices.Contains(o.Required, name), Children: of(p.Value, at, about, inside || uschema.Joined(p))}
+			out[attr] = &Name{Real: name, Required: slices.Contains(o.Required, name), Children: Of(p.Value, at, about)}
 			about(p, out[attr])
 		}
 	}

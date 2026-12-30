@@ -92,6 +92,12 @@ func (s *Standin) input(method, create, read string, e extent) (Input, error) {
 	case ByBody:
 		body := s.spec.bodyOf(o)
 		if valueAt(in.Body, who.inBody) == nil {
+			for i := 1; i < len(who.inBody); i++ { // what the name is in has to be whole too
+				if at := who.inBody[:i]; valueAt(in.Body, at) == nil {
+					sh, _ := s.spec.at(body, at)
+					put(in.Body, at, s.spec.make(sh, e, 0))
+				}
+			}
 			sh, _ := s.spec.at(body, who.inBody)
 			put(in.Body, who.inBody, s.spec.make(sh, least, 0))
 		}

@@ -44,9 +44,7 @@ type Translator struct {
 	Notes []Note
 	seen  map[string]bool
 	// objects has what Object says of a schema. nil is an answer too.
-	objects map[key]*openapi3.Schema
-	// inside is what Object wants to know about the schema that is next.
-	inside bool
+	objects map[*openapi3.Schema]*openapi3.Schema
 
 	// active is the stack of *openapi3.Schema pointers currently being
 	// expanded, by object identity -- cycle detection for genuinely
@@ -72,7 +70,7 @@ const defaultMaxDepth = 60
 
 // NewTranslator returns a ready-to-use Translator.
 func NewTranslator() *Translator {
-	return &Translator{seen: map[string]bool{}, objects: map[key]*openapi3.Schema{}, maxDepth: defaultMaxDepth}
+	return &Translator{seen: map[string]bool{}, objects: map[*openapi3.Schema]*openapi3.Schema{}, maxDepth: defaultMaxDepth}
 }
 
 // enterObject pushes s onto the active-expansion stack, returning false
@@ -81,7 +79,7 @@ func NewTranslator() *Translator {
 // must call exitObject when done, but only if enterObject returned true.
 func (t *Translator) enterObject(s *openapi3.Schema, path string) bool {
 	for _, a := range t.active {
-		if a == s {
+		if sameSchema(a, s) {
 			t.note(path, "schema is self-referential (a real recursive structure this OpenAPI document defines on purpose, e.g. a tree-shaped field) -- recursion stops here rather than expanding forever; this occurrence is typed as dynamic instead of its real nested shape")
 			return false
 		}
@@ -147,8 +145,6 @@ func (p fieldPolicy) apply(attr *tfprotov6.SchemaAttribute) {
 func (t *Translator) BuildAttribute(name string, sr *openapi3.SchemaRef, policy fieldPolicy, path string) *tfprotov6.SchemaAttribute {
 	attr := &tfprotov6.SchemaAttribute{Name: name}
 	policy.apply(attr)
-	defer func(was bool) { t.inside = was }(t.inside)
-	t.inside = t.inside || Joined(sr)
 
 	s := deref(sr)
 	if s == nil {
@@ -225,20 +221,15 @@ func (t *Translator) BuildTopLevel(s *openapi3.Schema, path string) []*tfprotov6
 	return attrs
 }
 
-type key struct {
-	s      *openapi3.Schema
-	inside bool
-}
-
 // object is Object, done once for each schema.
 func (t *Translator) object(s *openapi3.Schema) *openapi3.Schema {
 	if s == nil {
 		return nil
 	}
-	o, had := t.objects[key{s, t.inside}]
+	o, had := t.objects[s]
 	if !had {
-		o = Object(s, t.inside)
-		t.objects[key{s, t.inside}] = o
+		o = Object(s)
+		t.objects[s] = o
 	}
 	return o
 }
