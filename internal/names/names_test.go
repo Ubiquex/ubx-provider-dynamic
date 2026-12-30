@@ -1,8 +1,14 @@
 package names
 
 import (
+	"encoding/json"
 	"reflect"
 	"testing"
+
+	"github.com/getkin/kin-openapi/openapi3"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
+
+	"github.com/ubiquex/ubx-provider-dynamic/internal/schema"
 )
 
 func TestKeepHidden(t *testing.T) {
@@ -29,5 +35,32 @@ func TestKeepHidden(t *testing.T) {
 		if got := KeepHidden(c.shown, c.had, tree); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s: got %v, want %v", c.what, got, c.want)
 		}
+	}
+}
+
+// Whatever has an attribute has a name: what is in a part of a part, and in
+// the elements of a list.
+func TestEveryAttributeHasItsName(t *testing.T) {
+	doc, err := openapi3.NewLoader().LoadFromData([]byte(`{"openapi": "3.0.0", "info": {"title": "x", "version": "1"}, "paths": {}, "components": {"schemas": {
+		"Base": {"properties": {"resourceID": {"type": "string"}}},
+		"Middle": {"allOf": [{"$ref": "#/components/schemas/Base"}]},
+		"Link": {"allOf": [{"$ref": "#/components/schemas/Middle"}], "properties": {"linkKind": {"type": "string"}}},
+		"Thing": {"properties": {"allLinks": {"type": "array", "items": {"$ref": "#/components/schemas/Link"}}, "byName": {"type": "object", "additionalProperties": {"$ref": "#/components/schemas/Middle"}}}}}}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	thing := doc.Components.Schemas["Thing"].Value
+	types := map[string]tftypes.Type{}
+	for _, a := range schema.NewTranslator().BuildTopLevel(thing, "thing") {
+		types[a.Name] = a.ValueType()
+	}
+	tree := Of(thing, tftypes.Object{AttributeTypes: types}, func(*openapi3.SchemaRef, *Name) {})
+	got, _ := json.Marshal(ToAPI(map[string]any{
+		"all_links": []any{map[string]any{"resource_id": "a", "link_kind": "Web"}},
+		"by_name":   map[string]any{"my_own": map[string]any{"resource_id": "d"}},
+	}, tree))
+	want := `{"allLinks":[{"linkKind":"Web","resourceID":"a"}],"byName":{"my_own":{"resourceID":"d"}}}`
+	if string(got) != want {
+		t.Errorf("got  %s\nwant %s", got, want)
 	}
 }

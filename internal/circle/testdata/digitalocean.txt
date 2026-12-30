@@ -23,7 +23,7 @@ digitalocean_domain	read	wrapper
 digitalocean_droplet	create	no_attribute
 digitalocean_endpoint	create	id
 digitalocean_firewall	create	id
-digitalocean_floating_ip	create	no_attribute
+digitalocean_floating_ip	create	id
 digitalocean_image	create	id
 digitalocean_key	create	id
 digitalocean_load_balancer	create	no_attribute
@@ -36,7 +36,7 @@ digitalocean_project	create	id
 digitalocean_record	create	no_attribute
 digitalocean_registry	read	wrapper
 digitalocean_replica	read	wrapper
-digitalocean_reserved_ip	create	no_attribute
+digitalocean_reserved_ip	create	id
 digitalocean_reserved_ipv6	create	id
 digitalocean_saa	create	id
 digitalocean_schema_registry	change	no_change

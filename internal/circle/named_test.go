@@ -29,7 +29,8 @@ var team = map[string]any{"team": "a", "costCenter": "7"}
 
 var named = map[string]one{
 	"azure_network_virtualnetwork_virtual_network": {
-		write:  map[string]any{"location": "westeurope", "tags": team, "properties": map[string]any{"flowTimeoutInMinutes": json.Number("10"), "addressSpace": map[string]any{"addressPrefixes": []any{"10.0.0.0/16"}}}},
+		write: map[string]any{"location": "westeurope", "tags": team, "properties": map[string]any{"flowTimeoutInMinutes": json.Number("10"), "addressSpace": map[string]any{"addressPrefixes": []any{"10.0.0.0/16"}},
+			"virtualNetworkPeerings": []any{map[string]any{"id": "/one/peering", "name": "peering", "properties": map[string]any{"remoteVirtualNetwork": map[string]any{"id": "/another/network"}}}}}},
 		labels: "tags", out: []string{"properties.flowTimeoutInMinutes", "tags"},
 	},
 	"azure_storage_openapi_storage_account": {
@@ -38,7 +39,8 @@ var named = map[string]one{
 	},
 	"azure_virtual_machine": {
 		write: map[string]any{"location": "westeurope", "tags": team, "properties": map[string]any{"licenseType": "None", "hardwareProfile": map[string]any{"vmSize": "Standard_D2s_v3"},
-			"osProfile": map[string]any{"computerName": "vm", "adminUsername": "someone", "adminPassword": "made-up-1"}}},
+			"storageProfile": map[string]any{"osDisk": map[string]any{"createOption": "Attach", "managedDisk": map[string]any{"id": "/one/disk"}}},
+			"osProfile":      map[string]any{"computerName": "vm", "adminUsername": "someone", "adminPassword": "made-up-1"}}},
 		labels: "tags", out: []string{"properties.licenseType", "tags"}, fixed: map[string]any{"location": "northeurope"}, secret: "properties.osProfile.adminPassword",
 	},
 	"azure_sql_servers_server": {

@@ -20,8 +20,8 @@ package schema
 
 import (
 	"fmt"
+	"maps"
 	"slices"
-	"sort"
 	"strings"
 
 	"github.com/getkin/kin-openapi/openapi3"
@@ -43,6 +43,8 @@ type Note struct {
 type Translator struct {
 	Notes []Note
 	seen  map[string]bool
+	// objects has what Object says of a schema. nil is an answer too.
+	objects map[*openapi3.Schema]*openapi3.Schema
 
 	// active is the stack of *openapi3.Schema pointers currently being
 	// expanded, by object identity -- cycle detection for genuinely
@@ -68,7 +70,7 @@ const defaultMaxDepth = 60
 
 // NewTranslator returns a ready-to-use Translator.
 func NewTranslator() *Translator {
-	return &Translator{seen: map[string]bool{}, maxDepth: defaultMaxDepth}
+	return &Translator{seen: map[string]bool{}, objects: map[*openapi3.Schema]*openapi3.Schema{}, maxDepth: defaultMaxDepth}
 }
 
 // enterObject pushes s onto the active-expansion stack, returning false
@@ -158,18 +160,12 @@ func (t *Translator) BuildAttribute(name string, sr *openapi3.SchemaRef, policy 
 		attr.Deprecated = true
 	}
 
-	if isObjectType(s) && len(s.Properties) > 0 {
-		if nested := t.buildObject(s, path); nested != nil {
-			attr.NestedType = nested
-			return attr
+	if o := t.object(s); o != nil && isObjectType(s) && len(s.Properties) > 0 {
+		if attrs, ok := t.properties(s, o, path); ok {
+			attr.NestedType = &tfprotov6.SchemaObject{Attributes: attrs, Nesting: tfprotov6.SchemaObjectNestingModeSingle}
+		} else {
+			attr.Type = tftypes.DynamicPseudoType // properties has a Note about it
 		}
-		// buildObject only returns nil here because enterObject refused
-		// (a real cycle or the depth cap, already noted there) -- go
-		// straight to dynamic rather than falling into buildType's own
-		// object dispatch, which would re-derive the same "no fixed
-		// properties" conclusion for the wrong reason and log a second,
-		// misleading Note about this same field.
-		attr.Type = tftypes.DynamicPseudoType
 		return attr
 	}
 
@@ -184,130 +180,79 @@ func (t *Translator) BuildAttribute(name string, sr *openapi3.SchemaRef, policy 
 // itself is for translating a NAMED field within some containing object,
 // not a document's own top-level request/response body).
 //
-// UBI-250: used to call buildProperties(s, path) directly regardless of
-// s's own shape, reading only s's own direct Properties. A schema
-// composed via allOf (real, common: ARM's own Resource/TrackedResource/
-// ProxyResource envelope, allOf: [{$ref: Resource}] plus the resource's
-// own sibling properties) never reached buildAllOf at all -- that path
-// only exists inside buildType, for a schema appearing as a NESTED
-// value, not for the top-level entry point every resource's own
-// create/read/input/output schema goes through. Confirmed real and
-// large-scale, not a theoretical case: Azure's own AnalysisServicesServer
-// is exactly this shape, and its own base Resource schema is where id,
-// name, type, location, tags, and sku live -- all silently absent from
-// the translated schema before this fix, on 731 of 1,106 real Azure
-// resources checked (731 missing id, 736 missing type). Checked directly
-// against isObjectType before this fix too: a schema that's PURELY
-// allOf-composed, with no direct type or properties of its own, failed
-// isObjectType's own gate and returned nil here, losing every field, not
-// just the allOf branch's -- both shapes are covered by checking AllOf
-// first, matching buildType's own real precedence (oneOf/anyOf/allOf
-// checked before isObjectType, translate.go's own buildType switch).
-//
-// The explicit enterObject/exitObject pair here, keyed on the real s
-// (not the fresh, synthetic schema mergeAllOf builds), mirrors
-// buildComposedType's own real fix for the identical class of bug
-// (this file's own doc comment on buildComposedType has the full
-// account, a real 60-level-deep infinite-seeming expansion on a
-// genuinely self-referential schema before that fix existed) --
-// without it, a self-referential top-level allOf schema would never be
-// caught, since buildProperties' own inner guard only ever sees
-// mergeAllOf's fresh pointer, never the real, stable one a repeated
-// visit could match against.
+// The base of a resource has attributes that every resource needs: in Azure
+// id, name, type, location and tags are in a part (allOf) of the schema, and
+// often in a part of that part.
 func (t *Translator) BuildTopLevel(s *openapi3.Schema, path string) []*tfprotov6.SchemaAttribute {
-	if s == nil {
+	o := t.object(s)
+	if o == nil {
 		return nil
 	}
-	if len(s.AllOf) > 0 {
-		if !t.enterObject(s, path) {
-			return nil
-		}
-		defer t.exitObject()
-		return t.buildProperties(mergeAllOf(s), path)
-	}
-	if !isObjectType(s) {
-		return nil
-	}
-	return t.buildProperties(s, path)
-}
-
-// buildObject returns a *SchemaObject (single-nesting, the object-as-
-// attribute shape) when s is genuinely object-shaped with fixed, named
-// properties -- nil otherwise, telling BuildAttribute to fall through to a
-// plain Type instead (scalar, list, or map).
-func (t *Translator) buildObject(s *openapi3.Schema, path string) *tfprotov6.SchemaObject {
-	if !isObjectType(s) || len(s.Properties) == 0 {
-		return nil
-	}
-	attrs := t.buildProperties(s, path)
-	if len(attrs) == 0 {
-		// buildProperties only ever returns empty here because
-		// enterObject refused (a real cycle or the depth cap) -- s.Properties
-		// is non-empty by the guard above, so an empty result can't mean
-		// "legitimately no properties." Fall through to buildType's own
-		// dynamic fallback instead of returning a hollow, attribute-less
-		// NestedType.
-		return nil
-	}
-	return &tfprotov6.SchemaObject{
-		Attributes: attrs,
-		Nesting:    tfprotov6.SchemaObjectNestingModeSingle,
-	}
-}
-
-// buildProperties translates every property of an object schema into
-// SchemaAttributes, sorted by name -- determinism, the same standing
-// discipline ubx core itself applies to anything that walks a Go map
-// (STATE.md: "map-iteration ordering" is explicitly called out as a
-// determinism hazard) -- OpenAPI's own Properties field is a Go map with no
-// ordering guarantee of its own.
-func (t *Translator) buildProperties(s *openapi3.Schema, path string) []*tfprotov6.SchemaAttribute {
-	if !t.enterObject(s, path) {
-		return nil
-	}
-	defer t.exitObject()
-
-	required := map[string]bool{}
-	for _, r := range s.Required {
-		required[r] = true
-	}
-
-	names := make([]string, 0, len(s.Properties))
-	for name := range s.Properties {
-		names = append(names, name)
-	}
-	sort.Strings(names)
-
-	attrs := make([]*tfprotov6.SchemaAttribute, 0, len(names))
-	for _, name := range names {
-		propRef := s.Properties[name]
-		propPath := path + "." + name
-		prop := deref(propRef)
-		policy := fieldPolicy{required: required[name]}
-		if prop != nil {
-			policy.readOnly = ReadOnly(propRef)
-		}
-		attrs = append(attrs, t.BuildAttribute(ToSnakeCase(name), propRef, policy, propPath))
-	}
+	attrs, _ := t.properties(s, o, path)
 	return attrs
 }
 
-// buildType translates a non-fixed-object schema into a plain tftypes.Type:
-// scalars, arrays, and additionalProperties-shaped maps (including maps of
-// objects, which -- unlike a fixed-properties object -- have no per-key
-// schema of their own to preserve optionality metadata for, so a plain
-// tftypes.Object element type, all attributes present, is the correct,
-// non-lossy shape: JSON Schema's additionalProperties has no concept of a
-// "required" subset among dynamically-named keys to lose in the first
-// place).
+// object is Object, done once for each schema.
+func (t *Translator) object(s *openapi3.Schema) *openapi3.Schema {
+	if s == nil {
+		return nil
+	}
+	o, had := t.objects[s]
+	if !had {
+		o = Object(s)
+		t.objects[s] = o
+	}
+	return o
+}
+
+// properties translates every property of o, which is s as one object, sorted
+// by name. The Properties of OpenAPI are a Go map, which has no order.
+//
+// It answers with false if s is inside itself, or too deep. The guard goes by s,
+// which is the same for every use of a definition, and not by o, which is new
+// each time.
+func (t *Translator) properties(s, o *openapi3.Schema, path string) ([]*tfprotov6.SchemaAttribute, bool) {
+	if !t.enterObject(s, path) {
+		return nil, false
+	}
+	defer t.exitObject()
+	if branches := len(s.OneOf) + len(s.AnyOf); branches > 0 {
+		t.note(path, "one of %d objects -- has the properties of every one of them, all optional; that a value can only be one of them, and what each of them requires, is not in this schema", branches)
+	}
+
+	attrs := make([]*tfprotov6.SchemaAttribute, 0, len(o.Properties))
+	for _, name := range slices.Sorted(maps.Keys(o.Properties)) {
+		p := o.Properties[name]
+		policy := fieldPolicy{required: slices.Contains(o.Required, name), readOnly: p != nil && ReadOnly(p)}
+		attrs = append(attrs, t.BuildAttribute(ToSnakeCase(name), p, policy, path+"."+name))
+	}
+	return attrs, true
+}
+
+// value is the type of an object where only a type can be: inside a list or a
+// map. An object that is inside itself is open.
+func (t *Translator) value(s, o *openapi3.Schema, path string) (tftypes.Type, bool) {
+	attrs, ok := t.properties(s, o, path)
+	if !ok {
+		return tftypes.DynamicPseudoType, false
+	}
+	return objectValueType(attrs), true
+}
+
+// buildType is the plain type of a schema: a scalar, a map, a list, or an
+// object where no attribute can be.
 func (t *Translator) buildType(s *openapi3.Schema, path string) tftypes.Type {
+	if o := t.object(s); o != nil {
+		value, _ := t.value(s, o, path)
+		return value
+	}
 	switch {
 	case len(s.OneOf) > 0:
 		return t.buildComposedType(s, path, func() tftypes.Type { return t.buildUnion(s.OneOf, "oneOf", path) })
 	case len(s.AnyOf) > 0:
 		return t.buildComposedType(s, path, func() tftypes.Type { return t.buildUnion(s.AnyOf, "anyOf", path) })
-	case len(s.AllOf) > 0:
-		return t.buildComposedType(s, path, func() tftypes.Type { return t.buildAllOf(s, path) })
+	case Said(s) != s:
+		return t.buildType(Said(s), path) // a part says what it is
 	case s.Type.Is("array"):
 		return t.buildArray(s, path)
 	case isObjectType(s):
@@ -330,26 +275,22 @@ func (t *Translator) buildType(s *openapi3.Schema, path string) tftypes.Type {
 	}
 }
 
-// buildArray translates `type: array`. An object-shaped items schema needs
-// SchemaObject's own List nesting mode (an array of NESTED ATTRIBUTES, not
-// a plain tftypes.List{ElementType: Object}) so BuildAttribute's caller
-// still gets per-field Required/Optional/Computed metadata for each item's
-// own properties -- buildArray therefore returns through a small local
-// wrapper only when the caller is BuildAttribute itself (see the NestedType
-// branch below); called directly (buildType's own recursion, e.g. an array
-// nested inside another array) it degrades gracefully to a plain
-// tftypes.List of Objects, since a NestedType can only ever appear as an
-// attribute's own top-level field, never buried inside a plain Type.
+// buildArray is the type of a list. It has no place for who sets what in its
+// elements.
 func (t *Translator) buildArray(s *openapi3.Schema, path string) tftypes.Type {
 	if s.Items == nil {
 		t.note(path, "array with no `items` schema -- element typed as dynamic")
 		return tftypes.List{ElementType: tftypes.DynamicPseudoType}
 	}
-	items := deref(s.Items)
-	if items != nil && isObjectType(items) && len(items.Properties) > 0 {
-		return tftypes.List{ElementType: objectValueType(t.buildProperties(items, path+"[]"))}
+	items := orEmpty(deref(s.Items))
+	if o := t.object(items); o != nil {
+		element, ok := t.value(items, o, path+"[]")
+		if !ok {
+			return element
+		}
+		return tftypes.List{ElementType: element}
 	}
-	return tftypes.List{ElementType: t.buildType(orEmpty(items), path+"[]")}
+	return tftypes.List{ElementType: t.buildType(items, path+"[]")}
 }
 
 // buildMap translates an additionalProperties-shaped object (no fixed
@@ -366,74 +307,30 @@ func (t *Translator) buildArray(s *openapi3.Schema, path string) tftypes.Type {
 // that returns a number/bool/nested-object value, which is exactly the
 // kind of silent flattening this package exists not to do.
 func (t *Translator) buildMap(s *openapi3.Schema, path string) tftypes.Type {
-	if len(s.Properties) > 0 {
-		t.note(path, "object has both fixed properties and additionalProperties -- fixed properties folded into the map's own value type, their individual names/optionality lost")
-	}
 	if s.AdditionalProperties.Schema != nil {
-		valueSchema := deref(s.AdditionalProperties.Schema)
-		if valueSchema != nil && isObjectType(valueSchema) && len(valueSchema.Properties) > 0 {
-			return tftypes.Map{ElementType: objectValueType(t.buildProperties(valueSchema, path+"{}"))}
+		values := orEmpty(deref(s.AdditionalProperties.Schema))
+		if o := t.object(values); o != nil {
+			element, ok := t.value(values, o, path+"{}")
+			if !ok {
+				return element
+			}
+			return tftypes.Map{ElementType: element}
 		}
-		return tftypes.Map{ElementType: t.buildType(orEmpty(valueSchema), path+"{}")}
+		return tftypes.Map{ElementType: t.buildType(values, path+"{}")}
 	}
 	t.note(path, "object with no fixed properties and no typed additionalProperties -- genuinely arbitrary JSON, typed as dynamic")
 	return tftypes.DynamicPseudoType
 }
 
-// buildUnion translates oneOf/anyOf -- JSON Schema's own "exactly/at-least
-// one of these shapes" -- into tfplugin's single, static per-attribute
-// type. This is the translation's single most genuinely lossy case, always
-// documented via a Note, never silently resolved:
+// buildUnion is the type of a value that isn't surely an object and can be one
+// of several things. Objects have the properties of every branch, all of them
+// optional, and Object has seen to that. Branches that are all the same scalar
+// are that scalar. For anything else tfplugin has no type, so it is open.
 //
-//   - Every branch the same primitive type (a common real-world pattern:
-//     oneOf used to attach distinct `format`/`description` per case, e.g.
-//     GitHub's own license fields) collapses to that one primitive type,
-//     losing only the per-branch metadata (format/description/enum),
-//     never structural shape -- not really lossy in the way that matters
-//     for a provider (the wire value round-trips exactly).
-//   - Every branch an object collapses to the UNION of every branch's own
-//     properties, all marked Optional regardless of any individual
-//     branch's own `required` list -- genuinely lossy: a value satisfying
-//     branch A's required fields while also setting branch B's fields
-//     (which real APIs reject) is not caught by this schema at all; only
-//     the API's own runtime validation catches it. Chosen over refusing to
-//     model the attribute at all, matching the ticket's own "make lossy
-//     translation explicit and documented, don't silently flatten"
-//     standard -- structural access to every real field beats no access.
-//   - Anything else (mixed primitive/object/array branches) has no
-//     coherent static shape at all in tfplugin's type system --
-//     DynamicPseudoType, fully opaque to Terraform's own type-checking,
-//     the same honest fallback a schema-less value gets.
-//
-// buildComposedType wraps buildFn (buildUnion for oneOf/anyOf, buildAllOf
-// for allOf) with this Translator's own real, existing cycle guard
-// (enterObject/exitObject) -- keyed on s ITSELF, the real, stable,
-// $ref-deduped schema pointer that DECLARES the oneOf/anyOf/allOf, not
-// the fresh, synthetic *openapi3.Schema buildUnion/buildAllOf each
-// construct internally to hand off to buildProperties.
-//
-// Real, structural finding, checkpoint 12: without this, a real,
-// INDIRECT cycle through a oneOf/anyOf/allOf composition was
-// completely invisible to enterObject's own pointer-identity check --
-// buildProperties (called via buildUnion's "allObjects" branch or
-// buildAllOf) only ever sees that fresh, newly-allocated merged object,
-// never the real branch schemas' own stable pointers, so the SAME real
-// cycle that buildProperties' own direct self-reference case catches
-// immediately sailed straight through here every time, all the way to
-// defaultMaxDepth, before finally degrading to dynamic. Confirmed live
-// against Datadog's own real, published logs-pipeline schema
-// (LogsProcessor, a real oneOf whose own branches include
-// LogsPipelineProcessor, whose own "processors" property is an array of
-// LogsProcessor again -- a genuine, real, intentional recursive
-// structure, not a spec bug) -- before this fix, that real field
-// resolved 60 levels deep (defaultMaxDepth, not a coincidence), every
-// level literally named "processors", in both the generated SDK code's
-// own struct tree AND cli/sdk.go's own --list-undescribed gap-list
-// output. With this fix in place, keying on LogsProcessor's own real
-// schema pointer, the SAME real cycle is caught the SECOND time
-// buildType visits it -- exactly the depth a real, honest "self-
-// referential, recursion stops here" Note already documents for every
-// OTHER real occurrence of this same guard.
+// buildComposedType keeps a union that is inside itself from being built
+// forever. The guard goes by the schema that has the oneOf or anyOf, which is
+// the same for every use of it. In the logs pipeline of Datadog one of the
+// processors is a pipeline, which has processors again.
 func (t *Translator) buildComposedType(s *openapi3.Schema, path string, buildFn func() tftypes.Type) tftypes.Type {
 	if !t.enterObject(s, path) {
 		return tftypes.DynamicPseudoType
@@ -446,7 +343,7 @@ func (t *Translator) buildUnion(branches openapi3.SchemaRefs, kind, path string)
 	resolved := make([]*openapi3.Schema, 0, len(branches))
 	for _, b := range branches {
 		if s := deref(b); s != nil {
-			resolved = append(resolved, s)
+			resolved = append(resolved, Said(s))
 		}
 	}
 	if len(resolved) == 0 {
@@ -467,78 +364,15 @@ func (t *Translator) buildUnion(branches openapi3.SchemaRefs, kind, path string)
 		return tftypes.Bool
 	}
 
-	if allObjects(resolved) {
-		merged := &openapi3.Schema{Properties: openapi3.Schemas{}}
-		for i, branch := range resolved {
-			for name, ref := range branch.Properties {
-				if _, exists := merged.Properties[name]; !exists {
-					merged.Properties[name] = ref
-				}
-			}
-			_ = i
-		}
-		t.note(path, "%s of %d object branches, no shared discriminator -- collapsed to the UNION of every branch's properties, all Optional; branch mutual-exclusivity and each branch's own required fields are NOT enforced by this schema", kind, len(resolved))
-		return objectValueType(t.buildProperties(merged, path))
-	}
-
 	t.note(path, "%s of %d structurally incompatible branches (mixed primitive/object/array) -- no static tfplugin type can represent this; typed as fully dynamic, opaque to Terraform's own type system", kind, len(resolved))
 	return tftypes.DynamicPseudoType
-}
-
-// mergeAllOf flattens s's own allOf branches together with s's own
-// direct Properties into one synthetic schema -- shared by buildAllOf
-// (allOf appearing as a nested/value type) and BuildTopLevel (allOf
-// appearing as a resource's own top-level create/read/input/output
-// schema, UBI-250), which both need the identical composition
-// semantics. Returns a fresh *openapi3.Schema every call, deliberately
-// -- callers that need cycle protection against a self-referential s
-// must guard on s itself (the real, stable, $ref-deduped pointer),
-// never on this function's own return value, matching
-// buildComposedType's own doc comment.
-//
-// A part can have parts itself. If a property is in more than one place, its own
-// counts before that of a part, that of a part before that of a part of a part,
-// and that of a later part before that of an earlier one as deep.
-func mergeAllOf(s *openapi3.Schema) *openapi3.Schema {
-	merged, seen := &openapi3.Schema{Properties: openapi3.Schemas{}}, map[*openapi3.Schema]bool{}
-	for level := []*openapi3.Schema{s}; len(level) > 0; {
-		var deeper []*openapi3.Schema
-		for _, part := range level {
-			if part == nil || seen[part] {
-				continue
-			}
-			seen[part] = true
-			for name, ref := range part.Properties {
-				if merged.Properties[name] == nil {
-					merged.Properties[name] = ref
-				}
-			}
-			merged.Required = append(merged.Required, part.Required...)
-			for _, p := range slices.Backward(part.AllOf) {
-				deeper = append(deeper, p.Value)
-			}
-		}
-		level = deeper
-	}
-	return merged
-}
-
-// buildAllOf translates JSON Schema composition (`allOf`, real, common
-// usage: "extends" a base object schema with additional properties) into
-// one merged object -- genuinely NOT lossy the way oneOf/anyOf are: allOf
-// branches are meant to hold simultaneously, so a plain property union
-// (later branches' properties winning on a name collision, matching JSON
-// Schema's own last-applied-wins merge semantics for object composition)
-// is a faithful translation, not a compromise.
-func (t *Translator) buildAllOf(s *openapi3.Schema, path string) tftypes.Type {
-	return objectValueType(t.buildProperties(mergeAllOf(s), path))
 }
 
 // objectValueType builds the tftypes.Type a []*SchemaAttribute value would
 // have as a VALUE (not wrapped in a SchemaObject/NestedType) -- used
 // wherever an object shape appears somewhere other than an attribute's own
 // direct NestedType slot (inside a Map's element type, a List buried inside
-// another List, a merged oneOf/anyOf/allOf branch).
+// another List).
 //
 // Real, confirmed finding, UBI-158 Phase 5 (the conformance gate): NEVER
 // set tftypes.Object's own OptionalAttributes here, even though every
@@ -581,15 +415,6 @@ func isObjectType(s *openapi3.Schema) bool {
 func allPrimitive(schemas []*openapi3.Schema, want string) bool {
 	for _, s := range schemas {
 		if !s.Type.Is(want) {
-			return false
-		}
-	}
-	return true
-}
-
-func allObjects(schemas []*openapi3.Schema) bool {
-	for _, s := range schemas {
-		if !isObjectType(s) {
 			return false
 		}
 	}

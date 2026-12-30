@@ -29,7 +29,7 @@ cloudflare_allow_policy	create	id
 cloudflare_api_shield_public_schema_success_result	create	id
 cloudflare_api_shield_single_operation_response	create	id
 cloudflare_app	create	id
-cloudflare_application	create	no_attribute
+cloudflare_application	create	id
 cloudflare_asset	create	id_unsaid
 cloudflare_bill_subs_api_account_subscription_response_single	create	id
 cloudflare_bill_subs_api_payment_method_response_single	create	id
@@ -43,12 +43,12 @@ cloudflare_calls_turn_key_response_single	create	other
 cloudflare_category	finished
 cloudflare_client_side_security_get_zone_policy_response	create	id
 cloudflare_cloudforce_one_rule_preview	read	id
-cloudflare_collection	create	no_attribute
+cloudflare_collection	create	id
 cloudflare_config	create	id
-cloudflare_consumer	create	no_attribute
+cloudflare_consumer	create	id
 cloudflare_content_policy	create	id
 cloudflare_cost	create	id
-cloudflare_crawl	create	no_attribute
+cloudflare_crawl	create	id
 cloudflare_credential	create	id
 cloudflare_credential_set	create	id
 cloudflare_custom	create	id
@@ -97,7 +97,7 @@ cloudflare_healthchecks_single_response	create	other
 cloudflare_iam_response_single_account	create	id
 cloudflare_iam_scim_group	create	id
 cloudflare_iam_scim_user	create	id
-cloudflare_iam_single_member_response_with_policies	create	no_attribute
+cloudflare_iam_single_member_response_with_policies	create	id
 cloudflare_iam_single_membership_response_with_policies	read	wrapper
 cloudflare_iam_single_oauth_client_response	create	id
 cloudflare_iam_single_token_response	create	other
@@ -108,7 +108,7 @@ cloudflare_images_image_variant_simple_response	delete	no_body
 cloudflare_images_sourcingkit_migration_single_response	create	id
 cloudflare_images_sourcingkit_source_single_response	create	id
 cloudflare_impersonation_registry	create	id
-cloudflare_index	create	no_attribute
+cloudflare_index	read	wrapper
 cloudflare_instance	read_changed	wrapper
 cloudflare_integration	create	id
 cloudflare_intel_sinkholes_ingress_single_response	create	id
@@ -239,6 +239,6 @@ cloudflare_zero_trust_gateway_list_single_response	create	other
 cloudflare_zero_trust_gateway_single_response	create	id
 cloudflare_zero_trust_gateway_single_response_3	create	id
 cloudflare_zero_trust_gateway_single_response_4	create	id
-cloudflare_zero_trust_gateway_single_response_5	create	no_attribute
+cloudflare_zero_trust_gateway_single_response_5	create	id
 cloudflare_zero_trust_gateway_single_response_7	create	id
 cloudflare_zone	create	id

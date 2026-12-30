@@ -1,115 +1,73 @@
 # cloudflare: the properties in the requests and answers of its types, and the attributes for them (Losses in attributes.go).
 # Below the numbers is each type that loses some, how many, and the first of them. go test ./internal/circle -update writes this file.
 properties	12965
-with an attribute	10112
-inside an open attribute	500
-doesn't say who sets it	5202
+with an attribute	10377
+inside an open attribute	1320
+doesn't say who sets it	5271
 types skipped	4
-without an attribute: allOf	5
 without an attribute: change	216
-without an attribute: hollow	736
 without an attribute: own	1
-without an attribute: twice	36
-without an attribute: union	1323
-without an attribute: value	36
-cloudflare_access_idp_federation_grant_response	2	result.created_at
-cloudflare_access_single_response_11	2	created_at
-cloudflare_access_single_response_14	4	created_at
-cloudflare_access_single_response_16	41	config
-cloudflare_access_single_response_18	1	result.id
-cloudflare_access_single_response_2	4	result.created_at
-cloudflare_access_single_response_21	100	allow_iframe
-cloudflare_access_single_response_3	57	config
-cloudflare_access_single_response_4	2	result.created_at
-cloudflare_access_single_response_6	2	result.created_at
-cloudflare_access_single_response_8	721	allow_authenticate_via_warp
-cloudflare_access_single_response_9	414	approval_groups
+without an attribute: twice	34
+without an attribute: union	941
+without an attribute: value	76
+cloudflare_access_single_response_14	2	created_at
+cloudflare_access_single_response_16	40	config
+cloudflare_access_single_response_21	99	allow_iframe
+cloudflare_access_single_response_3	56	config
+cloudflare_access_single_response_8	357	allow_authenticate_via_warp
+cloudflare_access_single_response_9	209	approval_groups
 cloudflare_addressing_full_response	1	default_sni
 cloudflare_addressing_single_response_bgp	4	asn_prepend_count
-cloudflare_allow_policy	8	created_at
-cloudflare_api_shield_public_schema_success_result	2	result.created_at
-cloudflare_api_shield_single_operation_response	3	result.features.schema_info.active_schema.id
-cloudflare_application	29	configuration
-cloudflare_asset	2	result[].created
-cloudflare_block_sender	8	created_at
+cloudflare_asset	1	source
 cloudflare_cloudforce_one_rule_preview	1	meta[].type
-cloudflare_collection	14	columns
-cloudflare_config	8	caching
-cloudflare_consumer	11	dead_letter_queue
-cloudflare_content_policy	6	created_at
-cloudflare_crawl	76	actionTimeout
-cloudflare_custom	2	entries[].entry_id
+cloudflare_consumer	2	result.settings.visibility_timeout_ms
+cloudflare_custom	1	entries[].entry_id
 cloudflare_custom_provider	1	logo
 cloudflare_data_tag_category	1	tags[].id
-cloudflare_digital_experience_monitoring_dex_single_response	4	target_policies
 cloudflare_dns_records_dns_response_single	100	comment
 cloudflare_document_fingerprint	1	file
-cloudflare_domain	5	folder
 cloudflare_email_destination_address_response_single	1	status
 cloudflare_email_sending_subdomain_response_single	2	drop_suppressed_recipients
-cloudflare_entry	25	pattern.validation
+cloudflare_entry	23	result.case_sensitive
 cloudflare_firewall_firewalluablock_response_single	1	id
-cloudflare_firewall_override_response_single	9	id
+cloudflare_firewall_override_response_single	8	id
 cloudflare_firewall_response_single	8	allowed_modes
 cloudflare_gateway	69	dlp
 cloudflare_iam_response_single_account	8	created_on
 cloudflare_iam_scim_group	5	Operations
 cloudflare_iam_scim_user	4	Operations
-cloudflare_iam_single_member_response_with_policies	57	email
-cloudflare_iam_single_oauth_client_response	2	result.client_id
-cloudflare_iam_single_token_response	2	policies[].resources
-cloudflare_iam_sso_connector_response	2	enabled
-cloudflare_impersonation_registry	8	created_at
-cloudflare_index	4	config
+cloudflare_iam_single_member_response_with_policies	47	id
+cloudflare_iam_single_oauth_client_response	1	visibility
+cloudflare_iam_sso_connector_response	1	enabled
 cloudflare_instance	6	paused
 cloudflare_integration	1	active
 cloudflare_lex_dataset_detail_response	2	deletion_protection
-cloudflare_load_balancing_monitor_group_single_response	1	id
 cloudflare_load_balancing_schemas_single_response	1	disabled_at
-cloudflare_magic_cf1_site_ramp_single_response	2	result.id
-cloudflare_magic_cf1_site_single_response	7	description
+cloudflare_magic_cf1_site_single_response	6	description
 cloudflare_mcn_read_account_provider_response	5	aws_arn
 cloudflare_mconn_customer_connectors_get_response	1	provision_license
-cloudflare_organization	1	id
 cloudflare_pagerule	36	actions[].value.cookie
 cloudflare_posture_api_webhook_response	1	status
 cloudflare_priority	4	labels
 cloudflare_queue	26	consumers
-cloudflare_regional_hostname	1	result.created_on
 cloudflare_relay	5	config
-cloudflare_request	8	completed_after
-cloudflare_resource_sharing_share_excluded_recipient_response_single	1	account_id
-cloudflare_resource_sharing_share_recipient_response_single	2	account_id
-cloudflare_resource_sharing_share_response_single	2	recipients[].account_id
+cloudflare_request	4	content
 cloudflare_route	32	elements[].outputs.fallback
-cloudflare_rule	1	result.id
-cloudflare_ruleset	240	id
 cloudflare_rum_site_response_single	2	enabled
 cloudflare_secondary_dns_single_response_2	5	id
 cloudflare_secondary_dns_single_response_3	1	id
 cloudflare_secrets_store_secret_response	1	value
-cloudflare_sending_domain_restriction	8	created_at
 cloudflare_sensitivity_group	1	levels[].id
 cloudflare_service	19	app_protocol
 cloudflare_sink	8	result.schema.fields[].fields
 cloudflare_spectrum_config_app_config_single	23	argo_smart_routing
 cloudflare_stream	8	result.schema.fields[].fields
-cloudflare_teams_devices_device_settings_response	1	description
-cloudflare_tls_certificates_and_hostnames_certificate_response_single_3	5	result.expires_on
 cloudflare_tls_certificates_and_hostnames_client_certificate_response_single	1	reactivate
 cloudflare_tls_certificates_and_hostnames_keyless_response_single	1	enabled
-cloudflare_trusted_domain	8	created_at
-cloudflare_tunnel_cfd_tunnel_response_single	1	result.connections[].origin_ip
-cloudflare_tunnel_hostname_route_response_single	1	result.tun_type
-cloudflare_tunnel_warp_connector_response_single	2	result.connections[].origin_ip
-cloudflare_url_ignore_pattern	1	result.id
-cloudflare_user	4	description
-cloudflare_user_group	4	policies[].id
-cloudflare_user_schema	2	result.created_at
-cloudflare_waf_product_api_bundle_response_custom_detection	1	id
-cloudflare_worker	2	production_settings.build_caching_enabled
+cloudflare_tunnel_warp_connector_response_single	1	tunnel_secret
+cloudflare_user	2	description
+cloudflare_user_group	1	policies[].id
 cloudflare_workers_namespace_single_response	1	trusted_workers
 cloudflare_zero_trust_gateway_list_single_response	4	append
-cloudflare_zero_trust_gateway_single_response_4	2	expiration.expires_at
-cloudflare_zero_trust_gateway_single_response_5	2	ips
+cloudflare_zero_trust_gateway_single_response_5	1	ips
 cloudflare_zone	4	paused

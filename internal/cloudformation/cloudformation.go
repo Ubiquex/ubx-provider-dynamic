@@ -349,11 +349,8 @@ func applyReadOnly(root *openapi3.Schema, ptrs []string) {
 // "definitions" locally, never an external file), with a real cycle
 // guard (active, keyed by ref name) mirroring internal/discoverydoc's
 // own identical real one. oneOf/anyOf/allOf are populated directly on
-// the returned Schema's own real fields (not resolved here) --
-// Translator's own existing buildComposedType/buildUnion/buildAllOf
-// already handle real CFN composition (confirmed live this session's own
-// arc: the identical mechanism catches Datadog's real indirect oneOf
-// cycles) with zero special-casing needed for CFN specifically.
+// the returned Schema's own real fields (not resolved here): the Translator
+// handles composition the same for every provider.
 func convertSchema(raw *rawSchema, definitions map[string]*rawSchema, active map[string]bool) *openapi3.Schema {
 	if raw == nil {
 		return openapi3.NewSchema()

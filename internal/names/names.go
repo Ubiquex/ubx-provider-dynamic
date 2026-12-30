@@ -89,12 +89,12 @@ func Of(s *openapi3.Schema, t tftypes.Type, about func(*openapi3.SchemaRef, *Nam
 	}
 	switch t := t.(type) {
 	case tftypes.List:
-		if s.Items == nil {
+		if s = uschema.Said(s); s.Items == nil {
 			return nil
 		}
 		return Of(s.Items.Value, t.ElementType, about)
 	case tftypes.Map:
-		if s.AdditionalProperties.Schema == nil {
+		if s = uschema.Said(s); s.AdditionalProperties.Schema == nil {
 			return nil
 		}
 		in := Of(s.AdditionalProperties.Schema.Value, t.ElementType, about)
@@ -107,22 +107,18 @@ func Of(s *openapi3.Schema, t tftypes.Type, about func(*openapi3.SchemaRef, *Nam
 	if !ok {
 		return nil
 	}
-	required := map[string]bool{}
-	alwaysRequired(s, required, map[*openapi3.Schema]bool{})
+	o := uschema.Object(s)
+	if o == nil {
+		return nil
+	}
 	out := Tree{}
-	EachProperty(s, func(name string, p *openapi3.SchemaRef) {
-		attr := uschema.ToSnakeCase(name)
-		at, ok := obj.AttributeTypes[attr]
-		if !ok || p == nil || p.Value == nil {
-			return
-		}
-		if out[attr] == nil {
-			out[attr] = &Name{Real: name, Required: required[name]}
+	for _, name := range slices.Sorted(maps.Keys(o.Properties)) {
+		p, attr := o.Properties[name], uschema.ToSnakeCase(name)
+		if at, ok := obj.AttributeTypes[attr]; ok && p.Value != nil && out[attr] == nil {
+			out[attr] = &Name{Real: name, Required: slices.Contains(o.Required, name), Children: Of(p.Value, at, about)}
 			about(p, out[attr])
 		}
-		// Two branches can have the property, each with something else in it.
-		out[attr].Children = Join(out[attr].Children, Of(p.Value, at, about))
-	})
+	}
 	return out
 }
 
@@ -139,21 +135,6 @@ func Join(names, more Tree) Tree {
 		}
 	}
 	return names
-}
-
-// alwaysRequired collects what every value of s has to have. A branch of a
-// oneOf or an anyOf can't say that.
-func alwaysRequired(s *openapi3.Schema, out map[string]bool, seen map[*openapi3.Schema]bool) {
-	if s == nil || seen[s] {
-		return
-	}
-	seen[s] = true
-	for _, name := range s.Required {
-		out[name] = true
-	}
-	for _, b := range s.AllOf {
-		alwaysRequired(b.Value, out, seen)
-	}
 }
 
 // EachProperty calls f for every property of an object, those of its oneOf,

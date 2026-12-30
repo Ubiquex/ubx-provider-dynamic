@@ -6,7 +6,7 @@ github_actions_variable	finished
 github_autolink	create	id
 github_campaign_summary	create	id
 github_code_security_configuration	create	id
-github_codespace	create	no_attribute
+github_codespace	create	id
 github_codespaces_org_secret	finished
 github_codespaces_secret	change	nothing_to_change
 github_commit_comment	create	id

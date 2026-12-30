@@ -52,6 +52,22 @@ func TestEveryPropertyHasAnAttribute(t *testing.T) {
 			"Thing": {"allOf": [{"$ref": "#/components/schemas/Middle"}], "properties": {"own": {"type": "boolean"}}}}`,
 			[]string{"id String", "own Bool", "tier String"}},
 
+		"a part beside own properties, wherever an object can be": {`{
+			"Sub": {"properties": {"id": {"type": "string"}}},
+			"Disk": {"allOf": [{"$ref": "#/components/schemas/Sub"}], "required": ["size"], "properties": {"size": {"type": "integer"}, "state": {"type": "string", "readOnly": true}}},
+			"Thing": {"properties": {
+				"one": {"$ref": "#/components/schemas/Disk"},
+				"only": {"allOf": [{"$ref": "#/components/schemas/Disk"}]},
+				"list": {"type": "array", "items": {"$ref": "#/components/schemas/Disk"}},
+				"map": {"type": "object", "additionalProperties": {"$ref": "#/components/schemas/Disk"}}}}}`,
+			[]string{"list[].id String", "list[].size Number", "list[].state String", "map{}.id String", "map{}.size Number", "map{}.state String", "one.id String", "one.size Number", "one.state String", "only.id String", "only.size Number", "only.state String"}},
+
+		// The value of the first of two branches that list their properties has
+		// counted before, and it still does.
+		"the same property in two branches": {`{
+			"Thing": {"properties": {"either": {"oneOf": [{"properties": {"a": {"type": "integer"}, "x": {"properties": {"p": {"type": "string"}}}}}, {"properties": {"a": {"type": "string"}, "x": {"properties": {"q": {"type": "string"}}}}}]}}}}`,
+			[]string{"either.a Number", "either.x.p String"}},
+
 		// Its own, then the nearest part, then the later one.
 		"the same property in two parts": {`{
 			"Deep": {"properties": {"own": {"type": "integer"}, "near": {"type": "integer"}}},
@@ -59,11 +75,45 @@ func TestEveryPropertyHasAnAttribute(t *testing.T) {
 			"Second": {"allOf": [{"$ref": "#/components/schemas/Deep"}], "properties": {"later": {"type": "string"}}},
 			"Thing": {"allOf": [{"$ref": "#/components/schemas/First"}, {"$ref": "#/components/schemas/Second"}], "properties": {"own": {"type": "string"}}}}`,
 			[]string{"later String", "near String", "own String"}},
+
+		// An object without properties says nothing of what is in it.
+		"a list that is inside itself": {`{
+			"Group": {"properties": {"name": {"type": "string"}, "groups": {"type": "array", "items": {"$ref": "#/components/schemas/Group"}}}},
+			"Thing": {"properties": {"groups": {"type": "array", "items": {"$ref": "#/components/schemas/Group"}}}}}`,
+			[]string{"groups[].groups DynamicPseudoType", "groups[].name String"}},
+
+		"a list in a list that is inside itself": {`{
+			"Group": {"properties": {"name": {"type": "string"}, "groups": {"type": "array", "items": {"type": "array", "items": {"$ref": "#/components/schemas/Group"}}}}},
+			"Thing": {"properties": {"group": {"$ref": "#/components/schemas/Group"}}}}`,
+			[]string{"group.groups[] DynamicPseudoType", "group.name String"}},
+
+		"a part that says what a value is": {`{
+			"ID": {"type": "string", "enum": ["a"]},
+			"Tags": {"type": "object", "additionalProperties": {"type": "string"}},
+			"Thing": {"properties": {"id": {"allOf": [{"$ref": "#/components/schemas/ID"}], "description": "x"}, "tags": {"allOf": [{"$ref": "#/components/schemas/Tags"}]}}}}`,
+			[]string{"id String", "tags{} String"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			if got := outline(build(document(t, c.schemas)["Thing"].Value), ""); !slices.Equal(got, c.want) {
 				t.Errorf("got\n\t%s\nwant\n\t%s", strings.Join(got, "\n\t"), strings.Join(c.want, "\n\t"))
 			}
 		})
+	}
+}
+
+// The signals and the attributes are about the same properties.
+func TestSignalsOfEveryProperty(t *testing.T) {
+	s := document(t, `{
+		"Base": {"properties": {"tier": {"type": "string", "enum": ["a", "b"]}}},
+		"Middle": {"allOf": [{"$ref": "#/components/schemas/Base"}]},
+		"Thing": {"properties": {"kind": {"description": "x", "allOf": [{"$ref": "#/components/schemas/Kind"}]}, "disks": {"type": "array", "items": {"allOf": [{"$ref": "#/components/schemas/Middle"}], "properties": {"size": {"type": "integer", "minimum": 1}}}}}},
+		"Kind": {"type": "string", "enum": ["a"]}}`)["Thing"].Value
+	all := CollectSignals(s)
+	if all["kind"] == nil || len(all["kind"].Enum) != 1 {
+		t.Errorf("%+v", all["kind"])
+	}
+	in := all["disks"].Nested
+	if in["tier"] == nil || len(in["tier"].Enum) != 2 || in["size"] == nil || in["size"].Minimum == nil {
+		t.Errorf("%+v", in)
 	}
 }

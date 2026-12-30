@@ -1,13 +1,12 @@
 # datadog: the properties in the requests and answers of its types, and the attributes for them (Losses in attributes.go).
 # Below the numbers is each type that loses some, how many, and the first of them. go test ./internal/circle -update writes this file.
-properties	8067
-with an attribute	5144
+properties	8186
+with an attribute	5258
 inside an open attribute	1967
-doesn't say who sets it	2187
+doesn't say who sets it	2231
 types skipped	1
 without an attribute: change	27
-without an attribute: hollow	1
-without an attribute: own	82
+without an attribute: own	88
 without an attribute: twice	758
 without an attribute: union	86
 without an attribute: value	2
@@ -21,7 +20,7 @@ datadog_escalation_policy	22	data.attributes.steps[].id
 datadog_form_response	7	data.attributes.form_update
 datadog_gcp_uc_config_response	1	data.attributes.is_enabled
 datadog_get_action_connection_response	38	data.attributes.integration.credentials.access_token
-datadog_get_app_response	2	data.attributes.components[].properties.children[].properties.children
+datadog_get_app_response	1	data.attributes.queries[].properties.defaultValue
 datadog_incident_notification_rule	43	included[].attributes.category
 datadog_incident_notification_template	34	included[].attributes.configuration
 datadog_incident_response	9	data.relationships.postmortem
@@ -37,6 +36,7 @@ datadog_report_schedule_response	7	included[].attributes.resource_type
 datadog_ruleset_resp	1	data.attributes.last_version
 datadog_schedule	19	data.attributes.layers[].id
 datadog_security_monitoring_integration_config_response	7	data.attributes.created_at
+datadog_security_monitoring_rule_response	6	cases[].customStatus
 datadog_service_definition_get_response	41	application
 datadog_sloresponse	8	created_at
 datadog_status_pages_component	39	data.attributes.components[].id

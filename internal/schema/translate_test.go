@@ -233,7 +233,7 @@ func TestBuildTopLevel_AllOfOnly_NoDirectProperties(t *testing.T) {
 
 // TestBuildTopLevel_SelfReferentialAllOf_DoesNotHang is UBI-250's own
 // cycle-guard regression: BuildTopLevel's new allOf path hands
-// mergeAllOf's fresh, synthetic schema to buildProperties, never s
+// mergeAllOf's fresh, synthetic schema on, never s
 // itself, so a self-referential top-level allOf schema needs its own
 // enterObject/exitObject guard keyed on the real s -- the identical
 // class of bug buildComposedType's own doc comment already documents
