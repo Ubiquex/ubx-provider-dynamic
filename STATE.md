@@ -5,22 +5,28 @@
 
 ## In flight
 
-UBI-409, branch `roozbeh/ubi-schema-keeps-every-attribute`: a schema has every
-property that the API has, and says who sets it. How it is counted and which
-property counts is in `README.md`, "Which properties have an attribute".
+UBI-400, first of two PRs, branch `roozbeh/ubi-ids-and-wrappers`: which operation
+creates a type, IDs that the API gives, and wrappers. The rules are in
+`README.md`. How many types work, of those that are offered:
 
-At Azure v2.1.0 902 of 962 types finish each of the two rounds. All 92 types of
-Kubernetes v3.0.3 finish both. How to run it is in `README.md`, "How far each
-type gets".
+| | finish the circle | work without a change | offered |
+| -- | -- | -- | -- |
+| GitHub v2.0.0 | 39 | 16 | 63 |
+| Datadog v3.0.0 | 121 | 18 | 150 |
+| Cloudflare v1.0.2 | 151 | 34 | 245 |
+| DigitalOcean v1.0.1 | 30 | 13 | 50 |
+| Azure v2.1.0 | 932 | 31 | 969 |
 
-**The engine isn't ready for this schema of Azure.** It converts the type of
-every nested attribute again on each level. For Azure that takes 168 seconds in
-place of 23, and 3.5 GB of memory. The change in `provider/schema.go` of
-`ubiquex` comes before a release of this. The numbers are on UBI-409.
+**Don't release between the two PRs.** A droplet, a volume, a load balancer and
+some others are now made, and then the provider can't read the answer. Before,
+nothing was sent for them. The second PR fixes them or stops offering them, and a
+create that is sent again can still make two things until then.
 
-The generator now keeps `readOnly`, `x-ms-mutability` and `x-ms-secret` beside a
-reference in a Swagger 2 document. The published snapshots don't have them yet.
-The one of AWS doesn't have `writeOnlyProperties` and `handlers` yet either.
+A release needs new snapshots of every provider with an OpenAPI spec, because the
+engine finds a thing with `identity.json`. The published ones don't have it yet.
+They don't have the marks beside a reference in a Swagger 2 document either
+(`readOnly`, `x-ms-mutability`, `x-ms-secret`), and the one of AWS has no
+`writeOnlyProperties` and `handlers`.
 
 The other providers are tickets of their own, under UBI-394. Nothing is published
 until all of them work.
