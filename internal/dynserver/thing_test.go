@@ -10,6 +10,7 @@ import (
 	"github.com/getkin/kin-openapi/openapi3"
 
 	"github.com/ubiquex/ubx-provider-dynamic/internal/openapi"
+	"github.com/ubiquex/ubx-provider-dynamic/internal/resourcemap"
 )
 
 const said = `"success": {"type": "boolean"}, "errors": {"type": "array", "items": {"type": "object", "properties": {"code": {"type": "integer"}, "message": {"type": "string"}}}}`
@@ -116,6 +117,8 @@ func TestTheThingInTheAnswerOfADataSource(t *testing.T) {
 	const worked = `"success": {"type": "boolean"}, "errors": {"type": "array", "items": {"type": "string"}}`
 	spec := `{"openapi": "3.0.0", "info": {"title": "t", "version": "1"}, "paths": {
 	  "/writes": {"post": {"requestBody": {"content": {"application/json": {"schema": ` + thing(`"data": `+thing(hasSize)) + `}}}, "responses": {"200": {"description": "ok"}}}},
+	  "/plans/{plan}": {"get": {"operationId": "getPlan", "parameters": [{"name": "plan", "in": "path", "required": true, "schema": {"type": "string"}}],
+	    "responses": {"200": {"description": "ok", "content": {"application/json": {"schema": ` + thing(worked+`, "result": `+thing(hasSize)) + `}}}}}},
 	  "/wrong": {"post": {"requestBody": {"content": {"application/json": {"schema": ` + thing(worked+`, "result": `+thing(hasSize)) + `}}}, "responses": {"200": {"description": "ok"}}}}}}`
 	doc, err := openapi.Parse([]byte(spec), nil)
 	if err != nil {
@@ -137,5 +140,17 @@ func TestTheThingInTheAnswerOfADataSource(t *testing.T) {
 			t.Fatal(err)
 		}
 		equal(t, c.does, strings.Join(slices.Sorted(maps.Keys(propertiesOf(inside(s)))), " "), c.has)
+	}
+	all, _, err := resourcemap.BuildDataSources(doc, "x", inside)
+	if err != nil || len(all) != 1 {
+		t.Fatalf("%d data sources: %v", len(all), err)
+	}
+	for name, ds := range all {
+		var has []string
+		for _, a := range ds.Schema.Block.Attributes {
+			has = append(has, a.Name)
+		}
+		slices.Sort(has)
+		equal(t, name, strings.Join(has, " "), "plan size")
 	}
 }
