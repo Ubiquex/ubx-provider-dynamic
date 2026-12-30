@@ -13,6 +13,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 
 	"github.com/ubiquex/ubx-provider-dynamic/internal/config"
+	"github.com/ubiquex/ubx-provider-dynamic/internal/names"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/resourcemap"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/restexec"
 	uschema "github.com/ubiquex/ubx-provider-dynamic/internal/schema"
@@ -55,6 +56,9 @@ type ResourceType struct {
 	// point of use, if a real caller ever reaches one of those with Client
 	// nil -- the correct failure point, not schema-serve time.
 	Client *restexec.Client
+
+	// Names has the API's own name for each attribute, at every depth.
+	Names names.Tree
 
 	// PathParamAttr/CreatePathParamAttr map a real URL template parameter
 	// name (Resource.PathParams/CreatePathParams' own entries, which MUST
@@ -174,10 +178,19 @@ func Build(doc *openapi3.T, providerName string, cfg config.Provider) (map[strin
 			PathParamAttr:       pathParamAttr,
 			CreatePathParamAttr: createPathParamAttr,
 			Signals:             signals,
+			Names:               namesOf(res, objType),
 		}
 	}
 
 	return out, notes, nil
+}
+
+// namesOf has the names for a resource, as the API answers with them and as it
+// takes them. A property can be in only one of the two.
+func namesOf(res resourcemap.Resource, t tftypes.Object) names.Tree {
+	about := func(*openapi3.SchemaRef, *names.Name) {}
+	_, shown := resourcemap.ResponseSchema(res.ReadOperation)
+	return names.Join(names.Of(shown, t, about), names.Of(resourcemap.RequestBodySchema(res.CreateOperation), t, about))
 }
 
 // ensurePathParamsPresent guarantees every read-path {param} segment has a

@@ -47,7 +47,7 @@ github_hook	create	id
 github_installation	create	id
 github_issue	create	id
 github_issue_comment	read	other
-github_job	create	null
+github_job	read	id
 github_key	create	id
 github_label	finished
 github_migration	create	other

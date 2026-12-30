@@ -8,6 +8,8 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
+
+	"github.com/ubiquex/ubx-provider-dynamic/internal/names"
 )
 
 // realQueueFixture mirrors the real, live AWS::SQS::Queue CFN schema's own
@@ -264,9 +266,9 @@ func TestBuild_NamesInListsAndBranches(t *testing.T) {
 		t.Fatal(err)
 	}
 	var flat []string
-	var walk func(at string, names WireNames)
-	walk = func(at string, names WireNames) {
-		for attr, n := range names {
+	var walk func(at string, tree names.Tree)
+	walk = func(at string, tree names.Tree) {
+		for attr, n := range tree {
 			flat = append(flat, at+attr+"="+n.Real)
 			walk(at+attr+".", n.Children)
 		}
@@ -298,9 +300,9 @@ func TestBuild_ReadOnlyAndCreateOnlyByWholePath(t *testing.T) {
 	}
 	rt := built["aws_test_thing"]
 	var readOnly, fixed []string
-	var walk func(at string, names WireNames)
-	walk = func(at string, names WireNames) {
-		for attr, n := range names {
+	var walk func(at string, tree names.Tree)
+	walk = func(at string, tree names.Tree) {
+		for attr, n := range tree {
 			if n.ReadOnly {
 				readOnly = append(readOnly, at+attr)
 			}

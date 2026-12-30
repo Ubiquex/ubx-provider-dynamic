@@ -4,6 +4,8 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
+
+	"github.com/ubiquex/ubx-provider-dynamic/internal/names"
 )
 
 // requestBody has always skipped Unknown attributes correctly. Nothing
@@ -39,7 +41,7 @@ func TestRequestBody_SkipsUnknownAndNull(t *testing.T) {
 		"region": tftypes.NewValue(tftypes.String, nil),
 	})
 
-	got, err := requestBody(v, nil)
+	got, err := requestBody(v, &ResourceType{Names: named("name", "id", "created_at", "size", "region")}, nil)
 	if err != nil {
 		t.Fatalf("requestBody refused an unknown attribute: %v", err)
 	}
@@ -71,11 +73,19 @@ func TestRequestBody_UnknownInExcludeSet(t *testing.T) {
 		"id":   tftypes.NewValue(tftypes.String, tftypes.UnknownValue),
 	})
 
-	got, err := requestBody(v, []string{"id"})
+	got, err := requestBody(v, &ResourceType{Names: named("name", "id")}, []string{"id"})
 	if err != nil {
 		t.Fatalf("requestBody: %v", err)
 	}
 	if _, present := got["id"]; present {
 		t.Errorf("excluded unknown path parameter reached the body: %v", got)
 	}
+}
+
+func named(attrs ...string) names.Tree {
+	out := names.Tree{}
+	for _, a := range attrs {
+		out[a] = &names.Name{Real: a}
+	}
+	return out
 }

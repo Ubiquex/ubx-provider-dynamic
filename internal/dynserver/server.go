@@ -338,7 +338,7 @@ func (s *Server) readFromAPI(ctx context.Context, rt *ResourceType, params map[s
 		diags, ambiguous := classifyRESTError("read resource", err)
 		return nil, diags, ambiguous
 	}
-	v, err := valueFromResponse(body, rt.ObjectType)
+	v, err := valueFromResponse(body, rt)
 	if err != nil {
 		return nil, diagError("decode API response", err.Error()), nil
 	}
@@ -405,7 +405,7 @@ func (s *Server) applyCreate(ctx context.Context, rt *ResourceType, req *tfproto
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("build create request", err.Error())}, nil
 	}
 
-	body, err := requestBody(planned, resolveAttrNames(rt.CreatePathParams, rt.CreatePathParamAttr))
+	body, err := requestBody(planned, rt, resolveAttrNames(rt.CreatePathParams, rt.CreatePathParamAttr))
 	if err != nil {
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("encode create request body", err.Error())}, nil
 	}
@@ -436,7 +436,7 @@ func (s *Server) applyCreate(ctx context.Context, rt *ResourceType, req *tfproto
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diags}, nil
 	}
 
-	newVal, err := valueFromResponse(respBody, rt.ObjectType)
+	newVal, err := valueFromResponse(respBody, rt)
 	if err != nil {
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("decode create response", err.Error())}, nil
 	}
@@ -486,7 +486,7 @@ func (s *Server) applyUpdate(ctx context.Context, rt *ResourceType, req *tfproto
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("build update request", err.Error())}, nil
 	}
 
-	body, err := requestBody(planned, resolveAttrNames(rt.PathParams, rt.PathParamAttr))
+	body, err := requestBody(planned, rt, resolveAttrNames(rt.PathParams, rt.PathParamAttr))
 	if err != nil {
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("encode update request body", err.Error())}, nil
 	}
@@ -507,7 +507,7 @@ func (s *Server) applyUpdate(ctx context.Context, rt *ResourceType, req *tfproto
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diags}, nil
 	}
 
-	newVal, err := valueFromResponse(respBody, rt.ObjectType)
+	newVal, err := valueFromResponse(respBody, rt)
 	if err != nil {
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("decode update response", err.Error())}, nil
 	}

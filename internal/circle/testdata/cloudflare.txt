@@ -1,4 +1,4 @@
-# cloudflare v1.0.2: 266 types, 0 finish the circle
+# cloudflare v1.0.2: 266 types, 1 finish the circle
 # type, the step it stops at, and why (Reasons in circle.go). go test ./internal/circle -update writes this file.
 cloudflare_aaa_id_response	create	other
 cloudflare_aaa_schemas_single_response	create	id
@@ -43,7 +43,7 @@ cloudflare_bucket	read	wrapper
 cloudflare_bulk	create	id
 cloudflare_calls_app_response_single	create	other
 cloudflare_calls_turn_key_response_single	create	other
-cloudflare_category	read_changed	names
+cloudflare_category	finished
 cloudflare_client_side_security_get_zone_policy_response	create	id
 cloudflare_cloudforce_one_rule_preview	read	id
 cloudflare_collection	create	no_attribute
@@ -87,17 +87,17 @@ cloudflare_email_rule_response_single	create	id
 cloudflare_email_sending_subdomain_response_single	read	wrapper
 cloudflare_entry	create	id
 cloudflare_evaluation	create	id
-cloudflare_event	create	names
+cloudflare_event	delete	no_delete
 cloudflare_finetune_asset	create	media
 cloudflare_firewall_filter_response_single	create	other
-cloudflare_firewall_filter_rules_single_response	create	null
+cloudflare_firewall_filter_rules_single_response	create	other
 cloudflare_firewall_firewalluablock_response_single	create	id
 cloudflare_firewall_override_response_single	create	id
 cloudflare_firewall_ratelimit_response_single	create	id
 cloudflare_firewall_response_single	create	id
 cloudflare_firewall_rule_single_response	create	id
 cloudflare_firewall_zonelockdown_response_single	create	id
-cloudflare_flag	create	unknown
+cloudflare_flag	read	wrapper
 cloudflare_gateway	read	wrapper
 cloudflare_group	create	id
 cloudflare_healthchecks_single_response	create	other
@@ -255,7 +255,7 @@ cloudflare_waitingroom_single_response	create	id
 cloudflare_web3_content_list_entry_single_response	create	id
 cloudflare_web3_single_response	create	id
 cloudflare_widget	create	id
-cloudflare_worker	create	null
+cloudflare_worker	read	wrapper
 cloudflare_workers_namespace_single_response	create	id
 cloudflare_workers_versions_single_response	create	id
 cloudflare_workflow	read	wrapper

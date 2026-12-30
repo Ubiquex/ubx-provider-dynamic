@@ -29,6 +29,7 @@ import (
 
 	"github.com/ubiquex/ubx-provider-dynamic/internal/cloudformation"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/cloudformation/ccapi"
+	"github.com/ubiquex/ubx-provider-dynamic/internal/names"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/restexec"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/wire"
 )
@@ -196,7 +197,7 @@ func (s *Server) ReadResource(ctx context.Context, req *tfprotov6.ReadResourceRe
 		return &tfprotov6.ReadResourceResponse{Diagnostics: diagError("read resource", err.Error())}, nil
 	}
 
-	had, err := objectAsMap(current)
+	had, err := names.Object(current)
 	if err != nil {
 		return &tfprotov6.ReadResourceResponse{Diagnostics: diagError("decode current state", err.Error())}, nil
 	}
@@ -246,7 +247,7 @@ func (s *Server) readFromAPI(ctx context.Context, rt *cloudformation.BuiltResour
 	if err := dec.Decode(&raw); err != nil {
 		return nil, diagError("decode CCAPI response", err.Error()), nil
 	}
-	answer := keepHidden(rekeyToSnake(raw, rt.WireNames), had, rt.WireNames)
+	answer := names.KeepHidden(names.ToAttributes(raw, rt.WireNames), had, rt.WireNames)
 	v, err := wire.FromJSON(answer, rt.ObjectType)
 	if err != nil {
 		return nil, diagError("decode CCAPI response into schema", err.Error()), nil
@@ -283,7 +284,7 @@ func (s *Server) PlanResourceChange(_ context.Context, req *tfprotov6.PlanResour
 	if err != nil {
 		return &tfprotov6.PlanResourceChangeResponse{Diagnostics: diagError("decode proposed state", err.Error())}, nil
 	}
-	fixed, err := fixedChanges(prior, planned, rt)
+	fixed, err := names.FixedChanges(prior, planned, rt.WireNames)
 	if err != nil {
 		return &tfprotov6.PlanResourceChangeResponse{Diagnostics: diagError("plan resource", err.Error())}, nil
 	}
@@ -366,7 +367,7 @@ func (s *Server) applyUpdate(ctx context.Context, rt *cloudformation.BuiltResour
 	if err != nil {
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("update resource", err.Error())}, nil
 	}
-	fixed, err := fixedChanges(prior, planned, rt)
+	fixed, err := names.FixedChanges(prior, planned, rt.WireNames)
 	if err != nil {
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("update resource", err.Error())}, nil
 	}
@@ -496,7 +497,7 @@ func (s *Server) finalizeAfterWrite(ctx context.Context, rt *cloudformation.Buil
 			return tftypes.Value{}, diagError("resolve identifier after write", err.Error()), nil
 		}
 	}
-	has, err := afterWrite(prior, planned)
+	has, err := names.AfterWrite(prior, planned)
 	if err != nil {
 		return tftypes.Value{}, diagError("encode planned state", err.Error()), nil
 	}

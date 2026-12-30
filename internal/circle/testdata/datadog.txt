@@ -1,8 +1,8 @@
-# datadog v3.0.0: 178 types, 3 finish the circle
+# datadog v3.0.0: 178 types, 12 finish the circle
 # type, the step it stops at, and why (Reasons in circle.go). go test ./internal/circle -update writes this file.
-datadog_ai_custom_rule_response	create	null
+datadog_ai_custom_rule_response	change	no_change
 datadog_ai_custom_rule_revision_response	create	id
-datadog_ai_custom_ruleset_response	create	null
+datadog_ai_custom_ruleset_response	create	missing
 datadog_api_key_response	read	id
 datadog_apikey_response	create	id
 datadog_application_key_response	read	wrapper
@@ -27,10 +27,10 @@ datadog_cloud_workload_security_agent_policy_response	create	id
 datadog_cloud_workload_security_agent_rule_response	create	id
 datadog_cloudflare_account_response	create	id
 datadog_confluent_account_response	create	id
-datadog_confluent_resource_response	create	null
+datadog_confluent_resource_response	finished
 datadog_custom_destination_response	create	id
-datadog_custom_rule_response	create	null
-datadog_custom_ruleset_response	create	null
+datadog_custom_rule_response	change	no_change
+datadog_custom_ruleset_response	finished
 datadog_dashboard	create	id
 datadog_dashboard_list	create	id
 datadog_dataset_response_single	create	id
@@ -53,7 +53,7 @@ datadog_escalation_policy	create	id
 datadog_event_response	create	id
 datadog_execution_policy_response	create	id
 datadog_fastly_account_response	create	id
-datadog_fastly_service_response	create	null
+datadog_fastly_service_response	finished
 datadog_feature_flag_response	create	id
 datadog_form_response	create	id
 datadog_gcp_scan_options	create	id
@@ -79,11 +79,11 @@ datadog_incident_user_defined_field_response	create	id
 datadog_incident_user_defined_role_response	create	id
 datadog_issue_response	read	other
 datadog_jira_issue_template_response	create	id
-datadog_llmobs_prompt_sdkresponse	create	null
+datadog_llmobs_prompt_sdkresponse	change	nothing_to_change
 datadog_llmobs_prompt_version_response	create	id
 datadog_logs_archive	create	id
-datadog_logs_index	create	null
-datadog_logs_metric_response	create	null
+datadog_logs_index	finished
+datadog_logs_metric_response	finished
 datadog_logs_pipeline	create	id
 datadog_maintenance	create	id
 datadog_maintenance_template	create	id
@@ -93,7 +93,7 @@ datadog_microsoft_teams_workflows_webhook_handle_response	create	id
 datadog_monitor	create	id
 datadog_monitor_config_policy_response	create	id
 datadog_monitor_notification_rule_response	create	id
-datadog_monitor_user_template_response	create	unknown
+datadog_monitor_user_template_response	create	other
 datadog_mute_rule_response	create	id
 datadog_notebook_response	create	id
 datadog_notification_channel	create	id
@@ -116,16 +116,16 @@ datadog_project_response	create	id
 datadog_report_schedule_response	create	id
 datadog_restriction_policy_response	change	no_change
 datadog_restriction_query_with_relationships_response	create	id
-datadog_retention_filter_response	create	null
-datadog_role_response	create	other
+datadog_retention_filter_response	create	other
+datadog_role_response	read	other
 datadog_ruleset_resp	create	id
 datadog_rum_exclusion_filter_response	create	id
-datadog_rum_metric_response	create	null
+datadog_rum_metric_response	finished
 datadog_rum_retention_filter_response	create	id
-datadog_rum_retention_quota_config_response	create	null
-datadog_rum_sdk_config_response	create	null
+datadog_rum_retention_quota_config_response	finished
+datadog_rum_sdk_config_response	delete	no_delete
 datadog_rumapplication_response	create	id
-datadog_rumoperation_response	create	null
+datadog_rumoperation_response	change	no_change
 datadog_sast_ruleset_response	create	id
 datadog_scan_result_response	create	id
 datadog_schedule	create	id
@@ -145,14 +145,14 @@ datadog_shared_dashboard	read	id
 datadog_slack_integration_channel	finished
 datadog_slocorrection_response	create	id
 datadog_sloresponse	create	id
-datadog_spans_metric_response	create	null
+datadog_spans_metric_response	finished
 datadog_status_page	create	id
 datadog_status_pages_component	create	id
-datadog_synthetics_apitest	create	null
-datadog_synthetics_browser_test	create	null
+datadog_synthetics_apitest	read	id
+datadog_synthetics_browser_test	read	id
 datadog_synthetics_downtime_response	create	id
 datadog_synthetics_global_variable	create	id
-datadog_synthetics_mobile_test	create	null
+datadog_synthetics_mobile_test	read	id
 datadog_synthetics_network_test_response	create	id
 datadog_synthetics_private_location	create	other
 datadog_synthetics_suite_response	create	id
@@ -164,7 +164,7 @@ datadog_team_link_response	create	id
 datadog_team_notification_rule_response	create	id
 datadog_team_response	create	id
 datadog_teams_ownership_mapping_response	create	id
-datadog_tenancy_config	create	null
+datadog_tenancy_config	finished
 datadog_ticket_creation_rule_response	create	id
 datadog_twilio_integration_account_response	create	id
 datadog_ucconfig_pair	create	id

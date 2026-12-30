@@ -1,0 +1,226 @@
+package dynserver
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"reflect"
+	"strings"
+	"testing"
+
+	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
+
+	"github.com/ubiquex/ubx-provider-dynamic/internal/config"
+	"github.com/ubiquex/ubx-provider-dynamic/internal/openapi"
+	"github.com/ubiquex/ubx-provider-dynamic/internal/restexec"
+	"github.com/ubiquex/ubx-provider-dynamic/internal/wire"
+)
+
+type object = map[string]any
+
+// api is a server for the one resource type of a small spec, and the API
+// behind it. The API answers with what the test says and keeps what it got.
+type api struct {
+	t    *testing.T
+	s    *Server
+	rt   *ResourceType
+	got  []request
+	code int
+	body string // of the next answer
+}
+
+type request struct{ method, url, body string }
+
+func newAPI(t *testing.T, spec string) *api {
+	t.Helper()
+	doc, err := openapi.Parse([]byte(spec), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	built, _, err := Build(doc, "test", config.Provider{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(built) != 1 {
+		t.Fatalf("the spec has %d resource types, want 1", len(built))
+	}
+	x := &api{t: t, s: &Server{ProviderName: "test", Resources: built}, code: 200}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
+		x.got = append(x.got, request{r.Method, r.URL.RequestURI(), strings.TrimSpace(string(raw))})
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(x.code)
+		_, _ = io.WriteString(w, x.body)
+	}))
+	t.Cleanup(srv.Close)
+	for _, x.rt = range built {
+		x.rt.Client = &restexec.Client{HTTPClient: srv.Client(), BaseURL: srv.URL}
+	}
+	return x
+}
+
+// answers sets what the API says to the next requests.
+func (x *api) answers(code int, body string) *api {
+	x.code, x.body, x.got = code, body, nil
+	return x
+}
+
+// was checks the requests since the last answers.
+func (x *api) was(want ...request) {
+	x.t.Helper()
+	if len(x.got) != len(want) {
+		x.t.Fatalf("the API got %v, want %v", x.got, want)
+	}
+	for i, w := range want {
+		g := x.got[i]
+		if g.method != w.method || g.url != w.url || !sameJSON(g.body, w.body) {
+			x.t.Errorf("the API got\n%s %s %s, want\n%s %s %s", g.method, g.url, g.body, w.method, w.url, w.body)
+		}
+	}
+}
+
+func sameJSON(a, b string) bool {
+	var x, y any
+	_ = json.Unmarshal([]byte(a), &x)
+	_ = json.Unmarshal([]byte(b), &y)
+	return reflect.DeepEqual(x, y)
+}
+
+// value is o as the provider gets it. "?" is a value that isn't known.
+func (x *api) value(o object) *tfprotov6.DynamicValue {
+	x.t.Helper()
+	v := tftypes.NewValue(x.rt.ObjectType, nil)
+	if o != nil {
+		attrs := map[string]tftypes.Value{}
+		for name, typ := range x.rt.ObjectType.AttributeTypes {
+			if o[name] == "?" {
+				attrs[name] = tftypes.NewValue(typ, tftypes.UnknownValue)
+				continue
+			}
+			var err error
+			if attrs[name], err = wire.FromJSON(plain(o[name]), typ); err != nil {
+				x.t.Fatalf("%s: %v", name, err)
+			}
+		}
+		for name := range o {
+			if _, ok := attrs[name]; !ok {
+				x.t.Fatalf("the type has no attribute %s", name)
+			}
+		}
+		v = tftypes.NewValue(x.rt.ObjectType, attrs)
+	}
+	dv, err := tfprotov6.NewDynamicValue(x.rt.ObjectType, v)
+	if err != nil {
+		x.t.Fatal(err)
+	}
+	return &dv
+}
+
+// plain is v as it comes out of JSON.
+func plain(v any) any {
+	raw, _ := json.Marshal(v)
+	d := json.NewDecoder(strings.NewReader(string(raw)))
+	d.UseNumber()
+	var out any
+	_ = d.Decode(&out)
+	return out
+}
+
+// state is a value from the provider, without what is null.
+func (x *api) state(dv *tfprotov6.DynamicValue) object {
+	x.t.Helper()
+	v, err := dv.Unmarshal(x.rt.ObjectType)
+	if err != nil {
+		x.t.Fatal(err)
+	}
+	if v.IsNull() {
+		return nil
+	}
+	raw, err := wire.ToJSON(v)
+	if err != nil {
+		x.t.Fatal(err)
+	}
+	return without(plain(raw)).(object)
+}
+
+func without(v any) any {
+	switch v := v.(type) {
+	case object:
+		for k, e := range v {
+			if e == nil {
+				delete(v, k)
+			} else {
+				v[k] = without(e)
+			}
+		}
+	case []any:
+		for i, e := range v {
+			v[i] = without(e)
+		}
+	}
+	return v
+}
+
+// apply sends a change and gives back the new state or the text of the refusal.
+func (x *api) apply(prior, planned object) (object, string) {
+	x.t.Helper()
+	resp, err := x.s.ApplyResourceChange(context.Background(), &tfprotov6.ApplyResourceChangeRequest{
+		TypeName: x.rt.TypeName, PriorState: x.value(prior), PlannedState: x.value(planned), PlannedPrivate: plannedPrivateMarker,
+	})
+	if err != nil {
+		return nil, err.Error()
+	}
+	if len(resp.Diagnostics) > 0 {
+		return nil, resp.Diagnostics[0].Summary + ": " + resp.Diagnostics[0].Detail
+	}
+	if resp.NewState == nil {
+		return nil, ""
+	}
+	return x.state(resp.NewState), ""
+}
+
+func (x *api) must(prior, planned object) object {
+	x.t.Helper()
+	state, refused := x.apply(prior, planned)
+	if refused != "" {
+		x.t.Fatal(refused)
+	}
+	return state
+}
+
+func (x *api) read(state object) object {
+	x.t.Helper()
+	resp, err := x.s.ReadResource(context.Background(), &tfprotov6.ReadResourceRequest{TypeName: x.rt.TypeName, CurrentState: x.value(state)})
+	if err != nil {
+		x.t.Fatal(err)
+	}
+	if len(resp.Diagnostics) > 0 {
+		x.t.Fatal(resp.Diagnostics[0].Detail)
+	}
+	if resp.NewState == nil {
+		return nil
+	}
+	return x.state(resp.NewState)
+}
+
+func equal(t *testing.T, what string, got, want any) {
+	t.Helper()
+	if !reflect.DeepEqual(plain(got), plain(want)) {
+		t.Errorf("%s is\n%v, want\n%v", what, got, want)
+	}
+}
+
+// with is o with the given attributes in place of its own.
+func (x *api) with(o object, more object) object {
+	out := object{}
+	for k, v := range o {
+		out[k] = v
+	}
+	for k, v := range more {
+		out[k] = v
+	}
+	return out
+}
