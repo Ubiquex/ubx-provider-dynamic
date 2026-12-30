@@ -5,22 +5,29 @@
 
 ## In flight
 
-UBI-400, first of two PRs, branch `roozbeh/ubi-ids-and-wrappers`: which operation
-creates a type, IDs that the API gives, and wrappers. The rules are in
-`README.md`. How many types work, of those that are offered:
+UBI-400, second of two PRs, branch `roozbeh/ubi-ids-and-wrappers-2`: a create
+never makes two, the properties of every branch, collections of open elements,
+what isn't offered, and the second round for every provider that has a client.
+The rules are in `README.md`. How many types work, of those that are offered:
 
-| | finish the circle | work without a change | offered |
-| -- | -- | -- | -- |
-| GitHub v2.0.0 | 39 | 16 | 63 |
-| Datadog v3.0.0 | 121 | 18 | 150 |
-| Cloudflare v1.0.2 | 151 | 34 | 245 |
-| DigitalOcean v1.0.1 | 30 | 13 | 50 |
-| Azure v2.1.0 | 932 | 31 | 969 |
+| | finish the circle | work without a change | stop | offered |
+| -- | -- | -- | -- | -- |
+| GitHub v2.0.0 | 44 | 17 | 0 | 61 |
+| Datadog v3.0.0 | 131 | 18 | 0 | 149 |
+| Cloudflare v1.0.2 | 191 | 43 | 1 | 235 |
+| DigitalOcean v1.0.1 | 31 | 17 | 0 | 48 |
+| Azure v2.1.0 | 933 | 34 | 0 | 967 |
+| Kubernetes | 92 | 0 | 0 | 92 |
+| AWS | 1,540 | 188 | 0 | 1,728 |
 
-**Don't release between the two PRs.** A droplet, a volume, a load balancer and
-some others are now made, and then the provider can't read the answer. Before,
-nothing was sent for them. The second PR fixes them or stops offering them, and a
-create that is sent again can still make two things until then.
+With everything set they get as far, but for two types of Azure and one of AWS.
+Google has no client yet.
+
+The one of Cloudflare is `cloudflare_firewall_firewalluablock_response_single`:
+its spec contradicts itself about `ua`.
+
+A droplet can't be recorded by the engine until UBI-414: its size has a price
+with a fraction.
 
 A release needs new snapshots of every provider with an OpenAPI spec, because the
 engine finds a thing with `identity.json`. The published ones don't have it yet.
