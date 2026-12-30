@@ -147,6 +147,27 @@ func TestARequestSaysWhatIsHidden(t *testing.T) {
 	equal(t, "the state", x.must(nil, object{"thing": "a", "key": "made-up", "size": "s"}), object{"thing": "a", "key": "made-up", "size": "s"})
 }
 
+// A spec can say in the answer alone that something is never shown: it isn't
+// there. If the API shows it all the same, that is what it has.
+func TestWhatTheAnswerDoesNotHaveIsKept(t *testing.T) {
+	takes := thing(`"size": {"type": "string"}, "properties": ` + thing(`"password": {"type": "string"}, "version": {"type": "string"}`) + `, "free": ` + thing(`"note": {"type": "string"}`))
+	x := newAPI(t, one(takes, "", thing(`"size": {"type": "string"}, "properties": `+thing(`"version": {"type": "string"}`)+`, "free": {"type": "object"}`)))
+	made := object{"thing": "a", "size": "s", "properties": object{"password": "made-up", "version": "1"}, "free": object{"note": "n"}}
+	x.answers(200, `{"size": "s", "properties": {"version": "1"}, "free": {"note": "n"}}`)
+	state := x.must(nil, made)
+	equal(t, "the state", state, made)
+	equal(t, "a read", x.read(state), made)
+	x.answers(200, `{"size": "s", "properties": {"version": "1", "password": "new"}, "free": {}}`)
+	equal(t, "a read that shows it", x.read(state), object{"thing": "a", "size": "s", "properties": object{"password": "new", "version": "1"}, "free": object{}})
+
+	// An answer with nothing of the request has the thing somewhere else in it.
+	x = newAPI(t, one(takes, "", thing(`"result": {"type": "object"}`)))
+	x.answers(200, `{"result": {}}`)
+	if state := x.must(nil, object{"thing": "a", "size": "s"}); state["size"] != nil {
+		t.Errorf("the state has the size %v, and no answer had one", state["size"])
+	}
+}
+
 // A repository is made in an organization and read by its owner. Nothing shows
 // the organization, so after an import the state doesn't have it.
 func TestWhatOnlyThePathOfTheCreateSays(t *testing.T) {

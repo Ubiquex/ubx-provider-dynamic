@@ -352,7 +352,7 @@ func (s *Spec) makes(o *operation) []home {
 		// A PUT to a collection replaces all of it, except where it answers
 		// with one thing.
 		sameThing := o.answer != nil && ref(o.answer) != "" && ref(o.answer) == ref(item.ops["GET"].answer)
-		if len(above) == len(r.parts) && s.matches(r.parts, above, map[string]string{}) && (o.method == "POST" || sameThing) {
+		if len(above) == len(r.parts) && s.matches(r, r.parts, above, map[string]string{}) && (o.method == "POST" || sameThing) {
 			// A few lists have a parameter at the end, as in
 			// POST /api/v2/widgets/{experience_type}, and what they make is
 			// below them. Otherwise it is made at the path itself.

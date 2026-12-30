@@ -9,8 +9,6 @@ import (
 	"time"
 
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
-
-	"github.com/ubiquex/ubx-provider-dynamic/internal/standin"
 )
 
 // one is what is tried with a type besides the circle: that what is written gets
@@ -24,52 +22,46 @@ type one struct {
 	out    []string
 	fixed  map[string]any
 	secret string
-	// forgive is what is only done by the second part of UBI-401.
-	forgive []standin.Reason
 }
 
 // The passwords are made up.
-var (
-	inAzure = []standin.Reason{standin.Waiting, standin.NoAnswer}
-	inKube  = []standin.Reason{standin.Media}
-	team    = map[string]any{"team": "a", "costCenter": "7"}
-)
+var team = map[string]any{"team": "a", "costCenter": "7"}
 
 var named = map[string]one{
 	"azure_network_virtualnetwork_virtual_network": {
 		write:  map[string]any{"location": "westeurope", "tags": team, "properties": map[string]any{"flowTimeoutInMinutes": json.Number("10"), "addressSpace": map[string]any{"addressPrefixes": []any{"10.0.0.0/16"}}}},
-		labels: "tags", out: []string{"properties.flowTimeoutInMinutes", "tags"}, forgive: inAzure,
+		labels: "tags", out: []string{"properties.flowTimeoutInMinutes", "tags"},
 	},
 	"azure_storage_openapi_storage_account": {
 		write:  map[string]any{"location": "westeurope", "tags": team, "properties": map[string]any{"minimumTlsVersion": "TLS1_2", "allowBlobPublicAccess": false}},
-		labels: "tags", out: []string{"properties.minimumTlsVersion", "tags"}, forgive: inAzure,
+		labels: "tags", out: []string{"properties.minimumTlsVersion", "tags"},
 	},
 	"azure_virtual_machine": {
 		write: map[string]any{"location": "westeurope", "tags": team, "properties": map[string]any{"licenseType": "None", "hardwareProfile": map[string]any{"vmSize": "Standard_D2s_v3"},
 			"osProfile": map[string]any{"computerName": "vm", "adminUsername": "someone", "adminPassword": "made-up-1"}}},
-		labels: "tags", out: []string{"properties.licenseType", "tags"}, fixed: map[string]any{"location": "northeurope"}, secret: "properties.osProfile.adminPassword", forgive: inAzure,
+		labels: "tags", out: []string{"properties.licenseType", "tags"}, fixed: map[string]any{"location": "northeurope"}, secret: "properties.osProfile.adminPassword",
 	},
 	"azure_sql_servers_server": {
 		write:  map[string]any{"location": "westeurope", "tags": team, "properties": map[string]any{"version": "12.0", "administratorLogin": "someone", "administratorLoginPassword": "made-up-1"}},
-		labels: "tags", out: []string{"properties.version", "tags"}, fixed: map[string]any{"location": "northeurope", "properties.administratorLogin": "another"}, secret: "properties.administratorLoginPassword", forgive: inAzure,
+		labels: "tags", out: []string{"properties.version", "tags"}, fixed: map[string]any{"location": "northeurope", "properties.administratorLogin": "another"}, secret: "properties.administratorLoginPassword",
 	},
 	"azure_postgresql_openapi_server": {
 		write:  map[string]any{"location": "westeurope", "tags": team, "properties": map[string]any{"version": "17", "administratorLogin": "someone", "administratorLoginPassword": "made-up-1"}},
-		labels: "tags", out: []string{"properties.version", "tags"}, fixed: map[string]any{"location": "northeurope", "properties.administratorLogin": "another"}, secret: "properties.administratorLoginPassword", forgive: inAzure,
+		labels: "tags", out: []string{"properties.version", "tags"}, fixed: map[string]any{"location": "northeurope", "properties.administratorLogin": "another"}, secret: "properties.administratorLoginPassword",
 	},
 	"kubernetes_apps_deployment": {
 		write: map[string]any{"metadata": map[string]any{"name": "example", "labels": team, "annotations": map[string]any{"example.com/noteOne": "x"}},
 			"spec": map[string]any{"replicas": json.Number("2"), "minReadySeconds": json.Number("5"), "selector": map[string]any{"matchLabels": map[string]any{"appName": "a"}},
 				"template": map[string]any{"metadata": map[string]any{"labels": map[string]any{"appName": "a"}}, "spec": map[string]any{"containers": []any{map[string]any{"name": "a", "image": "example/a:1"}}}}}},
-		labels: "metadata.labels", out: []string{"spec.minReadySeconds", "metadata.annotations"}, forgive: inKube,
+		labels: "metadata.labels", out: []string{"spec.minReadySeconds", "metadata.annotations"},
 	},
 	"kubernetes_core_config_map": {
 		write:  map[string]any{"metadata": map[string]any{"name": "example", "labels": team}, "immutable": false, "data": map[string]any{"fileName": "x", "other_name": "y"}},
-		labels: "metadata.labels", out: []string{"immutable", "data"}, forgive: inKube,
+		labels: "metadata.labels", out: []string{"immutable", "data"},
 	},
 	"kubernetes_core_namespace": {
 		write:  map[string]any{"metadata": map[string]any{"name": "example", "labels": team, "annotations": map[string]any{"example.com/noteOne": "x"}}, "spec": map[string]any{"finalizers": []any{"example.com/one"}}},
-		labels: "metadata.labels", out: []string{"metadata.annotations", "spec.finalizers"}, forgive: inKube,
+		labels: "metadata.labels", out: []string{"metadata.annotations", "spec.finalizers"},
 	},
 }
 
@@ -80,10 +72,7 @@ func (what one) try(s *Snapshot, member string, def definition) error {
 	defer cancel()
 	api, name := s.apis[member], def.name
 	api.Reset()
-	api.Forgive = map[standin.Reason]bool{}
-	for _, r := range what.forgive {
-		api.Forgive[r] = true
-	}
+	api.Forgive = nil
 	r := &round{ctx: ctx, p: s.p, api: api, def: def, schema: s.p.schemas[name]}
 	in, err := api.Smallest(def.method, def.createPath, def.readAt)
 	if err != nil {
@@ -196,8 +185,7 @@ func (what one) try(s *Snapshot, member string, def definition) error {
 		if err := step(map[string]any{}); err != nil {
 			return fmt.Errorf("with a new secret: %w", err)
 		}
-		log := api.Log()
-		if sent := log[len(log)-2]; !strings.Contains(sent.Body, "made-up-2") {
+		if sent := lastWrite(api.Log()); !strings.Contains(sent.Body, "made-up-2") {
 			return fmt.Errorf("a new secret wasn't sent: %s", sent)
 		}
 	}

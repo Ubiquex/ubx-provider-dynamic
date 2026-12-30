@@ -55,6 +55,11 @@ func IsTerminal(err error) bool {
 	if !errors.As(err, &apiErr) {
 		return false
 	}
+	// "It exists" or "it has changed", after an attempt that had no answer, can
+	// be about what that attempt did.
+	if apiErr.Unclear && (apiErr.StatusCode == http.StatusConflict || apiErr.StatusCode == http.StatusPreconditionFailed) {
+		return false
+	}
 	return terminalStatusCodes[apiErr.StatusCode]
 }
 

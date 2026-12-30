@@ -1,6 +1,7 @@
 package dynserver
 
 import (
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -20,6 +21,8 @@ type write struct {
 	// takes has what the body of this operation can have. The operations of
 	// one resource don't take the same: a PATCH can be for the tags alone.
 	takes names.Tree
+	// media is the type of the body.
+	media string
 	// merges is that the body is a JSON merge patch, where a null takes
 	// something out, and partial that nothing in it is required.
 	merges, partial bool
@@ -29,9 +32,10 @@ type write struct {
 // nameAll finds the names for the resource and for each of its requests.
 func (rt *ResourceType) nameAll(doc *openapi3.T) {
 	_, shown := resourcemap.ResponseSchema(rt.ReadOperation)
+	rt.states = words(shown, "properties", "provisioningState")
 	made := resourcemap.RequestBodySchema(rt.CreateOperation)
 	rt.Names = names.Join(rt.namesIn(shown), rt.namesIn(made))
-	rt.Create = &write{method: rt.CreateMethod, op: rt.CreateOperation, takes: rt.namesIn(made)}
+	rt.Create = &write{method: rt.CreateMethod, op: rt.CreateOperation, media: mediaOf(rt.CreateOperation), takes: rt.namesIn(made)}
 	var updates []names.Tree
 	if item := doc.Paths.Find(rt.ReadPath); item != nil {
 		for _, w := range []*write{{method: "PATCH", op: item.Patch}, {method: "PUT", op: item.Put}} {
@@ -41,7 +45,8 @@ func (rt *ResourceType) nameAll(doc *openapi3.T) {
 			}
 			w.azure = azure(doc)
 			w.partial = w.op.Extensions["x-kubernetes-action"] == "patch"
-			w.merges = w.method == "PATCH" && (w.azure || w.partial)
+			w.media = mediaOf(w.op)
+			w.merges = w.method == "PATCH" && (w.azure || w.media == mergePatch)
 			w.takes = rt.namesIn(body)
 			if w.partial && len(w.takes) == 0 {
 				w.takes = rt.namesIn(made) // Kubernetes says of the body of a PATCH only that it is an object
@@ -57,7 +62,73 @@ func (rt *ResourceType) nameAll(doc *openapi3.T) {
 		rt.Names = names.Tree{}
 	}
 	settle(rt.Names, rt.Create.takes, updates)
+	hide(rt.Names, rt.namesIn(shown))
 	rt.settlePath()
+}
+
+const (
+	plainJSON  = "application/json"
+	mergePatch = "application/merge-patch+json"
+)
+
+// mediaOf is the type for the body of an operation. If a PATCH takes a merge
+// patch among others, that is the one: it says what a null means.
+//
+// The published snapshot of Kubernetes has "*/*" for every body. A server there
+// takes no application/json in a PATCH. It takes a merge patch for the built-in
+// types and for custom ones, and a strategic merge patch only for the first:
+// https://kubernetes.io/docs/reference/using-api/api-concepts/#patch-and-apply
+func mediaOf(op *openapi3.Operation) string {
+	if op == nil || op.RequestBody == nil || op.RequestBody.Value == nil {
+		return plainJSON
+	}
+	takes := op.RequestBody.Value.Content
+	switch {
+	case takes[mergePatch] != nil || op.Extensions["x-kubernetes-action"] == "patch":
+		return mergePatch
+	case takes[plainJSON] != nil:
+		return plainJSON
+	}
+	for _, media := range slices.Sorted(maps.Keys(takes)) {
+		if strings.HasSuffix(media, "+json") || media == "text/json" {
+			return media
+		}
+	}
+	return plainJSON
+}
+
+// words are the values that a schema has for the property at a path.
+func words(s *openapi3.Schema, path ...string) []string {
+	for _, name := range path {
+		if s = property(s, name); s == nil {
+			return nil
+		}
+	}
+	var out []string
+	for _, v := range s.Enum {
+		out = append(out, fmt.Sprint(v))
+	}
+	for _, ref := range s.AllOf {
+		if ref.Value != nil {
+			out = append(out, words(ref.Value)...)
+		}
+	}
+	return out
+}
+
+func property(s *openapi3.Schema, name string) *openapi3.Schema {
+	if s == nil {
+		return nil
+	}
+	if ref := s.Properties[name]; ref != nil {
+		return ref.Value
+	}
+	for _, ref := range s.AllOf {
+		if p := property(ref.Value, name); p != nil {
+			return p
+		}
+	}
+	return nil
 }
 
 // azure says whether this is an API of Azure Resource Manager. A PATCH there is
@@ -71,7 +142,7 @@ func azure(doc *openapi3.T) bool {
 // request says nothing about what is in it.
 func complete(takes, all names.Tree) {
 	for attr, n := range takes {
-		if one := all[attr]; one != nil && len(n.Children) == 0 {
+		if one := all[attr]; one != nil && len(n.Children) == 0 && !n.Told {
 			n.Children = one.Children
 		} else if one != nil {
 			complete(n.Children, one.Children)
@@ -116,6 +187,29 @@ func settle(all, made names.Tree, updates []names.Tree) {
 		n.CreateOnly = sets && (n.CreateOnly || !changes)
 		if sets {
 			settle(n.Children, inMade, in)
+		}
+	}
+}
+
+// hide marks what a request takes and the answer to a read doesn't have, as for
+// the password of a certificate in Azure or the value of a secret in GitHub. The
+// spec has no mark on it, and only says what is in the answer. If the two have
+// nothing in common, the answer has the thing somewhere else in it.
+func hide(all, shown names.Tree) {
+	for attr, n := range all {
+		if !n.ReadOnly && shown[attr] != nil {
+			hideIn(all, shown)
+			return
+		}
+	}
+}
+
+func hideIn(all, shown names.Tree) {
+	for attr, n := range all {
+		if one := shown[attr]; one == nil {
+			n.WriteOnly = !n.ReadOnly
+		} else if one.Told {
+			hideIn(n.Children, one.Children)
 		}
 	}
 }
@@ -182,6 +276,10 @@ func (rt *ResourceType) namesIn(s *openapi3.Schema) names.Tree {
 	return names.Of(s, rt.ObjectType, func(p *openapi3.SchemaRef, n *names.Name) {
 		n.ReadOnly, n.CreateOnly, n.WriteOnly = uschema.ReadOnly(p), uschema.Fixed(p), uschema.Hidden(p)
 		n.Nullable = p.Value.Nullable
+		names.EachProperty(p.Value, func(string, *openapi3.SchemaRef) { n.Told = true })
+		if p.Value.Items != nil {
+			names.EachProperty(p.Value.Items.Value, func(string, *openapi3.SchemaRef) { n.Told = true })
+		}
 	})
 }
 

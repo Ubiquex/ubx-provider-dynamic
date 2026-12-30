@@ -43,7 +43,7 @@ var Reasons = map[standin.Reason]string{
 	standin.Names:    "the provider sends or looks for a property under another name (vm_size for vmSize)",
 	standin.Query:    "a query parameter is required and not sent",
 	standin.Header:   "a header is required and not sent",
-	standin.Media:    "the body is sent as application/json, and the API takes another type",
+	standin.Media:    "the body is sent with a type that the API doesn't take",
 	standin.NoBody:   "a body is required and not sent",
 	standin.Null:     "a nested property that nobody set is sent as null, and the API has no null there",
 	standin.Unknown:  "the body has a property that the API doesn't have there",
@@ -60,10 +60,12 @@ var Reasons = map[standin.Reason]string{
 	NoAttribute:      "the schema has no place for a property that the API requires",
 	Needless:         "the schema requires an attribute that the API doesn't",
 	Chance:           "the provider has two operations for the create and takes one by chance each time it starts",
+	Taken:            "a create with a PUT on an address where something is already isn't refused",
 	Lost:             "a value that was sent is in the answer of the API and not in the state",
 	NoChange:         "the API has no operation to change it",
+	Apart:            "no single request of the API can say all of the changes, and ubx refuses them with nothing sent",
+	Accepted:         "a change that the API can't make isn't refused",
 	NothingToChange:  "the API has an operation to change it, and no property that it both takes and shows",
-	NoDelete:         "the API has no operation to delete it",
 }
 
 const (
@@ -73,10 +75,12 @@ const (
 	NoAttribute     standin.Reason = "no_attribute"
 	Needless        standin.Reason = "needless"
 	Chance          standin.Reason = "chance"
+	Taken           standin.Reason = "taken"
+	Accepted        standin.Reason = "accepted"
+	Apart           standin.Reason = "apart"
 	Lost            standin.Reason = "lost"
 	NoChange        standin.Reason = "no_change"
 	NothingToChange standin.Reason = "nothing_to_change"
-	NoDelete        standin.Reason = "no_delete"
 	unclear         standin.Reason = "unclear"
 )
 
@@ -113,6 +117,7 @@ type logged interface {
 type api interface {
 	logged
 	Smallest(method, create, read string) (standin.Input, error)
+	Fullest(method, create, read string) (standin.Input, error)
 	Changes(read string, in standin.Input) ([]standin.Change, standin.Reason)
 	Shows(standin.Change) bool
 	Seen() (answer any, wrapper string)
@@ -181,7 +186,7 @@ func why(err error, a logged) standin.Reason {
 		{"requires the query parameter", standin.Query},
 		{"no update operation", NoChange},
 		{"fixed at creation", standin.Fixed},
-		{"no delete operation", NoDelete},
+		{"no request to change", Apart},
 		{"value is null", standin.ID},
 		{"value is not known", standin.ID},
 	} {
@@ -190,6 +195,16 @@ func why(err error, a logged) standin.Reason {
 		}
 	}
 	return unclear
+}
+
+// lastWrite is the last request that wasn't a question.
+func lastWrite(log []standin.Exchange) standin.Exchange {
+	for _, e := range slices.Backward(log) {
+		if e.Method != "GET" {
+			return e
+		}
+	}
+	return standin.Exchange{}
 }
 
 func says(err error, a logged) string {
@@ -209,14 +224,11 @@ func (r *round) run() Result {
 	if r.def.twice && !r.forgiven[Chance] {
 		return r.stop(Create, Chance, "POST %s and PUT %s answer with the same thing", r.def.createPath, r.def.createPath)
 	}
-	in, err := r.api.Smallest(r.def.method, r.def.createPath, r.def.readAt)
+	input := r.api.Smallest
 	if r.full {
-		all, ok := r.api.(interface{ Fullest() (standin.Input, error) })
-		if !ok {
-			return r.stop(Create, unclear, "the stand-in can't make an input with everything")
-		}
-		in, err = all.Fullest()
+		input = r.api.Fullest
 	}
+	in, err := input(r.def.method, r.def.createPath, r.def.readAt)
 	if err != nil {
 		return r.stop(Create, unclear, "%v", err)
 	}
@@ -272,13 +284,30 @@ func (r *round) run() Result {
 	if !first.Equal(second) {
 		return r.stop(ReadAgain, Lost, "a second read isn't the same as the first")
 	}
+	if r.def.method == "PUT" && !r.forgiven[Taken] {
+		// Somebody else makes the same thing.
+		had := writes(r.api.Log())
+		_, err := r.p.apply(r.ctx, r.def.name, null, plan)
+		if n := writes(r.api.Log()) - had; n > 0 || err == nil || !strings.Contains(err.Error(), "adopt it") {
+			return r.stop(ReadAgain, Taken, "a second create sent %d writes and says: %v", n, err)
+		}
+		if again, stopped := r.look(ReadAgain, second); stopped || !again.Equal(second) {
+			return r.stop(ReadAgain, Taken, "after a second create, a read isn't the same as before")
+		}
+	}
 
 	state := second
 	changes, reason := r.api.Changes(r.def.readAt, in)
 	switch {
 	case reason == standin.Path && !r.forgiven[NoChange]:
+		if stopped := r.unchanged(second, NoChange); stopped {
+			return r.out
+		}
 		return r.stop(Changing, NoChange, "the API has nothing to change %s with", r.def.readAt)
 	case reason == standin.Missing && !r.forgiven[NothingToChange]:
+		if stopped := r.unchanged(second, NothingToChange); stopped {
+			return r.out
+		}
 		return r.stop(Changing, NothingToChange, "nothing that a change of %s takes is in the answer", r.def.readAt)
 	case reason == "":
 		change, next, err := r.pick(second, changes)
@@ -308,7 +337,7 @@ func (r *round) run() Result {
 			if last := log[len(log)-1]; last.Reason == standin.Waiting {
 				return r.stop(ReadChanged, standin.Waiting, "%s", last)
 			}
-			sent := log[len(log)-2]
+			sent := lastWrite(log)
 			reason := standin.Reason(Lost)
 			if a, ok := attrPath(second, change.Path); ok && a != strings.Join(change.Path, ".") {
 				reason = standin.Names
@@ -327,15 +356,57 @@ func (r *round) run() Result {
 		}
 	}
 
-	if _, err := r.p.apply(r.ctx, r.def.name, state, null); err != nil {
-		if why(err, r.api) == NoDelete && r.forgiven[NoDelete] {
-			return r.stop(Finished, "", "")
+	if r.remove(state) {
+		return r.out
+	}
+	return r.stop(Finished, "", "")
+}
+
+// unchanged is the end of the circle for a type without a change to see: a
+// change of what the user wrote is refused with nothing sent, or the API takes
+// it and never shows it, or says itself what is wrong with it. And the delete
+// works.
+func (r *round) unchanged(state tftypes.Value, reason standin.Reason) (stopped bool) {
+	for _, sent := range leaves(r.in.Body, nil) {
+		var other any
+		switch v := sent.Value.(type) {
+		case string:
+			other = v + "2"
+		case bool:
+			other = !v
+		case json.Number:
+			other = json.Number(v.String() + "1")
+		default:
+			continue
 		}
-		return r.failed(Delete, err)
+		next, err := with(state, sent.Path, other)
+		if err != nil {
+			continue
+		}
+		before := writes(r.api.Log())
+		after, err := r.p.apply(r.ctx, r.def.name, state, next)
+		n := writes(r.api.Log()) - before
+		if err == nil && n == 0 || reason == NoChange && n > 0 {
+			r.stop(Changing, Accepted, "a change of %s has the answer %v after %d writes", strings.Join(sent.Path, "."), err, n)
+			return true
+		}
+		if err == nil {
+			state = after
+		}
+	}
+	return r.remove(state)
+}
+
+// remove is the last part of the circle.
+func (r *round) remove(state tftypes.Value) (stopped bool) {
+	if _, err := r.p.apply(r.ctx, r.def.name, state, tftypes.NewValue(r.schema.object, nil)); err != nil {
+		r.failed(Delete, err)
+		return true
 	}
 	gone, err := r.p.read(r.ctx, r.def.name, state)
 	if err != nil {
-		return r.failed(ReadDeleted, err)
+		r.failed(ReadDeleted, err)
+		return true
 	}
 	if !gone.IsNull() {
 		log := r.api.Log()
@@ -344,9 +415,19 @@ func (r *round) run() Result {
 		if last.Reason == standin.Waiting {
 			reason = standin.Waiting
 		}
-		return r.stop(ReadDeleted, reason, "it is still there: %s", last)
+		r.stop(ReadDeleted, reason, "it is still there: %s", last)
+		return true
 	}
-	return r.stop(Finished, "", "")
+	return false
+}
+
+func writes(log []standin.Exchange) (n int) {
+	for _, e := range log {
+		if e.Method != "GET" {
+			n++
+		}
+	}
+	return n
 }
 
 // pick is the first change that the schema has an attribute for, and the state
@@ -377,7 +458,7 @@ func (r *round) write(in standin.Input) (map[string]any, bool) {
 			continue
 		}
 		if !ok {
-			r.stop(Create, NoAttribute, "the schema has no attribute for %s, which the API requires", name)
+			r.stop(Create, NoAttribute, "the schema has no attribute for %s", name)
 			return nil, true
 		}
 		out[a] = v

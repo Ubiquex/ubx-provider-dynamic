@@ -24,12 +24,16 @@ type object = map[string]any
 // api is a server for the one resource type of a small spec, and the API
 // behind it. The API answers with what the test says and keeps what it got.
 type api struct {
-	t    *testing.T
-	s    *Server
-	rt   *ResourceType
-	got  []request
-	code int
-	body string // of the next answer
+	t       *testing.T
+	s       *Server
+	rt      *ResourceType
+	got     []request
+	headers []http.Header // of the same requests
+	code    int
+	body    string // of the next answer
+	// looks is that the next read is the one before a create, and whole that the
+	// test sees that one too.
+	looks, whole bool
 }
 
 type request struct{ method, url, body string }
@@ -48,9 +52,10 @@ func newAPI(t *testing.T, spec string) *api {
 		t.Fatalf("the spec has %d resource types, want 1", len(built))
 	}
 	x := &api{t: t, s: &Server{ProviderName: "test", Resources: built}, code: 200}
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := httptest.NewServer(x.looked(func(w http.ResponseWriter, r *http.Request) {
 		raw, _ := io.ReadAll(r.Body)
 		x.got = append(x.got, request{r.Method, r.URL.RequestURI(), strings.TrimSpace(string(raw))})
+		x.headers = append(x.headers, r.Header)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(x.code)
 		_, _ = io.WriteString(w, x.body)
@@ -62,9 +67,22 @@ func newAPI(t *testing.T, spec string) *api {
 	return x
 }
 
+// looked answers the read before a create with a PUT, for which nothing is there
+// in most tests. taken_test.go is about that read, and does without this.
+func (x *api) looked(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if x.looks && r.Method == "GET" {
+			x.looks = false
+			w.WriteHeader(404)
+			return
+		}
+		next(w, r)
+	}
+}
+
 // answers sets what the API says to the next requests.
 func (x *api) answers(code int, body string) *api {
-	x.code, x.body, x.got = code, body, nil
+	x.code, x.body, x.got, x.headers = code, body, nil, nil
 	return x
 }
 
@@ -164,9 +182,16 @@ func without(v any) any {
 	return v
 }
 
+// creates is the request to make planned.
+func (x *api) creates(planned object) *tfprotov6.ApplyResourceChangeRequest {
+	x.looks = x.rt.CreateMethod == "PUT"
+	return &tfprotov6.ApplyResourceChangeRequest{TypeName: x.rt.TypeName, PriorState: x.value(nil), PlannedState: x.value(planned)}
+}
+
 // apply sends a change and gives back the new state or the text of the refusal.
 func (x *api) apply(prior, planned object) (object, string) {
 	x.t.Helper()
+	x.looks = prior == nil && x.rt.CreateMethod == "PUT" && !x.whole
 	resp, err := x.s.ApplyResourceChange(context.Background(), &tfprotov6.ApplyResourceChangeRequest{
 		TypeName: x.rt.TypeName, PriorState: x.value(prior), PlannedState: x.value(planned), PlannedPrivate: plannedPrivateMarker,
 	})

@@ -1,28 +1,20 @@
-# digitalocean v1.0.1: 58 types, 0 finish the circle
+# digitalocean v1.0.1: 49 types, 0 finish the circle, and 1 more work without a change
 # type, the step it stops at, and why (Reasons in circle.go). go test ./internal/circle -update writes this file.
-digitalocean_action	create	no_attribute
 digitalocean_alert	create	id
 digitalocean_api_get_agent_output	create	id
 digitalocean_api_get_anthropic_apikey_output	create	id
-digitalocean_api_get_evaluation_run_output	create	id
-digitalocean_api_get_evaluation_test_case_output	create	id
-digitalocean_api_get_knowledge_base_indexing_job_output	create	id
 digitalocean_api_get_knowledge_base_output	create	id
 digitalocean_api_get_model_evaluation_run_output	create	id
 digitalocean_api_get_model_router_output	create	id
 digitalocean_api_get_open_aiapikey_output	create	id
 digitalocean_api_get_workspace_output	create	id
-digitalocean_app_job_invocation	read	other
 digitalocean_app_response	create	id
-digitalocean_apps_deployment_response	create	id
 digitalocean_attachment	create	id
 digitalocean_autoscale	create	id
-digitalocean_batch	read	id
 digitalocean_byoip_prefix	create	id
 digitalocean_certificate	create	no_attribute
 digitalocean_check	create	id
 digitalocean_cluster	create	id
-digitalocean_config	delete	no_delete
 digitalocean_database	create	id
 digitalocean_db	read	wrapper
 digitalocean_dedicated_inference	create	id
@@ -46,7 +38,6 @@ digitalocean_replica	read	wrapper
 digitalocean_reserved_ip	create	no_attribute
 digitalocean_reserved_ipv6	create	id
 digitalocean_saa	create	id
-digitalocean_scan	create	id
 digitalocean_schema_registry	change	no_change
 digitalocean_sink	create	id_unsaid
 digitalocean_tag	read	wrapper
@@ -56,5 +47,5 @@ digitalocean_user	read	wrapper
 digitalocean_vectordb_get_vector_dbresponse	create	id
 digitalocean_volume	create	no_attribute
 digitalocean_vpc	create	id
-digitalocean_vpc_nat_gateway	read	waiting
+digitalocean_vpc_nat_gateway	read	wrapper
 digitalocean_vpc_peering	create	id

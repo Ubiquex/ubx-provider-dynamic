@@ -1,11 +1,9 @@
 // UBI-158 Phase 3's own config surface: retry/backoff, per-operation
-// timeouts, async/long-running operation polling, and field-level drift
-// rules -- all declared in .ubx/config, never hardcoded to any one
+// timeouts, and field-level drift rules -- all declared in .ubx/config, never hardcoded to any one
 // provider's own shape (the ticket's own explicit "not AWS-shaped"
 // instruction). This package stays a dumb data holder, same discipline
 // Auth's own doc comment already established in Phase 2: real
-// interpretation (building a restexec.RetryPolicy, actually polling a job
-// endpoint) lives in internal/dynserver, which already owns the real
+// interpretation (building a restexec.RetryPolicy) lives in internal/dynserver, which already owns the real
 // business logic these fields feed.
 package config
 
@@ -50,42 +48,6 @@ type TimeoutsConfig struct {
 	Default string `toml:"default"`
 }
 
-// AsyncConfig is one resource type's own
-// [dynamic_providers.<name>.resources.<type>.async] table -- a real,
-// generic long-running-operation shape, deliberately not modeled on any
-// one real provider's own async convention (AWS CloudControl's progress
-// tokens are UBI-158 Phase 4's own separate concern). A real API's create/
-// update response either carries the operation identifier directly in its
-// own body (OperationIDField, a dot-path) or in a response header
-// (OperationIDHeader) -- exactly one of the two should be set; dynserver
-// treats OperationIDHeader as authoritative if both are (a header is a
-// stronger, more explicit "here is where to look" signal than guessing a
-// body field's own dot-path).
-type AsyncConfig struct {
-	Enabled bool `toml:"enabled"`
-
-	OperationIDField  string `toml:"operation_id_field"`
-	OperationIDHeader string `toml:"operation_id_header"`
-
-	// PollPathTemplate is an OpenAPI-style path template
-	// ("/jobs/{operation_id}") -- {operation_id} is substituted with
-	// whatever OperationIDField/OperationIDHeader extracted.
-	PollPathTemplate string `toml:"poll_path_template"`
-
-	// StatusField is a dot-path within the POLL response (not the initial
-	// response) naming the job's own current status.
-	StatusField string `toml:"status_field"`
-
-	// TerminalSuccessValues/TerminalFailureValues are the real status
-	// values (case-sensitive, as the API itself writes them) that end
-	// polling -- any other value keeps polling until PollTimeout.
-	TerminalSuccessValues []string `toml:"terminal_success_values"`
-	TerminalFailureValues []string `toml:"terminal_failure_values"`
-
-	PollInterval string `toml:"poll_interval"`
-	PollTimeout  string `toml:"poll_timeout"`
-}
-
 // DriftConfig is one resource type's own
 // [dynamic_providers.<name>.resources.<type>.drift] table: which fields a
 // real API returns that should never be reported as drift (Ignore -- e.g.
@@ -110,13 +72,11 @@ type DriftConfig struct {
 // they'd reference any other real ubx resource address: by running
 // discovery once and reading the real, derived name back.
 type ResourceConfig struct {
-	Async AsyncConfig `toml:"async"`
 	Drift DriftConfig `toml:"drift"`
 }
 
 // ParseDuration parses one of this package's own duration-string fields
-// (RetryConfig.InitialBackoff/MaxBackoff, TimeoutsConfig's own fields,
-// AsyncConfig.PollInterval/PollTimeout). Empty is "not set" (ok=false),
+// (RetryConfig.InitialBackoff/MaxBackoff, TimeoutsConfig's own fields). Empty is "not set" (ok=false),
 // never an error -- consistent with every other optional field in this
 // package; the caller applies its own fallback.
 func ParseDuration(s string) (d time.Duration, ok bool, err error) {
@@ -152,21 +112,5 @@ func (p Provider) validateDurations() error {
 		}
 	}
 
-	for typeName, rc := range p.Resources {
-		for _, d := range []struct{ name, value string }{
-			{"async.poll_interval", rc.Async.PollInterval},
-			{"async.poll_timeout", rc.Async.PollTimeout},
-		} {
-			if _, _, err := ParseDuration(d.value); err != nil {
-				return fmt.Errorf("%s.resources.%s.%s: %w", prefix, typeName, d.name, err)
-			}
-		}
-		if rc.Async.Enabled && rc.Async.PollPathTemplate == "" {
-			return fmt.Errorf("%s.resources.%s.async: poll_path_template is required when async is enabled", prefix, typeName)
-		}
-		if rc.Async.Enabled && rc.Async.OperationIDField == "" && rc.Async.OperationIDHeader == "" {
-			return fmt.Errorf("%s.resources.%s.async: one of operation_id_field or operation_id_header is required when async is enabled", prefix, typeName)
-		}
-	}
 	return nil
 }

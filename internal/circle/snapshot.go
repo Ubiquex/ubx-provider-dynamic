@@ -27,7 +27,7 @@ type Options struct {
 	// Only is the names of the types to run. All of them if it is empty.
 	Only []string
 	// Full is a round with everything that a user can set, and with a change of
-	// everything that can be changed. Only the stand-in for AWS can do it.
+	// everything that can be changed.
 	Full bool
 	// Then is called with each type that has run, by its member, while others
 	// still do. Nothing else uses the stand-in of the type meanwhile.
@@ -79,6 +79,9 @@ func Open(binary, dir string) (*Snapshot, error) {
 	if err := cmpFirst(<-errs, <-errs); err != nil {
 		s.Close()
 		return nil, err
+	}
+	if s.aws == nil { // the provider asks AWS only every five seconds
+		s.p.patience = 20 * time.Second
 	}
 	return s, nil
 }

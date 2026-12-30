@@ -29,7 +29,8 @@ const widgetSpecV1 = `{
   "paths": {
     "/widgets/{id}": {
       "get": {"operationId": "getWidget", "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
-        "responses": {"200": {"description": "ok", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Widget"}}}}}}
+        "responses": {"200": {"description": "ok", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Widget"}}}}}},
+      "delete": {"operationId": "deleteWidget", "responses": {"204": {"description": "gone"}}}
     },
     "/widgets": {
       "post": {"operationId": "createWidget",
@@ -51,7 +52,8 @@ const widgetSpecV2AddsField = `{
   "paths": {
     "/widgets/{id}": {
       "get": {"operationId": "getWidget", "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
-        "responses": {"200": {"description": "ok", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Widget"}}}}}}
+        "responses": {"200": {"description": "ok", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Widget"}}}}}},
+      "delete": {"operationId": "deleteWidget", "responses": {"204": {"description": "gone"}}}
     },
     "/widgets": {
       "post": {"operationId": "createWidget",
@@ -73,7 +75,8 @@ const widgetSpecV3RemovesRequiredField = `{
   "paths": {
     "/widgets/{id}": {
       "get": {"operationId": "getWidget", "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
-        "responses": {"200": {"description": "ok", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Widget"}}}}}}
+        "responses": {"200": {"description": "ok", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Widget"}}}}}},
+      "delete": {"operationId": "deleteWidget", "responses": {"204": {"description": "gone"}}}
     },
     "/widgets": {
       "post": {"operationId": "createWidget",
@@ -101,7 +104,8 @@ const widgetSpecWithTags = `{
   "paths": {
     "/widgets/{id}": {
       "get": {"operationId": "getWidget", "tags": ["Widget Storage"], "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
-        "responses": {"200": {"description": "ok", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Widget"}}}}}}
+        "responses": {"200": {"description": "ok", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Widget"}}}}}},
+      "delete": {"operationId": "deleteWidget", "responses": {"204": {"description": "gone"}}}
     },
     "/widgets": {
       "post": {"operationId": "createWidget",
@@ -137,7 +141,8 @@ const widgetSpecWithTagCollision = `{
   "paths": {
     "/widgets/{id}": {
       "get": {"operationId": "getWidget", "tags": ["Widget Storage"], "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
-        "responses": {"200": {"description": "ok", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Widget"}}}}}}
+        "responses": {"200": {"description": "ok", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Widget"}}}}}},
+      "delete": {"operationId": "deleteWidget", "responses": {"204": {"description": "gone"}}}
     },
     "/widgets": {
       "post": {"operationId": "createWidget",

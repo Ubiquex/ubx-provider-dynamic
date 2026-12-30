@@ -32,3 +32,26 @@ func TestRequiredQueryParameters(t *testing.T) {
 		t.Errorf("the notes are %q", notes)
 	}
 }
+
+// The scope of a lock is a path in itself. The name of the lock is one part of
+// it, whatever is in it.
+func TestAScopeKeepsItsSlashes(t *testing.T) {
+	x := newAPI(t, strings.NewReplacer("/things/{thing}", "/{scope}/locks/{thing}",
+		`"parameters": [`, `"parameters": [{"name": "scope", "in": "path", "required": true, "x-ms-skip-url-encoding": true, "schema": {"type": "string"}}, `).
+		Replace(one(thing(`"level": {"type": "string"}`), "", thing(`"level": {"type": "string"}`))))
+	lock := object{"scope": "/subscriptions/1/resourceGroups/g", "thing": "a/b", "level": "l"}
+	x.answers(200, `{"level": "l"}`)
+	state := x.must(nil, lock)
+	x.read(state)
+	x.must(state, nil)
+	const at = "/subscriptions/1/resourceGroups/g/locks/a%2Fb"
+	x.was(request{"PUT", at, `{"level": "l"}`}, request{"GET", at, ""}, request{"DELETE", at, ""})
+
+	for _, scope := range []string{"subscriptions/1/../2", "subscriptions/1?x=y", "subscriptions/1#x"} {
+		x.answers(200, `{}`)
+		if _, refused := x.apply(nil, x.with(lock, object{"scope": scope})); !strings.Contains(refused, "Nothing was sent") {
+			t.Errorf("a create in %s says %q", scope, refused)
+		}
+		x.was()
+	}
+}

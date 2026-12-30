@@ -22,7 +22,8 @@ const widgetSpec = `{
   "paths": {
     "/widgets/{id}": {
       "get": {"operationId": "getWidget", "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
-        "responses": {"200": {"description": "ok", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Widget"}}}}}}
+        "responses": {"200": {"description": "ok", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Widget"}}}}}},
+      "delete": {"operationId": "deleteWidget", "responses": {"204": {"description": "gone"}}}
     },
     "/widgets": {
       "post": {"operationId": "createWidget",

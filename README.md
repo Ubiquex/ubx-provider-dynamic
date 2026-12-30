@@ -121,10 +121,9 @@ see `config.Provider.TargetPrefix`'s own doc comment.
    real transport-level retry/backoff (`Retry-After`, a configurable
    rate-limit-reset header, exponential-with-jitter fallback), per-CRUD-
    operation timeouts independent of `ubx`'s own ambient `--ship` budget,
-   generic async/long-running-operation polling (poll-until-terminal,
-   declared per resource type in config, not modeled on any one real
-   provider), and field-level drift rules (`ignore`/`normalize`, declared
-   per resource type). The load-bearing correctness piece: every real REST
+   waiting until the work of an operation is done (see "When the API goes on
+   after its answer"), and field-level drift rules (`ignore`/`normalize`,
+   declared per resource type). The load-bearing correctness piece: every real REST
    failure is classified terminal (a real, structured rejection — reported
    as a tfplugin Diagnostic) or ambiguous (returned as a plain Go error
    from the RPC method instead) — see `internal/dynserver/server.go`'s own
@@ -208,13 +207,10 @@ see `config.Provider.TargetPrefix`'s own doc comment.
     client (real `awsJson1_0`, real target prefix `CloudApiService`,
     confirmed against the real, locally-installed AWS CLI's own botocore
     model, not guessed) reusing `restexec.Client` for SigV4/retry. Real,
-    confirmed-live finding: CCAPI's own real async contract (a
+    confirmed-live finding: CCAPI's own real async contract is a
     `RequestToken`, polled via a *separate* `GetResourceRequestStatus`
-    operation with its own fixed `OperationStatus` enum) does not fit
-    `internal/dynserver`'s existing `AsyncConfig`/`PollPathTemplate`
-    (REST-GET-to-a-templated-job-status-URL shaped) — that package's own
-    doc comment had already named this exact gap. `internal/cloudformation/server`
-    is a new, dedicated `tfprotov6.ProviderServer`, the identical real
+    operation with its own fixed `OperationStatus` enum.
+    `internal/cloudformation/server` is a new, dedicated `tfprotov6.ProviderServer`, the identical real
     precedent `internal/smithy/server` already set (a genuinely different
     execution model gets its own small server, not retrofitted into
     `dynserver.Server`'s REST-path-shaped CRUD).
@@ -291,16 +287,6 @@ rate_limit_reset_header = "X-RateLimit-Reset"   # real, confirmed live against G
 create = "90s"
 read = "20s"
 default = "30s"
-
-[dynamic_providers.<name>.resources.<derived_type_name>.async]
-enabled = true
-operation_id_field = "operation_id"       # or operation_id_header = "Location"
-poll_path_template = "/jobs/{operation_id}"
-status_field = "status"
-terminal_success_values = ["succeeded"]
-terminal_failure_values = ["failed", "cancelled"]
-poll_interval = "5s"
-poll_timeout = "10m"
 
 [dynamic_providers.<name>.resources.<derived_type_name>.drift]
 ignore = ["updated_at"]
@@ -412,9 +398,10 @@ reason in its way. It takes a few minutes. Without `UBX_SCHEMAS` these tests are
 skipped, except in CI, where they fail.
 
 A type that finishes was created with the smallest valid input. That says
-nothing about its optional properties. So the types of AWS go through a second
-round with everything that a user can set, tags included, and with a change of
-everything that can be changed. `aws-full.txt` has how far they get there. A VPC,
+nothing about its optional properties. So the types of AWS, Azure and Kubernetes
+go through a second round with everything that a user can set, tags included, and
+with a change of everything that can be changed. `aws-full.txt`,
+`azure-full.txt` and `kubernetes-full.txt` have how far they get there. A VPC,
 an S3 bucket and an SQS queue also go through it with a tag, which is changed and
 taken away, and with a change that AWS can't make.
 
@@ -422,14 +409,17 @@ Three types of Azure with a password or a secret, two without, and a deployment,
 a config map and a namespace of Kubernetes go through more than that, in
 `named_test.go`: tags or labels are changed and taken away, optional values are
 taken out, a change of what is fixed is refused with nothing sent, and a secret
-makes no difference, also if the API shows a mask for it. What the provider can't
-do yet is forgiven there: waiting for an operation that goes on, an answer
-without a body, and the type of a PATCH for Kubernetes.
+makes no difference, also if the API shows a mask for it.
+
+A type that is made with a PUT is made a second time in the circle. That is
+refused with nothing sent, and the thing is as it was.
 
 Some properties are taken only when a thing is created. A plan of a change of one
 names it as one that needs a new resource, and an apply refuses it before
-anything is sent. A type that has nothing else stops at `no_change` for that
-reason, and it works by a destroy and a create.
+anything is sent. A type that has nothing else stops at `no_change`, or at
+`nothing_to_change` if the API has an operation for it and shows nothing of what
+it takes. The first line of a result file counts both as types that work without
+a change: a change is refused, and a destroy and a create do the same.
 
 ### What a change sends
 
@@ -441,7 +431,51 @@ place for a part of the change, all of it is refused with nothing sent.
 
 What an answer has for a `writeOnly` property or an `x-ms-secret` is never the
 value. The state keeps what was sent, so somebody who changes a password
-elsewhere isn't seen.
+elsewhere isn't seen. The same goes for what a request takes and the answer to a
+read doesn't have in its schema, like the password of a certificate in Azure or
+the value of a secret in GitHub. If the API shows one all the same, that counts.
+
+### When something is there already
+
+Azure makes a thing with a PUT on the address of the thing itself, and such a PUT
+overwrites what is there. So a create with a PUT reads the address first, for
+every provider. If something is there, nothing is sent, and the error says that
+it exists and can be adopted. If the read fails, nothing is sent either. If the
+API knows `If-None-Match`, the PUT has it, in case somebody else is faster.
+
+Some things are there from the start, like the settings of a server that has
+only one of them. A create of one is refused in the same way, and it can be
+adopted.
+
+### When a change needs an ETag
+
+Some operations of Azure require `If-Match`. They get the ETag of the last read,
+which the engine makes right before the change. If somebody changed the thing
+since then, the API refuses it. **If no ETag is known, the request has
+`If-Match: *`, and it can overwrite what somebody else did meanwhile.** That is
+so if no answer of the API has an ETag, and only where the header is required.
+
+### When the API goes on after its answer
+
+A create, a change and a delete come back when the work is done. The provider
+waits up to two hours, for AWS as well (`internal/wait`), and there is no setting
+for it. A `Retry-After` is followed. In Azure an operation says where to ask in
+`Azure-AsyncOperation` or `Location`, and the state is what a read shows after
+the end. A delete in Kubernetes is done when a read finds nothing.
+
+The address in such a header is a whole one. A login is only sent to the host of
+the provider, so another host is an error, and nothing is sent there.
+
+An operation that fails is an error with the text of the API. If the connection
+is lost on the way, the provider goes on asking. If it can't, it says that the
+end isn't known, and `ubx` looks what is there.
+
+### What isn't offered
+
+A type that the API can't create, read or delete isn't offered. Without a delete
+`ubx` would say that something is gone, and it is still there. The generator
+notes each one, and the provider says it to whoever asks: "the API has no way to
+delete it".
 
 ## Constraints
 

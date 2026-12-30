@@ -105,6 +105,25 @@ func TestAwaitTerminal_TimesOutOnPerpetualInProgress(t *testing.T) {
 	}
 }
 
+// A lost connection while waiting says nothing about the work.
+func TestAwaitTerminal_GoesOnAfterALostConnection(t *testing.T) {
+	calls := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if calls++; calls < 3 {
+			c, _, _ := w.(http.Hijacker).Hijack()
+			c.Close()
+			return
+		}
+		w.Write([]byte(`{"ProgressEvent":{"RequestToken":"tok-1","OperationStatus":"SUCCESS"}}`))
+	}))
+	defer srv.Close()
+	c := NewClient(srv.URL, nil)
+	c.Rest.Retry.MaxAttempts = 1
+	if pe, err := c.AwaitTerminal(context.Background(), "tok-1", time.Millisecond, time.Second); err != nil || pe.OperationStatus != "SUCCESS" {
+		t.Errorf("got %v and %v", pe, err)
+	}
+}
+
 // TestGetResource_DecodesProperties proves a real GetResource round trip,
 // including the SigV4-authenticator seam (a fake, non-signing
 // Authenticator here -- the real one is internal/auth's own aws_sigv4,

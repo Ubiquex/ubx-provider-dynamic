@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"time"
 
 	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-plugin"
@@ -40,9 +41,13 @@ type schema struct {
 
 // provider is a running provider binary.
 type provider struct {
-	client  *plugin.Client
-	conn    *grpc.ClientConn
-	schemas map[string]schema
+	// patience is how long an apply can take, if it isn't 0. The provider itself
+	// waits for hours. If a stand-in never says that something is done, one of
+	// them has made a mistake.
+	patience time.Duration
+	client   *plugin.Client
+	conn     *grpc.ClientConn
+	schemas  map[string]schema
 }
 
 // connOnly gives the bare connection. tfplugin's own client is internal to
@@ -237,6 +242,11 @@ func (p *provider) read(ctx context.Context, typeName string, current tftypes.Va
 // apply is a create, a change or a delete, with the planned state as the
 // config, which is how ubx sends it. ubx asks for a plan only before a delete.
 func (p *provider) apply(ctx context.Context, typeName string, prior, planned tftypes.Value) (tftypes.Value, error) {
+	if p.patience > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, p.patience)
+		defer cancel()
+	}
 	var private []byte
 	if planned.IsNull() {
 		req, err := p.request("PlanResourceChange", typeName, map[string]tftypes.Value{"prior_state": prior, "proposed_new_state": planned, "config": planned})

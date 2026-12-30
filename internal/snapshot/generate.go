@@ -1,8 +1,10 @@
 package snapshot
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
@@ -412,6 +414,44 @@ func LoadOpenAPIMember(name string, member *MemberSnapshot) (resources map[strin
 		return nil, nil, fmt.Errorf("%w: openapi member %q has mode %q", ErrUnsupportedMode, name, member.Mode)
 	}
 	return resources, dataSources, nil
+}
+
+// NotOffered has the types of an OpenAPI member that aren't offered, each with
+// the reason.
+func NotOffered(name string, member *MemberSnapshot) (map[string]string, error) {
+	out := map[string]string{}
+	if member.SchemaSource != SchemaSourceOpenAPI || member.Mode != ModeResource {
+		return out, nil
+	}
+	doc, err := openapi.Parse(member.RawSpec, nil)
+	if err != nil {
+		return nil, fmt.Errorf("member %q: %w", name, err)
+	}
+	all, _, err := resourcemap.Discover(doc, cmp.Or(member.WireName, name))
+	if err != nil {
+		return nil, fmt.Errorf("member %q: %w", name, err)
+	}
+	for _, res := range all {
+		if why := dynserver.NotOffered(res); why != "" {
+			out[res.TypeName] = why
+		}
+	}
+	return out, nil
+}
+
+// WhyNotOffered is the reason for one type of a group, or "". It reads only the
+// members that the type can come from.
+func WhyNotOffered(snap *Snapshot, typeName string) string {
+	for _, name := range snap.MemberNamesByMode(ModeResource) {
+		member := snap.Members[name]
+		if !strings.HasPrefix(typeName, cmp.Or(member.WireName, name)+"_") {
+			continue
+		}
+		if all, err := NotOffered(name, member); err == nil && all[typeName] != "" {
+			return all[typeName]
+		}
+	}
+	return ""
 }
 
 // LoadOpenAPIMemberSchemas is LoadOpenAPIMember's own thin adapter for

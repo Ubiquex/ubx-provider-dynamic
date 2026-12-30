@@ -31,6 +31,7 @@ import (
 	"github.com/ubiquex/ubx-provider-dynamic/internal/cloudformation/ccapi"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/names"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/restexec"
+	"github.com/ubiquex/ubx-provider-dynamic/internal/wait"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/wire"
 )
 
@@ -43,7 +44,7 @@ type Server struct {
 	CCAPI        *ccapi.Client
 
 	// PollInterval/PollTimeout govern AwaitTerminal's own real poll loop
-	// (ccapi.Client.AwaitTerminal) -- sane, fixed defaults (5s/10m) are
+	// (ccapi.Client.AwaitTerminal) -- fixed defaults (5s and wait.Limit) are
 	// applied by New if left zero; a real, future refinement could make
 	// these configurable per [dynamic_providers.<name>.timeouts], the
 	// identical real config surface internal/dynserver already exposes,
@@ -59,7 +60,7 @@ func New(providerName string, resources map[string]*cloudformation.BuiltResource
 		Resources:    resources,
 		CCAPI:        client,
 		PollInterval: 5 * time.Second,
-		PollTimeout:  10 * time.Minute,
+		PollTimeout:  wait.Limit,
 	}
 }
 

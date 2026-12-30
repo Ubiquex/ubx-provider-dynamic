@@ -12,11 +12,16 @@ import (
 	"github.com/ubiquex/ubx-provider-dynamic/internal/restexec"
 )
 
-// query is what the address of an operation needs after its path.
-type query struct {
-	text string
+// needs is what an operation wants besides its path and its body.
+type needs struct {
+	query string
 	// open are the required parameters that nothing here has a value for.
 	open []string
+	// match is that it wants an If-Match header, and fresh that it knows
+	// If-None-Match.
+	match, fresh bool
+	// whole are the parameters of the path that go into it with their slashes.
+	whole []string
 }
 
 // apiVersion is the parameter with which Azure wants to know, on nearly every
@@ -25,27 +30,34 @@ type query struct {
 // itself, and all of them have it as their own version.
 const apiVersion = "api-version"
 
-// queries has the query of every operation of a resource. Only a required
-// parameter is in one, and only if the spec leaves no choice of its value.
-func queries(doc *openapi3.T, res resourcemap.Resource) map[*openapi3.Operation]query {
-	out := map[*openapi3.Operation]query{}
+// needsOf has what every operation of a resource needs. Only a required
+// parameter is in a query, and only if the spec leaves no choice of its value.
+func needsOf(doc *openapi3.T, res resourcemap.Resource) map[*openapi3.Operation]needs {
+	out := map[*openapi3.Operation]needs{}
 	for _, path := range []string{res.CreatePath, res.ReadPath} {
 		item := doc.Paths.Find(path)
 		if item == nil {
 			continue
 		}
 		for _, op := range item.Operations() {
-			out[op] = queryOf(doc, item, op)
+			out[op] = needsIn(doc, item, op)
 		}
 	}
 	return out
 }
 
-func queryOf(doc *openapi3.T, item *openapi3.PathItem, op *openapi3.Operation) query {
-	var q query
+func needsIn(doc *openapi3.T, item *openapi3.PathItem, op *openapi3.Operation) needs {
+	var q needs
 	values := url.Values{}
 	for _, ref := range append(slices.Clone(op.Parameters), item.Parameters...) {
 		p := ref.Value
+		if p != nil && p.In == openapi3.ParameterInPath && p.Extensions["x-ms-skip-url-encoding"] == true {
+			q.whole = append(q.whole, p.Name)
+		}
+		if p != nil && p.In == openapi3.ParameterInHeader {
+			q.match = q.match || p.Required && strings.EqualFold(p.Name, "If-Match")
+			q.fresh = q.fresh || strings.EqualFold(p.Name, "If-None-Match")
+		}
 		if p == nil || p.In != openapi3.ParameterInQuery || !p.Required || values.Has(p.Name) || slices.Contains(q.open, p.Name) {
 			continue // the ones of the operation come first and count
 		}
@@ -55,7 +67,7 @@ func queryOf(doc *openapi3.T, item *openapi3.PathItem, op *openapi3.Operation) q
 			q.open = append(q.open, p.Name)
 		}
 	}
-	q.text = values.Encode()
+	q.query = values.Encode()
 	return q
 }
 
@@ -75,16 +87,16 @@ func onlyValue(doc *openapi3.T, p *openapi3.Parameter) (string, bool) {
 
 // address is where op is sent to.
 func (rt *ResourceType) address(template string, op *openapi3.Operation, params map[string]string) (string, error) {
-	path, err := restexec.BuildPath(template, params)
+	q := rt.Needs[op]
+	path, err := restexec.BuildPath(template, params, q.whole...)
 	if err != nil {
 		return "", err
 	}
-	q := rt.Queries[op]
 	if len(q.open) > 0 {
 		return "", fmt.Errorf("the API requires the query parameter %s, and its spec doesn't say which value is meant. Nothing was sent", strings.Join(q.open, ", "))
 	}
-	if q.text != "" {
-		path += "?" + q.text
+	if q.query != "" {
+		path += "?" + q.query
 	}
 	return path, nil
 }
@@ -93,7 +105,7 @@ func (rt *ResourceType) address(template string, op *openapi3.Operation, params 
 func queryNotes(rt *ResourceType) []string {
 	var out []string
 	note := func(name string, op *openapi3.Operation) {
-		if open := rt.Queries[op].open; op != nil && len(open) > 0 {
+		if open := rt.Needs[op].open; op != nil && len(open) > 0 {
 			out = append(out, fmt.Sprintf("[build] %s: %s requires the query parameter %s, and the spec doesn't say which value is meant", rt.TypeName, name, strings.Join(open, ", ")))
 		}
 	}

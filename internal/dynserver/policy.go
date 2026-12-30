@@ -100,65 +100,6 @@ func ResolveRetryPolicy(cfg config.RetryConfig) (restexec.RetryPolicy, error) {
 	return p, nil
 }
 
-// AsyncPolicy is AsyncConfig resolved into the real shape the poll loop
-// (async.go) needs -- see config.AsyncConfig's own doc comment for what
-// each field means; this is purely the parsed-duration/set-shaped mirror.
-type AsyncPolicy struct {
-	Enabled bool
-
-	OperationIDField  string
-	OperationIDHeader string
-	PollPathTemplate  string
-	StatusField       string
-
-	TerminalSuccess map[string]bool
-	TerminalFailure map[string]bool
-
-	PollInterval time.Duration
-	PollTimeout  time.Duration
-}
-
-const (
-	defaultPollInterval = 5 * time.Second
-	defaultPollTimeout  = 10 * time.Minute
-)
-
-func resolveAsyncPolicy(cfg config.AsyncConfig) (AsyncPolicy, error) {
-	if !cfg.Enabled {
-		return AsyncPolicy{}, nil
-	}
-	p := AsyncPolicy{
-		Enabled:           true,
-		OperationIDField:  cfg.OperationIDField,
-		OperationIDHeader: cfg.OperationIDHeader,
-		PollPathTemplate:  cfg.PollPathTemplate,
-		StatusField:       cfg.StatusField,
-		TerminalSuccess:   toSet(cfg.TerminalSuccessValues),
-		TerminalFailure:   toSet(cfg.TerminalFailureValues),
-		PollInterval:      defaultPollInterval,
-		PollTimeout:       defaultPollTimeout,
-	}
-	if d, ok, err := config.ParseDuration(cfg.PollInterval); err != nil {
-		return AsyncPolicy{}, err
-	} else if ok {
-		p.PollInterval = d
-	}
-	if d, ok, err := config.ParseDuration(cfg.PollTimeout); err != nil {
-		return AsyncPolicy{}, err
-	} else if ok {
-		p.PollTimeout = d
-	}
-	return p, nil
-}
-
-func toSet(values []string) map[string]bool {
-	m := make(map[string]bool, len(values))
-	for _, v := range values {
-		m[v] = true
-	}
-	return m
-}
-
 // Normalizer transforms one attribute's own value before it's ever
 // recorded into resource state -- see DriftPolicy's own doc comment for
 // why applying it unconditionally, every time, is what makes it actually

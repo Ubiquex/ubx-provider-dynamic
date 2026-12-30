@@ -99,7 +99,7 @@ func TestFullest(t *testing.T) {
 		want string
 	}{
 		{func() (Input, error) { return c.Type("AWS::Test::Queue").Smallest("", "", "") }, `{"Rule":{"Days":1}}`},
-		{c.Type("AWS::Test::Queue").Fullest, `{"Name":"example","Rule":{"Days":1,"Kind":"example"},"Size":1}`},
+		{func() (Input, error) { return c.Type("AWS::Test::Queue").Fullest("", "", "") }, `{"Name":"example","Rule":{"Days":1,"Kind":"example"},"Size":1}`},
 	} {
 		in, err := x.make()
 		if err != nil {

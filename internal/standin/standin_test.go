@@ -49,6 +49,12 @@ const small = `{
     "requestBody": {"content": {"application/merge-patch+json": {"schema": {"type": "object", "properties": {"size": {"type": "integer"}}}}}},
     "responses": {"200": {"content": {"application/json": {"schema": {"$ref": "#/components/schemas/answer"}}}}}},
    "delete": {"responses": {"204": {}}}},
+  "/slow/{name}": {
+   "parameters": [{"name": "name", "in": "path", "required": true, "schema": {"type": "string"}}],
+   "put": {"requestBody": {"content": {"application/json": {"schema": {"$ref": "#/components/schemas/new"}}}},
+    "responses": {"202": {}}},
+   "get": {"responses": {"200": {"content": {"application/json": {"schema": {"$ref": "#/components/schemas/zone"}}}}}},
+   "delete": {"responses": {"202": {}}}},
   "/disks/{name}": {
    "parameters": [{"name": "name", "in": "path", "required": true, "schema": {"type": "string"}}],
    "put": {"x-ms-long-running-operation": true,
@@ -108,9 +114,22 @@ func TestStrict(t *testing.T) {
 		{"a delete", "DELETE", "/zones/1001", "", "", 204, "", ""},
 		{"a read of what is gone", "GET", "/zones/1001", "", "", 404, Gone, ""},
 
-		{"a create that goes on", "PUT", "/disks/d", json, `{"name":"d"}`, 201, "", ""},
+		{"a create that goes on", "PUT", "/slow/d", json, `{"name":"d"}`, 202, "", ""},
+		{"a read that is too early", "GET", "/slow/d", "", "", 404, Waiting, ""},
+		{"a read that isn't", "GET", "/slow/d", "", "", 200, "", `"name":"d"`},
+		{"a delete that goes on", "DELETE", "/slow/d", "", "", 202, "", ""},
+		{"a read that still finds it", "GET", "/slow/d", "", "", 200, Waiting, `"name":"d"`},
+		{"a read that doesn't", "GET", "/slow/d", "", "", 404, Gone, ""},
+
+		{"a create of Azure", "PUT", "/disks/d", json, `{"name":"d"}`, 201, "", ""},
 		{"a read that is too early", "GET", "/disks/d", "", "", 404, Waiting, ""},
-		{"a read that isn't", "GET", "/disks/d", "", "", 200, "", `"name":"d"`},
+		{"a second read, which doesn't help", "GET", "/disks/d", "", "", 404, Waiting, ""},
+		{"a write that is too early", "PUT", "/disks/d", json, `{"name":"d","size":2}`, 409, Waiting, ""},
+		{"the first question", "GET", "/standin/operations/0?api-version=1", "", "", 202, "", ""},
+		{"a read between the questions", "GET", "/disks/d", "", "", 404, Waiting, ""},
+		{"the second question", "GET", "/standin/operations/0?api-version=1", "", "", 204, "", ""},
+		{"a read after the end", "GET", "/disks/d", "", "", 200, "", `"name":"d"`},
+		{"a question about nothing", "GET", "/standin/operations/7?api-version=1", "", "", 404, Path, ""},
 	} {
 		req, _ := http.NewRequest(c.method, srv.URL+c.path, strings.NewReader(c.body))
 		if c.media != "" {

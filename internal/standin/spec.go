@@ -35,6 +35,7 @@ type route struct {
 	template string
 	parts    []string
 	ops      map[string]*operation // by method, in capitals
+	raw      map[string]bool       // the parameters that go into it as they are
 }
 
 type operation struct {
@@ -55,7 +56,18 @@ type operation struct {
 	partial bool // the body is a part of the thing, and nothing in it is required
 	merges  bool // the body is a JSON merge patch, and a null in it takes something out
 	goesOn  bool
+	asks    progress
 }
+
+// progress is how one finds out that the work of an operation is done.
+type progress int
+
+const (
+	byNothing  progress = iota // only the thing shows it, as it is or not there
+	byStatus                   // an address with a document that has a status
+	byLocation                 // an address that answers 202 until it is done
+	byState                    // the provisioningState of the thing
+)
 
 type param struct {
 	name, in string
@@ -80,7 +92,7 @@ func Read(raw []byte) (*Spec, error) {
 	paths, _ := s.doc["paths"].(map[string]any)
 	for _, template := range sortedKeys(paths) {
 		item := s.follow(paths[template])
-		r := &route{template: template, parts: split(template), ops: map[string]*operation{}}
+		r := &route{template: template, parts: split(template), ops: map[string]*operation{}, raw: map[string]bool{}}
 		for _, method := range []string{"GET", "PUT", "POST", "PATCH", "DELETE"} {
 			if op := s.follow(item[strings.ToLower(method)]); op != nil {
 				r.ops[method] = s.operation(r, method, item, op)
@@ -100,6 +112,7 @@ func (s *Spec) operation(r *route, method string, item, op map[string]any) *oper
 			p := param{name: text(m["name"]), in: text(m["in"]), schema: m["schema"]}
 			p.required, _ = m["required"].(bool)
 			p.raw, _ = m["x-ms-skip-url-encoding"].(bool)
+			r.raw[p.name] = r.raw[p.name] || p.raw
 			if i, ok := at[p.in+" "+p.name]; ok {
 				o.params[i] = p
 				continue
@@ -170,8 +183,47 @@ func (s *Spec) operation(r *route, method string, item, op map[string]any) *oper
 	// answer of such an operation: "the request has been accepted for
 	// processing, but the processing has not been completed" (RFC 9110).
 	o.goesOn, _ = op["x-ms-long-running-operation"].(bool)
+	if o.goesOn {
+		o.asks = s.progress(o, responses)
+	}
 	o.goesOn = o.goesOn || (method != "GET" && len(good) == 1 && good[0] == "202")
 	return o
+}
+
+// progress is what a marked operation of Azure answers with, first by the
+// headers that the spec has for it, then by final-state-via. Few specs have
+// neither, and then the thing has a provisioningState, or the answer has a
+// Location: "If Azure-AsyncOperation isn't one of the header values, then look
+// for Location".
+// https://learn.microsoft.com/azure/azure-resource-manager/management/async-operations
+func (s *Spec) progress(o *operation, responses map[string]any) progress {
+	has := map[string]bool{}
+	for _, r := range responses {
+		headers, _ := s.follow(r)["headers"].(map[string]any)
+		for name := range headers {
+			has[strings.ToLower(name)] = true
+		}
+	}
+	via := text(asMap(o.raw["x-ms-long-running-operation-options"])["final-state-via"])
+	switch {
+	case has["azure-asyncoperation"]:
+		return byStatus
+	case has["location"]:
+		return byLocation
+	case via == "azure-async-operation":
+		return byStatus
+	case via == "location" || o.method == "DELETE" || s.states(o.answer) == nil:
+		return byLocation
+	}
+	return byState
+}
+
+// states is the schema of the provisioningState in an answer, or nil.
+func (s *Spec) states(answer any) *shape {
+	if p := s.allProps(s.allProps(answer)["properties"])["provisioningState"]; p != nil {
+		return s.shape(p)
+	}
+	return nil
 }
 
 // allows says whether a query parameter can have a value. Azure has one spec
@@ -229,45 +281,55 @@ func (s *Spec) find(path string) (*route, map[string]string) {
 	var best *route
 	var values map[string]string
 	for _, r := range s.routes {
-		if len(r.parts) != len(parts) {
+		if best != nil && !fixedFirst(r.parts, best.parts) {
 			continue
 		}
-		got := map[string]string{}
-		if !s.matches(r.parts, parts, got) || best != nil && !fixedFirst(r.parts, best.parts) {
-			continue
+		if got := map[string]string{}; s.matches(r, r.parts, parts, got) {
+			best, values = r, got
 		}
-		best, values = r, got
 	}
 	return best, values
 }
 
-func (s *Spec) matches(template, parts []string, values map[string]string) bool {
-	for i, t := range template {
-		name, ok := whole(t)
-		switch {
-		case ok:
-			values[name] = unescape(parts[i])
-		case strings.Contains(t, "{"):
-			// Part of a word, as in {id}.json or {a}...{b}: only the
-			// fixed text around the parameters is looked at.
-			before, after := t[:strings.Index(t, "{")], t[strings.LastIndex(t, "}")+1:]
-			if !strings.HasPrefix(parts[i], before) || !strings.HasSuffix(parts[i], after) {
-				return false
+// matches says whether the parts of a path are those of a template. A parameter
+// that goes into a path as it is can be several of them.
+func (s *Spec) matches(r *route, template, parts []string, values map[string]string) bool {
+	if len(template) == 0 || len(parts) == 0 {
+		return len(template) == len(parts)
+	}
+	t, part := template[0], parts[0]
+	name, ok := whole(t)
+	switch {
+	case ok && r.raw[name]:
+		for n := len(parts); n > 0; n-- {
+			if s.matches(r, template[1:], parts[n:], values) {
+				values[name] = unescape(strings.Join(parts[:n], "/"))
+				return true
 			}
-		case t != parts[i] && !(s.fold && strings.EqualFold(t, parts[i])):
+		}
+		return false
+	case ok:
+		values[name] = unescape(part)
+	case strings.Contains(t, "{"):
+		// Part of a word, as in {id}.json or {a}...{b}: only the
+		// fixed text around the parameters is looked at.
+		before, after := t[:strings.Index(t, "{")], t[strings.LastIndex(t, "}")+1:]
+		if !strings.HasPrefix(part, before) || !strings.HasSuffix(part, after) {
 			return false
 		}
+	case t != part && !(s.fold && strings.EqualFold(t, part)):
+		return false
 	}
-	return true
+	return s.matches(r, template[1:], parts[1:], values)
 }
 
 func fixedFirst(a, b []string) bool {
-	for i := range a {
+	for i := range min(len(a), len(b)) {
 		if x, y := strings.Contains(a[i], "{"), strings.Contains(b[i], "{"); x != y {
 			return y
 		}
 	}
-	return false
+	return len(a) > len(b)
 }
 
 func (s *Spec) route(template string) *route {
@@ -277,6 +339,16 @@ func (s *Spec) route(template string) *route {
 		}
 	}
 	return nil
+}
+
+// guarded says whether an operation of a route knows the If-Match header.
+func (r *route) guarded() bool {
+	for _, o := range r.ops {
+		if slices.ContainsFunc(o.params, func(p param) bool { return p.in == "header" && strings.EqualFold(p.name, "If-Match") }) {
+			return true
+		}
+	}
+	return false
 }
 
 // whole is the name in a part of a path that is one parameter.

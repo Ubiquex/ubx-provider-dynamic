@@ -18,6 +18,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 )
@@ -54,16 +55,17 @@ type Client struct {
 // and DefaultRetryPolicy already applied, overridable by setting Retry
 // directly afterward.
 func NewClient(baseURL string, auth Authenticator) *Client {
-	return &Client{BaseURL: baseURL, HTTPClient: &http.Client{}, Authenticator: auth, Retry: DefaultRetryPolicy()}
+	return &Client{BaseURL: baseURL, HTTPClient: &http.Client{CheckRedirect: stay}, Authenticator: auth, Retry: DefaultRetryPolicy()}
 }
 
-// BuildPath substitutes an OpenAPI-style path template's {param} segments
-// with real values from params, URL-escaping each one individually (never
-// the whole path at once -- a literal "/" inside a param value, e.g. a
-// GitHub repo full_name-style identifier, must stay a single path segment's
-// own content, not get percent-encoded into %2F and silently change the
-// URL's own structure).
-func BuildPath(template string, params map[string]string) (string, error) {
+// BuildPath puts values into the {parameters} of a path template. Each one is
+// one part of the path: a slash in it is escaped.
+//
+// whole has the names of the parameters that are more than one part, like the
+// scope of a lock in Azure: "/subscriptions/{id}/resourceGroups/{name}". Their
+// slashes stay. With a ".." such a path would lead somewhere else, and a "?" or
+// a "#" would end it, so there is no request with one of them.
+func BuildPath(template string, params map[string]string, whole ...string) (string, error) {
 	segs := strings.Split(template, "/")
 	for i, seg := range segs {
 		if strings.HasPrefix(seg, "{") && strings.HasSuffix(seg, "}") {
@@ -72,28 +74,55 @@ func BuildPath(template string, params map[string]string) (string, error) {
 			if !ok || val == "" {
 				return "", fmt.Errorf("restexec: missing path parameter %q for %s", name, template)
 			}
-			segs[i] = url.PathEscape(val)
+			parts, bad := []string{val}, false
+			if slices.Contains(whole, name) {
+				// An ID of Azure begins with a slash, and the template has one there.
+				parts = strings.Split(strings.Trim(val, "/"), "/")
+				bad = strings.Contains(val, "..") || strings.ContainsAny(val, "?#")
+			}
+			for i, part := range parts {
+				bad = bad || part == "" || part == "." || part == ".."
+				parts[i] = url.PathEscape(part)
+			}
+			if bad {
+				return "", fmt.Errorf("%q can't be the %s in %s. Nothing was sent", val, name, template)
+			}
+			segs[i] = strings.Join(parts, "/")
 		}
 	}
 	return strings.Join(segs, "/"), nil
 }
 
-// Do performs one real HTTP request, retrying internally per c.Retry when
-// the response (or the attempt itself) signals a transient condition --
-// see RetryPolicy's own doc comment. method/path are as doOnce's own; body
-// marshals to a JSON request body when non-nil (nil for GET/DELETE, which
-// real REST APIs never expect a body on). Returns the decoded JSON
-// response body (nil for a 204 No Content, or any real empty body) and the
-// real response header set (UBI-158 Phase 3: a Dynamic Provider's own
-// async-operation polling needs to read a real header like `Location` to
-// find where to poll next, something a plain decoded-JSON-body return
-// alone could never carry) -- the caller (dynserver) is responsible for
-// converting the body into a tftypes.Value via wire.FromJSON against the
-// resource's own schema, and for classifying a non-nil err via
-// IsTerminal/IsAmbiguous before deciding how to report it to ubx core.
+// Call is one request to the API.
+type Call struct {
+	Method string
+	// Path is what comes after the BaseURL, with its query. An answer of the API
+	// can also name a whole address, for asking how its work goes on. That is
+	// Address, and Path isn't used then.
+	Path    string
+	Address string
+	Body    any
+	Type    string // of the body, application/json if empty
+	Header  map[string]string
+}
+
+// ErrOtherHost is for an address that isn't one of the API. Nothing is sent
+// there, because every request has the login in it.
+var ErrOtherHost = errors.New("another host than the API")
+
+// Do sends a request with a JSON body, or with none.
 func (c *Client) Do(ctx context.Context, method, path string, body any) (statusCode int, decoded any, header http.Header, err error) {
+	return c.Send(ctx, Call{Method: method, Path: path, Body: body})
+}
+
+// Send sends a request, and again as c.Retry says if the API can't answer now
+// or the connection is lost. It gives back the status, the JSON in the answer
+// (nil if there is none) and the headers. IsTerminal says of an error whether
+// the API refused the request.
+func (c *Client) Send(ctx context.Context, call Call) (statusCode int, decoded any, header http.Header, err error) {
 	var lastHeader http.Header
 	var lastStatus int
+	unclear := false // an attempt before this one can have done the work
 
 	for attempt := 0; attempt < c.Retry.maxAttempts(); attempt++ {
 		if attempt > 0 {
@@ -101,41 +130,80 @@ func (c *Client) Do(ctx context.Context, method, path string, body any) (statusC
 			select {
 			case <-time.After(wait):
 			case <-ctx.Done():
-				return 0, nil, nil, fmt.Errorf("restexec: %s %s: %w", method, path, ctx.Err())
+				return 0, nil, nil, fmt.Errorf("restexec: %s %s: %w", call.Method, call.Path, ctx.Err())
 			}
 		}
 
-		statusCode, decoded, lastHeader, err = c.doOnce(ctx, method, path, body)
+		statusCode, decoded, lastHeader, err = c.once(ctx, call)
 		lastStatus = statusCode
 		if err == nil {
 			return statusCode, decoded, lastHeader, nil
 		}
-		// statusCode == 0 means the attempt never got a real HTTP response
-		// at all (a network-level failure: dial/TLS/reset/timeout) --
-		// exactly the kind of transient condition retrying is for, same as
-		// a real 5xx. isRetryableStatus alone would treat 0 as "not
-		// retryable" (it isn't 408/429/5xx), which would wrongly stop
-		// retrying on the most common transient failure shape.
-		if statusCode != 0 && !isRetryableStatus(statusCode) {
+		// No status is a failure of the network, which can be gone in a moment.
+		if errors.Is(err, ErrOtherHost) || statusCode != 0 && !isRetryableStatus(statusCode) {
+			var refused *APIError
+			if errors.As(err, &refused) {
+				refused.Unclear = unclear
+			}
 			return statusCode, decoded, lastHeader, err
 		}
+		unclear = unclear || statusCode != http.StatusTooManyRequests
 	}
 	return statusCode, decoded, lastHeader, err
 }
 
-// doOnce performs exactly one HTTP attempt -- no retries, no backoff --
-// returning the response's own header set alongside the usual
-// (statusCode, decoded, err) so Do's own retry loop can consult
-// Retry-After/rate-limit headers on a failure. statusCode is 0 for a
-// failure that never got a real HTTP response at all (a network-level
-// error, distinguishable from a real non-2xx response, which always
-// carries a real status code and an *APIError).
-func (c *Client) doOnce(ctx context.Context, method, path string, body any) (statusCode int, decoded any, header http.Header, err error) {
-	u := strings.TrimSuffix(c.BaseURL, "/") + path
+// own is the address that the API named for the next request, if it is one of
+// the API itself.
+func (c *Client) own(address string) (string, error) {
+	base, err := url.Parse(c.BaseURL)
+	if err != nil {
+		return "", fmt.Errorf("restexec: the address of the API: %w", err)
+	}
+	u, err := base.Parse(address)
+	if err != nil {
+		return "", fmt.Errorf("restexec: the API named an address that isn't one: %w", err)
+	}
+	if !sameHost(base, u) {
+		return "", fmt.Errorf("restexec: the API is at %s, and its answer names %s://%s: %w. Nothing was sent there", base.Host, u.Scheme, u.Host, ErrOtherHost)
+	}
+	return u.String(), nil
+}
+
+func sameHost(a, b *url.URL) bool {
+	port := func(u *url.URL) string {
+		if p := u.Port(); p != "" {
+			return p
+		}
+		return map[string]string{"https": "443", "http": "80"}[strings.ToLower(u.Scheme)]
+	}
+	return b.User == nil && strings.EqualFold(a.Scheme, b.Scheme) && strings.EqualFold(a.Hostname(), b.Hostname()) && port(a) == port(b)
+}
+
+// stay refuses a redirect to another host. Go leaves the Authorization header
+// out there, but not a key in a header of its own.
+func stay(req *http.Request, via []*http.Request) error {
+	if len(via) >= 10 {
+		return errors.New("stopped after 10 redirects")
+	}
+	if !sameHost(via[0].URL, req.URL) {
+		return fmt.Errorf("the API is at %s and redirects to %s://%s: %w. Nothing was sent there", via[0].URL.Host, req.URL.Scheme, req.URL.Host, ErrOtherHost)
+	}
+	return nil
+}
+
+// once sends a request once. The status is 0 if there was no answer.
+func (c *Client) once(ctx context.Context, call Call) (statusCode int, decoded any, header http.Header, err error) {
+	method, path, u := call.Method, call.Path, strings.TrimSuffix(c.BaseURL, "/")+call.Path
+	if call.Address != "" {
+		if u, err = c.own(call.Address); err != nil {
+			return 0, nil, nil, err
+		}
+		path = call.Address
+	}
 
 	var reqBody io.Reader
-	if body != nil {
-		b, err := json.Marshal(body)
+	if call.Body != nil {
+		b, err := json.Marshal(call.Body)
 		if err != nil {
 			return 0, nil, nil, fmt.Errorf("restexec: marshal request body: %w", err)
 		}
@@ -149,6 +217,12 @@ func (c *Client) doOnce(ctx context.Context, method, path string, body any) (sta
 	req.Header.Set("Accept", "application/json")
 	if reqBody != nil {
 		req.Header.Set("Content-Type", "application/json")
+		if call.Type != "" {
+			req.Header.Set("Content-Type", call.Type)
+		}
+	}
+	for name, v := range call.Header {
+		req.Header.Set(name, v)
 	}
 	if c.Authenticator != nil {
 		if err := c.Authenticator.Apply(req); err != nil {
@@ -195,9 +269,17 @@ type APIError struct {
 	Path       string
 	Body       string
 	Header     http.Header
+	// Unclear is that an attempt before this one had no answer. That one can have
+	// done the work, and this is then the API's answer to a second request.
+	Unclear bool
 }
 
 func (e *APIError) Error() string {
+	return fmt.Sprintf("%s %s: HTTP %d: %s", e.Method, e.Path, e.StatusCode, e.Text())
+}
+
+// Text is what the API said.
+func (e *APIError) Text() string {
 	body := e.Body
 	// An API says here what is wrong. The Status of a Kubernetes API names
 	// every field, and the reason comes last.
@@ -205,7 +287,7 @@ func (e *APIError) Error() string {
 	if len(body) > max {
 		body = body[:max] + "...(truncated)"
 	}
-	return fmt.Sprintf("%s %s: HTTP %d: %s", e.Method, e.Path, e.StatusCode, body)
+	return body
 }
 
 // IsNotFound reports whether err represents a real HTTP 404 --

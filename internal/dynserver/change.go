@@ -6,7 +6,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 
 	"github.com/ubiquex/ubx-provider-dynamic/internal/names"
@@ -278,13 +277,6 @@ func (rt *ResourceType) cannot(paths []string) string {
 		return fmt.Sprintf("the operation to change %s takes nothing. Nothing was sent.", rt.TypeName)
 	}
 	return fmt.Sprintf("no request to change %s has a way to say what becomes of %s. Nothing was sent.", rt.TypeName, strings.Join(paths, ", "))
-}
-
-// goesOn says whether an operation answers before its work is done. What the
-// answer shows can then be what was there before.
-func goesOn(op *openapi3.Operation) bool {
-	long, _ := op.Extensions["x-ms-long-running-operation"].(bool)
-	return long
 }
 
 // at is the name at a path, and valueAt the value there.
