@@ -151,8 +151,8 @@ func (s *Standin) Changes(read string, in Input) ([]Change, Reason) {
 			if s.nullIsUnset && len(at) == 1 && (name == "apiVersion" || name == "kind") {
 				continue // Kubernetes: they say what the object is
 			}
-			if s.spec.fold && name == "provisioningState" {
-				continue // the API says how its work goes, whatever a spec has for it
+			if s.spec.fold && (name == "provisioningState" || strings.EqualFold(name, "etag")) {
+				continue // the API sets them, whatever a spec says
 			}
 			if sh.readOnly || sh.writeOnly || slices.Equal(at, who.inBody) || slices.Equal(at, id) || Letters(name) == Letters(in.Param) || s.spec.onlyCreated(at, marks) {
 				continue

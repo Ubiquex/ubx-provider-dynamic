@@ -107,7 +107,11 @@ type thing struct {
 	// work is what goes on with it, and gone is that it was deleted.
 	work *work
 	gone bool
+	// writes is how often it was written, which its ETag comes from.
+	writes int
 }
+
+func (t *thing) etag() string { return fmt.Sprintf(`"%d"`, t.writes) }
 
 // work is what an operation still does after its answer.
 type work struct {
@@ -253,6 +257,9 @@ func (s *Standin) serve(header http.Header, req *http.Request, raw []byte, e *Ex
 	if t != nil && req.Method != "GET" && t.work != nil && t.work.asks != byNothing {
 		return refuse(409, Waiting, "another operation on it is in progress")
 	}
+	if given := req.Header.Get("If-Match"); given != "" && given != "*" && t != nil && given != t.etag() {
+		return refuse(412, Header, "the ETag is %s, and If-Match has %s", t.etag(), given)
+	}
 	switch {
 	case req.Method == "GET":
 		if t == nil {
@@ -282,6 +289,9 @@ func (s *Standin) serve(header http.Header, req *http.Request, raw []byte, e *Ex
 			}
 		}
 		s.seen, s.place = s.answer(o, &show, e), s.spec.place(o.answer, t.create)
+		if r.guarded() {
+			header.Set("ETag", t.etag())
+		}
 		if w != nil && (w.asks == byNothing || w.asks == byState) {
 			w.done() // the next read shows the end
 		}
@@ -315,6 +325,7 @@ func (s *Standin) serve(header http.Header, req *http.Request, raw []byte, e *Ex
 		was := *t
 		t.out = taken(t.body, next, sent, t.out)
 		t.body = next
+		t.writes++
 		if s.begins(o, t, was.body, header, req) {
 			was.work = t.work
 			return s.answer(o, &was, e)
@@ -511,6 +522,13 @@ func (s *Standin) answer(o *operation, t *thing, e *Exchange) any {
 		s.lay(in, t.body, schema)
 		s.leaveOut(in, t.out, schema)
 		s.state(in, schema, t)
+		if t.home != nil && t.home.guarded() {
+			for _, m := range []map[string]any{in, asMap(in["properties"])} {
+				if m["etag"] != nil {
+					m["etag"] = t.etag()
+				}
+			}
+		}
 		if t.id != "" {
 			if path := s.spec.whereID(o.answer, place, t.home); path != nil {
 				sh, _ := s.spec.at(o.answer, path)

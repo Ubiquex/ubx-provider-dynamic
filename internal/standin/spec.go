@@ -329,6 +329,16 @@ func (s *Spec) route(template string) *route {
 	return nil
 }
 
+// guarded says whether an operation of a route knows the If-Match header.
+func (r *route) guarded() bool {
+	for _, o := range r.ops {
+		if slices.ContainsFunc(o.params, func(p param) bool { return p.in == "header" && strings.EqualFold(p.name, "If-Match") }) {
+			return true
+		}
+	}
+	return false
+}
+
 // whole is the name in a part of a path that is one parameter.
 func whole(part string) (string, bool) {
 	if strings.HasPrefix(part, "{") && strings.Count(part, "{") == 1 && strings.HasSuffix(part, "}") {

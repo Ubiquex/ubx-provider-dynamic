@@ -35,10 +35,11 @@ type says struct {
 // last one for good. The keys are the method and the path.
 func (x *api) script(lines map[string][]says) {
 	n := map[string]int{}
-	x.got = nil
+	x.got, x.headers = nil, nil
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		at := r.Method + " " + r.URL.Path
 		x.got = append(x.got, request{r.Method, r.URL.RequestURI(), ""})
+		x.headers = append(x.headers, r.Header)
 		l := lines[at]
 		if len(l) == 0 {
 			x.t.Errorf("the API was asked %s", at)
