@@ -292,6 +292,9 @@ func another(s *Spec, sh *shape, now any) any {
 			return map[string]any{"changed": "yes"}
 		}
 		props := s.propsOf(sh, 0)
+		if len(props) == 0 && sh.values == nil && !sh.closed { // a policy, or a map of anything
+			return map[string]any{"changed": "yes"}
+		}
 		for _, name := range sortedKeys(props) {
 			p := s.shape(props[name])
 			if now[name] == nil || p.readOnly || p.writeOnly || p.createOnly || isID(name) {
