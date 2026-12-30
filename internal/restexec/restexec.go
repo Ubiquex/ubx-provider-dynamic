@@ -18,6 +18,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 )
@@ -57,13 +58,14 @@ func NewClient(baseURL string, auth Authenticator) *Client {
 	return &Client{BaseURL: baseURL, HTTPClient: &http.Client{CheckRedirect: stay}, Authenticator: auth, Retry: DefaultRetryPolicy()}
 }
 
-// BuildPath substitutes an OpenAPI-style path template's {param} segments
-// with real values from params, URL-escaping each one individually (never
-// the whole path at once -- a literal "/" inside a param value, e.g. a
-// GitHub repo full_name-style identifier, must stay a single path segment's
-// own content, not get percent-encoded into %2F and silently change the
-// URL's own structure).
-func BuildPath(template string, params map[string]string) (string, error) {
+// BuildPath puts values into the {parameters} of a path template. Each one is
+// one part of the path: a slash in it is escaped.
+//
+// whole has the names of the parameters that are more than one part, like the
+// scope of a lock in Azure: "/subscriptions/{id}/resourceGroups/{name}". Their
+// slashes stay. With a ".." such a path would lead somewhere else, and a "?" or
+// a "#" would end it, so there is no request with one of them.
+func BuildPath(template string, params map[string]string, whole ...string) (string, error) {
 	segs := strings.Split(template, "/")
 	for i, seg := range segs {
 		if strings.HasPrefix(seg, "{") && strings.HasSuffix(seg, "}") {
@@ -72,7 +74,20 @@ func BuildPath(template string, params map[string]string) (string, error) {
 			if !ok || val == "" {
 				return "", fmt.Errorf("restexec: missing path parameter %q for %s", name, template)
 			}
-			segs[i] = url.PathEscape(val)
+			parts, bad := []string{val}, false
+			if slices.Contains(whole, name) {
+				// An ID of Azure begins with a slash, and the template has one there.
+				parts = strings.Split(strings.Trim(val, "/"), "/")
+				bad = strings.Contains(val, "..") || strings.ContainsAny(val, "?#")
+			}
+			for i, part := range parts {
+				bad = bad || part == "" || part == "." || part == ".."
+				parts[i] = url.PathEscape(part)
+			}
+			if bad {
+				return "", fmt.Errorf("%q can't be the %s in %s. Nothing was sent", val, name, template)
+			}
+			segs[i] = strings.Join(parts, "/")
 		}
 	}
 	return strings.Join(segs, "/"), nil

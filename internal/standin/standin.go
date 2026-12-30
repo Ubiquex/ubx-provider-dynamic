@@ -446,7 +446,9 @@ func (s *Standin) address(r *route, values map[string]string) string {
 	var out strings.Builder
 	for _, p := range r.parts {
 		if name, ok := whole(p); ok {
-			p = url.PathEscape(values[name])
+			if p = url.PathEscape(values[name]); r.raw[name] {
+				p = values[name] // another route can lead to the same thing
+			}
 		}
 		out.WriteString("/" + p)
 	}

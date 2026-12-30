@@ -20,6 +20,8 @@ type needs struct {
 	// match is that it wants an If-Match header, and fresh that it knows
 	// If-None-Match.
 	match, fresh bool
+	// whole are the parameters of the path that go into it with their slashes.
+	whole []string
 }
 
 // apiVersion is the parameter with which Azure wants to know, on nearly every
@@ -49,6 +51,9 @@ func needsIn(doc *openapi3.T, item *openapi3.PathItem, op *openapi3.Operation) n
 	values := url.Values{}
 	for _, ref := range append(slices.Clone(op.Parameters), item.Parameters...) {
 		p := ref.Value
+		if p != nil && p.In == openapi3.ParameterInPath && p.Extensions["x-ms-skip-url-encoding"] == true {
+			q.whole = append(q.whole, p.Name)
+		}
 		if p != nil && p.In == openapi3.ParameterInHeader {
 			q.match = q.match || p.Required && strings.EqualFold(p.Name, "If-Match")
 			q.fresh = q.fresh || strings.EqualFold(p.Name, "If-None-Match")
@@ -82,11 +87,11 @@ func onlyValue(doc *openapi3.T, p *openapi3.Parameter) (string, bool) {
 
 // address is where op is sent to.
 func (rt *ResourceType) address(template string, op *openapi3.Operation, params map[string]string) (string, error) {
-	path, err := restexec.BuildPath(template, params)
+	q := rt.Needs[op]
+	path, err := restexec.BuildPath(template, params, q.whole...)
 	if err != nil {
 		return "", err
 	}
-	q := rt.Needs[op]
 	if len(q.open) > 0 {
 		return "", fmt.Errorf("the API requires the query parameter %s, and its spec doesn't say which value is meant. Nothing was sent", strings.Join(q.open, ", "))
 	}
