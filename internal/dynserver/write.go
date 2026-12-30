@@ -73,6 +73,7 @@ func (rt *ResourceType) nameAll(doc *openapi3.T) {
 	settle(rt.Names, rt.Create.takes, updates)
 	hide(rt.Names, has())
 	rt.settlePath()
+	rt.byOwner(doc)
 }
 
 // usable says whether a change can be said with an operation: there is one, it

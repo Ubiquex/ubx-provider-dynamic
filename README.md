@@ -437,6 +437,12 @@ in a fixed order, so every start has the same types with the same operations.
 Some creates of Cloudflare take a list. They get a list of one, if the answer
 then has one thing with its ID. If it has two all the same, the end isn't known.
 
+One type has a rule of its own, in `internal/dynserver/repository.go`: a
+repository of GitHub. If its owner is an organization, it is made at
+`/orgs/{org}/repos`. If it is the account of the login, it is made at
+`/user/repos`. Two reads find that out. For any other owner the create is refused
+with nothing sent.
+
 ### An ID that the API gives
 
 The last parameter of the path that a thing is read at is computed if the API

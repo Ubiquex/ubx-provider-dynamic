@@ -301,6 +301,15 @@ func (s *Standin) serve(header http.Header, req *http.Request, raw []byte, e *Ex
 		return refuse(412, Header, "there is something at this address, and If-None-Match has *")
 	}
 	switch {
+	case req.Method == "GET" && t == nil && (r.template == "/user" || r.template == "/users/{username}"):
+		// GitHub: whose login this is, and who somebody is.
+		e.Status = o.status
+		who, _ := s.spec.full(o.answer).(map[string]any)
+		who["login"], who["type"] = "octocat", "User"
+		if name := values["username"]; name != "" {
+			who["login"] = name
+		}
+		return who
 	case req.Method == "GET":
 		if t == nil {
 			reason, text := Gone, "there is nothing at this address"

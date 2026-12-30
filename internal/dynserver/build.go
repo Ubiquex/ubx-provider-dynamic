@@ -60,6 +60,9 @@ type ResourceType struct {
 	// Create is the request that makes one, and Updates the ones that change it.
 	Create  *write
 	Updates []*write
+	// inOrg makes a repository of GitHub in an organization, and is nil for
+	// every other type.
+	inOrg *write
 
 	// states are the words that a provisioningState of this type can have, if the
 	// spec has them.

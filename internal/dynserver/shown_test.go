@@ -139,3 +139,48 @@ func TestAChangeThatNeedsWhatNobodyHas(t *testing.T) {
 		x.was()
 	}
 }
+
+// A create of GitHub's repositories is chosen by the owner.
+func TestTheOwnerOfARepository(t *testing.T) {
+	repo := thing(`"name": {"type": "string"}, "owner": ` + thing(`"login": {"type": "string"}`) + `, ` + hasSize)
+	ok := `"responses": {"200": {"description": "ok", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/full-repository"}}}}}`
+	body := func(more string) string {
+		return `"requestBody": {"content": {"application/json": {"schema": {"type": "object", "required": ["name"], "properties": {"name": {"type": "string"}` + more + `}}}}}`
+	}
+	param := func(name string) string {
+		return `{"name": "` + name + `", "in": "path", "required": true, "schema": {"type": "string"}}`
+	}
+	spec := `{"openapi": "3.0.0", "info": {"title": "t", "version": "1"}, "paths": {
+	  "/user/repos": {"post": {"operationId": "repos/create-for-authenticated-user", ` + body(`, `+hasSize) + `, ` + ok + `}},
+	  "/orgs/{org}/repos": {"post": {"parameters": [` + param("org") + `], "operationId": "repos/create-in-org", ` + body("") + `, ` + ok + `}},
+	  "/repos/{owner}/{repo}": {"parameters": [` + param("owner") + `, ` + param("repo") + `], "get": {` + ok + `}, "delete": {"responses": {"204": {"description": "ok"}}}}},
+	  "components": {"schemas": {"full-repository": ` + repo + `}}}`
+	x := newAPI(t, spec)
+	const isUser, isOrg, me = `{"login": "mona", "type": "User"}`, `{"login": "acme", "type": "Organization"}`, `{"login": "Mona"}`
+	made := says{201, nil, `{"name": "r", "size": 1, "owner": {"login": "o"}}`}
+	for _, c := range []struct {
+		does, owner string
+		user, login says
+		size        any
+		post, says  string
+	}{
+		{"an organization", "acme", says{200, nil, isOrg}, says{}, nil, "POST /orgs/acme/repos", ""},
+		{"the account of the login", "mona", says{200, nil, isUser}, says{200, nil, me}, 1, "POST /user/repos", ""},
+		{"somebody else", "lisa", says{200, nil, isUser}, says{200, nil, me}, nil, "", "the login is one of Mona. A login can only"},
+		{"nobody", "none", says{404, nil, `{}`}, says{}, nil, "", "has no account and no organization none. Nothing was sent"},
+		{"a login that GitHub doesn't know", "mona", says{200, nil, isUser}, says{403, nil, `{}`}, nil, "", "whose login this is failed. Nothing was sent"},
+		{"something that an organization doesn't take", "acme", says{200, nil, isOrg}, says{}, 1, "", "the API takes no size in the create"},
+	} {
+		script := map[string][]says{"GET /users/" + c.owner: {c.user}, "GET /user": {c.login}, "POST /user/repos": {made}, "POST /orgs/acme/repos": {made}, "GET /repos/" + c.owner + "/r": {made}}
+		x.script(script)
+		_, refused := x.apply(nil, object{"name": "r", "owner_path": c.owner, "repo": "r", "size": c.size})
+		if (refused == "") != (c.says == "") || !strings.Contains(refused, c.says) {
+			t.Errorf("%s: the create says %q, want %q in it", c.does, refused, c.says)
+		}
+		for _, post := range []string{"POST /user/repos", "POST /orgs/acme/repos"} {
+			if n := x.asked(post); (n == 1) != (post == c.post) {
+				t.Errorf("%s: %d times %s", c.does, n, post)
+			}
+		}
+	}
+}

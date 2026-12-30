@@ -433,6 +433,11 @@ func (s *Server) applyCreate(ctx context.Context, rt *ResourceType, req *tfproto
 	}
 
 	w := rt.Create
+	if rt.inOrg != nil {
+		if w, path, err = rt.owned(ctx, planned); err != nil {
+			return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("create resource", err.Error())}, nil
+		}
+	}
 	body, err := w.body(planned, resolveAttrNames(rt.CreatePathParams, rt.CreatePathParamAttr))
 	if err != nil {
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("encode create request body", err.Error())}, nil
