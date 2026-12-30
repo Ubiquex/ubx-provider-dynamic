@@ -213,6 +213,10 @@ func buildPatch(prior, planned tftypes.Value, rt *cloudformation.BuiltResource) 
 
 // rekeyToReal gives the keys of a value the names that AWS has for them. A value
 // without names stays as it is.
+//
+// A property that is null is one that nobody set: every attribute of an object
+// has a value on the way here, set or not. AWS takes no null for it, so it is
+// left out. Where a user writes a null in a value without names, it stays.
 func rekeyToReal(v any, names cloudformation.WireNames) any {
 	if len(names) == 0 {
 		return v
@@ -221,7 +225,7 @@ func rekeyToReal(v any, names cloudformation.WireNames) any {
 	case map[string]any:
 		out := make(map[string]any, len(t))
 		for k, val := range t {
-			if n := names[k]; n != nil {
+			if n := names[k]; n != nil && val != nil {
 				out[n.Real] = rekeyToReal(val, n.Children)
 			}
 		}

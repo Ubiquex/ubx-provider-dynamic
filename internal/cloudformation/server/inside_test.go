@@ -3,8 +3,8 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"net/http/httptest"
-	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -78,7 +78,7 @@ func newService(t *testing.T, schema string) *service {
 	return nil
 }
 
-type object = map[string]any
+type object map[string]any
 
 func (x *service) value(v object) *tfprotov6.DynamicValue {
 	x.t.Helper()
@@ -109,7 +109,7 @@ func (x *service) plain(dv *tfprotov6.DynamicValue) object {
 	if err != nil {
 		x.t.Fatal(err)
 	}
-	return v.(object)
+	return v.(map[string]any)
 }
 
 // apply creates or changes, and says what the provider says if it refuses.
@@ -158,9 +158,18 @@ func (x *service) wasSent(action, want string) {
 
 func equal(t *testing.T, what string, got, want any) {
 	t.Helper()
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("%s is %v, want %v", what, got, want)
+	g, _ := json.Marshal(got)
+	w, _ := json.Marshal(want)
+	if string(g) != string(w) {
+		t.Errorf("%s is %s, want %s", what, g, w)
 	}
+}
+
+// with is a state with some attributes changed.
+func (state object) with(changes object) object {
+	out := maps.Clone(state)
+	maps.Copy(out, changes)
+	return out
 }
 
 func TestNamesInside(t *testing.T) {
@@ -171,4 +180,34 @@ func TestNamesInside(t *testing.T) {
 	x.wasSent("CreateResource", `{"Tags":[{"Key":"team","Value":"a"}],"Variables":{"Some.Name":"y","inner":{"camelCase":true},"key":"x"}}`)
 	equal(t, "tags", state["tags"], tags)
 	equal(t, "variables", state["variables"], variables)
+}
+
+func TestNullsInsideAreNotSent(t *testing.T) {
+	x := newService(t, serviceSchema)
+	x.must(nil, object{
+		"network":   object{"port": 80, "rules": []any{object{"from_port": 1}}},
+		"source":    object{"s3_bucket": "b"},
+		"variables": object{"mine": nil},
+	})
+	x.wasSent("CreateResource", `{"Network":{"Port":80,"Rules":[{"FromPort":1}]},"Source":{"S3Bucket":"b"},"Variables":{"mine":null}}`)
+}
+
+// A patch replaces a property as a whole, so what is taken out inside it is
+// gone because the new value doesn't have it. At the top it takes a remove.
+func TestTakingSomethingOut(t *testing.T) {
+	x := newService(t, serviceSchema)
+	state := x.must(nil, object{
+		"network": object{"port": 80, "host_name": "h", "rules": []any{object{"from_port": 1, "rule_id": "r"}}},
+		"tags":    []any{object{"key": "team", "value": "a"}},
+	})
+
+	inside := x.must(state, state.with(object{
+		"network": object{"port": 80, "host_name": nil, "rules": []any{object{"from_port": 1, "rule_id": nil}}}}))
+	x.wasSent("UpdateResource", `[{"op":"replace","path":"/Network","value":{"Port":80,"Rules":[{"FromPort":1}]}}]`)
+	equal(t, "network", inside["network"], object{"port": 80, "host_name": nil, "zone": nil, "subnet_ids": nil,
+		"rules": []any{object{"from_port": 1, "rule_id": nil}}})
+
+	top := x.must(inside, inside.with(object{"tags": nil}))
+	x.wasSent("UpdateResource", `[{"op":"remove","path":"/Tags"}]`)
+	equal(t, "tags", top["tags"], nil)
 }
