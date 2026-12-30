@@ -101,6 +101,15 @@ func TestEveryPropertyHasAnAttribute(t *testing.T) {
 			"Thing": {"properties": {"condition": {"$ref": "#/components/schemas/Condition"}}}}`,
 			[]string{"condition.conditions[].conditions DynamicPseudoType", "condition.conditions[].kind String", "condition.conditions[].value String", "condition.kind String"}},
 
+		// A list can't have elements of two types, and these can be a text and a
+		// number. So it is open as a whole.
+		"lists and maps of anything": {`{
+			"Thing": {"properties": {
+				"any": {"type": "array", "items": {}}, "unsaid": {"type": "array"}, "map": {"type": "object", "additionalProperties": {"oneOf": [{"type": "string"}, {"type": "integer"}]}},
+				"deep": {"type": "array", "items": {"type": "array", "items": {"type": "object"}}}, "texts": {"type": "object", "additionalProperties": {"type": "string"}},
+				"in": {"type": "array", "items": {"properties": {"any": {}, "all": {"type": "array", "items": {}}}}}}}}`,
+			[]string{"any DynamicPseudoType", "deep DynamicPseudoType", "in[].all DynamicPseudoType", "in[].any DynamicPseudoType", "map DynamicPseudoType", "texts{} String", "unsaid DynamicPseudoType"}},
+
 		"the kinds of a thing": {`{
 			"Link": {"type": "object", "discriminator": {"propertyName": "kind"}, "required": ["kind"], "properties": {"kind": {"type": "string"}}},
 			"Web": {"allOf": [{"$ref": "#/components/schemas/Link"}], "required": ["more"], "properties": {"more": {"required": ["url"], "properties": {"url": {"type": "string"}}}, "open": {"type": "string"}}},
@@ -128,7 +137,7 @@ func TestEveryPropertyHasAnAttribute(t *testing.T) {
 		"a list in a list that is inside itself": {`{
 			"Group": {"properties": {"name": {"type": "string"}, "groups": {"type": "array", "items": {"type": "array", "items": {"$ref": "#/components/schemas/Group"}}}}},
 			"Thing": {"properties": {"group": {"$ref": "#/components/schemas/Group"}}}}`,
-			[]string{"group.groups[] DynamicPseudoType", "group.name String"}},
+			[]string{"group.groups DynamicPseudoType", "group.name String"}},
 
 		"a part that says what a value is": {`{
 			"ID": {"type": "string", "enum": ["a"]},

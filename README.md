@@ -498,6 +498,9 @@ attribute in them says whether the user has to set it, can set it, or only the
 API does. A list in a list has no place for that. What is inside itself is open
 where it comes again.
 
+A list or a map with open elements is open as a whole. The elements can be a text
+and a number, and `terraform-plugin-go` refuses two types in one list.
+
 ### What a change sends
 
 For a type with an OpenAPI spec, a change goes to the operation that can say all

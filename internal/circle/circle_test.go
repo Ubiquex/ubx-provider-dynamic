@@ -60,6 +60,7 @@ func TestCircle(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer s.Close()
+			checkOpen(t, s)
 			checkTally(t, s)
 			checkWho(t, s)
 			var withTags, byName atomic.Int32

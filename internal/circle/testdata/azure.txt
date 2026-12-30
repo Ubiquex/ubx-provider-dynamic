@@ -1,4 +1,4 @@
-# azure v2.1.0: 969 types, 932 finish the circle, and 33 more work without a change
+# azure v2.1.0: 969 types, 931 finish the circle, and 33 more work without a change
 # type, the step it stops at, and why (Reasons in circle.go). go test ./internal/circle -update writes this file.
 azure_advisor_suppression_contract	finished
 azure_analysisservices_analysis_services_server	finished
@@ -141,7 +141,7 @@ azure_automation_openapi_connection	finished
 azure_automation_openapi_connection_type	finished
 azure_automation_openapi_credential	finished
 azure_automation_openapi_dsc_configuration	finished
-azure_automation_openapi_dsc_node_configuration	finished
+azure_automation_openapi_dsc_node_configuration	change	missing
 azure_automation_openapi_hybrid_runbook_worker	finished
 azure_automation_openapi_hybrid_runbook_worker_group	finished
 azure_automation_openapi_job_schedule	finished
