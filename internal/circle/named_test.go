@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
+
+	"github.com/ubiquex/ubx-provider-dynamic/internal/standin"
 )
 
 // one is what is tried with a type besides the circle: that what is written gets
@@ -22,6 +24,9 @@ type one struct {
 	out    []string
 	fixed  map[string]any
 	secret string
+	// change is what is changed, and id the attribute that only the API sets.
+	change map[string]any
+	id     string
 }
 
 // The passwords are made up.
@@ -67,6 +72,58 @@ var named = map[string]one{
 	},
 }
 
+// These four came later. A DNS record of Cloudflare, a ruleset of GitHub, and a
+// droplet and a load balancer of DigitalOcean aren't here: their results say why.
+func init() {
+	n := func(v string) json.Number { return json.Number(v) }
+	data := func(attributes map[string]any) map[string]any {
+		return map[string]any{"data": map[string]any{"attributes": attributes}}
+	}
+	for name, what := range map[string]one{
+		"github_full_repository": {
+			write:  map[string]any{"description": "one", "private": true, "has_issues": true},
+			change: map[string]any{"description": "two", "has_issues": false},
+		},
+		"github_label": {
+			write:  map[string]any{"color": "ff0000", "description": "one"},
+			change: map[string]any{"color": "00ff00"},
+		},
+		"github_hook": {
+			write:  map[string]any{"active": true, "events": []any{"push"}, "config": map[string]any{"url": "https://example.com/one", "content_type": "json"}},
+			change: map[string]any{"events": []any{"push", "issues"}, "active": false}, id: "hook_id",
+		},
+		"datadog_monitor": {
+			write:  map[string]any{"name": "cpu", "type": "metric alert", "query": "avg(last_5m):avg:system.cpu.user{*} > 90", "tags": []any{"team:a"}, "options": map[string]any{"thresholds": map[string]any{"critical": n("90")}}},
+			change: map[string]any{"tags": []any{"team:b"}, "options.thresholds.critical": n("80")}, id: "monitor_id",
+		},
+		"datadog_dashboard": {
+			write:  map[string]any{"title": "one", "layout_type": "ordered", "widgets": []any{map[string]any{"definition": map[string]any{"type": "note", "content": "x"}}}},
+			change: map[string]any{"title": "two"}, id: "dashboard_id",
+		},
+		"datadog_role_response": {
+			write: data(map[string]any{"name": "one"}), change: map[string]any{"data.attributes.name": "two"}, id: "role_id",
+		},
+		"cloudflare_zone": {
+			write:  map[string]any{"name": "example.com", "account": map[string]any{"id": "023e105f4ecef8ad9ca31a8372d0c353"}, "type": "full"},
+			change: map[string]any{"type": "partial"}, id: "zone_id",
+		},
+		// Nothing changes these two.
+		"cloudflare_bucket":   {},
+		"digitalocean_domain": {},
+		"digitalocean_record": {
+			write:  map[string]any{"type": "A", "name": "www", "data": "192.0.2.1", "ttl": n("300")},
+			change: map[string]any{"data": "192.0.2.2", "ttl": n("600")}, id: "domain_record_id",
+		},
+		"digitalocean_cluster": {
+			write: map[string]any{"name": "one", "region": "fra1", "version": "1.33.1-do.0", "tags": []any{"team:a"},
+				"node_pools": []any{map[string]any{"name": "a", "size": "s-1vcpu-2gb", "count": n("2")}}},
+			change: map[string]any{"tags": []any{"team:b"}}, id: "cluster_id",
+		},
+	} {
+		named[name] = what
+	}
+}
+
 func path(at string) []string { return strings.Split(at, ".") }
 
 func (what one) try(s *Snapshot, member string, def definition) error {
@@ -75,6 +132,7 @@ func (what one) try(s *Snapshot, member string, def definition) error {
 	api, name := s.apis[member], def.name
 	api.Reset()
 	api.Forgive = nil
+	defer func() { api.Mask = nil }() // for the type after this one
 	r := &round{ctx: ctx, p: s.p, api: api, def: def, schema: s.p.schemas[name]}
 	in, err := api.Smallest(def.method, def.createPath, def.readAt)
 	if err != nil {
@@ -97,6 +155,16 @@ func (what one) try(s *Snapshot, member string, def definition) error {
 		return err
 	}
 	null := tftypes.NewValue(r.schema.object, nil)
+
+	if what.id != "" {
+		set, err := with(next, path(what.id), "1")
+		if err != nil {
+			return err
+		}
+		if _, err := s.p.apply(ctx, name, null, set); err == nil || !strings.Contains(err.Error(), "adopt it") || len(api.Log()) > 0 {
+			return fmt.Errorf("a create with %s sent %d requests and says: %v", what.id, len(api.Log()), err)
+		}
+	}
 
 	// step applies the next state, reads it and checks what the API has.
 	state := null
@@ -121,6 +189,15 @@ func (what one) try(s *Snapshot, member string, def definition) error {
 		return fmt.Errorf("the create: %w", err)
 	}
 
+	if what.id != "" {
+		if v, _ := valueAt(state, path(what.id)); v.IsNull() || !v.IsKnown() {
+			return fmt.Errorf("the state has no %s", what.id)
+		}
+	}
+	if r.adopt(state) {
+		return errors.New(r.out.Detail)
+	}
+
 	// The same program again, whatever the API shows for a secret.
 	for _, api.Mask = range []any{nil, "", "****"} {
 		again, err := s.p.read(ctx, name, state)
@@ -132,16 +209,30 @@ func (what one) try(s *Snapshot, member string, def definition) error {
 		}
 	}
 
+	for at, v := range what.change {
+		if next, err = with(state, path(at), v); err != nil {
+			return err
+		}
+		if err := step(map[string]any{}); err != nil {
+			return fmt.Errorf("the change of %s: %w", at, err)
+		}
+		if c := (standin.Change{Path: path(at), Value: v}); !r.has(state, c) || !api.Shows(c) {
+			return fmt.Errorf("%s was changed to %v, and it isn't", at, v)
+		}
+	}
+
 	// A label is changed, and one is taken away.
-	if next, err = with(state, path(what.labels), map[string]any{"team": "b"}); err != nil {
-		return err
-	}
-	if err := step(map[string]any{}); err != nil {
-		return fmt.Errorf("the change of the labels: %w", err)
-	}
-	seen, _ := json.Marshal(api.At(path(what.labels)))
-	if string(seen) != `{"team":"b"}` {
-		return fmt.Errorf("the API has the labels %s", seen)
+	if what.labels != "" {
+		if next, err = with(state, path(what.labels), map[string]any{"team": "b"}); err != nil {
+			return err
+		}
+		if err := step(map[string]any{}); err != nil {
+			return fmt.Errorf("the change of the labels: %w", err)
+		}
+		seen, _ := json.Marshal(api.At(path(what.labels)))
+		if string(seen) != `{"team":"b"}` {
+			return fmt.Errorf("the API has the labels %s", seen)
+		}
 	}
 
 	// What is taken out is gone, there and in the state.

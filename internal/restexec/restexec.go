@@ -104,6 +104,9 @@ type Call struct {
 	Body    any
 	Type    string // of the body, application/json if empty
 	Header  map[string]string
+	// Worked is the property of the answer that says whether it worked, if this
+	// API has one. With false in it an answer is a refusal, also with a 200.
+	Worked string
 }
 
 // ErrOtherHost is for an address that isn't one of the API. Nothing is sent
@@ -137,6 +140,10 @@ func (c *Client) Send(ctx context.Context, call Call) (statusCode int, decoded a
 		statusCode, decoded, lastHeader, err = c.once(ctx, call)
 		lastStatus = statusCode
 		if err == nil {
+			if says, _ := decoded.(map[string]any); call.Worked != "" && says[call.Worked] == false {
+				raw, _ := json.Marshal(says)
+				return statusCode, nil, lastHeader, &APIError{StatusCode: statusCode, Method: call.Method, Path: call.Path, Body: string(raw), Header: lastHeader, Unclear: unclear, Refused: true}
+			}
 			return statusCode, decoded, lastHeader, nil
 		}
 		// No status is a failure of the network, which can be gone in a moment.
@@ -272,6 +279,8 @@ type APIError struct {
 	// Unclear is that an attempt before this one had no answer. That one can have
 	// done the work, and this is then the API's answer to a second request.
 	Unclear bool
+	// Refused is that the API said no with a status that says yes.
+	Refused bool
 }
 
 func (e *APIError) Error() string {

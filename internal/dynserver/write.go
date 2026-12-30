@@ -31,7 +31,7 @@ type write struct {
 
 // nameAll finds the names for the resource and for each of its requests.
 func (rt *ResourceType) nameAll(doc *openapi3.T) {
-	_, shown := resourcemap.ResponseSchema(rt.ReadOperation)
+	shown := rt.shown
 	rt.states = words(shown, "properties", "provisioningState")
 	made := resourcemap.RequestBodySchema(rt.CreateOperation)
 	rt.Names = names.Join(rt.namesIn(shown), rt.namesIn(made))

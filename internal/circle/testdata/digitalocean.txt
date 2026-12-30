@@ -1,52 +1,52 @@
-# digitalocean v1.0.1: 50 types, 0 finish the circle, and 1 more work without a change
+# digitalocean v1.0.1: 50 types, 30 finish the circle, and 13 more work without a change
 # type, the step it stops at, and why (Reasons in circle.go). go test ./internal/circle -update writes this file.
-digitalocean_alert	read	wrapper
-digitalocean_api_get_agent_output	read_changed	wrapper
-digitalocean_api_get_anthropic_apikey_output	read_changed	wrapper
-digitalocean_api_get_knowledge_base_output	read_changed	wrapper
-digitalocean_api_get_model_evaluation_run_output	read_changed	wrapper
-digitalocean_api_get_model_router_output	read_changed	wrapper
-digitalocean_api_get_open_aiapikey_output	read_changed	wrapper
-digitalocean_api_get_workspace_output	read_changed	wrapper
-digitalocean_app_response	read	wrapper
-digitalocean_attachment	read	wrapper
-digitalocean_autoscale	read	wrapper
-digitalocean_byoip_prefix	read	wrapper
-digitalocean_certificate	read	wrapper
-digitalocean_check	read	wrapper
-digitalocean_cluster	read	wrapper
-digitalocean_database	read	wrapper
-digitalocean_db	read	wrapper
-digitalocean_dedicated_inference	read	wrapper
-digitalocean_destination	read	wrapper
-digitalocean_domain	read	wrapper
-digitalocean_droplet	read	wrapper
-digitalocean_endpoint	create	answer_kind
-digitalocean_firewall	read	wrapper
-digitalocean_floating_ip	read	lost
-digitalocean_image	read	wrapper
-digitalocean_key	read	wrapper
-digitalocean_load_balancer	read	wrapper
+digitalocean_alert	finished
+digitalocean_api_get_agent_output	finished
+digitalocean_api_get_anthropic_apikey_output	finished
+digitalocean_api_get_knowledge_base_output	finished
+digitalocean_api_get_model_evaluation_run_output	finished
+digitalocean_api_get_model_router_output	finished
+digitalocean_api_get_open_aiapikey_output	finished
+digitalocean_api_get_workspace_output	finished
+digitalocean_app_response	finished
+digitalocean_attachment	finished
+digitalocean_autoscale	finished
+digitalocean_byoip_prefix	change	nothing_to_change
+digitalocean_certificate	change	no_change
+digitalocean_check	finished
+digitalocean_cluster	finished
+digitalocean_database	change	no_change
+digitalocean_db	change	no_change
+digitalocean_dedicated_inference	finished
+digitalocean_destination	change	no_change
+digitalocean_domain	change	no_change
+digitalocean_droplet	create	answer_kind
+digitalocean_endpoint	finished
+digitalocean_firewall	finished
+digitalocean_floating_ip	create	answer_kind
+digitalocean_image	finished
+digitalocean_key	finished
+digitalocean_load_balancer	create	answer_kind
 digitalocean_logsink_schema	create	id_unsaid
-digitalocean_namespace	read	wrapper
-digitalocean_nfs_get_response	read	wrapper
-digitalocean_node_pool	read	wrapper
-digitalocean_pool	read	wrapper
-digitalocean_project	read	wrapper
-digitalocean_record	read	wrapper
-digitalocean_registry	read	wrapper
-digitalocean_replica	read	wrapper
-digitalocean_reserved_ip	read	lost
-digitalocean_reserved_ipv6	read	wrapper
-digitalocean_saa	read	wrapper
+digitalocean_namespace	change	no_change
+digitalocean_nfs_get_response	change	no_change
+digitalocean_node_pool	finished
+digitalocean_pool	finished
+digitalocean_project	finished
+digitalocean_record	finished
+digitalocean_registry	change	no_change
+digitalocean_replica	change	no_change
+digitalocean_reserved_ip	create	answer_kind
+digitalocean_reserved_ipv6	change	no_change
+digitalocean_saa	finished
 digitalocean_schema_registry	change	no_change
 digitalocean_sink	create	id_unsaid
-digitalocean_tag	read	wrapper
-digitalocean_topic	read	wrapper
-digitalocean_trigger	read	wrapper
-digitalocean_user	read	wrapper
-digitalocean_vectordb_get_vector_dbresponse	read_changed	wrapper
-digitalocean_volume	read	wrapper
-digitalocean_vpc	read	wrapper
-digitalocean_vpc_nat_gateway	read	wrapper
-digitalocean_vpc_peering	read	wrapper
+digitalocean_tag	change	no_change
+digitalocean_topic	finished
+digitalocean_trigger	finished
+digitalocean_user	finished
+digitalocean_vectordb_get_vector_dbresponse	finished
+digitalocean_volume	create	answer_kind
+digitalocean_vpc	finished
+digitalocean_vpc_nat_gateway	finished
+digitalocean_vpc_peering	finished

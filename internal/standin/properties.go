@@ -46,7 +46,7 @@ type source struct {
 
 // Properties are the bodies and the answer that make up a type, as one object:
 // the body of the create, those of the operations that change it, and the
-// answer to a read.
+// thing in the answer to a read. What is around the thing isn't a part of it.
 func (s *Standin) Properties(method, create, read string) (Property, error) {
 	return s.spec.properties(method, create, read)
 }
@@ -57,7 +57,8 @@ func (s *Spec) properties(method, create, read string) (Property, error) {
 	if from == nil || from.ops[method] == nil || item == nil || item.read() == nil {
 		return out, fmt.Errorf("the spec has no %s %s that is read at %s", method, create, read)
 	}
-	out.schemas = []source{{s.bodyOf(from.ops[method]), false}, {item.read().answer, false}}
+	body := s.bodyOf(from.ops[method])
+	out.schemas = []source{{body, false}, {s.thingIn(item.read(), s.place(item.read().answer, body)), false}}
 	for _, change := range []string{"PATCH", "PUT"} {
 		out.schemas = append(out.schemas, source{s.bodyOf(item.ops[change]), true})
 	}
@@ -315,7 +316,7 @@ func ReadDiscovery(raw []byte) (*Spec, error) {
 		return nil, fmt.Errorf("read spec: %w", err)
 	}
 	doc = asMap(filled(doc))
-	s := &Spec{shapes: map[string]*shape{}, doc: map[string]any{"components": map[string]any{"schemas": pointed(doc["schemas"])}}}
+	s := &Spec{bare: true, shapes: map[string]*shape{}, doc: map[string]any{"components": map[string]any{"schemas": pointed(doc["schemas"])}}}
 	var walk func(node any)
 	walk = func(node any) {
 		for _, r := range asMap(node) {

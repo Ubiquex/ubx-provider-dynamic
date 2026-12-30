@@ -73,8 +73,8 @@ type Standin struct {
 	log    []Exchange
 	made   []string // what the creates made, in words
 	homes  map[*route]bool
-	seen   any    // the last answer to a GET
-	place  string // where in it the thing is
+	seen   any      // the last answer to a GET
+	place  []string // where in it the thing is
 
 	nullIsUnset bool
 	merging     bool // the request on its way is a merge patch
@@ -146,7 +146,7 @@ func (s *Standin) Reset() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.things, s.homes = map[string]*thing{}, map[*route]bool{}
-	s.log, s.made, s.works, s.seen, s.place = nil, nil, nil, nil, ""
+	s.log, s.made, s.works, s.seen, s.place = nil, nil, nil, nil, nil
 }
 
 // Log is what was asked since the last Reset.
@@ -520,12 +520,14 @@ func (s *Standin) answer(o *operation, t *thing, e *Exchange) any {
 	place := s.spec.place(o.answer, t.create)
 	if m, ok := out.(map[string]any); ok {
 		in, schema := m, o.answer
-		if place != "" {
-			schema = s.spec.allProps(o.answer)[place]
-			if in, ok = m[place].(map[string]any); !ok {
-				in = map[string]any{}
-				m[place] = in
+		for _, name := range place {
+			schema = s.spec.allProps(schema)[name]
+			next, ok := in[name].(map[string]any)
+			if !ok {
+				next = map[string]any{}
+				in[name] = next
 			}
+			in = next
 		}
 		s.agree(in, schema, t.create)
 		if t.home != nil {
@@ -555,7 +557,7 @@ func (s *Standin) answer(o *operation, t *thing, e *Exchange) any {
 				}
 			}
 		}
-		if place != "" && s.Forgive[Wrapper] {
+		if len(place) > 0 && s.Forgive[Wrapper] {
 			out = in
 		}
 	}
@@ -725,8 +727,8 @@ func (s *Standin) fixed(t *thing, was, is, sent map[string]any) []string {
 	if t.home != nil {
 		get := t.home.ops["GET"]
 		place := s.spec.place(get.answer, t.create)
-		if seen, _ = s.answer(get, t, &Exchange{}).(map[string]any); place != "" && !s.Forgive[Wrapper] {
-			seen, _ = seen[place].(map[string]any)
+		if seen, _ = s.answer(get, t, &Exchange{}).(map[string]any); len(place) > 0 && !s.Forgive[Wrapper] {
+			seen, _ = valueAt(seen, place).(map[string]any)
 		}
 		marks = append(marks, s.spec.thingIn(get, place), s.spec.bodyOf(t.home.ops["PATCH"]), s.spec.bodyOf(t.home.ops["PUT"]))
 	}

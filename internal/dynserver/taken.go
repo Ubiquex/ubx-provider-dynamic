@@ -10,7 +10,6 @@ import (
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 
-	"github.com/ubiquex/ubx-provider-dynamic/internal/resourcemap"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/restexec"
 )
 
@@ -31,8 +30,7 @@ func (rt *ResourceType) lookFor(doc *openapi3.T) {
 	}
 	// A PUT to a list makes one thing in it, which is read below. Or it replaces
 	// the whole list, and then its body has nothing in common with one thing.
-	_, one := resourcemap.ResponseSchema(rt.ReadOperation)
-	for attr := range rt.namesIn(one) {
+	for attr := range rt.namesIn(rt.shown) {
 		if rt.Create.takes[attr] != nil {
 			rt.look = rt.ReadOperation
 		}
@@ -71,7 +69,7 @@ func (rt *ResourceType) free(ctx context.Context, planned tftypes.Value) error {
 	if err != nil {
 		return err
 	}
-	switch _, _, _, err := rt.ask(ctx, restexec.Call{Method: http.MethodGet, Path: path}); {
+	switch _, _, _, err := rt.ask(ctx, rt.look, restexec.Call{Method: http.MethodGet, Path: path}); {
 	case restexec.IsNotFound(err):
 		return nil
 	case err != nil:

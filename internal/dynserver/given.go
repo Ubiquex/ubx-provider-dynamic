@@ -72,14 +72,17 @@ func whoGives(doc *openapi3.T, res resourcemap.Resource) (who giver, at []string
 	}
 	if where != nil {
 		in := where
-		if h := holder(shown, body); len(in) > 1 && propertiesOf(body)[in[0]] == nil && (h == in[0] || holder(made, body) == in[0]) {
-			in = in[1:]
+		for _, h := range [][]string{wrapper(shown, body), wrapper(made, body)} {
+			if n := len(h); n > 0 && len(in) > n && slices.Equal(in[:n], h) && propertiesOf(body)[h[0]] == nil {
+				in = in[n:]
+				break
+			}
 		}
-		if p, required := taken(body, in); p != nil && !onlyAPI(p) && (required || !isID(wordsOf(in[len(in)-1]))) {
+		if p, required := taken(body, in); p != nil && !uschema.ReadOnly(p) && (required || !isID(wordsOf(in[len(in)-1]))) {
 			return byUser, nil
 		}
 	} else if found := find(body, body, param, kind); found != nil {
-		if p, required := taken(body, found); !onlyAPI(p) && (required || !isID(wordsOf(found[len(found)-1]))) {
+		if p, required := taken(body, found); !uschema.ReadOnly(p) && (required || !isID(wordsOf(found[len(found)-1]))) {
 			return byUser, nil
 		}
 	}
@@ -89,16 +92,11 @@ func whoGives(doc *openapi3.T, res resourcemap.Resource) (who giver, at []string
 	return byAPI, at
 }
 
-// onlyAPI is that a request can't set a property, also if a part of it says so.
-func onlyAPI(p *openapi3.SchemaRef) bool {
-	return uschema.ReadOnly(p) || p.Value != nil && slices.ContainsFunc(p.Value.AllOf, onlyAPI)
-}
-
 // written is the property of a request with this name, however it is written.
 func written(s *openapi3.Schema, name string) string {
 	want := strings.Join(wordsOf(name), "")
 	for n, p := range propertiesOf(s) {
-		if strings.Join(wordsOf(n), "") == want && isPlain(p) && !onlyAPI(p) {
+		if strings.Join(wordsOf(n), "") == want && isPlain(p) && !uschema.ReadOnly(p) {
 			return n
 		}
 	}
@@ -153,8 +151,13 @@ func find(answer, body *openapi3.Schema, param, kind string) []string {
 	}
 	var at []string
 	thing := propertiesOf(answer)
-	if h := holder(answer, body); h != "" {
-		at, thing = []string{h}, ofOne(thing[h].Value)
+	for in := answer; ; {
+		h := holder(in, body)
+		if h == "" {
+			break
+		}
+		in = propertiesOf(in)[h].Value
+		at, thing = append(at, h), ofOne(in)
 	}
 	look(thing, 0, at...)
 	for _, path := range [][]string{{"data"}, {"metadata"}, {"attributes"}, {"data", "attributes"}} {

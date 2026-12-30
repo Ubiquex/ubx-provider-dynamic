@@ -60,6 +60,9 @@ func IsTerminal(err error) bool {
 	if apiErr.Unclear && (apiErr.StatusCode == http.StatusConflict || apiErr.StatusCode == http.StatusPreconditionFailed) {
 		return false
 	}
+	if apiErr.Refused {
+		return !apiErr.Unclear
+	}
 	return terminalStatusCodes[apiErr.StatusCode]
 }
 

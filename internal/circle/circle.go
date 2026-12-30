@@ -119,7 +119,7 @@ type api interface {
 	Fullest(method, create, read string) (standin.Input, error)
 	Changes(read string, in standin.Input) ([]standin.Change, standin.Reason)
 	Shows(standin.Change) bool
-	Seen() (answer any, wrapper string)
+	Seen() (answer any, wrapper []string)
 	Adopting(param string)
 }
 
@@ -268,8 +268,8 @@ func (r *round) run() Result {
 		}
 	}
 	answer, place := r.api.Seen()
-	if m, ok := answer.(map[string]any); ok && place != "" && !r.forgiven[standin.Wrapper] {
-		answer = m[place]
+	if !r.forgiven[standin.Wrapper] {
+		answer = under(answer, place)
 	}
 	r.count(answer, first)
 
@@ -398,12 +398,8 @@ func (r *round) adopt(state tftypes.Value) (stopped bool) {
 	}
 	answer, place := r.api.Seen()
 	for _, sent := range leaves(r.in.Body, nil) {
-		at := sent.Path
-		if place != "" {
-			at = append([]string{place}, at...)
-		}
 		v, ok := valueAt(got, sent.Path)
-		if in(answer, at) != nil && r.has(state, sent) && (!ok || plain(v) == nil) {
+		if under(under(answer, place), sent.Path) != nil && r.has(state, sent) && (!ok || plain(v) == nil) {
 			r.stop(ReadAgain, Unadopted, "with %s alone, a read doesn't show %s", strings.Join(r.def.identity, ", "), strings.Join(sent.Path, "."))
 			return true
 		}
@@ -444,8 +440,8 @@ func other(at string, was, is any) string {
 	return ""
 }
 
-// in is what an answer has at a path.
-func in(answer any, path []string) any {
+// under is what an answer has at a path.
+func under(answer any, path []string) any {
 	for _, name := range path {
 		m, _ := answer.(map[string]any)
 		answer = m[name]
@@ -681,7 +677,7 @@ func (r *round) missing(step Step, state tftypes.Value, c standin.Change) Result
 	answer, place := r.api.Seen()
 	raw, _ := json.Marshal(answer)
 	what := fmt.Sprintf("%s was sent as %v and isn't in the state. GET %s answers %s", strings.Join(c.Path, "."), c.Value, r.def.readAt, raw)
-	if place != "" && !r.forgiven[standin.Wrapper] {
+	if len(place) > 0 && !r.forgiven[standin.Wrapper] {
 		return r.stop(step, standin.Wrapper, "%s", what)
 	}
 	if a, ok := attrPath(state, c.Path); ok && a != strings.Join(c.Path, ".") {

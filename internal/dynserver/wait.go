@@ -85,7 +85,8 @@ func (s *Server) after(ctx context.Context, rt *ResourceType, a answer, verb str
 			}
 		}
 	}
-	if a.goesOn() || a.body == nil {
+	thing := rt.thingIn(a.op, a.body)
+	if a.goesOn() || thing == nil || !rt.places[a.op].thing {
 		now, id, diags, err := s.there(ctx, rt, a, creates, planned, had)
 		if err != nil || diags != nil {
 			return v, diags, err
@@ -96,7 +97,7 @@ func (s *Server) after(ctx context.Context, rt *ResourceType, a answer, verb str
 				return v, nil, err
 			}
 		}
-	} else if v, err = valueFromResponse(a.body, rt, had); err != nil && creates {
+	} else if v, err = valueFromResponse(thing, rt, had); err != nil && creates {
 		return v, nil, rt.unread(planned, fmt.Errorf("decode create response: %w", err))
 	} else if err != nil {
 		return v, diagError("decode "+verb+" response", err.Error()), nil
@@ -130,7 +131,7 @@ func (s *Server) ended(ctx context.Context, rt *ResourceType, a answer) (known b
 		return false, nil, nil
 	}
 	err = s.until(ctx, a.header, func() (bool, http.Header, error) {
-		code, body, header, err := rt.ask(ctx, restexec.Call{Method: "GET", Address: address})
+		code, body, header, err := rt.ask(ctx, nil, restexec.Call{Method: "GET", Address: address})
 		var refused *restexec.APIError
 		switch {
 		case err == nil:
@@ -188,14 +189,21 @@ func (s *Server) until(ctx context.Context, header http.Header, ask func() (bool
 }
 
 // ask sends a request that changes nothing, with the time that a read has.
-func (rt *ResourceType) ask(ctx context.Context, call restexec.Call) (int, any, http.Header, error) {
+// op is the operation of the spec, if it is one.
+func (rt *ResourceType) ask(ctx context.Context, op *openapi3.Operation, call restexec.Call) (int, any, http.Header, error) {
 	client, err := rt.requireClient()
 	if err != nil {
 		return 0, nil, nil, err
 	}
 	ctx, cancel := withOperationTimeout(ctx, rt.Timeouts.Read)
 	defer cancel()
-	return client.Send(ctx, call)
+	return client.Send(ctx, rt.call(op, call))
+}
+
+// call is a request with what the spec says about its answer.
+func (rt *ResourceType) call(op *openapi3.Operation, call restexec.Call) restexec.Call {
+	call.Worked = rt.places[op].worked
+	return call
 }
 
 // there waits until a write is done, and then reads the thing. at is a state
@@ -225,7 +233,7 @@ func (s *Server) there(ctx context.Context, rt *ResourceType, a answer, creates 
 	if rt.given != nil && creates && rt.given.from(rt, a.body) == "" {
 		if where := a.header.Get("Location"); result == nil && known && where != "" {
 			// Azure can have a status at one address and the answer at another.
-			_, result, _, _ = rt.ask(ctx, restexec.Call{Method: "GET", Address: where})
+			_, result, _, _ = rt.ask(ctx, nil, restexec.Call{Method: "GET", Address: where})
 		}
 		if id = rt.given.from(rt, result); id == "" {
 			return nil, "", nil, rt.lostID(answer{body: result})
@@ -248,12 +256,12 @@ func (s *Server) there(ctx context.Context, rt *ResourceType, a answer, creates 
 	missing := 0
 	err = s.until(ctx, nil, func() (bool, http.Header, error) {
 		var header http.Header
-		_, body, header, err = rt.ask(ctx, restexec.Call{Method: "GET", Path: path})
+		_, body, header, err = rt.ask(ctx, rt.ReadOperation, restexec.Call{Method: "GET", Path: path})
 		switch {
 		case restexec.IsNotFound(err):
 			// A new thing can take a moment to show up, and for as long as the
 			// work goes on.
-			if missing++; creates && a.goesOn() && (!known || missing < soon) {
+			if missing++; creates && (a.goesOn() && !known || missing < soon) {
 				return false, header, nil
 			}
 			return false, nil, errors.New("a read finds nothing")
@@ -277,7 +285,7 @@ func (s *Server) there(ctx context.Context, rt *ResourceType, a answer, creates 
 	if err != nil {
 		return fail(err)
 	}
-	v, err := valueFromResponse(body, rt, had)
+	v, err := valueFromResponse(rt.thingIn(rt.ReadOperation, body), rt, had)
 	if err != nil && creates {
 		return nil, "", nil, rt.unread(at, fmt.Errorf("decode API response: %w", err))
 	} else if err != nil {
@@ -318,7 +326,7 @@ func (s *Server) gone(ctx context.Context, rt *ResourceType, a answer, path stri
 	}
 	uid := text(was, "metadata", "uid")
 	err = s.until(ctx, nil, func() (bool, http.Header, error) {
-		_, body, header, err := rt.ask(ctx, restexec.Call{Method: "GET", Path: path})
+		_, body, header, err := rt.ask(ctx, rt.ReadOperation, restexec.Call{Method: "GET", Path: path})
 		switch {
 		case restexec.IsNotFound(err):
 			return true, nil, nil

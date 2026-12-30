@@ -1,10 +1,10 @@
-# datadog v3.0.0: 150 types, 118 finish the circle, and 18 more work without a change
+# datadog v3.0.0: 150 types, 121 finish the circle, and 18 more work without a change
 # type, the step it stops at, and why (Reasons in circle.go). go test ./internal/circle -update writes this file.
 datadog_ai_custom_rule_response	change	no_change
 datadog_ai_custom_ruleset_response	create	missing
-datadog_api_key_response	read_changed	wrapper
+datadog_api_key_response	finished
 datadog_apikey_response	finished
-datadog_application_key_response	read	wrapper
+datadog_application_key_response	change	nothing_to_change
 datadog_application_security_policy_response	finished
 datadog_application_security_waf_custom_rule_response	finished
 datadog_application_security_waf_exclusion_filter_response	finished
@@ -125,7 +125,7 @@ datadog_severity_modifier_rule_response	finished
 datadog_shared_dashboard	finished
 datadog_slack_integration_channel	finished
 datadog_slocorrection_response	finished
-datadog_sloresponse	change	nothing_to_change
+datadog_sloresponse	finished
 datadog_spans_metric_response	finished
 datadog_status_page	finished
 datadog_status_pages_component	finished
@@ -144,7 +144,7 @@ datadog_tenancy_config	finished
 datadog_ticket_creation_rule_response	finished
 datadog_twilio_integration_account_response	finished
 datadog_ucconfig_pair	change	nothing_to_change
-datadog_user_response	read	wrapper
+datadog_user_response	finished
 datadog_web_integration_account_response	finished
 datadog_webhooks_integration	finished
 datadog_webhooks_integration_custom_variable_response	finished

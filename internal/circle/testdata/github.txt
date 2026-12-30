@@ -10,7 +10,7 @@ github_codespace	create	answer_kind
 github_codespaces_org_secret	finished
 github_codespaces_secret	change	nothing_to_change
 github_commit_comment	finished
-github_content	create	answer_kind
+github_content	read	lost
 github_copilot_space	finished
 github_copilot_space_resource	finished
 github_custom_property	finished

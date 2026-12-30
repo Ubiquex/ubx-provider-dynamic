@@ -39,9 +39,10 @@ func Mutability(p *openapi3.SchemaRef) []string {
 	return out
 }
 
-// ReadOnly says whether only the API sets a property.
+// ReadOnly says whether only the API sets a property. What a part of an allOf
+// says is said of the whole.
 func ReadOnly(p *openapi3.SchemaRef) bool {
-	return p.Value != nil && p.Value.ReadOnly || slices.Equal(Mutability(p), []string{"read"})
+	return p.Value != nil && (p.Value.ReadOnly || slices.ContainsFunc(p.Value.AllOf, ReadOnly)) || slices.Equal(Mutability(p), []string{"read"})
 }
 
 // Hidden says whether the API takes a property and never shows it again.

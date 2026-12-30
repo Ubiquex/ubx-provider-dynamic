@@ -348,7 +348,7 @@ func (s *Server) readFromAPI(ctx context.Context, rt *ResourceType, params map[s
 	if err != nil {
 		return nil, nil, err
 	}
-	_, body, _, err := client.Do(ctx, "GET", path, nil)
+	_, body, _, err := client.Send(ctx, rt.call(rt.ReadOperation, restexec.Call{Method: "GET", Path: path}))
 	if err != nil {
 		if restexec.IsNotFound(err) {
 			return nil, nil, nil
@@ -356,7 +356,7 @@ func (s *Server) readFromAPI(ctx context.Context, rt *ResourceType, params map[s
 		diags, ambiguous := classifyRESTError("read resource", err)
 		return nil, diags, ambiguous
 	}
-	v, err := valueFromResponse(body, rt, had)
+	v, err := valueFromResponse(rt.thingIn(rt.ReadOperation, body), rt, had)
 	if err != nil {
 		return nil, diagError("decode API response", err.Error()), nil
 	}
@@ -454,7 +454,7 @@ func (s *Server) applyCreate(ctx context.Context, rt *ResourceType, req *tfproto
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("create resource", err.Error())}, nil
 	}
 	doCtx, cancel := withOperationTimeout(ctx, rt.Timeouts.Create)
-	status, respBody, respHeader, err := client.Send(doCtx, restexec.Call{Method: rt.CreateMethod, Path: path, Type: rt.Create.media, Header: rt.fresh(), Body: body})
+	status, respBody, respHeader, err := client.Send(doCtx, rt.call(rt.CreateOperation, restexec.Call{Method: rt.CreateMethod, Path: path, Type: rt.Create.media, Header: rt.fresh(), Body: body}))
 	cancel()
 	if err != nil {
 		diags, ambiguous := classifyRESTError("create resource", err)
@@ -560,7 +560,7 @@ func (s *Server) applyUpdate(ctx context.Context, rt *ResourceType, req *tfproto
 		return refuse("update resource", "the read before the change failed. Nothing was sent. "+err.Error())
 	}
 	doCtx, cancel := withOperationTimeout(ctx, rt.Timeouts.Update)
-	status, respBody, respHeader, err := client.Send(doCtx, restexec.Call{Method: w.method, Path: path, Type: w.media, Header: header, Body: body})
+	status, respBody, respHeader, err := client.Send(doCtx, rt.call(w.op, restexec.Call{Method: w.method, Path: path, Type: w.media, Header: header, Body: body}))
 	cancel()
 	if err != nil {
 		if _, ambiguous := classifyRESTError("update resource", err); ambiguous != nil {
@@ -633,7 +633,7 @@ func (s *Server) applyDestroy(ctx context.Context, rt *ResourceType, req *tfprot
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("destroy resource", "the read before the delete failed. Nothing was sent. "+err.Error())}, nil
 	}
 	doCtx, cancel := withOperationTimeout(ctx, rt.Timeouts.Delete)
-	status, respBody, respHeader, err := client.Send(doCtx, restexec.Call{Method: "DELETE", Path: path, Header: header})
+	status, respBody, respHeader, err := client.Send(doCtx, rt.call(rt.DeleteOperation, restexec.Call{Method: "DELETE", Path: path, Header: header}))
 	cancel()
 	if err != nil && !restexec.IsNotFound(err) {
 		// Already gone (IsNotFound) is a real, honest destroy, not a lie

@@ -62,9 +62,9 @@ func (s *Spec) identify(item *route, create *operation) identity {
 	if found != nil {
 		sent = s.same(body, found)
 	} else {
-		sent = s.search(body, "", meanings(x))
+		sent = s.search(body, nil, meanings(x))
 	}
-	if own := s.search(body, "", meanings(x)[:1]); own != nil {
+	if own := s.search(body, nil, meanings(x)[:1]); own != nil {
 		if sh, required := s.at(body, own); required && !sh.readOnly {
 			sent = own
 		}
@@ -112,7 +112,7 @@ func meanings(x string) []string {
 
 // whereID is the path of the property that has the value of the last parameter
 // of item in an answer, starting at place. It is nil if there is none.
-func (s *Spec) whereID(answer any, place string, item *route) []string {
+func (s *Spec) whereID(answer any, place []string, item *route) []string {
 	if answer == nil {
 		return nil
 	}
@@ -134,18 +134,14 @@ func (s *Spec) whereID(answer any, place string, item *route) []string {
 	top := s.allProps(answer)
 	for _, name := range sortedKeys(top) {
 		if len(s.allProps(top[name])) > 0 {
-			if found := s.search(answer, name, meanings(x)); found != nil {
+			if found := s.search(answer, []string{name}, meanings(x)); found != nil {
 				return found
 			}
 		}
 	}
-	schema, from := answer, []string(nil)
-	if place != "" {
-		schema, from = top[place], []string{place}
-	}
-	for _, kind := range s.shape(schema).branches { // each kind of a thing can have one
-		if found := s.search(kind, "", append(meanings(x), idWords...)); found != nil && isID(found[len(found)-1]) {
-			return append(from, found...)
+	for _, kind := range s.shape(s.under(answer, place)).branches { // each kind of a thing can have one
+		if found := s.search(kind, nil, append(meanings(x), idWords...)); found != nil && isID(found[len(found)-1]) {
+			return append(slices.Clone(place), found...)
 		}
 	}
 	// Some creates take one and answer with a list of it, as Datadog's
@@ -157,9 +153,9 @@ func (s *Spec) whereID(answer any, place string, item *route) []string {
 		if sh.kind == "string" {
 			alone = append(alone, name)
 		}
-		if sh.kind == "array" && sh.items != nil && (place == "" || name == place) {
+		if sh.kind == "array" && sh.items != nil && (len(place) == 0 || name == place[0]) {
 			for _, names := range [][]string{meanings(x), idWords} {
-				if found := s.search(sh.items, "", names); found != nil && isID(found[len(found)-1]) {
+				if found := s.search(sh.items, nil, names); found != nil && isID(found[len(found)-1]) {
 					return append([]string{name}, found...)
 				}
 			}
@@ -171,14 +167,19 @@ func (s *Spec) whereID(answer any, place string, item *route) []string {
 	return nil
 }
 
-func (s *Spec) search(schema any, place string, names []string) []string {
+// under is the schema of what is at a path.
+func (s *Spec) under(schema any, path []string) any {
+	for _, name := range path {
+		schema = s.allProps(schema)[name]
+	}
+	return schema
+}
+
+func (s *Spec) search(schema any, place, names []string) []string {
 	if schema == nil {
 		return nil
 	}
-	var from []string
-	if place != "" {
-		from, schema = []string{place}, s.allProps(schema)[place]
-	}
+	schema = s.under(schema, place)
 	props := s.allProps(schema)
 	in := func(props map[string]any, path []string) []string {
 		for _, want := range names {
@@ -192,7 +193,7 @@ func (s *Spec) search(schema any, place string, names []string) []string {
 		}
 		return nil
 	}
-	if found := in(props, from); found != nil {
+	if found := in(props, place); found != nil {
 		return found
 	}
 	for _, inner := range [][]string{{"metadata"}, {"data"}, {"data", "attributes"}} {
@@ -201,7 +202,7 @@ func (s *Spec) search(schema any, place string, names []string) []string {
 			p = s.allProps(p)[name]
 		}
 		if p != nil {
-			if found := in(s.allProps(p), append(slices.Clone(from), inner...)); found != nil {
+			if found := in(s.allProps(p), append(slices.Clone(place), inner...)); found != nil {
 				return found
 			}
 		}
@@ -212,7 +213,7 @@ func (s *Spec) search(schema any, place string, names []string) []string {
 // same is the property of a body that is the one at found in an answer. The
 // answer may have it one level down, in a wrapper.
 func (s *Spec) same(body any, found []string) []string {
-	for _, path := range [][]string{found, found[1:]} {
+	for _, path := range [][]string{found, found[1:], found[min(2, len(found)):]} {
 		if len(path) == 0 || body == nil {
 			continue
 		}
@@ -247,13 +248,15 @@ func (s *Spec) at(schema any, path []string) (sh *shape, required bool) {
 	return sh, required
 }
 
-// place is the property of an answer that has the thing, or "" if the answer
-// is the thing itself. It is the object that has the most of what the body
+// place is the path of the property of an answer that has the thing, or nil if
+// the answer is the thing itself. It is the object that has the most of what the body
 // has. If the two have nothing in common, it is the one with an ID. An answer
-// that has an ID at the top is the thing.
-func (s *Spec) place(answer, body any) string {
-	if answer == nil {
-		return ""
+// that has an ID at the top is the thing. If the object has nothing but another
+// one that has something in common with the body, it is that one: Cloudflare
+// answers with result.gre_tunnel. At last it is what stands alone beside success.
+func (s *Spec) place(answer, body any) []string {
+	if answer == nil || s.bare {
+		return nil
 	}
 	top := s.allProps(answer)
 	want := map[string]bool{}
@@ -270,19 +273,36 @@ func (s *Spec) place(answer, body any) string {
 		}
 		return n
 	}
-	best, place := shared(top), ""
-	if s.search(answer, "", idWords) != nil {
-		return ""
+	best, place := shared(top), []string(nil)
+	if len(s.search(answer, nil, idWords)) == 1 {
+		return nil
 	}
-	hasID := s.search(answer, "", []string{"name"}) != nil
+	hasID := len(s.search(answer, nil, []string{"name"})) == 1
 	for _, name := range sortedKeys(top) {
 		sh := s.shape(top[name])
 		if sh.kind != "object" && len(sh.branches) == 0 {
 			continue
 		}
 		props := s.allProps(top[name])
-		if n := shared(props); n > best || n == 0 && best == 0 && place == "" && !hasID && s.search(onlyProps(props), "", append([]string{"name"}, idWords...)) != nil {
-			best, place = n, name
+		if n := shared(props); n > best || n == 0 && best == 0 && place == nil && !hasID && s.search(onlyProps(props), nil, append([]string{"name"}, idWords...)) != nil {
+			best, place = n, []string{name}
+		}
+		if only := sortedKeys(props); len(only) == 1 && !want[Letters(only[0])] {
+			if n := shared(s.allProps(props[only[0]])); n > best {
+				best, place = n, []string{name, only[0]}
+			}
+		}
+	}
+	if place == nil && best == 0 && top["success"] != nil {
+		// Whatever is beside success is the thing, if there is one.
+		var alone []string
+		for _, name := range sortedKeys(top) {
+			if sh := s.shape(top[name]); sh.kind == "object" && len(s.allProps(top[name])) > 0 && !strings.HasSuffix(name, "_info") {
+				alone = append(alone, name)
+			}
+		}
+		if len(alone) == 1 {
+			return alone
 		}
 	}
 	return place

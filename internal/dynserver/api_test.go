@@ -231,6 +231,19 @@ func (x *api) read(state object) object {
 	return x.state(resp.NewState)
 }
 
+// reads is the text of the refusal of a read.
+func (x *api) reads(state object) string {
+	x.t.Helper()
+	resp, err := x.s.ReadResource(context.Background(), &tfprotov6.ReadResourceRequest{TypeName: x.rt.TypeName, CurrentState: x.value(state)})
+	if err != nil {
+		return err.Error()
+	}
+	if len(resp.Diagnostics) == 0 {
+		return ""
+	}
+	return resp.Diagnostics[0].Detail
+}
+
 func equal(t *testing.T, what string, got, want any) {
 	t.Helper()
 	if !reflect.DeepEqual(plain(got), plain(want)) {

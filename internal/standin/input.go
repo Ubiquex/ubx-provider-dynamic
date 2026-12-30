@@ -146,8 +146,8 @@ func (s *Standin) Changes(read string, in Input) ([]Change, Reason) {
 	}
 	get := item.ops["GET"]
 	id := s.spec.whereID(get.answer, s.place, get.route)
-	if id != nil && s.place != "" && id[0] == s.place {
-		id = id[1:]
+	if n := len(s.place); len(id) > n && slices.Equal(id[:n], s.place) {
+		id = id[n:]
 	}
 	where := map[string]bool{} // what is in the address too
 	for _, name := range item.names() {
@@ -255,12 +255,7 @@ func (s *Spec) toSend(sh *shape, v any) any {
 }
 
 // thingIn is the schema of the thing in an answer.
-func (s *Spec) thingIn(o *operation, place string) any {
-	if place == "" {
-		return o.answer
-	}
-	return s.allProps(o.answer)[place]
-}
+func (s *Spec) thingIn(o *operation, place []string) any { return s.under(o.answer, place) }
 
 // onlyCreated says whether one of the schemas of a thing says of a property that
 // only a create can set it. Azure can say so in the answer alone.
@@ -279,9 +274,7 @@ func (s *Spec) onlyCreated(path []string, schemas []any) bool {
 // showable says whether the answer can have this value at all. Datadog has
 // another type for the request than for the answer in a few places.
 func (s *Standin) showable(get *operation, path []string, v any) bool {
-	if s.place != "" {
-		path = append([]string{s.place}, path...)
-	}
+	path = append(slices.Clone(s.place), path...)
 	sh := s.spec.shape(get.answer)
 	for i, name := range path {
 		p, ok := s.spec.propsOf(s.spec.kindOfThing(sh, valueAt(asMap(s.seen), path[:i])), 0)[name]
@@ -299,8 +292,8 @@ func (s *Standin) showable(get *operation, path []string, v any) bool {
 // shown is what the last answer to a GET has for a property of the body.
 func (s *Standin) shown(path []string) any {
 	in, _ := s.seen.(map[string]any)
-	if s.place != "" && !s.Forgive[Wrapper] {
-		in, _ = in[s.place].(map[string]any)
+	if len(s.place) > 0 && !s.Forgive[Wrapper] {
+		in, _ = valueAt(in, s.place).(map[string]any)
 	}
 	if s.Forgive[Names] && s.Spell != nil {
 		path = slices.Clone(path)
@@ -384,9 +377,9 @@ func (s *Standin) At(path []string) any {
 	return s.shown(path)
 }
 
-// Seen is the last answer to a GET, and the name of the wrapper in it that has
+// Seen is the last answer to a GET, and the path of the wrapper in it that has
 // the thing, if there is one.
-func (s *Standin) Seen() (any, string) {
+func (s *Standin) Seen() (any, []string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.seen, s.place

@@ -8,6 +8,7 @@ import (
 
 	"github.com/getkin/kin-openapi/openapi3"
 
+	"github.com/ubiquex/ubx-provider-dynamic/internal/resourcemap"
 	uschema "github.com/ubiquex/ubx-provider-dynamic/internal/schema"
 )
 
@@ -36,8 +37,8 @@ func holder(answer, request *openapi3.Schema) string {
 	best, most, named, objects := "", 0, []string{}, []string{}
 	for _, name := range slices.Sorted(maps.Keys(in)) {
 		props := ofOne(in[name].Value)
-		if len(props) == 0 || name == "errors" || name == "messages" {
-			continue
+		if about, ok := strings.CutSuffix(name, "_info"); len(props) == 0 || name == "errors" || name == "messages" || ok && in[about] != nil {
+			continue // result_info is about result
 		}
 		objects = append(objects, name)
 		if n := shared(props); n > most {
@@ -65,14 +66,20 @@ func holder(answer, request *openapi3.Schema) string {
 	return ""
 }
 
-// wrapper is the holder that isn't part of the thing. If a request has it too,
-// it belongs to the thing, as data does at Datadog.
-func wrapper(answer, request *openapi3.Schema) string {
-	name := holder(answer, request)
-	if propertiesOf(request)[name] != nil {
-		return ""
+// wrapper is the path of the holder that isn't part of the thing. If a request
+// has it too, it belongs to the thing, as data does at Datadog. There can be one
+// inside another: Cloudflare answers with result.gre_tunnel.
+func wrapper(answer, request *openapi3.Schema) []string {
+	var at []string
+	for {
+		name := holder(answer, request)
+		// The endpoint of a CDN endpoint at DigitalOcean is a host name in the
+		// request, and in the answer the thing.
+		if p := propertiesOf(request)[name]; name == "" || p != nil && !isPlain(p) {
+			return at
+		}
+		at, answer = append(at, name), propertiesOf(answer)[name].Value
 	}
-	return name
 }
 
 // saysWhetherItWorked is that an answer has success beside the thing. The API can
@@ -80,6 +87,82 @@ func wrapper(answer, request *openapi3.Schema) string {
 func saysWhetherItWorked(answer *openapi3.Schema) bool {
 	in := propertiesOf(answer)
 	return in["success"] != nil && uschema.Said(in["success"].Value).Type.Is("boolean")
+}
+
+// place is where the answer to an operation has the thing.
+type place struct {
+	in []string // the wrapper, or nil
+	// worked is the property that says whether the request worked, or "".
+	worked string
+	// thing is that the answer to a write shows the thing as a read does. If it
+	// doesn't, a read has to.
+	thing bool
+}
+
+// unwrap finds the wrappers of the operations, and gives back the schema of the
+// thing that a read shows.
+func (rt *ResourceType) unwrap(doc *openapi3.T) *openapi3.Schema {
+	rt.places = map[*openapi3.Operation]place{}
+	look := func(op *openapi3.Operation, takes *openapi3.Schema) *openapi3.Schema {
+		_, answer := resourcemap.ResponseSchema(op)
+		p := place{in: wrapper(answer, takes)}
+		if saysWhetherItWorked(answer) {
+			p.worked = "success"
+		}
+		rt.places[op] = p
+		for _, name := range p.in {
+			answer = propertiesOf(answer)[name].Value
+		}
+		return answer
+	}
+	shown := look(rt.ReadOperation, resourcemap.RequestBodySchema(rt.CreateOperation))
+	writes := []*openapi3.Operation{rt.CreateOperation}
+	if item := doc.Paths.Find(rt.ReadPath); item != nil {
+		writes = append(writes, item.Patch, item.Put)
+	}
+	for _, op := range writes {
+		if op == nil {
+			continue
+		}
+		takes := resourcemap.RequestBodySchema(op)
+		if len(propertiesOf(takes)) == 0 {
+			takes = shown // the answer can have more things than one
+		}
+		answer := look(op, takes)
+		p := rt.places[op]
+		p.thing = shows(propertiesOf(answer), propertiesOf(shown), propertiesOf(resourcemap.RequestBodySchema(op))) || len(propertiesOf(answer)) == 0 && p.in == nil
+		rt.places[op] = p
+	}
+	if rt.DeleteOperation != nil {
+		look(rt.DeleteOperation, nil)
+	}
+	return shown
+}
+
+// shows is that the answer to a write has something of the thing, and all of
+// it that the request can set.
+func shows(answer, thing, takes openapi3.Schemas) bool {
+	some := len(thing) == 0
+	for name := range thing {
+		if answer[name] != nil {
+			some = true
+		} else if takes[name] != nil {
+			return false
+		}
+	}
+	return some
+}
+
+// thingIn is the thing in the answer to an operation.
+func (rt *ResourceType) thingIn(op *openapi3.Operation, answer any) any {
+	for _, name := range rt.places[op].in {
+		m, ok := answer.(map[string]any)
+		if !ok {
+			break
+		}
+		answer = m[name]
+	}
+	return answer
 }
 
 func propertiesOf(s *openapi3.Schema) openapi3.Schemas {

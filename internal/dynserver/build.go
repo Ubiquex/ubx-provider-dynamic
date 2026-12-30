@@ -69,8 +69,13 @@ type ResourceType struct {
 
 	// given is the ID of a new one, nil if the user gives it. See given.go.
 	given *given
-	who   giver
-	whoAt []string
+
+	// shown is the schema of the thing in the answer to a read, and places is
+	// where each answer has it. See thing.go.
+	shown  *openapi3.Schema
+	places map[*openapi3.Operation]place
+	who    giver
+	whoAt  []string
 
 	// Needs has what each operation on the paths of this type wants besides.
 	Needs map[*openapi3.Operation]needs
@@ -137,6 +142,8 @@ func Build(doc *openapi3.T, providerName string, cfg config.Provider) (map[strin
 			continue
 		}
 		tr := uschema.NewTranslator()
+		rt := &ResourceType{Resource: res}
+		rt.shown = rt.unwrap(doc)
 
 		var createAttrs []*tfprotov6.SchemaAttribute
 		var signals map[string]*uschema.FieldSignal
@@ -146,7 +153,7 @@ func Build(doc *openapi3.T, providerName string, cfg config.Provider) (map[strin
 		}
 
 		var readAttrs []*tfprotov6.SchemaAttribute
-		if _, respSchema := resourcemap.ResponseSchema(res.ReadOperation); respSchema != nil {
+		if respSchema := rt.shown; respSchema != nil {
 			readAttrs = tr.BuildTopLevel(respSchema, res.TypeName+".read")
 			signals = uschema.MergeSignalMaps(signals, uschema.CollectSignals(respSchema))
 		}
@@ -166,7 +173,7 @@ func Build(doc *openapi3.T, providerName string, cfg config.Provider) (map[strin
 			notes = append(notes, renameNotes(res.TypeName, createPathParamAttr)...)
 		}
 
-		rt := &ResourceType{Resource: res, PathParamAttr: pathParamAttr, CreatePathParamAttr: createPathParamAttr}
+		rt.PathParamAttr, rt.CreatePathParamAttr = pathParamAttr, createPathParamAttr
 		rt.giveID(doc, merged)
 
 		block := &tfprotov6.SchemaBlock{Version: 1, Attributes: merged}
