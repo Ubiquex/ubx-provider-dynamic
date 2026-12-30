@@ -47,6 +47,9 @@ type Name struct {
 	// Required is that an object of this kind has to have the property.
 	// Nullable is that the API takes a null for it.
 	Required, Nullable bool
+	// Told is that the schema says what is in the object. If it has no names
+	// all the same, there is no attribute for any of it.
+	Told bool
 }
 
 // Hides says whether the API never shows some of what the names are for.

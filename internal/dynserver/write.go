@@ -141,7 +141,7 @@ func azure(doc *openapi3.T) bool {
 // request says nothing about what is in it.
 func complete(takes, all names.Tree) {
 	for attr, n := range takes {
-		if one := all[attr]; one != nil && len(n.Children) == 0 {
+		if one := all[attr]; one != nil && len(n.Children) == 0 && !n.Told {
 			n.Children = one.Children
 		} else if one != nil {
 			complete(n.Children, one.Children)
@@ -252,6 +252,10 @@ func (rt *ResourceType) namesIn(s *openapi3.Schema) names.Tree {
 	return names.Of(s, rt.ObjectType, func(p *openapi3.SchemaRef, n *names.Name) {
 		n.ReadOnly, n.CreateOnly, n.WriteOnly = uschema.ReadOnly(p), uschema.Fixed(p), uschema.Hidden(p)
 		n.Nullable = p.Value.Nullable
+		names.EachProperty(p.Value, func(string, *openapi3.SchemaRef) { n.Told = true })
+		if p.Value.Items != nil {
+			names.EachProperty(p.Value.Items.Value, func(string, *openapi3.SchemaRef) { n.Told = true })
+		}
 	})
 }
 

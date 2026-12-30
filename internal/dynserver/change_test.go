@@ -26,6 +26,8 @@ func inside(x *api, state object, more object) object {
 func TestWhichOperationSaysTheChange(t *testing.T) {
 	x := newAPI(t, one(thing(vm), thing(vm), thing(vm)))
 	small := newAPI(t, one(thing(vm), thing(tags), thing(vm)))
+	// The PATCH says what is in properties, and the schema has no attribute for it.
+	odd := newAPI(t, one(thing(vm), thing(tags+`, "properties": {"type": "object", "properties": {"mode": {"type": "string"}}}`), thing(vm)))
 	for _, c := range []struct {
 		what   string
 		x      *api
@@ -48,6 +50,8 @@ func TestWhichOperationSaysTheChange(t *testing.T) {
 			`{"location": "x", "properties": {"size": "s", "owner": "o", "disk": {"sizeGB": 1, "tier": "t"}, "zones": ["1"]}}`},
 		{"a PATCH that is for the tags", small, func(x *api) object { return x.with(vmState(), object{"tags": object{"a": "2", "b": "2"}}) }, "PATCH", `{"tags": {"a": "2", "b": "2"}}`},
 		{"and has no place for the size", small, func(x *api) object { return inside(x, vmState(), object{"size": "m"}) }, "PUT",
+			`{"location": "x", "tags": {"a": "1", "b": "2"}, "properties": {"size": "m", "owner": "o", "disk": {"sizeGB": 1, "tier": "t"}, "zones": ["1"]}}`},
+		{"nor has one that has something else in the object", odd, func(x *api) object { return inside(x, vmState(), object{"size": "m"}) }, "PUT",
 			`{"location": "x", "tags": {"a": "1", "b": "2"}, "properties": {"size": "m", "owner": "o", "disk": {"sizeGB": 1, "tier": "t"}, "zones": ["1"]}}`},
 	} {
 		t.Run(c.what, func(t *testing.T) {
