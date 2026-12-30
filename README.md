@@ -29,6 +29,9 @@ anything imports.
   real schema source
 - `internal/resourcemap/`: OpenAPI paths and operations into CRUD
   resources
+- `internal/names/`: the names that an API has, and what of a type is
+  read-only, fixed at creation or never shown. AWS and the OpenAPI
+  providers share it
 - `internal/auth/`: pluggable authentication
 - `internal/restexec/`, `internal/wire/`: real HTTP execution and
   wire-format glue a Dynamic Provider needs that a real, hand-written
@@ -415,10 +418,30 @@ everything that can be changed. `aws-full.txt` has how far they get there. A VPC
 an S3 bucket and an SQS queue also go through it with a tag, which is changed and
 taken away, and with a change that AWS can't make.
 
-AWS takes some properties only when it creates a thing. A plan of a change of one
+Three types of Azure with a password or a secret, two without, and a deployment,
+a config map and a namespace of Kubernetes go through more than that, in
+`named_test.go`: tags or labels are changed and taken away, optional values are
+taken out, a change of what is fixed is refused with nothing sent, and a secret
+makes no difference, also if the API shows a mask for it. What the provider can't
+do yet is forgiven there: waiting for an operation that goes on, an answer
+without a body, and the type of a PATCH for Kubernetes.
+
+Some properties are taken only when a thing is created. A plan of a change of one
 names it as one that needs a new resource, and an apply refuses it before
 anything is sent. A type that has nothing else stops at `no_change` for that
 reason, and it works by a destroy and a create.
+
+### What a change sends
+
+For a type with an OpenAPI spec, a change goes to the operation that can say all
+of it. A PATCH has only what is different. In Azure and in Kubernetes it is a
+JSON merge patch, and a null in it takes something out. A PUT has the whole. In
+Azure it is the first choice if something is taken out. If no operation has a
+place for a part of the change, all of it is refused with nothing sent.
+
+What an answer has for a `writeOnly` property or an `x-ms-secret` is never the
+value. The state keeps what was sent, so somebody who changes a password
+elsewhere isn't seen.
 
 ## Constraints
 

@@ -264,36 +264,8 @@ func (s *Server) PlanResourceChange(_ context.Context, req *tfprotov6.PlanResour
 		return &tfprotov6.PlanResourceChangeResponse{Diagnostics: diagError("unknown resource type", err.Error())}, nil
 	}
 	out := &tfprotov6.PlanResourceChangeResponse{PlannedState: req.ProposedNewState, PlannedPrivate: plannedPrivateMarker}
-	for _, state := range []*tfprotov6.DynamicValue{req.PriorState, req.ProposedNewState} {
-		if state == nil {
-			return out, nil
-		}
-		null, err := state.IsNull()
-		if err != nil {
-			return &tfprotov6.PlanResourceChangeResponse{Diagnostics: diagError("decode state", err.Error())}, nil
-		}
-		if null {
-			return out, nil
-		}
-	}
-	prior, err := req.PriorState.Unmarshal(rt.ObjectType)
-	if err != nil {
-		return &tfprotov6.PlanResourceChangeResponse{Diagnostics: diagError("decode prior state", err.Error())}, nil
-	}
-	planned, err := req.ProposedNewState.Unmarshal(rt.ObjectType)
-	if err != nil {
-		return &tfprotov6.PlanResourceChangeResponse{Diagnostics: diagError("decode proposed state", err.Error())}, nil
-	}
-	fixed, err := names.FixedChanges(prior, planned, rt.WireNames)
-	if err != nil {
+	if out.RequiresReplace, err = names.Replaces(req.PriorState, req.ProposedNewState, rt.ObjectType, rt.WireNames, nil); err != nil {
 		return &tfprotov6.PlanResourceChangeResponse{Diagnostics: diagError("plan resource", err.Error())}, nil
-	}
-	for _, path := range fixed {
-		p := tftypes.NewAttributePath()
-		for _, name := range path {
-			p = p.WithAttributeName(name)
-		}
-		out.RequiresReplace = append(out.RequiresReplace, p)
 	}
 	return out, nil
 }
@@ -372,7 +344,7 @@ func (s *Server) applyUpdate(ctx context.Context, rt *cloudformation.BuiltResour
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("update resource", err.Error())}, nil
 	}
 	if len(fixed) > 0 {
-		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: refuseFixed(rt, fixed, prior)}, nil
+		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("fixed at creation", names.WhyFixed("AWS", rt.TypeName, fixed, prior, rt.WireNames))}, nil
 	}
 	hidden, err := hiddenTakenOut(prior, planned, rt)
 	if err != nil {

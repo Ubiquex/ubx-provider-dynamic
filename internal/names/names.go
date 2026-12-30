@@ -41,6 +41,9 @@ type Name struct {
 	// touch. Each is about this property and what is inside it, and not about
 	// the object that it is in. WriteOnly is what the API never shows again.
 	ReadOnly, CreateOnly, WriteOnly bool
+	// Masked is that an answer can have something in the place of a value that
+	// is never shown, like "****". It is not the value.
+	Masked bool
 	// Required is that an object of this kind has to have the property.
 	// Nullable is that the API takes a null for it.
 	Required, Nullable bool
@@ -133,20 +136,6 @@ func Join(names, more Tree) Tree {
 		}
 	}
 	return names
-}
-
-// Clone is a copy that shares nothing with names.
-func (names Tree) Clone() Tree {
-	if names == nil {
-		return nil
-	}
-	out := Tree{}
-	for attr, n := range names {
-		one := *n
-		one.Children = n.Children.Clone()
-		out[attr] = &one
-	}
-	return out
 }
 
 // alwaysRequired collects what every value of s has to have. A branch of a
@@ -290,7 +279,7 @@ func hasAny(v any) bool {
 }
 
 // ToAttributes is the way back. It leaves out what the API answers with and the
-// schema doesn't have.
+// schema doesn't have, and what stands there for a value that isn't shown.
 func ToAttributes(v any, names Tree) any {
 	if len(names) == 0 {
 		return v
@@ -299,7 +288,7 @@ func ToAttributes(v any, names Tree) any {
 	case map[string]any:
 		out := make(map[string]any, len(t))
 		for attr, n := range names.For(t) {
-			if val, ok := t[n.Real]; ok {
+			if val, ok := t[n.Real]; ok && !n.Masked {
 				out[attr] = ToAttributes(val, n.Children)
 			}
 		}

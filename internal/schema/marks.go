@@ -10,7 +10,13 @@ import (
 // a value can be given and seen (create, update, read), and all three are the
 // same as none:
 // https://github.com/Azure/autorest/blob/main/docs/extensions/readme.md#x-ms-mutability
-const mutability = "x-ms-mutability"
+//
+// x-ms-secret is for a value that must not be in an answer:
+// https://github.com/Azure/autorest/blob/main/docs/extensions/readme.md#x-ms-secret
+const (
+	mutability = "x-ms-mutability"
+	secret     = "x-ms-secret"
+)
 
 // extension is an extension of a property. It can stand beside a reference, and
 // there it is about this property and not about everything else of the kind.
@@ -36,4 +42,20 @@ func Mutability(p *openapi3.SchemaRef) []string {
 // ReadOnly says whether only the API sets a property.
 func ReadOnly(p *openapi3.SchemaRef) bool {
 	return p.Value != nil && p.Value.ReadOnly || slices.Equal(Mutability(p), []string{"read"})
+}
+
+// Hidden says whether the API takes a property and never shows it again.
+func Hidden(p *openapi3.SchemaRef) bool {
+	if p.Value == nil || ReadOnly(p) {
+		return false
+	}
+	never, _ := extension(p, secret).(bool)
+	how := Mutability(p)
+	return never || p.Value.WriteOnly || len(how) > 0 && !slices.Contains(how, "read")
+}
+
+// Fixed says whether the API takes a property only in a create.
+func Fixed(p *openapi3.SchemaRef) bool {
+	how := Mutability(p)
+	return len(how) > 0 && !ReadOnly(p) && !slices.Contains(how, "update")
 }

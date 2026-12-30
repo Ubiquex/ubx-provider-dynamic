@@ -32,7 +32,7 @@ func (rt *ResourceType) nameAll(doc *openapi3.T) {
 	made := resourcemap.RequestBodySchema(rt.CreateOperation)
 	rt.Names = names.Join(rt.namesIn(shown), rt.namesIn(made))
 	rt.Create = &write{method: rt.CreateMethod, op: rt.CreateOperation, takes: rt.namesIn(made)}
-	requests := []names.Tree{rt.Create.takes}
+	var updates []names.Tree
 	if item := doc.Paths.Find(rt.ReadPath); item != nil {
 		for _, w := range []*write{{method: "PATCH", op: item.Patch}, {method: "PUT", op: item.Put}} {
 			body := resourcemap.RequestBodySchema(w.op)
@@ -47,13 +47,17 @@ func (rt *ResourceType) nameAll(doc *openapi3.T) {
 				w.takes = rt.namesIn(made) // Kubernetes says of the body of a PATCH only that it is an object
 			}
 			rt.Updates = append(rt.Updates, w)
-			requests = append(requests, w.takes)
+			updates = append(updates, w.takes)
 		}
 	}
-	for _, takes := range requests {
+	for _, takes := range append(updates, rt.Create.takes) {
 		complete(takes, rt.Names)
 	}
-	settle(rt.Names, requests)
+	if rt.Names == nil {
+		rt.Names = names.Tree{}
+	}
+	settle(rt.Names, rt.Create.takes, updates)
+	rt.settlePath()
 }
 
 // azure says whether this is an API of Azure Resource Manager. A PATCH there is
@@ -68,29 +72,70 @@ func azure(doc *openapi3.T) bool {
 func complete(takes, all names.Tree) {
 	for attr, n := range takes {
 		if one := all[attr]; one != nil && len(n.Children) == 0 {
-			n.Children = one.Children.Clone()
+			n.Children = one.Children
 		} else if one != nil {
 			complete(n.Children, one.Children)
 		}
 	}
 }
 
-// settle says what only the API sets: what no request takes. An answer can call
-// a property read-only that a request with a schema of its own requires, as for
-// the user name in a credential of Azure Automation.
-func settle(all names.Tree, requests []names.Tree) {
+// settle says who sets each property, whether a change can touch it, and
+// whether the API shows it.
+//
+// Only the API sets what no request takes. An answer can call a property
+// read-only that a request with a schema of its own requires, as for the user
+// name in a credential of Azure Automation.
+//
+// Fixed at creation is what a mark says so of, and what the create takes and no
+// change does. So a type with nothing to change it is fixed as a whole.
+func settle(all, made names.Tree, updates []names.Tree) {
 	for attr, n := range all {
 		var in []names.Tree
-		n.ReadOnly = true
-		for _, takes := range requests {
-			if t := takes[attr]; t != nil && !t.ReadOnly {
-				n.ReadOnly = false
-				in = append(in, t.Children)
+		sets, changes := false, false
+		takes := func(from names.Tree) *names.Name {
+			t := from[attr]
+			if t == nil || t.ReadOnly {
+				return nil
+			}
+			sets = true
+			n.WriteOnly, n.CreateOnly = n.WriteOnly || t.WriteOnly, n.CreateOnly || t.CreateOnly
+			return t
+		}
+		var inMade names.Tree
+		if t := takes(made); t != nil {
+			inMade = t.Children
+		}
+		for _, u := range updates {
+			if t := takes(u); t != nil {
+				changes, in = true, append(in, t.Children)
 			}
 		}
-		if !n.ReadOnly {
-			settle(n.Children, in)
+		n.ReadOnly = !sets
+		n.WriteOnly = n.WriteOnly && sets
+		n.Masked = n.WriteOnly
+		n.CreateOnly = sets && (n.CreateOnly || !changes)
+		if sets {
+			settle(n.Children, inMade, in)
 		}
+	}
+}
+
+// settlePath does the same for what a path says of a thing: where it is. If no
+// change can take it, a new value is another thing. Without this the state would
+// have the new value, and the thing would be where it was.
+func (rt *ResourceType) settlePath() {
+	owned := map[string]bool{}
+	for _, a := range rt.Schema.Block.Attributes {
+		owned[a.Name] = a.Computed && !a.Optional
+	}
+	for _, attr := range slices.Concat(rt.inPath(), resolveAttrNames(rt.CreatePathParams, rt.CreatePathParamAttr)) {
+		if owned[attr] || slices.ContainsFunc(rt.Updates, func(w *write) bool { return w.takes[attr] != nil && !w.takes[attr].ReadOnly }) {
+			continue
+		}
+		if rt.Names[attr] == nil {
+			rt.Names[attr] = &names.Name{}
+		}
+		rt.Names[attr].ReadOnly, rt.Names[attr].CreateOnly = false, true
 	}
 }
 
@@ -135,7 +180,8 @@ func misses(v any, takes, all names.Tree, at string) []string {
 
 func (rt *ResourceType) namesIn(s *openapi3.Schema) names.Tree {
 	return names.Of(s, rt.ObjectType, func(p *openapi3.SchemaRef, n *names.Name) {
-		n.ReadOnly, n.Nullable = uschema.ReadOnly(p), p.Value.Nullable
+		n.ReadOnly, n.CreateOnly, n.WriteOnly = uschema.ReadOnly(p), uschema.Fixed(p), uschema.Hidden(p)
+		n.Nullable = p.Value.Nullable
 	})
 }
 

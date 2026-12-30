@@ -5,22 +5,24 @@
 
 ## In flight
 
-UBI-405, branch `roozbeh/ubi-aws-types-get-through-2`, the second of two parts:
-points 5 to 8 of the ticket. Every type of AWS has a name of its own, a resource
-is found by an identifier inside an object, the snapshot keeps which properties
-AWS never shows again and which operations a type has, and the circle has a
-second round for AWS with everything that can be set.
+UBI-401, branch `roozbeh/ubi-azure-kubernetes-requests-fit`, the first of two
+parts: points 1 to 5 of the ticket. For every provider with an OpenAPI spec, the
+requests keep the names of the API and have the query parameters that it
+requires. They have nothing in them that nobody set or that only the API sets.
+What a user takes out is taken out, or the change is refused. A change of what is
+fixed at creation is refused, and a secret is no difference in the next plan.
 
-At AWS v4.0.0 1,540 of 1,728 types finish the circle, and 1,539 the second
-round. 187 more have no property that a change could touch. How to run it is in
-`README.md`, "How far each type gets".
+At Azure v2.1.0 209 of 1,106 types finish the circle, and none did before. 681
+more wait for the second part, which waits until an operation is done. All 92
+types of Kubernetes v3.0.3 now stop at the media type of the PATCH, which is in
+the second part too. How to run it is in `README.md`, "How far each type gets".
 
-The published snapshot doesn't have `writeOnlyProperties` and `handlers` yet, so
-a password is a difference in each plan until AWS is generated again. That is a
-ticket of its own. The new snapshot won't have about 100 types that AWS can't
-create, read or delete.
+The generator now keeps `readOnly`, `x-ms-mutability` and `x-ms-secret` beside a
+reference in a Swagger 2 document. The published snapshots don't have them yet.
+The one of AWS doesn't have `writeOnlyProperties` and `handlers` yet either.
 
-The other providers are tickets of their own, under UBI-394. Nothing is published
+The second part is points 6 to 10, on `roozbeh/ubi-azure-kubernetes-wait`. The
+other providers are tickets of their own, under UBI-394. Nothing is published
 until all of them work.
 
 ## Blocked

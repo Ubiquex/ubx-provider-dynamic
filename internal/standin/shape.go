@@ -40,11 +40,11 @@ const deepest = 6
 func (s *Spec) shape(v any) *shape {
 	m, _ := v.(map[string]any)
 	ref, _ := m["$ref"].(string)
-	if how := m["x-ms-mutability"]; ref != "" && how != nil {
+	if how, never := m["x-ms-mutability"], m["x-ms-secret"]; ref != "" && (how != nil || never != nil) {
 		// Beside a reference it is about this one property.
 		out := &shape{props: map[string]any{}, required: map[string]bool{}}
 		out.add(s.shape(map[string]any{"$ref": ref}))
-		out.add(s.shape(map[string]any{"x-ms-mutability": how}))
+		out.add(s.shape(map[string]any{"x-ms-mutability": how, "x-ms-secret": never}))
 		return out
 	}
 	if known := s.shapes[ref]; ref != "" && known != nil {
@@ -97,6 +97,11 @@ func (s *Spec) shape(v any) *shape {
 		own.settable = append(own.settable, text(how))
 	}
 	own.readOnly = own.readOnly || slices.Equal(own.settable, []string{"read"})
+	// A secret of Azure "must not exist in response". And a value that isn't
+	// for reading isn't shown.
+	// https://github.com/Azure/autorest/blob/main/docs/extensions/readme.md
+	never, _ := m["x-ms-secret"].(bool)
+	own.writeOnly = own.writeOnly || never || own.settable != nil && !slices.Contains(own.settable, "read")
 	out.add(own)
 	return out
 }
@@ -222,6 +227,21 @@ func (e extent) has(p *shape) bool {
 	return e == most && !p.readOnly || e == shown && !p.writeOnly
 }
 
+// needsHidden says whether an object can't be without something that no answer
+// shows. The object is part of the smallest input then: without it the API
+// answers with the object all the same, and no change could have it whole.
+func (s *Spec) needsHidden(sh *shape, depth int) bool {
+	if sh.readOnly || depth > 2 {
+		return false
+	}
+	for name := range sh.required {
+		if p := s.shape(sh.props[name]); sh.props[name] != nil && !p.readOnly && (p.writeOnly || s.needsHidden(p, depth+1)) {
+			return true
+		}
+	}
+	return false
+}
+
 func (s *Spec) make(sh *shape, e extent, depth int) any {
 	if len(sh.branches) > 0 && depth < deepest*2 {
 		for _, b := range sh.branches {
@@ -237,7 +257,7 @@ func (s *Spec) make(sh *shape, e extent, depth int) any {
 		out := map[string]any{}
 		for _, name := range sortedKeys(sh.props) {
 			p := s.shape(sh.props[name])
-			if !e.has(p) && (e != least || !sh.required[name] || p.readOnly) || depth >= deepest && !sh.required[name] || depth >= deepest*2 {
+			if !e.has(p) && (e != least || !sh.required[name] && !s.needsHidden(p, 0) || p.readOnly) || depth >= deepest && !sh.required[name] || depth >= deepest*2 {
 				continue
 			}
 			if v := s.make(p, e, depth+1); v != nil {

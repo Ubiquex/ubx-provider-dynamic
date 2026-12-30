@@ -106,33 +106,26 @@ func (t *Translator) note(path, format string, args ...any) {
 // fieldPolicy is BuildAttribute's own optionality decision, computed once
 // per field from OpenAPI's real, distinct optionality signals -- required
 // (an object-level list of property names, not a per-property flag),
-// readOnly (server-only, never accepted in a request), and writeOnly
-// (accepted in a request, never returned in a response). tfplugin's own
-// three-way Required/Optional/Computed (plus a real, native WriteOnly flag
-// protocol v6 already has -- no translation loss there at all) is a clean,
-// exact fit for these three signals *within a single schema* (a request
+// readOnly (server-only, never accepted in a request). writeOnly (accepted in
+// a request, never returned in a response) isn't one of them: a WriteOnly
+// attribute of protocol v6 has to be null in the state, and here the state
+// keeps what was sent, so that the next plan can compare. tfplugin's own
+// three-way Required/Optional/Computed is a clean, exact fit for the first
+// two *within a single schema* (a request
 // body alone, or a response body alone); resourcemap's own per-resource
 // merge (combining a create-request schema with a read-response schema) is
 // what produces the Optional+Computed ("provider may default this")
 // combination real resources need -- this package only ever sees one
 // schema at a time and has no basis to decide that on its own.
 type fieldPolicy struct {
-	required  bool
-	readOnly  bool
-	writeOnly bool
+	required bool
+	readOnly bool
 }
 
 func (p fieldPolicy) apply(attr *tfprotov6.SchemaAttribute) {
 	switch {
 	case p.readOnly:
 		attr.Computed = true
-	case p.writeOnly:
-		attr.WriteOnly = true
-		if p.required {
-			attr.Required = true
-		} else {
-			attr.Optional = true
-		}
 	default:
 		if p.required {
 			attr.Required = true
@@ -292,7 +285,6 @@ func (t *Translator) buildProperties(s *openapi3.Schema, path string) []*tfproto
 		policy := fieldPolicy{required: required[name]}
 		if prop != nil {
 			policy.readOnly = ReadOnly(propRef)
-			policy.writeOnly = prop.WriteOnly
 		}
 		attrs = append(attrs, t.BuildAttribute(ToSnakeCase(name), propRef, policy, propPath))
 	}

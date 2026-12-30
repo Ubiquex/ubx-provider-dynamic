@@ -108,11 +108,13 @@ func (w *write) standing() int {
 func (c *change) whole(w *write) (map[string]any, []string) {
 	cannot := c.beyond(w)
 	for _, p := range c.out {
-		if n := at(c.rt.Names, p); n != nil && n.WriteOnly {
+		if n := at(c.rt.Names, p); n != nil && (n.WriteOnly || n.Children.Hides() && names.OnlyHidden(valueAt(c.was, p), n.Children)) {
 			cannot = append(cannot, strings.Join(p, "."))
 		}
 	}
-	return w.put(c.is, c.rt.inPath()), cannot
+	// What is in the path is in the body too if it changes, or has to be there.
+	same := slices.DeleteFunc(c.rt.inPath(), func(attr string) bool { return !names.Same(c.was[attr], c.is[attr]) })
+	return w.put(c.is, same), cannot
 }
 
 // beyond are the changes that the body of an operation has no place for.
@@ -220,6 +222,54 @@ func (c *change) kept(now map[string]any) []string {
 		out = append(out, strings.Join(p, "."))
 	}
 	return out
+}
+
+// fill completes the two states with what one of them knows of the path.
+//
+// What isn't known in the plan is what it was. And after an import nothing
+// knows the parameters that are only in the path of the create, like the
+// organization of a repository. The value that the user writes for one is no
+// change.
+func (rt *ResourceType) fill(prior, planned tftypes.Value) (tftypes.Value, tftypes.Value, error) {
+	var was, is map[string]tftypes.Value
+	if err := prior.As(&was); err != nil {
+		return prior, planned, fmt.Errorf("decode prior state: %w", err)
+	}
+	if err := planned.As(&is); err != nil {
+		return prior, planned, fmt.Errorf("decode planned state: %w", err)
+	}
+	was, is = maps.Clone(was), maps.Clone(is)
+	inRead := rt.inPath()
+	for _, attr := range slices.Concat(inRead, resolveAttrNames(rt.CreatePathParams, rt.CreatePathParamAttr)) {
+		if !is[attr].IsKnown() {
+			is[attr] = was[attr]
+		} else if was[attr].IsNull() && !slices.Contains(inRead, attr) {
+			was[attr] = is[attr]
+		}
+	}
+	return tftypes.NewValue(prior.Type(), was), tftypes.NewValue(planned.Type(), is), nil
+}
+
+// fixed is the answer to a change of something that is fixed at creation.
+func (rt *ResourceType) fixed(paths [][]string, prior, planned tftypes.Value) string {
+	text := names.WhyFixed("The API", rt.TypeName, paths, prior, rt.Names)
+	if len(rt.Updates) == 0 {
+		text = "There is no update operation. " + text
+	}
+	is, err := names.AfterWrite(prior, planned)
+	if err != nil {
+		return text
+	}
+	var gone []string
+	for _, p := range paths {
+		if valueAt(is, p) == nil {
+			gone = append(gone, strings.Join(p, "."))
+		}
+	}
+	if len(gone) > 0 {
+		text += fmt.Sprintf(" The program has no value for %s. If the API set it by itself, write the value that it has.", strings.Join(gone, ", "))
+	}
+	return text
 }
 
 // cannot is the answer to a change that no operation can say.

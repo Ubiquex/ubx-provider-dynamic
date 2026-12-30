@@ -29,6 +29,7 @@ const (
 	Missing  Reason = "missing"   // a property is required
 	Value    Reason = "value"     // a value of the wrong kind
 	ReadOnly Reason = "read_only" // a property that only the API sets
+	Fixed    Reason = "fixed"     // a change of a property that only a create can set
 	Waiting  Reason = "waiting"   // the work of the last request isn't done
 	Other    Reason = "other"     // the create made something else, or nothing
 	Unsent   Reason = "unsent"    // the user wrote a value, and the request lacks it
@@ -81,6 +82,9 @@ type Standin struct {
 	// finding out what a fix would bring: with Query forgiven, a type goes on
 	// as if the provider had sent every query parameter.
 	Forgive map[Reason]bool
+	// Mask is what an answer has in the place of a value that is never shown.
+	// Without it the answer doesn't have the property.
+	Mask any
 	// Adopt is the ID that a new thing gets if ID is forgiven, and adoptAs the
 	// property that a client may write it in.
 	Adopt   string
@@ -265,9 +269,6 @@ func (s *Standin) serve(req *http.Request, raw []byte, e *Exchange) any {
 		}
 		return s.answer(o, t, e)
 	case t != nil:
-		if s.waits(o) {
-			t.before = t.body
-		}
 		next := sent
 		if req.Method != "PUT" {
 			next = merge(t.body, sent, merges)
@@ -280,6 +281,13 @@ func (s *Standin) serve(req *http.Request, raw []byte, e *Exchange) any {
 					return refuse(400, Null, "%s, and the null takes it out", c.text)
 				}
 			}
+		}
+		next = maps.Clone(next)
+		if at := s.fixed(t, t.body, next, sent); at != nil {
+			return refuse(409, Fixed, "%s can't be changed after the create", strings.Join(at, "."))
+		}
+		if s.waits(o) {
+			t.before = t.body
 		}
 		t.out = taken(t.body, next, sent, t.out)
 		t.body = next
@@ -503,6 +511,9 @@ func (s *Standin) lay(over, sent map[string]any, schema any) {
 		}
 		sh := s.spec.shape(p)
 		if sh.writeOnly {
+			if s.Mask != nil {
+				over[name] = s.Mask
+			}
 			continue
 		}
 		if inner, ok := v.(map[string]any); ok && len(s.spec.allProps(p)) > 0 {
@@ -567,6 +578,55 @@ func taken(was, is, sent, out map[string]any) map[string]any {
 		}
 	}
 	return next
+}
+
+// fixed is the path of the first property that a change has another value for
+// and that only a create can set. One that a PUT leaves out stays as it is. What
+// was never sent has the value that the API shows for it.
+func (s *Standin) fixed(t *thing, was, is, sent map[string]any) []string {
+	marks, seen := []any{t.create}, map[string]any{}
+	if t.home != nil {
+		get := t.home.ops["GET"]
+		place := s.spec.place(get.answer, t.create)
+		if seen, _ = s.answer(get, t, &Exchange{}).(map[string]any); place != "" && !s.Forgive[Wrapper] {
+			seen, _ = seen[place].(map[string]any)
+		}
+		marks = append(marks, s.spec.thingIn(get, place), s.spec.bodyOf(t.home.ops["PATCH"]), s.spec.bodyOf(t.home.ops["PUT"]))
+	}
+	var walk func(was, is, sent map[string]any, schema any, at []string) []string
+	walk = func(was, is, sent map[string]any, schema any, at []string) []string {
+		props := s.spec.allProps(schema)
+		for _, name := range sortedKeys(props) {
+			here := append(slices.Clone(at), name)
+			a, b := was[name], is[name]
+			if !s.spec.onlyCreated(here, marks) {
+				if y, ok := b.(map[string]any); ok && len(here) < deepest {
+					y = maps.Clone(y)
+					is[name] = y
+					x, _ := a.(map[string]any)
+					z, _ := sent[name].(map[string]any)
+					if deeper := walk(x, y, z, props[name], here); deeper != nil {
+						return deeper
+					}
+				}
+				continue
+			}
+			if a == nil {
+				a = valueAt(seen, here)
+			}
+			null, told := sent[name]
+			x, _ := json.Marshal(a)
+			y, _ := json.Marshal(b)
+			switch {
+			case b != nil && string(x) != string(y), a != nil && told && null == nil:
+				return here
+			case was[name] != nil && b == nil:
+				is[name] = a
+			}
+		}
+		return nil
+	}
+	return walk(was, is, sent, t.create, nil)
 }
 
 // leaveOut takes what was taken out of an answer, which has everything that

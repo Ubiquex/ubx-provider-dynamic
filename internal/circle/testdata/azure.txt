@@ -1,4 +1,4 @@
-# azure v2.1.0: 1106 types, 210 finish the circle
+# azure v2.1.0: 1106 types, 209 finish the circle
 # type, the step it stops at, and why (Reasons in circle.go). go test ./internal/circle -update writes this file.
 azure_advisor_arm_error_response	create	id_unsaid
 azure_advisor_suppression_contract	finished
@@ -845,7 +845,7 @@ azure_search_private_endpoint_connection	finished
 azure_search_service	read	waiting
 azure_search_shared_private_link_resource	read	waiting
 azure_security_datascanners_data_scanner	create	path
-azure_securityinsights_openapi_action_response	finished
+azure_securityinsights_openapi_action_response	create	no_attribute
 azure_securityinsights_openapi_alert_rule	finished
 azure_securityinsights_openapi_automation_rule	finished
 azure_securityinsights_openapi_bookmark	finished
@@ -997,7 +997,7 @@ azure_storage_openapi_storage_task_assignment	read	waiting
 azure_storage_openapi_table	finished
 azure_streamanalytics_clusters_cluster	read	waiting
 azure_streamanalytics_inputs_input	finished
-azure_streamanalytics_privateendpoints_private_endpoint	read_changed	names
+azure_streamanalytics_privateendpoints_private_endpoint	read_deleted	waiting
 azure_streamanalytics_transformations_transformation	delete	no_delete
 azure_subscription_subscriptions_subscription_alias_response	read	waiting
 azure_synapse_azureadonlyauthentication_azure_adonly_authentication	read	waiting

@@ -234,7 +234,7 @@ func (s *Server) ImportResourceState(ctx context.Context, req *tfprotov6.ImportR
 		return &tfprotov6.ImportResourceStateResponse{Diagnostics: diagError("invalid import ID", err.Error())}, nil
 	}
 
-	newVal, diags, ambiguous := s.readFromAPI(ctx, rt, params)
+	newVal, diags, ambiguous := s.readFromAPI(ctx, rt, params, nil)
 	if ambiguous != nil {
 		return nil, ambiguous
 	}
@@ -277,7 +277,11 @@ func (s *Server) ReadResource(ctx context.Context, req *tfprotov6.ReadResourceRe
 		return &tfprotov6.ReadResourceResponse{Diagnostics: diagError("read resource", err.Error())}, nil
 	}
 
-	newVal, diags, ambiguous := s.readFromAPI(ctx, rt, params)
+	had, err := names.Object(current)
+	if err != nil {
+		return &tfprotov6.ReadResourceResponse{Diagnostics: diagError("decode current state", err.Error())}, nil
+	}
+	newVal, diags, ambiguous := s.readFromAPI(ctx, rt, params, had)
 	if ambiguous != nil {
 		return nil, ambiguous
 	}
@@ -320,7 +324,7 @@ func (s *Server) ReadResource(ctx context.Context, req *tfprotov6.ReadResourceRe
 // failure, and (nil, nil, err) for an ambiguous one -- see
 // classifyRESTError's own doc comment for why these are kept distinct
 // rather than all becoming Diagnostics.
-func (s *Server) readFromAPI(ctx context.Context, rt *ResourceType, params map[string]string) (*tftypes.Value, []*tfprotov6.Diagnostic, error) {
+func (s *Server) readFromAPI(ctx context.Context, rt *ResourceType, params map[string]string, had map[string]any) (*tftypes.Value, []*tfprotov6.Diagnostic, error) {
 	ctx, cancel := withOperationTimeout(ctx, rt.Timeouts.Read)
 	defer cancel()
 
@@ -340,7 +344,7 @@ func (s *Server) readFromAPI(ctx context.Context, rt *ResourceType, params map[s
 		diags, ambiguous := classifyRESTError("read resource", err)
 		return nil, diags, ambiguous
 	}
-	v, err := valueFromResponse(body, rt)
+	v, err := valueFromResponse(body, rt, had)
 	if err != nil {
 		return nil, diagError("decode API response", err.Error()), nil
 	}
@@ -357,13 +361,22 @@ func (s *Server) readFromAPI(ctx context.Context, rt *ResourceType, params map[s
 // real destroy's own ApplyResourceChange call requires it non-empty --
 // skipping this is exactly the bug UBI-30 found live against a real AWS
 // provider (a destroy silently no-oped instead of deleting anything).
+//
+// RequiresReplace names every change of something that is fixed at creation.
+// An apply refuses such a change.
 func (s *Server) PlanResourceChange(_ context.Context, req *tfprotov6.PlanResourceChangeRequest) (*tfprotov6.PlanResourceChangeResponse, error) {
-	if _, err := s.resourceType(req.TypeName); err != nil {
+	rt, err := s.resourceType(req.TypeName)
+	if err != nil {
 		return &tfprotov6.PlanResourceChangeResponse{Diagnostics: diagError("unknown resource type", err.Error())}, nil
 	}
+	fixed, err := names.Replaces(req.PriorState, req.ProposedNewState, rt.ObjectType, rt.Names, rt.fill)
+	if err != nil {
+		return &tfprotov6.PlanResourceChangeResponse{Diagnostics: diagError("plan resource", err.Error())}, nil
+	}
 	return &tfprotov6.PlanResourceChangeResponse{
-		PlannedState:   req.ProposedNewState,
-		PlannedPrivate: plannedPrivateMarker,
+		PlannedState:    req.ProposedNewState,
+		PlannedPrivate:  plannedPrivateMarker,
+		RequiresReplace: fixed,
 	}, nil
 }
 
@@ -442,7 +455,11 @@ func (s *Server) applyCreate(ctx context.Context, rt *ResourceType, req *tfproto
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diags}, nil
 	}
 
-	newVal, err := valueFromResponse(respBody, rt)
+	sent, err := names.Object(planned)
+	if err != nil {
+		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("decode planned state", err.Error())}, nil
+	}
+	newVal, err := valueFromResponse(respBody, rt, sent)
 	if err != nil {
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("decode create response", err.Error())}, nil
 	}
@@ -471,13 +488,6 @@ func (s *Server) applyCreate(ctx context.Context, rt *ResourceType, req *tfproto
 }
 
 func (s *Server) applyUpdate(ctx context.Context, rt *ResourceType, req *tfprotov6.ApplyResourceChangeRequest) (*tfprotov6.ApplyResourceChangeResponse, error) {
-	if rt.UpdateOperation == nil {
-		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError(
-			"resource has no update operation",
-			fmt.Sprintf("%s was discovered with no PATCH/PUT on %s -- this resource is create/delete-only in the source OpenAPI spec (see resourcemap's own Notes); an in-place update was requested anyway", rt.TypeName, rt.ReadPath),
-		)}, nil
-	}
-
 	refuse := func(summary, detail string) (*tfprotov6.ApplyResourceChangeResponse, error) {
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError(summary, detail)}, nil
 	}
@@ -488,6 +498,16 @@ func (s *Server) applyUpdate(ctx context.Context, rt *ResourceType, req *tfproto
 	planned, err := req.PlannedState.Unmarshal(rt.ObjectType)
 	if err != nil {
 		return refuse("decode planned state", err.Error())
+	}
+	if prior, planned, err = rt.fill(prior, planned); err != nil {
+		return refuse("update resource", err.Error())
+	}
+	fixed, err := names.FixedChanges(prior, planned, rt.Names)
+	if err != nil {
+		return refuse("update resource", err.Error())
+	}
+	if len(fixed) > 0 {
+		return refuse("fixed at creation", rt.fixed(fixed, prior, planned))
 	}
 	c, err := rt.difference(prior, planned)
 	if err != nil {
@@ -501,7 +521,11 @@ func (s *Server) applyUpdate(ctx context.Context, rt *ResourceType, req *tfproto
 		if why != "" {
 			return refuse("nothing to change", why)
 		}
-		return &tfprotov6.ApplyResourceChangeResponse{NewState: req.PriorState}, nil
+		dv, err := tfprotov6.NewDynamicValue(rt.ObjectType, prior)
+		if err != nil {
+			return refuse("encode new state", err.Error())
+		}
+		return &tfprotov6.ApplyResourceChangeResponse{NewState: &dv}, nil
 	}
 	w, body, cannot := c.request()
 	if w == nil {
@@ -534,7 +558,7 @@ func (s *Server) applyUpdate(ctx context.Context, rt *ResourceType, req *tfproto
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diags}, nil
 	}
 
-	newVal, err := valueFromResponse(respBody, rt)
+	newVal, err := valueFromResponse(respBody, rt, c.is)
 	if err != nil {
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("decode update response", err.Error())}, nil
 	}

@@ -34,10 +34,15 @@ func TestBuildAttribute_Scalars(t *testing.T) {
 	}
 }
 
+// The state keeps what the API never shows, and a WriteOnly attribute would
+// have to be null there.
 func TestBuildAttribute_WriteOnly(t *testing.T) {
-	tr := NewTranslator()
-	a := tr.BuildAttribute("password", ref(openapi3.NewStringSchema()), fieldPolicy{required: true, writeOnly: true}, "t.password")
-	if !a.WriteOnly || !a.Required || a.Computed {
+	password := openapi3.NewStringSchema()
+	password.WriteOnly = true
+	login := openapi3.NewObjectSchema().WithProperty("password", password)
+	login.Required = []string{"password"}
+	a := NewTranslator().BuildAttribute("login", ref(login), fieldPolicy{}, "t.login").NestedType.Attributes[0]
+	if a.WriteOnly || !a.Required || a.Computed {
 		t.Fatalf("writeOnly: %+v", a)
 	}
 }

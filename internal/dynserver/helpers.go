@@ -17,11 +17,14 @@ import (
 // object representation back to build NewState; a provider whose create
 // endpoint returns 201 with no body is real but not one either GitHub's or
 // Datadog's own resources this ticket validates against do.
-func valueFromResponse(body any, rt *ResourceType) (tftypes.Value, error) {
+//
+// had is what the state had, or what was sent, by the names of the attributes.
+// It is where the values come from that the API never shows.
+func valueFromResponse(body any, rt *ResourceType, had map[string]any) (tftypes.Value, error) {
 	if body == nil {
 		return tftypes.Value{}, fmt.Errorf("API response had no body -- cannot build resource state without it")
 	}
-	return wire.FromJSON(names.ToAttributes(body, rt.Names), rt.ObjectType)
+	return wire.FromJSON(names.KeepHidden(names.ToAttributes(body, rt.Names), had, rt.Names), rt.ObjectType)
 }
 
 // splitImportID parses ImportResourceState's own "owner/repo"-shaped ID

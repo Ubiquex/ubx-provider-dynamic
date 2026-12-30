@@ -1,11 +1,18 @@
 package openapi
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/getkin/kin-openapi/openapi3"
+
+	"github.com/ubiquex/ubx-provider-dynamic/internal/schema"
 )
 
 // TestLoadWithRedoclyBundle_MissingNpx_NamesFlagAndProvider proves UBI-217's
@@ -181,5 +188,55 @@ func TestLoad_OpenAPIv3StillWorks(t *testing.T) {
 	}
 	if doc.OpenAPI != "3.0.0" {
 		t.Fatalf("OpenAPI = %q, want 3.0.0", doc.OpenAPI)
+	}
+}
+
+// A readOnly beside a reference is about that one property. It is in the spec of
+// Azure's virtual machines, and in the files that such a spec refers to.
+func TestLoad_KeepsReadOnlyBesideAReference(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name, text string) string {
+		at := filepath.Join(dir, name)
+		if err := os.WriteFile(at, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return at
+	}
+	write("common.json", `{"definitions": {
+	  "Part": {"type": "object", "properties": {"state": {"$ref": "#/definitions/State", "readOnly": true}}},
+	  "State": {"type": "object", "properties": {"code": {"type": "string"}}}}}`)
+	doc, err := Load(write("spec.json", `{"swagger": "2.0", "info": {"title": "t", "version": "1"}, "paths": {},
+	  "definitions": {
+	    "Machine": {"type": "object", "properties": {
+	      "view": {"$ref": "#/definitions/View", "readOnly": true},
+	      "wish": {"$ref": "#/definitions/View"},
+	      "part": {"$ref": "./common.json#/definitions/Part"}}},
+	    "View": {"type": "object", "properties": {"code": {"type": "string"}}}}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	machine := doc.Components.Schemas["Machine"].Value.Properties
+	for name, p := range map[string]*openapi3.SchemaRef{"view": machine["view"], "part.state": machine["part"].Value.Properties["state"]} {
+		if !schema.ReadOnly(p) {
+			t.Errorf("%s isn't read-only any more", name)
+		}
+	}
+	if schema.ReadOnly(machine["wish"]) {
+		t.Error("wish became read-only, and only view is")
+	}
+
+	// A snapshot has the document in one piece, and it is read again.
+	doc.InternalizeRefs(context.Background(), nil)
+	raw, err := doc.MarshalJSON()
+	if err != nil {
+		t.Fatal(err)
+	}
+	again, err := Parse(raw, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	machine = again.Components.Schemas["Machine"].Value.Properties
+	if !schema.ReadOnly(machine["view"]) || !schema.ReadOnly(machine["part"].Value.Properties["state"]) || schema.ReadOnly(machine["wish"]) {
+		t.Error("the snapshot says something else than the document")
 	}
 }

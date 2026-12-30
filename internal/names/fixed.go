@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 
 	"github.com/ubiquex/ubx-provider-dynamic/internal/wire"
@@ -37,6 +38,68 @@ func FixedChanges(prior, planned tftypes.Value, names Tree) ([][]string, error) 
 		}
 	}
 	return fixedInside(was, is, names, nil), nil
+}
+
+// Replaces has the fixed changes of a plan as a provider names them, in
+// RequiresReplace. A create and a destroy have none. fill can be nil. It
+// completes the two states before they are compared.
+func Replaces(prior, proposed *tfprotov6.DynamicValue, t tftypes.Type, names Tree, fill func(prior, planned tftypes.Value) (tftypes.Value, tftypes.Value, error)) ([]*tftypes.AttributePath, error) {
+	var states []tftypes.Value
+	for _, state := range []*tfprotov6.DynamicValue{prior, proposed} {
+		if state == nil {
+			return nil, nil
+		}
+		v, err := state.Unmarshal(t)
+		if err != nil {
+			return nil, fmt.Errorf("decode state: %w", err)
+		}
+		if v.IsNull() {
+			return nil, nil
+		}
+		states = append(states, v)
+	}
+	if fill != nil {
+		var err error
+		if states[0], states[1], err = fill(states[0], states[1]); err != nil {
+			return nil, err
+		}
+	}
+	fixed, err := FixedChanges(states[0], states[1], names)
+	if err != nil {
+		return nil, err
+	}
+	var out []*tftypes.AttributePath
+	for _, path := range fixed {
+		p := tftypes.NewAttributePath()
+		for _, name := range path {
+			p = p.WithAttributeName(name)
+		}
+		out = append(out, p)
+	}
+	return out, nil
+}
+
+// WhyFixed is the answer to a change of something that is fixed at creation.
+// The API would refuse it, and without it the change would look done. who is
+// what the API is called.
+//
+// The state has no value for one that the API never shows if the resource wasn't
+// created with it here. Then nobody can say whether this is a change at all.
+func WhyFixed(who, typeName string, paths [][]string, prior tftypes.Value, names Tree) string {
+	was, _ := Object(prior)
+	var fixed, open []string
+	for _, p := range paths {
+		name := strings.Join(p, ".")
+		fixed = append(fixed, name)
+		if HiddenAndUnset(was, p, names) {
+			open = append(open, name)
+		}
+	}
+	text := fmt.Sprintf("%s takes %s only in the create of %s. This change takes a destroy and a create. Nothing was sent.", who, strings.Join(fixed, ", "), typeName)
+	if len(open) > 0 {
+		text += fmt.Sprintf(" %s never shows %s, and the state has no value for it. If the resource has this value already, leave it out here.", who, strings.Join(open, ", "))
+	}
+	return text
 }
 
 func fixedInside(was, is any, names Tree, at []string) [][]string {
