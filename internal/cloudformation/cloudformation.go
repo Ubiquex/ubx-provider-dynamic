@@ -26,6 +26,7 @@
 package cloudformation
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"slices"
@@ -436,7 +437,15 @@ func convertSchema(raw *rawSchema, definitions map[string]*rawSchema, active map
 		s.AnyOf = append(s.AnyOf, openapi3.NewSchemaRef("", convertSchema(alt, definitions, active)))
 	}
 	for _, alt := range raw.AllOf {
-		s.AllOf = append(s.AllOf, openapi3.NewSchemaRef("", convertSchema(alt, definitions, active)))
+		one := convertSchema(alt, definitions, active)
+		if raw.Type == "" && (one.Type.Is("string") || one.Type.Is("number") || one.Type.Is("boolean")) {
+			// A single value with something said about it, which is how AWS
+			// writes a default beside a $ref. The translator would make an
+			// object without attributes of it.
+			one.Description = cmp.Or(raw.Description, one.Description)
+			return one
+		}
+		s.AllOf = append(s.AllOf, openapi3.NewSchemaRef("", one))
 	}
 	return s
 }

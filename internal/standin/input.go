@@ -81,7 +81,7 @@ func (s *Standin) Smallest(method, create, read string) (Input, error) {
 		body := s.spec.bodyOf(o)
 		if valueAt(in.Body, who.inBody) == nil {
 			sh, _ := s.spec.at(body, who.inBody)
-			put(in.Body, who.inBody, s.spec.make(sh, true, 0))
+			put(in.Body, who.inBody, s.spec.make(sh, least, 0))
 		}
 		in.Path[in.Param] = fmt.Sprint(valueAt(in.Body, who.inBody))
 	case ByAPI, Unsaid:

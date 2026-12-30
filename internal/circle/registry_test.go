@@ -59,7 +59,9 @@ func TestRegistry(t *testing.T) {
 		"aws_io_t_thing":                                  {Step: Finished},
 		"aws_omics_configuration":                         {Step: Changing, Reason: NoChange},
 	}
-	for _, line := range compare(want, s.Run(Options{})) {
-		t.Error(line)
+	for _, full := range []bool{false, true} {
+		for _, line := range compare(want, s.Run(Options{Full: full})) {
+			t.Errorf("with everything set: %v. %s", full, line)
+		}
 	}
 }

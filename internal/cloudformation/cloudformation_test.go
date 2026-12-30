@@ -325,3 +325,26 @@ func TestBuild_ReadOnlyAndCreateOnlyByWholePath(t *testing.T) {
 		}
 	}
 }
+
+// AWS writes a default beside a $ref in an allOf, for example in
+// AWS::SES::MailManagerIngressPoint.
+func TestBuild_AValueInAnAllOf(t *testing.T) {
+	rs, err := ParseResourceSchema([]byte(`{"typeName": "AWS::Test::Thing", "handlers": {"create": {}, "read": {}, "delete": {}},
+ "properties": {"Kind": {"allOf": [{"$ref": "#/definitions/Kind"}, {"default": "A"}]},
+  "Both": {"allOf": [{"type": "object", "properties": {"A": {"type": "string"}}}, {"type": "object", "properties": {"B": {"type": "string"}}}]}},
+ "definitions": {"Kind": {"type": "string", "enum": ["A", "B"]}}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	built, _, err := Build(map[string]*ResourceSchema{rs.TypeName: rs})
+	if err != nil {
+		t.Fatal(err)
+	}
+	types := built[NameOf(rs.TypeName)].ObjectType.(tftypes.Object).AttributeTypes
+	if !types["kind"].Is(tftypes.String) {
+		t.Errorf("kind is %s, want a string", types["kind"])
+	}
+	if both, ok := types["both"].(tftypes.Object); !ok || len(both.AttributeTypes) != 2 {
+		t.Errorf("both is %s, want an object with a and b", types["both"])
+	}
+}

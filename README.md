@@ -409,9 +409,11 @@ reason in its way. It takes a few minutes. Without `UBX_SCHEMAS` these tests are
 skipped, except in CI, where they fail.
 
 A type that finishes was created with the smallest valid input. That says
-nothing about its optional properties. A VPC, an S3 bucket and an SQS queue also
-go through it with a tag, which is changed and taken away, and with a change that
-AWS can't make.
+nothing about its optional properties. So the types of AWS go through a second
+round with everything that a user can set, tags included, and with a change of
+everything that can be changed. `aws-full.txt` has how far they get there. A VPC,
+an S3 bucket and an SQS queue also go through it with a tag, which is changed and
+taken away, and with a change that AWS can't make.
 
 AWS takes some properties only when it creates a thing. A plan of a change of one
 names it as one that needs a new resource, and an apply refuses it before

@@ -127,6 +127,7 @@ type round struct {
 	forgiven map[standin.Reason]bool
 	// elsewhere is that the create makes nothing at the path of the read.
 	elsewhere bool
+	full      bool // Options.Full
 	in        standin.Input
 	out       Result
 }
@@ -205,6 +206,13 @@ func (r *round) run() Result {
 		return r.stop(Create, Chance, "POST %s and PUT %s answer with the same thing", r.def.createPath, r.def.createPath)
 	}
 	in, err := r.api.Smallest(r.def.method, r.def.createPath, r.def.readAt)
+	if r.full {
+		all, ok := r.api.(interface{ Fullest() (standin.Input, error) })
+		if !ok {
+			return r.stop(Create, unclear, "the stand-in can't make an input with everything")
+		}
+		in, err = all.Fullest()
+	}
 	if err != nil {
 		return r.stop(Create, unclear, "%v", err)
 	}
@@ -267,6 +275,14 @@ func (r *round) run() Result {
 		return r.stop(Changing, NothingToChange, "nothing that a change of %s takes is in the answer", r.def.readAt)
 	case reason == "":
 		change, next, err := r.pick(second, changes)
+		also := []standin.Change{}
+		if r.full && err == nil {
+			for _, c := range changes {
+				if n, err := with(next, c.Path, c.Value); err == nil && c.Path[0] != change.Path[0] {
+					also, next = append(also, c), n
+				}
+			}
+		}
 		if err != nil && r.forgiven[NoAttribute] {
 			break
 		}
@@ -292,8 +308,10 @@ func (r *round) run() Result {
 			}
 			return r.stop(ReadChanged, reason, "%s was to become %v, and it didn't: %s", strings.Join(change.Path, "."), change.Value, sent)
 		}
-		if !r.has(state, change) {
-			return r.missing(ReadChanged, state, change)
+		for _, c := range append(also, change) {
+			if !r.has(state, c) {
+				return r.missing(ReadChanged, state, c)
+			}
 		}
 	}
 

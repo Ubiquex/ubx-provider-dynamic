@@ -191,16 +191,33 @@ func (s *Spec) propsOf(sh *shape, depth int) map[string]any {
 
 // smallest is the smallest value that the schema takes in a request: only
 // what is required, and nothing that is only for reading.
-func (s *Spec) smallest(v any) any { return s.make(s.shape(v), true, 0) }
+func (s *Spec) smallest(v any) any { return s.make(s.shape(v), least, 0) }
+
+// fullest is a value with everything that the schema takes in a request.
+func (s *Spec) fullest(v any) any { return s.make(s.shape(v), most, 0) }
 
 // full is a value with everything that the schema has for an answer.
-func (s *Spec) full(v any) any { return s.make(s.shape(v), false, 0) }
+func (s *Spec) full(v any) any { return s.make(s.shape(v), shown, 0) }
 
-func (s *Spec) make(sh *shape, small bool, depth int) any {
+// extent is how much of a schema a value has.
+type extent int
+
+const (
+	least extent = iota // what a request needs
+	most                // what a request can have
+	shown               // what an answer can have
+)
+
+// has says whether a value has the property, if it isn't required.
+func (e extent) has(p *shape) bool {
+	return e == most && !p.readOnly || e == shown && !p.writeOnly
+}
+
+func (s *Spec) make(sh *shape, e extent, depth int) any {
 	if len(sh.branches) > 0 && depth < deepest*2 {
 		for _, b := range sh.branches {
 			if made := s.with(sh, b); made != nil {
-				if v := s.make(made, small, depth+1); v != nil {
+				if v := s.make(made, e, depth+1); v != nil {
 					return v
 				}
 			}
@@ -211,17 +228,20 @@ func (s *Spec) make(sh *shape, small bool, depth int) any {
 		out := map[string]any{}
 		for _, name := range sortedKeys(sh.props) {
 			p := s.shape(sh.props[name])
-			if small && (!sh.required[name] || p.readOnly) || !small && p.writeOnly || depth >= deepest && !sh.required[name] || depth >= deepest*2 {
+			if !e.has(p) && (e != least || !sh.required[name] || p.readOnly) || depth >= deepest && !sh.required[name] || depth >= deepest*2 {
 				continue
 			}
-			if v := s.make(p, small, depth+1); v != nil {
+			if v := s.make(p, e, depth+1); v != nil {
 				out[name] = v
 			}
 		}
-		if sh.values != nil && !small && len(out) == 0 && depth < deepest {
-			if v := s.make(s.shape(sh.values), small, depth+1); v != nil {
+		if sh.values != nil && e != least && len(out) == 0 && depth < deepest {
+			if v := s.make(s.shape(sh.values), e, depth+1); v != nil {
 				out["example"] = v
 			}
+		}
+		if e == most && len(sh.props) == 0 && sh.values == nil && !sh.closed {
+			out["example"] = "example" // a policy, or anything else
 		}
 		return out
 	case "array":
@@ -230,7 +250,7 @@ func (s *Spec) make(sh *shape, small bool, depth int) any {
 		if depth >= deepest {
 			return []any{}
 		}
-		if v := s.make(s.shape(sh.items), small, depth+1); v != nil && sh.items != nil {
+		if v := s.make(s.shape(sh.items), e, depth+1); v != nil && sh.items != nil {
 			return []any{v}
 		}
 		return []any{}

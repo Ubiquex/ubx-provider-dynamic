@@ -35,6 +35,10 @@ var order = []Step{Create, Read, ReadAgain, Changing, ReadChanged, Delete, ReadD
 // reads, a change, a read, a delete and a last read, against a stand-in for its
 // API, and compares how far each one gets with testdata/<provider>.txt.
 //
+// That is with the smallest valid input. The types of AWS go through a second
+// round with everything that a user can set, and with a change of everything
+// that can be changed. It has a file of its own, aws-full.txt.
+//
 //	scripts/fetch-schemas.sh <dir>
 //	UBX_SCHEMAS=<dir> go test ./internal/circle                      compares
 //	UBX_SCHEMAS=<dir> go test ./internal/circle -update              writes the files
@@ -68,34 +72,44 @@ func TestCircle(t *testing.T) {
 			if n := int(withTags.Load()); one.Name == "aws" && n != len(tagged) {
 				t.Errorf("%d types were tried with a tag, and there are %d", n, len(tagged))
 			}
-			if len(got) != len(s.p.schemas) {
-				t.Errorf("%d types were tried, and the provider has %d", len(got), len(s.p.schemas))
-			}
-			for _, r := range got {
-				if _, ok := Reasons[r.Reason]; !ok && r.Step != Finished {
-					t.Errorf("%s stops at %s, and %q isn't one of the Reasons. %s", r.Type, r.Step, r.Reason, r.Detail)
-				}
-			}
 			if *behind != "" {
 				if err := tell(filepath.Join(*behind, one.Name+".txt"), got, s); err != nil {
 					t.Fatal(err)
 				}
 			}
-			file := filepath.Join("testdata", one.Name+".txt")
-			if *update {
-				if err := os.WriteFile(file, table(one, got), 0o644); err != nil {
-					t.Fatal(err)
-				}
-				return
-			}
-			want, err := readTable(file)
-			if err != nil {
-				t.Fatal(err)
-			}
-			for _, line := range compare(want, got) {
-				t.Error(line)
+			check(t, s, one, one.Name+".txt", "", got)
+			if s.aws != nil {
+				check(t, s, one, one.Name+"-full.txt", " with everything that can be set", s.Run(Options{Full: true}))
 			}
 		})
+	}
+}
+
+// check compares the results with a file, or writes it. how is what the header
+// says about the round.
+func check(t *testing.T, s *Snapshot, one published.Snapshot, name, how string, got []Result) {
+	t.Helper()
+	if len(got) != len(s.p.schemas) {
+		t.Errorf("%s: %d types were tried, and the provider has %d", name, len(got), len(s.p.schemas))
+	}
+	for _, r := range got {
+		if _, ok := Reasons[r.Reason]; !ok && r.Step != Finished {
+			t.Errorf("%s stops at %s, and %q isn't one of the Reasons. %s", r.Type, r.Step, r.Reason, r.Detail)
+		}
+	}
+	file := filepath.Join("testdata", name)
+	if *update {
+		if err := os.WriteFile(file, table(one, how, got), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	want, err := readTable(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, line := range compare(want, got) {
+		t.Errorf("%s: %s", name, line)
 	}
 }
 
@@ -168,7 +182,7 @@ func tags(s *Snapshot, def definition, fixed string) error {
 
 // table is the result file: a line for each type, with the step that it stops
 // at and the reason.
-func table(one published.Snapshot, results []Result) []byte {
+func table(one published.Snapshot, how string, results []Result) []byte {
 	var out bytes.Buffer
 	finished := 0
 	for _, r := range results {
@@ -176,7 +190,7 @@ func table(one published.Snapshot, results []Result) []byte {
 			finished++
 		}
 	}
-	fmt.Fprintf(&out, "# %s %s: %d types, %d finish the circle\n", one.Name, one.Version, len(results), finished)
+	fmt.Fprintf(&out, "# %s %s: %d types, %d finish the circle%s\n", one.Name, one.Version, len(results), finished, how)
 	fmt.Fprintf(&out, "# type, the step it stops at, and why (Reasons in circle.go). go test ./internal/circle -update writes this file.\n")
 	for _, r := range results {
 		fmt.Fprintln(&out, strings.TrimRight(fmt.Sprintf("%s\t%s\t%s", r.Type, r.Step, r.Reason), "\t"))

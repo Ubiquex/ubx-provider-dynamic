@@ -26,6 +26,9 @@ type Options struct {
 	Forgive map[string]map[standin.Reason]bool
 	// Only is the names of the types to run. All of them if it is empty.
 	Only []string
+	// Full is a round with everything that a user can set, and with a change of
+	// everything that can be changed. Only the stand-in for AWS can do it.
+	Full bool
 	// Then, for AWS, is called with each type that has run, while others still
 	// do. Most of a run there is waiting.
 	Then func(definition)
@@ -195,17 +198,14 @@ func (s *Snapshot) Run(o Options) []Result {
 	slots := make(chan struct{}, 8)
 	for m, defs := range s.defs {
 		if s.aws != nil {
-			// Each type has a stand-in of its own. Most of the time goes by with
-			// waiting, because the provider asks every five seconds whether a
-			// request is done.
-			many := make(chan struct{}, 600)
+			// Each type has a stand-in of its own, so all of them go at once.
+			// Most of the time goes by with waiting, because the provider asks
+			// every five seconds whether a request is done.
 			for _, d := range defs {
 				if len(o.Only) > 0 && !slices.Contains(o.Only, d.name) {
 					continue
 				}
 				wg.Go(func() {
-					many <- struct{}{}
-					defer func() { <-many }()
 					r := s.one(m, d, o)
 					mu.Lock()
 					all = append(all, r)
@@ -257,7 +257,7 @@ func (s *Snapshot) one(member string, d definition, o Options) Result {
 	// hundreds of them at once.
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
-	r := &round{ctx: ctx, p: s.p, api: a, def: d, schema: s.p.schemas[d.name], forgiven: forgiven}
+	r := &round{ctx: ctx, p: s.p, api: a, def: d, schema: s.p.schemas[d.name], forgiven: forgiven, full: o.Full}
 	return r.run()
 }
 

@@ -5,23 +5,20 @@
 
 ## In flight
 
-UBI-405, branch `roozbeh/ubi-aws-types-get-through`, the first of two parts:
-points 1 to 4 of the ticket. Names in lists, nulls, read-only and fixed
-properties by their whole path, and a refusal of a change of what is fixed.
+UBI-405, branch `roozbeh/ubi-aws-types-get-through-2`, the second of two parts:
+points 5 to 8 of the ticket. Every type of AWS has a name of its own, a resource
+is found by an identifier inside an object, the snapshot keeps which properties
+AWS never shows again and which operations a type has, and the circle has a
+second round for AWS with everything that can be set.
 
-At AWS v4.0.0 1,521 of 1,723 types finish the circle, and it was 903 before.
-187 more have no property that a change could touch, 12 have none that the
-stand-in can change, and 3 have an identifier inside an object. How to run it is
-in `README.md`, "How far each type gets".
+At AWS v4.0.0 1,540 of 1,728 types finish the circle, and 1,539 the second
+round. 187 more have no property that a change could touch. How to run it is in
+`README.md`, "How far each type gets".
 
-The published snapshot doesn't say which operations a type has. In the registry
-of 2026-12-30, 93 of those types have none in Cloud Control and 7 have no read,
-so they can't work whatever the circle says.
-
-Points 5 to 8 are not begun: the five types without a name of their own, the
-three identifiers, what the generator throws away (writeOnlyProperties, handlers,
-additionalProperties), and a second round with tags and optional properties. The
-plan for them is in the comment on the ticket.
+The published snapshot doesn't have `writeOnlyProperties` and `handlers` yet, so
+a password is a difference in each plan until AWS is generated again. That is a
+ticket of its own. The new snapshot won't have about 100 types that AWS can't
+create, read or delete.
 
 The other providers are tickets of their own, under UBI-394. Nothing is published
 until all of them work.

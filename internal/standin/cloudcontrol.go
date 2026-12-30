@@ -263,6 +263,19 @@ func hide(v any, path []string) {
 	}
 }
 
+// fixedAndHidden are the writeOnlyProperties that a change can't have.
+func (t *Controlled) fixedAndHidden() map[string]bool {
+	out := map[string]bool{}
+	for p := range t.writeOnly {
+		for c := range t.createOnly {
+			if strings.HasPrefix(p+"/", c+"/") {
+				out[p] = true
+			}
+		}
+	}
+	return out
+}
+
 // hides is the writeOnlyProperty that is at the path, or around it, or in the
 // value for it.
 func (t *Controlled) hides(path []string, value any) string {
@@ -337,6 +350,15 @@ func (t *Controlled) Shows(c Change) bool {
 	a, _ := json.Marshal(now)
 	b, _ := json.Marshal(c.Value)
 	return now != nil && string(a) == string(b)
+}
+
+// Fullest is a desired state with everything that a user can set, the tags
+// included. Of a oneOf it has the first branch. Two properties that AWS doesn't
+// take together are both in it if only the documentation says so.
+func (t *Controlled) Fullest() (Input, error) {
+	in := Input{Made: true, Giver: ByAPI, Param: "Identifier"}
+	in.Body = asMap(t.spec.fullest(t.schema))
+	return in, nil
 }
 
 // Changes are the properties that an update can change. What a read doesn't
@@ -518,6 +540,7 @@ func (t *Controlled) do(action string, in map[string]string, e *Exchange) any {
 			t.model = next
 			t.again(before, t.readOnly)
 			t.again(before, t.createOnly)
+			t.again(before, t.fixedAndHidden())
 		})
 	case "DeleteResource":
 		return starts("DELETE", func() { t.model = nil })

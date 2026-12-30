@@ -89,6 +89,28 @@ func calls(t *testing.T, typeName, schema string) func(action string, in map[str
 	}
 }
 
+func TestFullest(t *testing.T) {
+	c, err := NewCloudControl([]byte(queue))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, x := range []struct {
+		make func() (Input, error)
+		want string
+	}{
+		{func() (Input, error) { return c.Type("AWS::Test::Queue").Smallest("", "", "") }, `{"Rule":{"Days":1}}`},
+		{c.Type("AWS::Test::Queue").Fullest, `{"Name":"example","Rule":{"Days":1,"Kind":"example"},"Size":1}`},
+	} {
+		in, err := x.make()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := json.Marshal(in.Body); string(got) != x.want {
+			t.Errorf("got %s, want %s", got, x.want)
+		}
+	}
+}
+
 // The answers to a patch are the ones that people got from AWS:
 // https://github.com/hashicorp/terraform-provider-aws/issues/50629 and
 // https://github.com/go-to-k/cdkd/issues/4423
