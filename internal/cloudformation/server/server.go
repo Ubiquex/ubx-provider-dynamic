@@ -6,16 +6,14 @@
 // into dynserver.Server's REST-path-shaped CRUD -- see that package's
 // own doc comment for the full rationale, which applies here unchanged).
 //
-// Real, deliberate scope narrowing, flagged here rather than silently
-// matched to dynserver.Server: no field-level drift/normalize policy
-// (internal/dynserver/policy.go) for CFN resources yet -- not part of
-// this checkpoint's own explicit scope (schema + CCAPI execution). Update
-// only ever emits a real, top-level-only RFC 6902 JSON Patch (buildPatch
-// below) -- a nested object's own inner field changing produces a
-// top-level "replace" of that whole object, not a deep per-field patch;
-// CCAPI's own real handlers treat a replace of an object property as a
-// normal update in every real resource this checkpoint verified against,
-// so this is a real, working, if not maximally minimal, patch.
+// There is no field-level drift or normalize policy for these resources
+// (internal/dynserver/policy.go).
+//
+// A change is an RFC 6902 patch of top-level properties. If something inside an
+// object changes, the patch replaces the object as a whole: with every value
+// that it has, without the ones that only AWS sets, and without what was taken
+// out. A change of something that AWS takes only in a create is refused before
+// anything is sent (fixed.go).
 package server
 
 import (
@@ -250,14 +248,47 @@ func (s *Server) readFromAPI(ctx context.Context, rt *cloudformation.BuiltResour
 	return &v, nil, nil
 }
 
+// PlanResourceChange plans what was proposed, and says what of it takes a new
+// resource. ApplyResourceChange refuses the same, because a client can apply
+// without a plan, and ubx does for a change.
 func (s *Server) PlanResourceChange(_ context.Context, req *tfprotov6.PlanResourceChangeRequest) (*tfprotov6.PlanResourceChangeResponse, error) {
-	if _, err := s.resourceType(req.TypeName); err != nil {
+	rt, err := s.resourceType(req.TypeName)
+	if err != nil {
 		return &tfprotov6.PlanResourceChangeResponse{Diagnostics: diagError("unknown resource type", err.Error())}, nil
 	}
-	return &tfprotov6.PlanResourceChangeResponse{
-		PlannedState:   req.ProposedNewState,
-		PlannedPrivate: plannedPrivateMarker,
-	}, nil
+	out := &tfprotov6.PlanResourceChangeResponse{PlannedState: req.ProposedNewState, PlannedPrivate: plannedPrivateMarker}
+	for _, state := range []*tfprotov6.DynamicValue{req.PriorState, req.ProposedNewState} {
+		if state == nil {
+			return out, nil
+		}
+		null, err := state.IsNull()
+		if err != nil {
+			return &tfprotov6.PlanResourceChangeResponse{Diagnostics: diagError("decode state", err.Error())}, nil
+		}
+		if null {
+			return out, nil
+		}
+	}
+	prior, err := req.PriorState.Unmarshal(rt.ObjectType)
+	if err != nil {
+		return &tfprotov6.PlanResourceChangeResponse{Diagnostics: diagError("decode prior state", err.Error())}, nil
+	}
+	planned, err := req.ProposedNewState.Unmarshal(rt.ObjectType)
+	if err != nil {
+		return &tfprotov6.PlanResourceChangeResponse{Diagnostics: diagError("decode proposed state", err.Error())}, nil
+	}
+	fixed, err := fixedChanges(prior, planned, rt)
+	if err != nil {
+		return &tfprotov6.PlanResourceChangeResponse{Diagnostics: diagError("plan resource", err.Error())}, nil
+	}
+	for _, path := range fixed {
+		p := tftypes.NewAttributePath()
+		for _, name := range path {
+			p = p.WithAttributeName(name)
+		}
+		out.RequiresReplace = append(out.RequiresReplace, p)
+	}
+	return out, nil
 }
 
 func (s *Server) ApplyResourceChange(ctx context.Context, req *tfprotov6.ApplyResourceChangeRequest) (*tfprotov6.ApplyResourceChangeResponse, error) {
@@ -329,16 +360,26 @@ func (s *Server) applyUpdate(ctx context.Context, rt *cloudformation.BuiltResour
 	if err != nil {
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("update resource", err.Error())}, nil
 	}
+	fixed, err := fixedChanges(prior, planned, rt)
+	if err != nil {
+		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("update resource", err.Error())}, nil
+	}
+	if len(fixed) > 0 {
+		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: refuseFixed(rt, fixed)}, nil
+	}
 	patchJSON, err := buildPatch(prior, planned, rt)
 	if err != nil {
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("update resource", err.Error())}, nil
 	}
 	if patchJSON == "[]" {
-		dv, err := tfprotov6.NewDynamicValue(rt.ObjectType, planned)
+		diags, err := nothingSent(prior, planned, rt)
 		if err != nil {
-			return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("encode new state", err.Error())}, nil
+			return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("update resource", err.Error())}, nil
 		}
-		return &tfprotov6.ApplyResourceChangeResponse{NewState: &dv}, nil
+		if diags != nil {
+			return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diags}, nil
+		}
+		return &tfprotov6.ApplyResourceChangeResponse{NewState: req.PriorState}, nil
 	}
 
 	pe, err := s.CCAPI.UpdateResource(ctx, rt.TypeName, identifier, patchJSON)

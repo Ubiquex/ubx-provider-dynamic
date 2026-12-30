@@ -4,6 +4,8 @@ import (
 	"bufio"
 	"bytes"
 	"cmp"
+	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -11,7 +13,11 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
+
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
 
 	"github.com/ubiquex/ubx-provider-dynamic/internal/published"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/standin"
@@ -50,7 +56,18 @@ func TestCircle(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer s.Close()
-			got := s.Run(Options{})
+			var withTags atomic.Int32
+			got := s.Run(Options{Then: func(def definition) {
+				if fixed := tagged[def.name]; fixed != "" {
+					withTags.Add(1)
+					if err := tags(s, def, fixed); err != nil {
+						t.Errorf("%s with a tag: %v", def.name, err)
+					}
+				}
+			}})
+			if n := int(withTags.Load()); one.Name == "aws" && n != len(tagged) {
+				t.Errorf("%d types were tried with a tag, and there are %d", n, len(tagged))
+			}
 			if len(got) != len(s.p.schemas) {
 				t.Errorf("%d types were tried, and the provider has %d", len(got), len(s.p.schemas))
 			}
@@ -80,6 +97,73 @@ func TestCircle(t *testing.T) {
 			}
 		})
 	}
+}
+
+// tagged are types that go through the circle with a tag too, and for each a
+// property that is fixed when it is created.
+var tagged = map[string]string{"aws_vpc": "CidrBlock", "aws_s3_bucket": "BucketName", "aws_sqs_queue": "QueueName"}
+
+// tags makes a type of AWS with a tag, changes the tag, takes it away and
+// deletes the thing. On the way it tries to change what is fixed.
+func tags(s *Snapshot, def definition, fixed string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancel()
+	name, aws := def.name, s.aws.Type(def.readAt)
+	aws.Reset()
+	r := &round{ctx: ctx, p: s.p, api: aws, def: def, schema: s.p.schemas[name]}
+	in, err := aws.Smallest("", "", "")
+	if err != nil {
+		return err
+	}
+	tag := func(v string) any { return []any{map[string]any{"Key": "team", "Value": v}} }
+	in.Body["Tags"] = tag("a")
+	written, stopped := r.write(in)
+	if stopped {
+		return errors.New(r.out.Detail)
+	}
+	next, err := planned(r.schema, written)
+	if err != nil {
+		return err
+	}
+	null := tftypes.NewValue(r.schema.object, nil)
+	state := null
+	for _, want := range []any{tag("a"), tag("b"), nil} {
+		if !state.IsNull() {
+			if next, err = with(state, []string{"Tags"}, want); err != nil {
+				return err
+			}
+		}
+		if state, err = s.p.apply(ctx, name, state, next); err != nil {
+			return err
+		}
+		if state, err = s.p.read(ctx, name, state); err != nil {
+			return err
+		}
+		has, _ := valueAt(state, []string{"Tags"})
+		seen, _ := aws.Seen()
+		if there := seen.(map[string]any)["Tags"]; !same(plain(has), want) || !same(there, want) {
+			return fmt.Errorf("the tags were to be %v. AWS has %v, and the state has %v", want, there, plain(has))
+		}
+	}
+
+	asked := len(aws.Log())
+	if next, err = with(state, []string{fixed}, "another"); err != nil {
+		return err
+	}
+	if _, err := s.p.apply(ctx, name, state, next); err == nil || !strings.Contains(err.Error(), "fixed at creation") {
+		return fmt.Errorf("a change of %s wasn't refused as fixed: %v", fixed, err)
+	}
+	if n := len(aws.Log()) - asked; n > 0 {
+		return fmt.Errorf("a change of %s was refused, and %d requests were sent", fixed, n)
+	}
+
+	if _, err := s.p.apply(ctx, name, state, null); err != nil {
+		return err
+	}
+	if state, err = s.p.read(ctx, name, state); err != nil || !state.IsNull() {
+		return fmt.Errorf("it is still there after the delete: %v", err)
+	}
+	return nil
 }
 
 // table is the result file: a line for each type, with the step that it stops

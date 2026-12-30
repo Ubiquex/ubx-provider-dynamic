@@ -3,9 +3,10 @@ package server
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 
-	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 
 	"github.com/ubiquex/ubx-provider-dynamic/internal/cloudformation"
@@ -107,59 +108,27 @@ func objectAsMap(v tftypes.Value) (map[string]any, error) {
 	return out, nil
 }
 
-// desiredStateJSON builds CCAPI's own real, JSON-string-encoded
-// "DesiredState" from planned -- every non-null, non-Computed top-level
-// attribute, real-cased via rt.WireNames.
+// desiredStateJSON is what a create sends: every property that has a value and
+// that AWS doesn't set itself.
 func desiredStateJSON(planned tftypes.Value, rt *cloudformation.BuiltResource) (string, error) {
 	m, err := objectAsMap(planned)
 	if err != nil {
 		return "", fmt.Errorf("encode planned state: %w", err)
 	}
-	computed := computedAttrNames(rt.Schema.Block.Attributes)
-
-	real := map[string]any{}
-	for snake, val := range m {
-		if val == nil || computed[snake] {
-			continue
-		}
-		wn, ok := rt.WireNames[snake]
-		if !ok {
-			continue
-		}
-		real[wn.Real] = rekeyToReal(val, wn.Children)
-	}
-	b, err := json.Marshal(real)
+	b, err := json.Marshal(rekeyToReal(m, rt.WireNames))
 	if err != nil {
 		return "", fmt.Errorf("marshal desired state: %w", err)
 	}
 	return string(b), nil
 }
 
-func computedAttrNames(attrs []*tfprotov6.SchemaAttribute) map[string]bool {
-	out := make(map[string]bool, len(attrs))
-	for _, a := range attrs {
-		if a.Computed && !a.Optional && !a.Required {
-			out[a.Name] = true
-		}
-	}
-	return out
-}
-
-// buildPatch builds a real, top-level-only RFC 6902 JSON Patch document
-// from prior -> planned (see this package's own doc comment for the
-// real, deliberate top-level-only scope). Create-only attributes are
-// skipped: CCAPI's own real handlers reject a patch touching one of
-// them, and Terraform's own plan/diff already forces a replace (new
-// resource) rather than an update whenever a create-only-shaped
-// attribute genuinely changes -- ubx core's own plan step, not this
-// provider's job to re-derive here.
+// buildPatch is the patch from prior to planned, "[]" if there is nothing to
+// send. What is fixed at creation has no place in it: applyUpdate has refused
+// a change of it by then.
+//
+// An attribute that is unknown gives no operation: it is a value that AWS
+// decides, and never one to send.
 func buildPatch(prior, planned tftypes.Value, rt *cloudformation.BuiltResource) (string, error) {
-	// Same per-attribute skip as desiredStateJSON, for the same reason: an
-	// update's own planned state carries unknowns too, for any Computed
-	// attribute absent from config, so converting either side wholesale
-	// fails identically. A skipped attribute simply produces no patch
-	// operation, which is correct: an unknown is a value CCAPI is about to
-	// decide, never one to send it.
 	priorMap, err := objectAsMap(prior)
 	if err != nil {
 		return "", fmt.Errorf("encode prior state: %w", err)
@@ -168,40 +137,29 @@ func buildPatch(prior, planned tftypes.Value, rt *cloudformation.BuiltResource) 
 	if err != nil {
 		return "", fmt.Errorf("encode planned state: %w", err)
 	}
-	computed := computedAttrNames(rt.Schema.Block.Attributes)
 
 	type op struct {
 		Op    string `json:"op"`
 		Path  string `json:"path"`
 		Value any    `json:"value,omitempty"`
 	}
-	var ops []op
+	ops := []op{} // a nil slice would become null, and that is no patch
 
-	for snake, newVal := range plannedMap {
-		if computed[snake] || rt.CreateOnlyProperties[snake] {
+	for _, attr := range slices.Sorted(maps.Keys(plannedMap)) {
+		n := rt.WireNames[attr]
+		if n == nil || n.ReadOnly || n.CreateOnly {
 			continue
 		}
-		wn, ok := rt.WireNames[snake]
-		if !ok {
-			continue
+		before, after := priorMap[attr], plannedMap[attr]
+		switch value := rekeyToReal(after, n.Children); {
+		case after == nil && before != nil:
+			ops = append(ops, op{Op: "remove", Path: "/" + n.Real})
+		case after == nil || sameJSON(value, rekeyToReal(before, n.Children)):
+		case before == nil:
+			ops = append(ops, op{Op: "add", Path: "/" + n.Real, Value: value})
+		default:
+			ops = append(ops, op{Op: "replace", Path: "/" + n.Real, Value: value})
 		}
-		oldVal, existed := priorMap[snake]
-		if newVal == nil {
-			if existed && oldVal != nil {
-				ops = append(ops, op{Op: "remove", Path: "/" + wn.Real})
-			}
-			continue
-		}
-		newB, _ := json.Marshal(rekeyToReal(newVal, wn.Children))
-		oldB, _ := json.Marshal(rekeyToReal(oldVal, wn.Children))
-		if string(newB) == string(oldB) {
-			continue
-		}
-		action := "replace"
-		if !existed || oldVal == nil {
-			action = "add"
-		}
-		ops = append(ops, op{Op: action, Path: "/" + wn.Real, Value: rekeyToReal(newVal, wn.Children)})
 	}
 
 	b, err := json.Marshal(ops)
@@ -211,22 +169,32 @@ func buildPatch(prior, planned tftypes.Value, rt *cloudformation.BuiltResource) 
 	return string(b), nil
 }
 
-// rekeyToReal recursively remaps a decoded/JSON-shaped value's own map
-// keys from ubx's own snake_case to the resource's real CFN-cased
-// property names, using names (this level's own real WireNames -- see
-// that type's own doc comment for why this exists instead of an
-// algorithmic case reversal).
+func sameJSON(a, b any) bool {
+	x, _ := json.Marshal(a)
+	y, _ := json.Marshal(b)
+	return string(x) == string(y)
+}
+
+// rekeyToReal gives the keys of a value the names that AWS has for them. A value
+// without names stays as it is.
+//
+// A property that is null is one that nobody set: every attribute of an object
+// has a value on the way here, set or not. AWS takes no null for it, so it is
+// left out. Where a user writes a null in a value without names, it stays.
+//
+// What only AWS sets is left out too, and only that: the rest of an object that
+// has such a property inside is sent.
 func rekeyToReal(v any, names cloudformation.WireNames) any {
+	if len(names) == 0 {
+		return v
+	}
 	switch t := v.(type) {
 	case map[string]any:
 		out := make(map[string]any, len(t))
 		for k, val := range t {
-			wn, ok := names[k]
-			if !ok {
-				out[k] = val
-				continue
+			if n := names[k]; n != nil && val != nil && !n.ReadOnly {
+				out[n.Real] = rekeyToReal(val, n.Children)
 			}
-			out[wn.Real] = rekeyToReal(val, wn.Children)
 		}
 		return out
 	case []any:
@@ -235,51 +203,31 @@ func rekeyToReal(v any, names cloudformation.WireNames) any {
 			out[i] = rekeyToReal(e, names)
 		}
 		return out
-	default:
+	}
+	return v
+}
+
+// rekeyToSnake is the way back. It leaves out what AWS answers with and the
+// schema doesn't have.
+func rekeyToSnake(v any, names cloudformation.WireNames) any {
+	if len(names) == 0 {
 		return v
 	}
-}
-
-// rekeyToSnake recursively remaps a decoded CCAPI response's own real
-// CFN-cased map keys back to ubx's own snake_case attribute names, the
-// reverse of rekeyToReal -- wire.FromJSON needs keys matching the
-// resource's own real ObjectType attribute names (always snake_case).
-func rekeyToSnake(v any, names cloudformation.WireNames) any {
-	reverse := make(map[string]string, len(names))
-	children := make(map[string]cloudformation.WireNames, len(names))
-	for snake, wn := range names {
-		reverse[wn.Real] = snake
-		children[wn.Real] = wn.Children
-	}
-	return rekeyToSnakeWith(v, reverse, children)
-}
-
-func rekeyToSnakeWith(v any, reverse map[string]string, children map[string]cloudformation.WireNames) any {
 	switch t := v.(type) {
 	case map[string]any:
 		out := make(map[string]any, len(t))
-		for k, val := range t {
-			snake, ok := reverse[k]
-			if !ok {
-				continue
+		for attr, n := range names {
+			if val, ok := t[n.Real]; ok {
+				out[attr] = rekeyToSnake(val, n.Children)
 			}
-			childNames := children[k]
-			childReverse := make(map[string]string, len(childNames))
-			childChildren := make(map[string]cloudformation.WireNames, len(childNames))
-			for s, wn := range childNames {
-				childReverse[wn.Real] = s
-				childChildren[wn.Real] = wn.Children
-			}
-			out[snake] = rekeyToSnakeWith(val, childReverse, childChildren)
 		}
 		return out
 	case []any:
 		out := make([]any, len(t))
 		for i, e := range t {
-			out[i] = rekeyToSnakeWith(e, reverse, children)
+			out[i] = rekeyToSnake(e, names)
 		}
 		return out
-	default:
-		return v
 	}
+	return v
 }

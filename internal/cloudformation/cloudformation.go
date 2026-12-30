@@ -122,36 +122,34 @@ func ParseResourceSchema(data []byte) (*ResourceSchema, error) {
 // BuiltResource is one real CFN resource type, translated and ready for
 // internal/cloudformation/server to serve real tfplugin6 RPCs against.
 type BuiltResource struct {
-	TypeName             string // real "AWS::<Namespace>::<Type>"
-	ResourceTypeName     string // ubx-provider-dynamic's own real resource type key (naming.go's Resolve)
-	NamingStrategy       smithy.Strategy
-	Schema               *tfprotov6.Schema
-	ObjectType           tftypes.Type
-	PrimaryIdentifier    []string // ubx attribute names, already snake_cased by Build (e.g. "queue_url")
-	CreateOnlyProperties map[string]bool
-	WireNames            WireNames // real, recursive snake_case -> CFN-cased property name map
+	TypeName          string // real "AWS::<Namespace>::<Type>"
+	ResourceTypeName  string // ubx-provider-dynamic's own real resource type key (naming.go's Resolve)
+	NamingStrategy    smithy.Strategy
+	Schema            *tfprotov6.Schema
+	ObjectType        tftypes.Type
+	PrimaryIdentifier []string // ubx attribute names, already snake_cased by Build (e.g. "queue_url")
+	WireNames         WireNames
 }
 
-// WireNames is a real, recursive map from ubx's own snake_case attribute
-// name to the resource's real, original CFN property name (e.g.
-// "queue_arn" -> "QueueArn") at the SAME object level, plus each
-// object-typed child's own WireNames -- built alongside convertSchema,
-// since internal/schema.Translator's own BuildProperties snake-cases
-// every name itself and does not hand the real original one back. Real,
-// deliberate reason this exists at all rather than reverse-computing
-// PascalCase from snake_case algorithmically: confirmed live, AWS's own
-// real CFN property casing is not uniformly reversible from
-// ToSnakeCase's output (an acronym run like "ARN" round-trips to
-// "Arn", not "ARN", under a naive capitalize-each-segment reversal --
-// sometimes correct by coincidence, "KmsMasterKeyId" -> "kms_master_key_id"
-// -> "KmsMasterKeyId", sometimes not) -- guessing would silently send a
-// real, wrong property name to CCAPI. WireNames records the truth
-// instead.
-type WireNames map[string]wireName
+// WireNames has AWS's own name for each attribute of an object, by the name of
+// the attribute ("queue_arn" -> "QueueArn"), and the same for what is inside it.
+// A list has the names of its elements.
+//
+// The names are recorded and not computed, because snake_case can't be turned
+// back: "kms_key_arn" can have been KmsKeyArn or KmsKeyARN.
+//
+// Something without names here is a single value, or one that the schema leaves
+// open (a map, a JSON policy). Its keys belong to the user and go both ways as
+// they are.
+type WireNames map[string]*wireName
 
 type wireName struct {
 	Real     string
 	Children WireNames
+	// ReadOnly is what only AWS sets, and CreateOnly what a change can't touch.
+	// Each is about this property and what is inside it, and not about the
+	// object that it is in.
+	ReadOnly, CreateOnly bool
 }
 
 // Note mirrors every other real schema-source package's identical real
@@ -184,6 +182,11 @@ func Build(files map[string]*ResourceSchema, known smithy.KnownNames) (map[strin
 
 		root := convertSchema(&rawSchema{Type: "object", Properties: rs.Properties, Required: rs.Required}, rs.Definitions, map[string]bool{})
 		applyReadOnly(root, rs.ReadOnlyProperties)
+		for _, ptr := range rs.CreateOnlyProperties {
+			mark(root, strings.Split(strings.TrimPrefix(ptr, "/"), "/"), func(s *openapi3.Schema) {
+				s.Extensions = map[string]any{createOnly: true}
+			})
+		}
 
 		attrs := tr.BuildTopLevel(root, typeName)
 		markServerDefaultable(attrs)
@@ -198,7 +201,7 @@ func Build(files map[string]*ResourceSchema, known smithy.KnownNames) (map[strin
 		block := &tfprotov6.SchemaBlock{Version: 1, Attributes: attrs}
 		schema := &tfprotov6.Schema{Version: 1, Block: block}
 		objType := attrsObjectType(attrs)
-		wireNames := buildWireNames(rs.Properties, rs.Definitions, map[string]bool{})
+		wireNames := namesOf(root, objType)
 
 		ns, resourceType := SplitTypeName(typeName)
 		resolvedName, strategy := Resolve(ns, resourceType, known)
@@ -213,22 +216,15 @@ func Build(files map[string]*ResourceSchema, known smithy.KnownNames) (map[strin
 				primaryID = append(primaryID, uschema.ToSnakeCase(name))
 			}
 		}
-		createOnly := map[string]bool{}
-		for _, ptr := range rs.CreateOnlyProperties {
-			if name, ok := topLevelPropertyFromPointer(ptr); ok {
-				createOnly[uschema.ToSnakeCase(name)] = true
-			}
-		}
 
 		out[resolvedName] = &BuiltResource{
-			TypeName:             typeName,
-			ResourceTypeName:     resolvedName,
-			NamingStrategy:       strategy,
-			Schema:               schema,
-			ObjectType:           objType,
-			PrimaryIdentifier:    primaryID,
-			CreateOnlyProperties: createOnly,
-			WireNames:            wireNames,
+			TypeName:          typeName,
+			ResourceTypeName:  resolvedName,
+			NamingStrategy:    strategy,
+			Schema:            schema,
+			ObjectType:        objType,
+			PrimaryIdentifier: primaryID,
+			WireNames:         wireNames,
 		}
 	}
 
@@ -253,14 +249,8 @@ func SplitTypeName(typeName string) (namespace, resourceType string) {
 	return parts[1], parts[2]
 }
 
-// topLevelPropertyFromPointer reads a real CFN JSON-Pointer property
-// reference ("/properties/QueueUrl") and returns its real top-level
-// property name. Real, deliberate scope narrowing: a pointer reaching
-// deeper than one level ("/properties/Foo/Bar", confirmed rare in the
-// real registry) resolves to its own top-level segment only -- marking
-// the whole nested Foo object, not the specific Bar field, ReadOnly/
-// CreateOnly. Flagged here, not hidden: a real, future refinement, not
-// attempted this pass.
+// topLevelPropertyFromPointer is the first property in a pointer such as
+// /properties/QueueUrl.
 func topLevelPropertyFromPointer(ptr string) (string, bool) {
 	segs := strings.Split(strings.TrimPrefix(ptr, "/"), "/")
 	if len(segs) < 2 || segs[0] != "properties" {
@@ -269,22 +259,53 @@ func topLevelPropertyFromPointer(ptr string) (string, bool) {
 	return segs[1], true
 }
 
-// applyReadOnly marks root's own direct child properties named by ptrs
-// (top-level segment only, see topLevelPropertyFromPointer) ReadOnly --
-// CFN carries this as a separate, resource-level pointer list rather
-// than OpenAPI/Discovery-Document's own inline per-property boolean, so
-// it has to be layered on after the object tree is built, not read
-// during conversion the way convertSchema reads type/properties/items.
-func applyReadOnly(root *openapi3.Schema, ptrs []string) {
-	for _, ptr := range ptrs {
-		name, ok := topLevelPropertyFromPointer(ptr)
-		if !ok {
-			continue
-		}
-		if ref, ok := root.Properties[name]; ok && ref.Value != nil {
-			ref.Value.ReadOnly = true
+// createOnly is the extension that says so on a property.
+const createOnly = "createOnly"
+
+// mark calls f for the property at a path, such as [properties Endpoint
+// Address] or [properties Rules * Id], in every branch that has it.
+// convertSchema makes a schema of its own for each use of a definition, so
+// this is about the one path only.
+func mark(s *openapi3.Schema, path []string, f func(*openapi3.Schema)) {
+	if len(path) == 0 {
+		f(s)
+		return
+	}
+	switch p := s.Properties[path[0]]; {
+	case p != nil:
+		mark(p.Value, path[1:], f)
+	case (path[0] == "*" || path[0] == "items") && s.Items != nil:
+		mark(s.Items.Value, path[1:], f)
+	case path[0] == "properties":
+		mark(s, path[1:], f)
+	}
+	for _, branches := range []openapi3.SchemaRefs{s.OneOf, s.AnyOf, s.AllOf} {
+		for _, b := range branches {
+			mark(b.Value, path, f)
 		}
 	}
+}
+
+// applyReadOnly marks the properties that only AWS sets. An object with
+// nothing but such properties is one itself, and so is a list of them.
+func applyReadOnly(root *openapi3.Schema, ptrs []string) {
+	for _, ptr := range ptrs {
+		mark(root, strings.Split(strings.TrimPrefix(ptr, "/"), "/"), func(s *openapi3.Schema) { s.ReadOnly = true })
+	}
+	var whole func(s *openapi3.Schema) bool
+	whole = func(s *openapi3.Schema) bool {
+		if s.Items != nil {
+			s.ReadOnly = whole(s.Items.Value) || s.ReadOnly
+		}
+		n, all := 0, true
+		eachProperty(s, func(_ string, p *openapi3.Schema) {
+			n++
+			all = whole(p) && all
+		})
+		s.ReadOnly = s.ReadOnly || n > 0 && all
+		return s.ReadOnly
+	}
+	whole(root)
 }
 
 // convertSchema converts one real CFN schema node into a real, already-
@@ -360,49 +381,56 @@ func convertSchema(raw *rawSchema, definitions map[string]*rawSchema, active map
 	return s
 }
 
-// buildWireNames walks props (an object schema's own real "properties"
-// map) and builds the real snake_case -> CFN-cased WireNames tree for
-// this level, recursing into any real, resolvable object-typed child
-// (through $ref/definitions, mirroring convertSchema's own identical
-// real cycle guard). A non-object property (scalar/array-of-scalar) has
-// no Children, only its own Real name.
-func buildWireNames(props map[string]*rawSchema, definitions map[string]*rawSchema, active map[string]bool) WireNames {
-	out := make(WireNames, len(props))
-	for name, raw := range props {
-		resolved, childActive := resolveForWireNames(raw, definitions, active)
-		wn := wireName{Real: name}
-		if resolved != nil && resolved.Type == "object" && len(resolved.Properties) > 0 {
-			wn.Children = buildWireNames(resolved.Properties, definitions, childActive)
-		}
-		out[uschema.ToSnakeCase(name)] = wn
+// namesOf has the names for a value of type t, which the translator made from
+// s. It goes by the type, so that it has a name wherever the translator made an
+// attribute and nowhere else.
+func namesOf(s *openapi3.Schema, t tftypes.Type) WireNames {
+	if l, ok := t.(tftypes.List); ok && s.Items != nil {
+		return namesOf(s.Items.Value, l.ElementType)
 	}
+	obj, ok := t.(tftypes.Object)
+	if !ok {
+		return nil
+	}
+	out := WireNames{}
+	eachProperty(s, func(name string, p *openapi3.Schema) {
+		attr := uschema.ToSnakeCase(name)
+		at, ok := obj.AttributeTypes[attr]
+		if !ok {
+			return
+		}
+		if out[attr] == nil {
+			out[attr] = &wireName{Real: name, ReadOnly: p.ReadOnly, CreateOnly: p.Extensions[createOnly] != nil}
+		}
+		// Two branches can have the property, each with something else in it.
+		for child, n := range namesOf(p, at) {
+			if out[attr].Children == nil {
+				out[attr].Children = WireNames{}
+			}
+			if out[attr].Children[child] == nil {
+				out[attr].Children[child] = n
+			}
+		}
+	})
 	return out
 }
 
-// resolveForWireNames follows a real $ref (if any) to its own real
-// definition, exactly like convertSchema's own identical resolution --
-// restated here rather than shared, since it also needs to hand back the
-// active-cycle-guard map for the caller's own recursive Children call
-// (convertSchema's own version returns a built *openapi3.Schema instead,
-// a different real return shape for a different real caller).
-func resolveForWireNames(raw *rawSchema, definitions map[string]*rawSchema, active map[string]bool) (*rawSchema, map[string]bool) {
-	if raw == nil || raw.Ref == "" {
-		return raw, active
+// eachProperty calls f for every property of an object, those of its oneOf,
+// anyOf and allOf included. Its own come first.
+func eachProperty(s *openapi3.Schema, f func(name string, p *openapi3.Schema)) {
+	names := make([]string, 0, len(s.Properties))
+	for name := range s.Properties {
+		names = append(names, name)
 	}
-	defName := strings.TrimPrefix(raw.Ref, "#/definitions/")
-	if active[defName] {
-		return nil, active
+	sort.Strings(names)
+	for _, name := range names {
+		f(name, s.Properties[name].Value)
 	}
-	target, ok := definitions[defName]
-	if !ok {
-		return nil, active
+	for _, branches := range []openapi3.SchemaRefs{s.OneOf, s.AnyOf, s.AllOf} {
+		for _, b := range branches {
+			eachProperty(b.Value, f)
+		}
 	}
-	next := make(map[string]bool, len(active)+1)
-	for k, v := range active {
-		next[k] = v
-	}
-	next[defName] = true
-	return target, next
 }
 
 func sortedRawSchemaKeys(m map[string]*rawSchema) []string {
