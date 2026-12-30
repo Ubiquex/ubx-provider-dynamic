@@ -43,6 +43,9 @@ var terminalStatusCodes = map[int]bool{
 // core's own reconcile-by-query (docs/executor.md) verifies ground truth
 // via ReadResource rather than trusting a guess.
 //
+// A request that makes something and surely did nothing (Undone) is one too,
+// whatever its status.
+//
 // Defaulting to "not terminal" whenever uncertain is deliberate -- the
 // identical asymmetry UBI-44's own "lying destroy" finding established in
 // ubx core itself (docs/executor.md): a false negative (classified
@@ -51,6 +54,10 @@ var terminalStatusCodes = map[int]bool{
 // wasn't) can never be corrected within the same ship invocation, since
 // core never revisits a resource it has already marked failed.
 func IsTerminal(err error) bool {
+	var undone *Undone
+	if errors.As(err, &undone) {
+		return true
+	}
 	var apiErr *APIError
 	if !errors.As(err, &apiErr) {
 		return false

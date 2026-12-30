@@ -20,7 +20,6 @@ import (
 	"net/url"
 	"slices"
 	"strings"
-	"time"
 )
 
 // Authenticator is Phase 2's own real seam, stubbed here per Phase 1's
@@ -45,6 +44,8 @@ type Client struct {
 	// Do treats as exactly one attempt, no retries -- the safe default for
 	// any caller that doesn't explicitly opt in.
 	Retry RetryPolicy
+
+	makes bool // see Making
 }
 
 // NewClient returns a Client with a real, bounded-timeout http.Client --
@@ -123,40 +124,14 @@ func (c *Client) Do(ctx context.Context, method, path string, body any) (statusC
 // (nil if there is none) and the headers. IsTerminal says of an error whether
 // the API refused the request.
 func (c *Client) Send(ctx context.Context, call Call) (statusCode int, decoded any, header http.Header, err error) {
-	var lastHeader http.Header
-	var lastStatus int
-	unclear := false // an attempt before this one can have done the work
-
-	for attempt := 0; attempt < c.Retry.maxAttempts(); attempt++ {
-		if attempt > 0 {
-			wait := c.Retry.backoff(attempt-1, lastStatus, lastHeader)
-			select {
-			case <-time.After(wait):
-			case <-ctx.Done():
-				return 0, nil, nil, fmt.Errorf("restexec: %s %s: %w", call.Method, call.Path, ctx.Err())
-			}
+	return c.send(ctx, call.Method+" "+call.Path+": ", func() (int, any, http.Header, error) {
+		status, decoded, header, err := c.once(ctx, call)
+		if says, _ := decoded.(map[string]any); err == nil && call.Worked != "" && says[call.Worked] == false {
+			raw, _ := json.Marshal(says)
+			return status, nil, header, &APIError{StatusCode: status, Method: call.Method, Path: call.Path, Body: string(raw), Header: header, Refused: true}
 		}
-
-		statusCode, decoded, lastHeader, err = c.once(ctx, call)
-		lastStatus = statusCode
-		if err == nil {
-			if says, _ := decoded.(map[string]any); call.Worked != "" && says[call.Worked] == false {
-				raw, _ := json.Marshal(says)
-				return statusCode, nil, lastHeader, &APIError{StatusCode: statusCode, Method: call.Method, Path: call.Path, Body: string(raw), Header: lastHeader, Unclear: unclear, Refused: true}
-			}
-			return statusCode, decoded, lastHeader, nil
-		}
-		// No status is a failure of the network, which can be gone in a moment.
-		if errors.Is(err, ErrOtherHost) || statusCode != 0 && !isRetryableStatus(statusCode) {
-			var refused *APIError
-			if errors.As(err, &refused) {
-				refused.Unclear = unclear
-			}
-			return statusCode, decoded, lastHeader, err
-		}
-		unclear = unclear || statusCode != http.StatusTooManyRequests
-	}
-	return statusCode, decoded, lastHeader, err
+		return status, decoded, header, err
+	})
 }
 
 // own is the address that the API named for the next request, if it is one of
@@ -212,14 +187,14 @@ func (c *Client) once(ctx context.Context, call Call) (statusCode int, decoded a
 	if call.Body != nil {
 		b, err := json.Marshal(call.Body)
 		if err != nil {
-			return 0, nil, nil, fmt.Errorf("restexec: marshal request body: %w", err)
+			return 0, nil, nil, &unsent{fmt.Errorf("restexec: marshal request body: %w", err)}
 		}
 		reqBody = bytes.NewReader(b)
 	}
 
 	req, err := http.NewRequestWithContext(ctx, method, u, reqBody)
 	if err != nil {
-		return 0, nil, nil, fmt.Errorf("restexec: build request: %w", err)
+		return 0, nil, nil, &unsent{fmt.Errorf("restexec: build request: %w", err)}
 	}
 	req.Header.Set("Accept", "application/json")
 	if reqBody != nil {
@@ -233,11 +208,11 @@ func (c *Client) once(ctx context.Context, call Call) (statusCode int, decoded a
 	}
 	if c.Authenticator != nil {
 		if err := c.Authenticator.Apply(req); err != nil {
-			return 0, nil, nil, fmt.Errorf("restexec: apply auth: %w", err)
+			return 0, nil, nil, &unsent{fmt.Errorf("restexec: apply auth: %w", err)}
 		}
 	}
 
-	resp, err := c.HTTPClient.Do(req)
+	resp, err := c.roundTrip(req)
 	if err != nil {
 		return 0, nil, nil, fmt.Errorf("restexec: %s %s: %w", method, path, err)
 	}

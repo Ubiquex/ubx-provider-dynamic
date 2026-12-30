@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
+	"google.golang.org/grpc/status"
 
 	"github.com/ubiquex/ubx-provider-dynamic/internal/standin"
 )
@@ -62,6 +63,7 @@ var Reasons = map[standin.Reason]string{
 	Needless:         "the schema requires an attribute that the API doesn't",
 	Taken:            "a create with a PUT on an address where something is already isn't refused",
 	Unadopted:        "a read with nothing but what identifies it doesn't find it, or shows something else",
+	Twice:            "after the answer to a create was lost, there are two things, or the provider says that it knows how it ended",
 	Lost:             "a value that was sent is in the answer of the API and not in the state",
 	NoChange:         "the API has no operation to change it",
 	Apart:            "no single request of the API can say all of the changes, and ubx refuses them with nothing sent",
@@ -79,6 +81,7 @@ const (
 	Accepted        standin.Reason = "accepted"
 	Apart           standin.Reason = "apart"
 	Lost            standin.Reason = "lost"
+	Twice           standin.Reason = "twice"
 	Unadopted       standin.Reason = "unadopted"
 	NoChange        standin.Reason = "no_change"
 	NothingToChange standin.Reason = "nothing_to_change"
@@ -121,6 +124,9 @@ type api interface {
 	Shows(standin.Change) bool
 	Seen() (answer any, wrapper []string)
 	Adopting(param string)
+	Reset()
+	Losing()
+	Makes() int
 }
 
 // round is one type on its way.
@@ -247,6 +253,11 @@ func (r *round) run() Result {
 	if err != nil {
 		return r.stop(Create, NoAttribute, "%v", err)
 	}
+	if _, slow := r.api.(*standin.Controlled); !slow && !r.forgiven[Twice] {
+		if n, err := r.lose(plan); n > 1 || n == 1 && !unknown(err) && (r.def.method != "PUT" || err != nil) {
+			return r.stop(Create, Twice, "the answer to %s %s was lost, and there are %d now. The provider says %v", r.def.method, r.def.createPath, n, err)
+		}
+	}
 	made, err := r.p.apply(r.ctx, r.def.name, null, plan)
 	if err != nil {
 		return r.failed(Create, err)
@@ -360,6 +371,23 @@ func (r *round) run() Result {
 		return r.out
 	}
 	return r.stop(Finished, "", "")
+}
+
+// lose makes a thing whose answer is lost, and says how many there are then. A
+// PUT makes the same one again, and can know that it is there.
+func (r *round) lose(plan tftypes.Value) (int, error) {
+	r.api.Losing()
+	_, err := r.p.apply(r.ctx, r.def.name, tftypes.NewValue(r.schema.object, nil), plan)
+	n := r.api.Makes()
+	r.api.Reset()
+	return n, err
+}
+
+// unknown is that the provider gives back no diagnostic and no state, which is
+// how the engine hears that nobody knows how something ended.
+func unknown(err error) bool {
+	_, ok := status.FromError(err)
+	return err != nil && ok
 }
 
 // adopt reads the thing with what identifies it and nothing else, which is all

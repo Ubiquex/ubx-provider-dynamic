@@ -79,6 +79,9 @@ type Standin struct {
 	nullIsUnset bool
 	merging     bool // the request on its way is a merge patch
 
+	losing bool
+	makes  int
+
 	// Forgive has the reasons that the stand-in doesn't insist on. It is for
 	// finding out what a fix would bring: with Query forgiven, a type goes on
 	// as if the provider had sent every query parameter.
@@ -147,6 +150,31 @@ func (s *Standin) Reset() {
 	defer s.mu.Unlock()
 	s.things, s.homes = map[string]*thing{}, map[*route]bool{}
 	s.log, s.made, s.works, s.seen, s.place = nil, nil, nil, nil, nil
+	s.losing, s.makes = false, 0
+}
+
+// Losing loses the answer to the next request that makes something: the thing is
+// there, and the connection ends before anybody hears of it.
+func (s *Standin) Losing() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.losing = true
+}
+
+// Makes is how many things were made since the last Reset.
+func (s *Standin) Makes() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.makes
+}
+
+// loses ends the connection if the request on its way has made something and
+// its answer is to be lost.
+func (s *Standin) loses(had int) {
+	if s.losing && s.makes > had {
+		s.losing = false
+		panic(http.ErrAbortHandler)
+	}
 }
 
 // Log is what was asked since the last Reset.
@@ -164,20 +192,23 @@ func (s *Standin) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	if req.URL.RawQuery != "" {
 		e.Path += "?" + req.URL.RawQuery
 	}
+	had := s.makes
 	answer := s.serve(w.Header(), req, raw, &e)
 	if e.Reason != "" && answer == nil {
 		answer = map[string]any{"message": e.Text}
 	}
+	s.log = append(s.log, e)
+	s.loses(had)
 	if answer != nil {
 		out, _ := json.Marshal(answer)
 		e.Answer = string(out)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(e.Status)
 		w.Write(out)
+		s.log[len(s.log)-1] = e
 	} else {
 		w.WriteHeader(e.Status)
 	}
-	s.log = append(s.log, e)
 }
 
 func (s *Standin) serve(header http.Header, req *http.Request, raw []byte, e *Exchange) any {
@@ -352,6 +383,7 @@ func (s *Standin) serve(header http.Header, req *http.Request, raw []byte, e *Ex
 		return refuse(404, Other, "there is nothing at this address, and this %s only changes what is there", o.method)
 	}
 	t = &thing{body: sent, create: s.spec.bodyOf(o)}
+	fresh := true
 	if len(homes) == 0 {
 		s.made = append(s.made, fmt.Sprintf("%s %s makes nothing that is read at an address of its own.", o.method, r.template))
 	}
@@ -375,8 +407,14 @@ func (s *Standin) serve(header http.Header, req *http.Request, raw []byte, e *Ex
 		if s.homes[h.route] = true; t.home == nil {
 			t.home = h.route
 		}
+		if had := s.things[s.address(h.route, at)]; o.method == "PUT" && had != nil && !had.gone {
+			fresh = false // the same one again
+		}
 		s.things[s.address(h.route, at)] = t
 		s.made = append(s.made, fmt.Sprintf("%s %s made a thing that is read at %s.", o.method, r.template, s.address(h.route, at)))
+	}
+	if fresh {
+		s.makes++
 	}
 	s.begins(o, t, nil, header, req)
 	return s.answer(o, t, e)

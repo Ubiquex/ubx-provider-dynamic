@@ -19,7 +19,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"time"
 )
 
 // RequestBuilder builds one real *http.Request for a single attempt --
@@ -41,33 +40,10 @@ type RequestBuilder func(ctx context.Context) (*http.Request, error)
 type ResponseDecoder func(statusCode int, raw []byte, header http.Header) (any, error)
 
 // DoWithCodec is Do's own protocol-generic counterpart, sharing this
-// Client's real retry/backoff/auth logic byte-for-byte (the same loop
-// structure Do itself uses) while letting build/decode vary per real wire
+// Client's real retry/backoff/auth logic (the loop is in send) while letting build/decode vary per real wire
 // protocol. See doOnceWithCodec for the per-attempt mechanics.
 func (c *Client) DoWithCodec(ctx context.Context, build RequestBuilder, decode ResponseDecoder) (statusCode int, decoded any, header http.Header, err error) {
-	var lastHeader http.Header
-	var lastStatus int
-
-	for attempt := 0; attempt < c.Retry.maxAttempts(); attempt++ {
-		if attempt > 0 {
-			wait := c.Retry.backoff(attempt-1, lastStatus, lastHeader)
-			select {
-			case <-time.After(wait):
-			case <-ctx.Done():
-				return 0, nil, nil, fmt.Errorf("restexec: %w", ctx.Err())
-			}
-		}
-
-		statusCode, decoded, lastHeader, err = c.doOnceWithCodec(ctx, build, decode)
-		lastStatus = statusCode
-		if err == nil {
-			return statusCode, decoded, lastHeader, nil
-		}
-		if statusCode != 0 && !isRetryableStatus(statusCode) {
-			return statusCode, decoded, lastHeader, err
-		}
-	}
-	return statusCode, decoded, lastHeader, err
+	return c.send(ctx, "", func() (int, any, http.Header, error) { return c.doOnceWithCodec(ctx, build, decode) })
 }
 
 // doOnceWithCodec performs exactly one attempt -- build the real request,
@@ -79,15 +55,15 @@ func (c *Client) DoWithCodec(ctx context.Context, build RequestBuilder, decode R
 func (c *Client) doOnceWithCodec(ctx context.Context, build RequestBuilder, decode ResponseDecoder) (statusCode int, decoded any, header http.Header, err error) {
 	req, err := build(ctx)
 	if err != nil {
-		return 0, nil, nil, fmt.Errorf("restexec: build request: %w", err)
+		return 0, nil, nil, &unsent{fmt.Errorf("restexec: build request: %w", err)}
 	}
 	if c.Authenticator != nil {
 		if err := c.Authenticator.Apply(req); err != nil {
-			return 0, nil, nil, fmt.Errorf("restexec: apply auth: %w", err)
+			return 0, nil, nil, &unsent{fmt.Errorf("restexec: apply auth: %w", err)}
 		}
 	}
 
-	resp, err := c.HTTPClient.Do(req)
+	resp, err := c.roundTrip(req)
 	if err != nil {
 		return 0, nil, nil, fmt.Errorf("restexec: %s %s: %w", req.Method, req.URL.Path, err)
 	}

@@ -454,10 +454,18 @@ func (s *Server) applyCreate(ctx context.Context, rt *ResourceType, req *tfproto
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("create resource", err.Error())}, nil
 	}
 	doCtx, cancel := withOperationTimeout(ctx, rt.Timeouts.Create)
+	// A PUT to an address that the user chooses makes the same thing again.
+	again := rt.CreateMethod == http.MethodPut && rt.given == nil
+	if !again {
+		client = client.Making()
+	}
 	status, respBody, respHeader, err := client.Send(doCtx, rt.call(rt.CreateOperation, restexec.Call{Method: rt.CreateMethod, Path: path, Type: rt.Create.media, Header: rt.fresh(), Body: body}))
 	cancel()
 	if err != nil {
 		diags, ambiguous := classifyRESTError("create resource", err)
+		if ambiguous != nil && !again {
+			ambiguous = fmt.Errorf("nobody knows whether the API made a %s, and it wasn't asked again, because that could make a second one. Look for it at the API before it is created again: %w", rt.TypeName, ambiguous)
+		}
 		if ambiguous != nil {
 			// Real, load-bearing consequence of ship.go's own
 			// retryCreateOnDependencyNotVisible (docs/executor.md, UBI-92):
