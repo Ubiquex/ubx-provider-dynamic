@@ -164,7 +164,7 @@ func (t *Translator) BuildAttribute(name string, sr *openapi3.SchemaRef, policy 
 		attr.Deprecated = true
 	}
 
-	if o := t.object(s); o != nil && isObjectType(s) && len(s.Properties) > 0 {
+	if o := t.object(s); o != nil {
 		if attrs, ok := t.properties(s, o, path); ok {
 			attr.NestedType = &tfprotov6.SchemaObject{Attributes: attrs, Nesting: tfprotov6.SchemaObjectNestingModeSingle}
 		} else {
@@ -173,8 +173,37 @@ func (t *Translator) BuildAttribute(name string, sr *openapi3.SchemaRef, policy 
 		return attr
 	}
 
+	if o, at, how := t.elements(s); o != nil {
+		elements, ok := t.properties(at, o, path+how.path)
+		if !ok {
+			attr.Type = tftypes.DynamicPseudoType
+			return attr
+		}
+		attr.NestedType = &tfprotov6.SchemaObject{Attributes: elements, Nesting: how.nesting}
+		return attr
+	}
+
 	attr.Type = t.buildType(s, path)
 	return attr
+}
+
+type container struct {
+	nesting tfprotov6.SchemaObjectNestingMode
+	path    string
+}
+
+// elements is the object that a list or a map has for elements, and the schema
+// it is from, or nil if s is no such thing.
+func (t *Translator) elements(s *openapi3.Schema) (o, from *openapi3.Schema, how container) {
+	switch s = Said(s); {
+	case len(s.OneOf) > 0 || len(s.AnyOf) > 0:
+		return nil, nil, how
+	case s.Type.Is("array"):
+		from, how = deref(s.Items), container{tfprotov6.SchemaObjectNestingModeList, "[]"}
+	case isObjectType(s):
+		from, how = deref(s.AdditionalProperties.Schema), container{tfprotov6.SchemaObjectNestingModeMap, "{}"}
+	}
+	return t.object(from), from, how
 }
 
 // BuildTopLevel translates an object schema's own top-level properties
@@ -284,8 +313,9 @@ func (t *Translator) buildType(s *openapi3.Schema, path string) tftypes.Type {
 	}
 }
 
-// buildArray is the type of a list. It has no place for who sets what in its
-// elements.
+// buildArray is the type of a list where only a type can be, like a list in a
+// list. It has no place for who sets what in its elements. The list that is an
+// attribute itself is in elements.
 func (t *Translator) buildArray(s *openapi3.Schema, path string) tftypes.Type {
 	if s.Items == nil {
 		t.note(path, "array with no `items` schema -- element typed as dynamic")

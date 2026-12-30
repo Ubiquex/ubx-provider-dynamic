@@ -3,7 +3,7 @@
 properties	5920
 with an attribute	5889
 inside an open attribute	0
-doesn't say who sets it	4410
+doesn't say who sets it	0
 types skipped	0
 without an attribute: change	18
 without an attribute: twice	12

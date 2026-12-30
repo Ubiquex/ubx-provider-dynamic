@@ -1,21 +1,20 @@
 # datadog: the properties in the requests and answers of its types, and the attributes for them (Losses in attributes.go).
 # Below the numbers is each type that loses some, how many, and the first of them. go test ./internal/circle -update writes this file.
 properties	8186
-with an attribute	5525
+with an attribute	5557
 inside an open attribute	1700
-doesn't say who sets it	2498
+doesn't say who sets it	2
 types skipped	1
 without an attribute: change	27
-without an attribute: own	88
+without an attribute: own	65
 without an attribute: twice	758
-without an attribute: union	86
+without an attribute: union	77
 without an attribute: value	2
 datadog_apikey_response	2	included[].attributes.date
-datadog_auth_nmapping_response	14	data.relationships.saml_assertion_attribute
+datadog_auth_nmapping_response	10	included[].attributes.avatar
 datadog_aws_cur_config_response	1	data.attributes.is_enabled
 datadog_degradation	27	included[].attributes.company_logo
 datadog_degradation_template	27	included[].attributes.company_logo
-datadog_downtime_response	3	data.attributes.schedule.current_downtime
 datadog_escalation_policy	22	data.attributes.steps[].id
 datadog_form_response	7	data.attributes.form_update
 datadog_gcp_uc_config_response	1	data.attributes.is_enabled
@@ -28,18 +27,15 @@ datadog_incident_user_defined_role_response	16	included[].attributes.configurati
 datadog_logs_archive	5	data.attributes.destination.integration.access_key_id
 datadog_logs_index	1	disable_daily_limit
 datadog_maintenance_template	27	included[].attributes.company_logo
-datadog_notebook_response	457	data.attributes.cells[].attributes.definition.columns
-datadog_notification_channel	6	data.attributes.config.application_name
+datadog_notebook_response	456	data.attributes.cells[].attributes.definition.columns
 datadog_observability_pipeline	73	data.attributes.config.destinations[].auth.assume_role
 datadog_partial_application_key_response	8	included[].attributes.date
 datadog_report_schedule_response	7	included[].attributes.resource_type
 datadog_ruleset_resp	1	data.attributes.last_version
 datadog_schedule	19	data.attributes.layers[].id
-datadog_security_monitoring_integration_config_response	7	data.attributes.created_at
-datadog_security_monitoring_rule_response	6	cases[].customStatus
+datadog_security_monitoring_integration_config_response	3	data.attributes.secrets.api_token
+datadog_security_monitoring_rule_response	4	queries[].correlatedByFields
 datadog_service_definition_get_response	41	application
 datadog_sloresponse	8	created_at
-datadog_status_pages_component	39	data.attributes.components[].id
-datadog_synthetics_downtime_response	7	data.attributes.timeSlots[].id
-datadog_table_result_v2	3	data.attributes.file_metadata.error_message
+datadog_status_pages_component	37	included[].attributes.company_logo
 datadog_ucconfig_pair	1	data.attributes.is_enabled

@@ -3,5 +3,5 @@
 properties	17098
 with an attribute	17098
 inside an open attribute	0
-doesn't say who sets it	12891
+doesn't say who sets it	0
 types skipped	0

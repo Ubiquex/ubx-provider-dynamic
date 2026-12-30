@@ -61,6 +61,7 @@ func TestCircle(t *testing.T) {
 			}
 			defer s.Close()
 			checkTally(t, s)
+			checkWho(t, s)
 			var withTags, byName atomic.Int32
 			got := s.Run(Options{Then: func(member string, def definition) {
 				if what, ok := named[def.name]; ok {

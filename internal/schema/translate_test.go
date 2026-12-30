@@ -76,10 +76,10 @@ func TestBuildAttribute_ArrayOfObjects(t *testing.T) {
 
 	tr := NewTranslator()
 	a := tr.BuildAttribute("topics", ref(arr), fieldPolicy{}, "repo.topics")
-	lt, ok := a.Type.(tftypes.List)
-	if !ok {
-		t.Fatalf("expected List type, got %T", a.Type)
+	if a.NestedType == nil || a.NestedType.Nesting != tfprotov6.SchemaObjectNestingModeList {
+		t.Fatalf("expected a nested attribute that is a list, got %+v", a)
 	}
+	lt := a.ValueType().(tftypes.List) // the value is the same as that of a plain type
 	obj, ok := lt.ElementType.(tftypes.Object)
 	if !ok {
 		t.Fatalf("expected Object element type, got %T", lt.ElementType)
@@ -136,9 +136,9 @@ func TestBuildAttribute_OneOfObjectsUnion(t *testing.T) {
 
 	tr := NewTranslator()
 	a := tr.BuildAttribute("license", ref(s), fieldPolicy{}, "repo.license")
-	mt, ok := a.Type.(tftypes.Object)
-	if !ok {
-		t.Fatalf("expected Object type, got %T", a.Type)
+	mt, ok := a.ValueType().(tftypes.Object)
+	if !ok || a.NestedType == nil {
+		t.Fatalf("expected a nested object, got %+v", a)
 	}
 	if _, ok := mt.AttributeTypes["a"]; !ok {
 		t.Fatalf("missing branch a: %+v", mt.AttributeTypes)
@@ -167,9 +167,9 @@ func TestBuildAttribute_AllOfMerges(t *testing.T) {
 
 	tr := NewTranslator()
 	a := tr.BuildAttribute("thing", ref(s), fieldPolicy{}, "repo.thing")
-	mt, ok := a.Type.(tftypes.Object)
-	if !ok {
-		t.Fatalf("expected Object type, got %T", a.Type)
+	mt, ok := a.ValueType().(tftypes.Object)
+	if !ok || a.NestedType == nil {
+		t.Fatalf("expected a nested object, got %+v", a)
 	}
 	if _, ok := mt.AttributeTypes["id"]; !ok {
 		t.Fatalf("missing id: %+v", mt.AttributeTypes)

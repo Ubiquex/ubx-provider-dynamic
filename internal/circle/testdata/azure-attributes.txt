@@ -3,7 +3,7 @@
 properties	919356
 with an attribute	918420
 inside an open attribute	756
-doesn't say who sets it	887475
+doesn't say who sets it	31
 types skipped	0
 without an attribute: change	180
 azure_azurestackhci_hci_arc_setting	1	tags
