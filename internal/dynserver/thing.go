@@ -4,6 +4,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"sync"
 	"unicode"
 
 	"github.com/getkin/kin-openapi/openapi3"
@@ -87,6 +88,46 @@ func wrapper(answer, request *openapi3.Schema) []string {
 func saysWhetherItWorked(answer *openapi3.Schema) bool {
 	in := propertiesOf(answer)
 	return in["success"] != nil && uschema.Said(in["success"].Value).Type.Is("boolean")
+}
+
+// InAnswers finds the thing in the answers that a data source has. There is no
+// request to compare with, so it is what is alone in the answer, or alone beside
+// success and what comes with it. A name that requests of the same API have too isn't a wrapper, as for
+// a resource.
+func InAnswers(doc *openapi3.T) func(*openapi3.Schema) *openapi3.Schema {
+	requests := sync.OnceValue(func() openapi3.Schemas {
+		all := openapi3.Schemas{}
+		for _, item := range doc.Paths.Map() {
+			for _, op := range item.Operations() {
+				// Two requests of Cloudflare have success and result in the spec. It is
+				// the answer that was put in the wrong place.
+				if body := resourcemap.RequestBodySchema(op); !saysWhetherItWorked(body) {
+					maps.Copy(all, propertiesOf(body))
+				}
+			}
+		}
+		return all
+	})
+	return func(answer *openapi3.Schema) *openapi3.Schema {
+		for takes := requests(); ; {
+			in, name := propertiesOf(answer), holder(answer, nil)
+			if name == "" || takes[name] != nil || kind(in[name].Value) != "object" || !beside(in, name) {
+				return answer
+			}
+			answer = in[name].Value
+		}
+	}
+}
+
+// beside is that nothing is lost without what is around a property.
+func beside(in openapi3.Schemas, name string) bool {
+	for other := range in {
+		around := in["success"] != nil && (slices.Contains([]string{"success", "errors", "messages"}, other) || strings.HasSuffix(other, "_info"))
+		if around == (other == name) {
+			return false
+		}
+	}
+	return true
 }
 
 // place is where the answer to an operation has the thing.

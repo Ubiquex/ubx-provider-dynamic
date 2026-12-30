@@ -467,7 +467,9 @@ Cloudflare answers with the thing in `result`, and DigitalOcean with a droplet i
 `droplet`. A resource has the attributes of the thing, and none of what is around
 it. If the request has the same wrapper, it belongs to the resource and stays, as
 `data` does at Datadog. This comes from the spec (`internal/dynserver/thing.go`),
-and there is no list of providers. Data sources still have the wrapper.
+and there is no list of providers. A data source has no request to compare with.
+There the wrapper is what has nothing beside it, or only `success`, `errors`,
+`messages` and the like.
 
 An answer with `success: false` is an error with the text of the API, also with a
 200.

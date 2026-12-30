@@ -241,8 +241,9 @@ type BuiltDataSource struct {
 // real, servable *tfprotov6.Schema -- mirrors Build's own real create/
 // read merge shape (uschema.MergeResourceAttributes, unchanged): a
 // candidate's own real query/path Parameters become Required/Optional
-// attributes, its own response schema becomes Computed attributes.
-func BuildDataSources(doc *openapi3.T, providerName string) (map[string]*BuiltDataSource, []Note, error) {
+// attributes, its own response schema becomes Computed attributes. thing gives
+// the schema of what is in a wrapper, as it is for a resource.
+func BuildDataSources(doc *openapi3.T, providerName string, thing func(*openapi3.Schema) *openapi3.Schema) (map[string]*BuiltDataSource, []Note, error) {
 	uschema.FindKinds(doc)
 	candidates, notes, err := DiscoverDataSources(doc, providerName)
 	if err != nil {
@@ -257,7 +258,7 @@ func BuildDataSources(doc *openapi3.T, providerName string) (map[string]*BuiltDa
 
 		var outputAttrs []*tfprotov6.SchemaAttribute
 		if _, respSchema := ResponseSchema(cand.Operation); respSchema != nil {
-			outputAttrs = tr.BuildTopLevel(respSchema, cand.TypeName+".output")
+			outputAttrs = tr.BuildTopLevel(thing(respSchema), cand.TypeName+".output")
 		}
 
 		merged := uschema.MergeResourceAttributes(inputAttrs, outputAttrs)
