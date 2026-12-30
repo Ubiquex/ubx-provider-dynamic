@@ -14,7 +14,6 @@ import (
 
 	"github.com/ubiquex/ubx-provider-dynamic/internal/cloudformation"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/cloudformation/ccapi"
-	"github.com/ubiquex/ubx-provider-dynamic/internal/smithy"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/standin"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/wire"
 )
@@ -59,7 +58,7 @@ func newService(t *testing.T, schema string) *service {
 	if err != nil {
 		t.Fatal(err)
 	}
-	built, _, err := cloudformation.Build(map[string]*cloudformation.ResourceSchema{rs.TypeName: rs}, smithy.KnownNames{})
+	built, _, err := cloudformation.Build(map[string]*cloudformation.ResourceSchema{rs.TypeName: rs})
 	if err != nil {
 		t.Fatal(err)
 	}

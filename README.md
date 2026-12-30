@@ -180,6 +180,12 @@ see `config.Provider.TargetPrefix`'s own doc comment.
     a CFN schema is explicitly resource-shaped — no operation-name
     inference or create/read-response merge needed at all.
 
+    A type is called after its service and its own name:
+    `AWS::RefactorSpaces::Route` is `aws_refactor_spaces_route`. A few go
+    without the service, such as `aws_instance` and `aws_route`, because
+    people know them that way from HashiCorp's provider. `naming.go` has the
+    list. If two types end up with one name, the snapshot isn't generated.
+
     Real execution goes through Cloud Control API's own real, fixed,
     generic operation set (CreateResource/GetResource/UpdateResource/
     DeleteResource/ListResources), never the per-resource-type Smithy/REST

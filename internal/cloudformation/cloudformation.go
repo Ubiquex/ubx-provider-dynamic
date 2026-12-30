@@ -36,7 +36,6 @@ import (
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 
 	uschema "github.com/ubiquex/ubx-provider-dynamic/internal/schema"
-	"github.com/ubiquex/ubx-provider-dynamic/internal/smithy"
 )
 
 // rawSchema is one real CFN JSON-Schema-shaped node -- the real,
@@ -123,8 +122,7 @@ func ParseResourceSchema(data []byte) (*ResourceSchema, error) {
 // internal/cloudformation/server to serve real tfplugin6 RPCs against.
 type BuiltResource struct {
 	TypeName          string // real "AWS::<Namespace>::<Type>"
-	ResourceTypeName  string // ubx-provider-dynamic's own real resource type key (naming.go's Resolve)
-	NamingStrategy    smithy.Strategy
+	ResourceTypeName  string // the name in this provider (NameOf)
 	Schema            *tfprotov6.Schema
 	ObjectType        tftypes.Type
 	PrimaryIdentifier []string // ubx attribute names, already snake_cased by Build (e.g. "queue_url")
@@ -162,11 +160,13 @@ type Note struct {
 }
 
 // Build converts every real, parsed CFN resource schema in files into a
-// real BuiltResource, keyed by ResourceTypeName (this provider's own
-// real resource-type key -- see naming.go's Resolve for how it's
-// derived, and why a collision or unresolved formula is a real Note, not
-// a silent overwrite).
-func Build(files map[string]*ResourceSchema, known smithy.KnownNames) (map[string]*BuiltResource, []Note, error) {
+// real BuiltResource, keyed by ResourceTypeName (NameOf).
+//
+// Two types with one name are an error. Either of them would be missing from
+// the provider, and a note about it is easy to miss: that is how five types
+// were missing up to v4.0.0. One of the two needs a place in the list of short
+// names, or has to lose its place there.
+func Build(files map[string]*ResourceSchema) (map[string]*BuiltResource, []Note, error) {
 	out := make(map[string]*BuiltResource, len(files))
 	var notes []Note
 
@@ -203,11 +203,9 @@ func Build(files map[string]*ResourceSchema, known smithy.KnownNames) (map[strin
 		objType := attrsObjectType(attrs)
 		wireNames := namesOf(root, objType)
 
-		ns, resourceType := SplitTypeName(typeName)
-		resolvedName, strategy := Resolve(ns, resourceType, known)
-		if _, collision := out[resolvedName]; collision {
-			notes = append(notes, Note{TypeName: typeName, Detail: fmt.Sprintf("resource type name %q already claimed by another CFN type -- skipped rather than disambiguated", resolvedName)})
-			continue
+		resolvedName := NameOf(typeName)
+		if other := out[resolvedName]; other != nil {
+			return nil, nil, fmt.Errorf("%s and %s are both called %s: see the list in internal/cloudformation/naming.go", other.TypeName, typeName, resolvedName)
 		}
 
 		primaryID := make([]string, 0, len(rs.PrimaryIdentifier))
@@ -220,7 +218,6 @@ func Build(files map[string]*ResourceSchema, known smithy.KnownNames) (map[strin
 		out[resolvedName] = &BuiltResource{
 			TypeName:          typeName,
 			ResourceTypeName:  resolvedName,
-			NamingStrategy:    strategy,
 			Schema:            schema,
 			ObjectType:        objType,
 			PrimaryIdentifier: primaryID,

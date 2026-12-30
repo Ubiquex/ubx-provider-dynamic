@@ -7,8 +7,6 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
-
-	"github.com/ubiquex/ubx-provider-dynamic/internal/smithy"
 )
 
 // realQueueFixture mirrors the real, live AWS::SQS::Queue CFN schema's own
@@ -55,9 +53,8 @@ func realQueueFixture() *ResourceSchema {
 
 func TestBuild_RealSQSQueueShapedFixture(t *testing.T) {
 	files := map[string]*ResourceSchema{"AWS::SQS::Queue": realQueueFixture()}
-	known := smithy.KnownNames{"aws_sqs_queue": true}
 
-	built, notes, err := Build(files, known)
+	built, notes, err := Build(files)
 	if err != nil {
 		t.Fatalf("Build: %v", err)
 	}
@@ -68,9 +65,6 @@ func TestBuild_RealSQSQueueShapedFixture(t *testing.T) {
 	rt, ok := built["aws_sqs_queue"]
 	if !ok {
 		t.Fatalf("expected resource resolved as aws_sqs_queue, got keys: %v", keysOf(built))
-	}
-	if rt.NamingStrategy != smithy.StrategyPrefixed {
-		t.Fatalf("NamingStrategy = %v, want prefixed", rt.NamingStrategy)
 	}
 	if got, want := rt.PrimaryIdentifier, []string{"queue_url"}; len(got) != 1 || got[0] != want[0] {
 		t.Fatalf("PrimaryIdentifier = %v, want %v", got, want)
@@ -132,26 +126,6 @@ func keysOf(m map[string]*BuiltResource) []string {
 	return out
 }
 
-func TestBuild_UnresolvedNamingDoesNotCollide(t *testing.T) {
-	files := map[string]*ResourceSchema{
-		"AWS::AmazonMQ::Broker": {
-			TypeName:   "AWS::AmazonMQ::Broker",
-			Properties: map[string]*rawSchema{"BrokerName": {Type: "string"}},
-		},
-	}
-	built, _, err := Build(files, smithy.KnownNames{})
-	if err != nil {
-		t.Fatalf("Build: %v", err)
-	}
-	rt, ok := built["aws_amazon_mq_broker"]
-	if !ok {
-		t.Fatalf("expected the real, unresolved-but-still-built candidate name, got keys: %v", keysOf(built))
-	}
-	if rt.NamingStrategy != smithy.StrategyUnresolved {
-		t.Fatalf("NamingStrategy = %v, want unresolved", rt.NamingStrategy)
-	}
-}
-
 func TestBuild_NullableTypeArray(t *testing.T) {
 	// Real, confirmed-live registry finding: some real CFN schemas use a
 	// JSON-Schema-draft array-of-types ("type": ["string", "null"]) --
@@ -164,7 +138,7 @@ func TestBuild_NullableTypeArray(t *testing.T) {
 			},
 		},
 	}
-	built, _, err := Build(files, smithy.KnownNames{})
+	built, _, err := Build(files)
 	if err != nil {
 		t.Fatalf("Build: %v", err)
 	}
@@ -194,7 +168,6 @@ func TestBuild_NullableTypeArray(t *testing.T) {
 func TestBuild_OptionalPropertiesAreServerDefaultable(t *testing.T) {
 	built, _, err := Build(
 		map[string]*ResourceSchema{"AWS::SQS::Queue": realQueueFixture()},
-		smithy.KnownNames{"aws_sqs_queue": true},
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -247,7 +220,6 @@ func TestBuild_OptionalPropertiesAreServerDefaultable(t *testing.T) {
 func TestBuild_NestedOptionalPropertiesAreServerDefaultable(t *testing.T) {
 	built, _, err := Build(
 		map[string]*ResourceSchema{"AWS::SQS::Queue": realQueueFixture()},
-		smithy.KnownNames{"aws_sqs_queue": true},
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -286,7 +258,7 @@ func TestBuild_NamesInListsAndBranches(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	built, _, err := Build(map[string]*ResourceSchema{rs.TypeName: rs}, smithy.KnownNames{})
+	built, _, err := Build(map[string]*ResourceSchema{rs.TypeName: rs})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -319,7 +291,7 @@ func TestBuild_ReadOnlyAndCreateOnlyByWholePath(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	built, _, err := Build(map[string]*ResourceSchema{rs.TypeName: rs}, smithy.KnownNames{})
+	built, _, err := Build(map[string]*ResourceSchema{rs.TypeName: rs})
 	if err != nil {
 		t.Fatal(err)
 	}

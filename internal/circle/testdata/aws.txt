@@ -1,4 +1,4 @@
-# aws v4.0.0: 1723 types, 1521 finish the circle
+# aws v4.0.0: 1728 types, 1526 finish the circle
 # type, the step it stops at, and why (Reasons in circle.go). go test ./internal/circle -update writes this file.
 aws_access_analyzer_analyzer	finished
 aws_access_analyzer_archive_rule	finished
@@ -52,6 +52,7 @@ aws_api_gateway_v2_integration	finished
 aws_api_gateway_v2_integration_response	finished
 aws_api_gateway_v2_model	finished
 aws_api_gateway_v2_portal_product	finished
+aws_api_gateway_v2_route	finished
 aws_api_gateway_v2_route_response	finished
 aws_api_gateway_v2_routing_rule	finished
 aws_api_gateway_v2_stage	finished
@@ -75,6 +76,7 @@ aws_app_integrations_data_integration	finished
 aws_app_integrations_event_integration	finished
 aws_app_mesh_gateway_route	finished
 aws_app_mesh_mesh	finished
+aws_app_mesh_route	finished
 aws_app_mesh_virtual_gateway	finished
 aws_app_mesh_virtual_node	finished
 aws_app_mesh_virtual_router	finished
@@ -658,6 +660,7 @@ aws_elasti_cache_cache_cluster	finished
 aws_elasti_cache_global_replication_group	finished
 aws_elasti_cache_parameter_group	finished
 aws_elasti_cache_replication_group	finished
+aws_elasti_cache_security_group	finished
 aws_elasti_cache_security_group_ingress	finished
 aws_elasti_cache_serverless_cache	finished
 aws_elasti_cache_serverless_cache_snapshot	finished
@@ -1201,6 +1204,7 @@ aws_open_search_serverless_index	finished
 aws_open_search_serverless_lifecycle_policy	finished
 aws_open_search_serverless_security_config	finished
 aws_open_search_serverless_security_policy	finished
+aws_open_search_serverless_vpc_endpoint	finished
 aws_open_search_service_application	finished
 aws_open_search_service_domain	finished
 aws_organizations_account	finished
@@ -1328,6 +1332,7 @@ aws_redshift_serverless_workgroup	finished
 aws_redshift_snapshot_schedule	finished
 aws_refactor_spaces_application	finished
 aws_refactor_spaces_environment	finished
+aws_refactor_spaces_route	finished
 aws_refactor_spaces_service	finished
 aws_rekognition_collection	finished
 aws_rekognition_dataset	finished
@@ -1604,6 +1609,7 @@ aws_ssmquick_setup_lifecycle_automation	finished
 aws_sso_application	finished
 aws_sso_application_assignment	change	no_change
 aws_sso_assignment	change	no_change
+aws_sso_instance	finished
 aws_sso_instance_access_control_attribute_configuration	finished
 aws_sso_permission_set	finished
 aws_step_functions_activity	finished
@@ -1645,7 +1651,6 @@ aws_verified_permissions_policy_template	finished
 aws_voice_id_domain	finished
 aws_volume_attachment	change	no_change
 aws_vpc	finished
-aws_vpc_endpoint	finished
 aws_vpc_lattice_access_log_subscription	finished
 aws_vpc_lattice_auth_policy	finished
 aws_vpc_lattice_domain_verification	finished
