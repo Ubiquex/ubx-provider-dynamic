@@ -1,0 +1,34 @@
+# google: the properties in the requests and answers of its types, and the attributes for them (Losses in attributes.go).
+# Below the numbers is each type that loses some, how many, and the first of them. go test ./internal/circle -update writes this file.
+properties	116463
+with an attribute	115022
+inside an open attribute	0
+doesn't say who sets it	0
+types skipped	0
+without an attribute: change	1441
+google_billingbudgets_v1beta1_budget	1	updateMask
+google_cloudasset_feed	1	updateMask
+google_cloudchannel_channel_partner_link	2	channelPartnerLink
+google_container_cluster	492	clusterId
+google_container_node_pool	188	accelerators
+google_container_v1beta1_cluster	541	clusterId
+google_container_v1beta1_node_pool	191	accelerators
+google_contentwarehouse_document_schema	1	documentSchema
+google_contentwarehouse_rule_set	1	ruleSet
+google_dlp_connection	1	updateMask
+google_dlp_content_policy	1	updateMask
+google_dlp_deidentify_template	1	updateMask
+google_dlp_discovery_config	1	updateMask
+google_dlp_inspect_template	1	updateMask
+google_dlp_job_trigger	1	updateMask
+google_dlp_stored_info_type	1	updateMask
+google_firebaserules_release	2	release
+google_iam_service_account	1	updateMask
+google_pubsub_snapshot	2	snapshot
+google_pubsub_subscription	2	subscription
+google_pubsub_topic	2	topic
+google_sourcerepo_repo	2	repo
+google_spanner_instance	1	fieldMask
+google_spanner_instance_config	1	updateMask
+google_spanner_instance_partition	1	fieldMask
+google_storagetransfer_transfer_job	2	transferJob

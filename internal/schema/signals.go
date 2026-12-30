@@ -11,8 +11,8 @@
 // This file collects that signal SEPARATELY, via its own smaller,
 // independent walk over the same *openapi3.Schema tree translate.go
 // itself walks -- deliberately NOT intertwined with Translator's own
-// mature, heavily-tested attribute-building recursion (BuildAttribute/
-// buildProperties/buildObject/buildArray/buildMap/buildUnion/buildAllOf).
+// mature, heavily-tested attribute-building recursion. Both ask Object which
+// properties a schema has.
 // This walk is best-effort and does not need to perfectly mirror every
 // one of that recursion's own lossy edge cases (oneOf/anyOf branch
 // merging, cycle/depth guards) -- a signal this walk misses just means
@@ -58,10 +58,10 @@ const signalMaxDepth = 60
 // the same way Translator's own shared instance already merges create +
 // read into one real, combined attribute set.
 func CollectSignals(s *openapi3.Schema) map[string]*FieldSignal {
-	return collectSignals(s, nil)
+	return collectSignals(s, false, nil)
 }
 
-func collectSignals(s *openapi3.Schema, active []*openapi3.Schema) map[string]*FieldSignal {
+func collectSignals(s *openapi3.Schema, inside bool, active []*openapi3.Schema) map[string]*FieldSignal {
 	if s == nil {
 		return nil
 	}
@@ -75,59 +75,19 @@ func collectSignals(s *openapi3.Schema, active []*openapi3.Schema) map[string]*F
 	}
 	active = append(active, s)
 
-	props := map[string]*openapi3.SchemaRef{}
-	for name, ref := range s.Properties {
-		props[name] = ref
-	}
-	for _, branch := range s.AllOf {
-		if bs := deref(branch); bs != nil {
-			for name, ref := range bs.Properties {
-				props[name] = ref
-			}
-		}
-	}
-	// oneOf/anyOf: only merge branches that are ALL objects (mirrors
-	// translate.go's own buildUnion "allObjects" case exactly) -- a
-	// mixed or all-scalar union has no per-field signal to attach at
-	// this level; its own leaf signal (enum/pattern on the union itself)
-	// is still captured by leafSignal in the caller, unaffected by this.
-	for _, branches := range [][]*openapi3.SchemaRef{s.OneOf, s.AnyOf} {
-		if len(branches) == 0 {
-			continue
-		}
-		allObj := true
-		for _, b := range branches {
-			bs := deref(b)
-			if bs == nil || !isObjectType(bs) {
-				allObj = false
-				break
-			}
-		}
-		if !allObj {
-			continue
-		}
-		for _, b := range branches {
-			bs := deref(b)
-			for name, ref := range bs.Properties {
-				if _, exists := props[name]; !exists {
-					props[name] = ref
-				}
-			}
-		}
-	}
-
-	if len(props) == 0 {
+	o := Object(s, inside)
+	if o == nil {
 		return nil
 	}
 
 	out := map[string]*FieldSignal{}
-	for name, ref := range props {
+	for name, ref := range o.Properties {
 		prop := deref(ref)
 		if prop == nil {
 			continue
 		}
-		sig := leafSignal(prop)
-		if nested := nestedSignalFor(prop, active); nested != nil {
+		sig := leafSignal(Said(prop))
+		if nested := nestedSignalFor(prop, inside || Joined(ref), active); nested != nil {
 			sig.Nested = nested
 		}
 		if !sig.isEmpty() {
@@ -148,21 +108,11 @@ func collectSignals(s *openapi3.Schema, active []*openapi3.Schema) map[string]*F
 // the same way, and cli/sdkdescribe.go's own walkNested, on ubiquex's
 // side, already treats KindObject and KindList/Set/Map-of-Object
 // identically for this exact reason).
-func nestedSignalFor(prop *openapi3.Schema, active []*openapi3.Schema) map[string]*FieldSignal {
-	if prop.Type.Is("array") {
-		if prop.Items == nil {
-			return nil
-		}
-		items := deref(prop.Items)
-		if items == nil {
-			return nil
-		}
-		return collectSignals(items, active)
+func nestedSignalFor(prop *openapi3.Schema, inside bool, active []*openapi3.Schema) map[string]*FieldSignal {
+	if said := Said(prop); said.Type.Is("array") {
+		return collectSignals(deref(said.Items), inside, active)
 	}
-	if isObjectType(prop) && len(prop.Properties) > 0 {
-		return collectSignals(prop, active)
-	}
-	return nil
+	return collectSignals(prop, inside, active)
 }
 
 // leafSignal extracts s's own real, direct enum/constraint fields --

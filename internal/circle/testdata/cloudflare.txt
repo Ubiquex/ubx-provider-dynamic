@@ -1,4 +1,4 @@
-# cloudflare v1.0.2: 242 types, 1 finish the circle, and 2 more work without a change
+# cloudflare v1.0.2: 243 types, 1 finish the circle, and 2 more work without a change
 # type, the step it stops at, and why (Reasons in circle.go). go test ./internal/circle -update writes this file.
 cloudflare_aaa_schemas_single_response	create	id
 cloudflare_aaa_silence_components_schemas_response_collection	create	id
@@ -8,18 +8,18 @@ cloudflare_access_single_response_10	create	id
 cloudflare_access_single_response_11	create	id
 cloudflare_access_single_response_13	create	chance
 cloudflare_access_single_response_14	read	wrapper
-cloudflare_access_single_response_16	create	no_attribute
+cloudflare_access_single_response_16	create	id
 cloudflare_access_single_response_17	create	id
 cloudflare_access_single_response_18	create	other
 cloudflare_access_single_response_2	create	other
 cloudflare_access_single_response_20	create	id
-cloudflare_access_single_response_21	create	no_attribute
+cloudflare_access_single_response_21	create	id
 cloudflare_access_single_response_22	create	id
-cloudflare_access_single_response_3	create	no_attribute
+cloudflare_access_single_response_3	create	id
 cloudflare_access_single_response_4	create	id
 cloudflare_access_single_response_6	create	id
-cloudflare_access_single_response_8	create	no_attribute
-cloudflare_access_single_response_9	create	no_attribute
+cloudflare_access_single_response_8	create	id
+cloudflare_access_single_response_9	create	id
 cloudflare_access_single_user_response	create	id
 cloudflare_addressing_full_response	create	id
 cloudflare_addressing_single_response	create	id
@@ -29,7 +29,7 @@ cloudflare_allow_policy	create	id
 cloudflare_api_shield_public_schema_success_result	create	id
 cloudflare_api_shield_single_operation_response	create	id
 cloudflare_app	create	id
-cloudflare_application	create	no_attribute
+cloudflare_application	create	id
 cloudflare_asset	create	id_unsaid
 cloudflare_bill_subs_api_account_subscription_response_single	create	id
 cloudflare_bill_subs_api_payment_method_response_single	create	id
@@ -43,15 +43,15 @@ cloudflare_calls_turn_key_response_single	create	other
 cloudflare_category	finished
 cloudflare_client_side_security_get_zone_policy_response	create	id
 cloudflare_cloudforce_one_rule_preview	read	id
-cloudflare_collection	create	no_attribute
+cloudflare_collection	create	id
 cloudflare_config	create	id
-cloudflare_consumer	create	no_attribute
+cloudflare_consumer	create	id
 cloudflare_content_policy	create	id
 cloudflare_cost	create	id
-cloudflare_crawl	create	no_attribute
+cloudflare_crawl	create	id
 cloudflare_credential	create	id
 cloudflare_credential_set	create	id
-cloudflare_custom	create	id
+cloudflare_custom	create	id_unsaid
 cloudflare_custom_domain	create	id
 cloudflare_custom_pages_custom_asset_result	read	wrapper
 cloudflare_custom_prompt_topic	create	id
@@ -97,7 +97,7 @@ cloudflare_healthchecks_single_response	create	other
 cloudflare_iam_response_single_account	create	id
 cloudflare_iam_scim_group	create	id
 cloudflare_iam_scim_user	create	id
-cloudflare_iam_single_member_response_with_policies	create	no_attribute
+cloudflare_iam_single_member_response_with_policies	create	id
 cloudflare_iam_single_membership_response_with_policies	read	wrapper
 cloudflare_iam_single_oauth_client_response	create	id
 cloudflare_iam_single_token_response	create	other
@@ -108,7 +108,7 @@ cloudflare_images_image_variant_simple_response	delete	no_body
 cloudflare_images_sourcingkit_migration_single_response	create	id
 cloudflare_images_sourcingkit_source_single_response	create	id
 cloudflare_impersonation_registry	create	id
-cloudflare_index	create	no_attribute
+cloudflare_index	read	wrapper
 cloudflare_instance	read_changed	wrapper
 cloudflare_integration	create	id
 cloudflare_intel_sinkholes_ingress_single_response	create	id
@@ -145,6 +145,7 @@ cloudflare_mconn_customer_connectors_get_response	create	id
 cloudflare_member	create	chance
 cloudflare_namespace	read	wrapper
 cloudflare_nsc_cni	create	id
+cloudflare_nsc_interconnect	create	id
 cloudflare_observatory_schedule_response_single	change	no_change
 cloudflare_one_integration_detail_response	create	id
 cloudflare_organization	create	id
@@ -183,10 +184,10 @@ cloudflare_secrets_store_store_response	create	id
 cloudflare_sending_domain_restriction	create	id
 cloudflare_sensitivity_group	create	id
 cloudflare_server	read	wrapper
-cloudflare_service	create	no_attribute
+cloudflare_service	read	id
 cloudflare_sink	create	id
 cloudflare_smartshield_single_hc_response	create	id
-cloudflare_spectrum_config_app_config_single	create	no_attribute
+cloudflare_spectrum_config_app_config_single	create	id
 cloudflare_stream	create	id
 cloudflare_stream_language_response_single	create	media
 cloudflare_stream_live_input_response_single	create	id
@@ -239,6 +240,6 @@ cloudflare_zero_trust_gateway_list_single_response	create	other
 cloudflare_zero_trust_gateway_single_response	create	id
 cloudflare_zero_trust_gateway_single_response_3	create	id
 cloudflare_zero_trust_gateway_single_response_4	create	id
-cloudflare_zero_trust_gateway_single_response_5	create	no_attribute
+cloudflare_zero_trust_gateway_single_response_5	create	id
 cloudflare_zero_trust_gateway_single_response_7	create	id
 cloudflare_zone	create	id

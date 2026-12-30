@@ -1,4 +1,4 @@
-# digitalocean v1.0.1: 49 types, 0 finish the circle, and 1 more work without a change
+# digitalocean v1.0.1: 50 types, 0 finish the circle, and 1 more work without a change
 # type, the step it stops at, and why (Reasons in circle.go). go test ./internal/circle -update writes this file.
 digitalocean_alert	create	id
 digitalocean_api_get_agent_output	create	id
@@ -12,7 +12,7 @@ digitalocean_app_response	create	id
 digitalocean_attachment	create	id
 digitalocean_autoscale	create	id
 digitalocean_byoip_prefix	create	id
-digitalocean_certificate	create	no_attribute
+digitalocean_certificate	create	id
 digitalocean_check	create	id
 digitalocean_cluster	create	id
 digitalocean_database	create	id
@@ -20,32 +20,33 @@ digitalocean_db	read	wrapper
 digitalocean_dedicated_inference	create	id
 digitalocean_destination	create	id
 digitalocean_domain	read	wrapper
-digitalocean_droplet	create	no_attribute
+digitalocean_droplet	create	id
 digitalocean_endpoint	create	id
-digitalocean_firewall	create	no_attribute
-digitalocean_floating_ip	create	no_attribute
+digitalocean_firewall	create	id
+digitalocean_floating_ip	create	id
 digitalocean_image	create	id
 digitalocean_key	create	id
-digitalocean_load_balancer	create	no_attribute
+digitalocean_load_balancer	create	id
+digitalocean_logsink_schema	create	id_unsaid
 digitalocean_namespace	create	id
 digitalocean_nfs_get_response	create	id
 digitalocean_node_pool	create	id
 digitalocean_pool	read	wrapper
 digitalocean_project	create	id
-digitalocean_record	create	no_attribute
+digitalocean_record	create	id
 digitalocean_registry	read	wrapper
 digitalocean_replica	read	wrapper
-digitalocean_reserved_ip	create	no_attribute
+digitalocean_reserved_ip	create	id
 digitalocean_reserved_ipv6	create	id
 digitalocean_saa	create	id
 digitalocean_schema_registry	change	no_change
 digitalocean_sink	create	id_unsaid
 digitalocean_tag	read	wrapper
-digitalocean_topic	create	no_attribute
+digitalocean_topic	read	wrapper
 digitalocean_trigger	read	wrapper
 digitalocean_user	read	wrapper
 digitalocean_vectordb_get_vector_dbresponse	create	id
-digitalocean_volume	create	no_attribute
+digitalocean_volume	create	id
 digitalocean_vpc	create	id
 digitalocean_vpc_nat_gateway	read	wrapper
 digitalocean_vpc_peering	create	id

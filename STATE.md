@@ -5,18 +5,18 @@
 
 ## In flight
 
-UBI-401, branch `roozbeh/ubi-azure-kubernetes-wait`, the second of two parts:
-points 6 to 10 of the ticket. A create, a change and a delete come back when the
-work is done, and a login goes only to the host of the provider. A create with a
-PUT refuses to overwrite what is there. A change has the ETag that the API
-requires, a body has the type that the operation takes, and a scope keeps its
-slashes. A type that the API can't delete isn't offered.
+UBI-409, branch `roozbeh/ubi-schema-keeps-every-attribute`: a schema has every
+property that the API has, and says who sets it. How it is counted and which
+property counts is in `README.md`, "Which properties have an attribute".
 
-At Azure v2.1.0 865 of 961 types finish the circle, and 33 more work without a
-change. All 92 types of Kubernetes v3.0.3 finish it. With
-everything set it is 732 and 90, and nearly all of the rest is UBI-409, a schema
-without some of the properties. How to run it is in `README.md`, "How far each
+At Azure v2.1.0 902 of 962 types finish each of the two rounds. All 92 types of
+Kubernetes v3.0.3 finish both. How to run it is in `README.md`, "How far each
 type gets".
+
+**The engine isn't ready for this schema of Azure.** It converts the type of
+every nested attribute again on each level. For Azure that takes 168 seconds in
+place of 23, and 3.5 GB of memory. The change in `provider/schema.go` of
+`ubiquex` comes before a release of this. The numbers are on UBI-409.
 
 The generator now keeps `readOnly`, `x-ms-mutability` and `x-ms-secret` beside a
 reference in a Swagger 2 document. The published snapshots don't have them yet.

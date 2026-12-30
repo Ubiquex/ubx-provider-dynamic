@@ -1,0 +1,17 @@
+# digitalocean: the properties in the requests and answers of its types, and the attributes for them (Losses in attributes.go).
+# Below the numbers is each type that loses some, how many, and the first of them. go test ./internal/circle -update writes this file.
+properties	5920
+with an attribute	5889
+inside an open attribute	0
+doesn't say who sets it	0
+types skipped	0
+without an attribute: change	18
+without an attribute: twice	12
+without an attribute: value	1
+digitalocean_api_get_agent_output	10	agent_log_insights_enabled
+digitalocean_app_response	13	app.active_deployment.spec.services[].autoscaling.metrics.cpu
+digitalocean_byoip_prefix	1	advertise
+digitalocean_dedicated_inference	1	access_tokens.hugging_face_token
+digitalocean_project	1	is_default
+digitalocean_vectordb_get_vector_dbresponse	4	config
+digitalocean_vpc	1	default

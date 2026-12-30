@@ -158,10 +158,14 @@ func (s *Standin) Changes(read string, in Input) ([]Change, Reason) {
 	var all []candidate
 	var walk func(schema any, path []string)
 	walk = func(schema any, path []string) {
-		props := s.spec.allProps(schema)
+		is := s.spec.kindOfThing(s.spec.shape(schema), s.shown(path))
+		props := s.spec.propsOf(is, 0)
 		for _, name := range sortedKeys(props) {
 			sh := s.spec.shape(props[name])
 			at := append(slices.Clone(path), name)
+			if name == is.by {
+				continue // with another one it isn't the same thing
+			}
 			if s.nullIsUnset && len(at) == 1 && (name == "apiVersion" || name == "kind") {
 				continue // Kubernetes: they say what the object is
 			}
@@ -234,7 +238,7 @@ func (s *Spec) toSend(sh *shape, v any) any {
 		}
 		return out
 	case map[string]any:
-		out, props := map[string]any{}, s.propsOf(sh, 0)
+		out, props := map[string]any{}, s.propsOf(s.kindOfThing(sh, v), 0)
 		for name, e := range v {
 			if p := s.shape(props[name]); props[name] == nil {
 				out[name] = e
@@ -276,8 +280,8 @@ func (s *Standin) showable(get *operation, path []string, v any) bool {
 		path = append([]string{s.place}, path...)
 	}
 	sh := s.spec.shape(get.answer)
-	for _, name := range path {
-		p, ok := s.spec.propsOf(sh, 0)[name]
+	for i, name := range path {
+		p, ok := s.spec.propsOf(s.spec.kindOfThing(sh, valueAt(asMap(s.seen), path[:i])), 0)[name]
 		if !ok {
 			return sh.values != nil || len(sh.props) == 0
 		}
@@ -438,13 +442,13 @@ func another(s *Spec, sh *shape, now any) any {
 				return map[string]any{"example": v}
 			}
 		}
-		props := s.propsOf(sh, 0)
+		props := s.propsOf(s.kindOfThing(sh, now), 0)
 		if len(props) == 0 && sh.values == nil && !sh.closed { // a policy, or a map of anything
 			return map[string]any{"changed": "yes"}
 		}
 		for _, name := range sortedKeys(props) {
 			p := s.shape(props[name])
-			if now[name] == nil || p.readOnly || p.writeOnly || p.fixed() || isID(name) && !s.marked {
+			if now[name] == nil || name == sh.by || p.readOnly || p.writeOnly || p.fixed() || isID(name) && !s.marked {
 				continue
 			}
 			if v := another(s, p, now[name]); v != nil {

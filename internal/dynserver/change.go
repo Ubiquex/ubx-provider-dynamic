@@ -136,7 +136,7 @@ func (c *change) beyond(w *write) []string {
 func (c *change) part(w *write) (map[string]any, []string) {
 	cannot := c.beyond(w)
 	if w.merges {
-		return c.merge(w, c.was, c.is, w.takes, c.rt.Names), cannot
+		return w.settable(c.merge(w, c.was, c.is, w.takes, c.rt.Names)), cannot
 	}
 	// Outside a merge patch only the schema can say that a null is taken. What
 	// is in an object goes as a whole, because an API can replace it.
@@ -154,7 +154,7 @@ func (c *change) part(w *write) (map[string]any, []string) {
 			cannot = append(cannot, attr)
 		}
 	}
-	return out, cannot
+	return w.settable(out), cannot
 }
 
 // merge is a JSON merge patch (RFC 7386): what changed, with a null for what is

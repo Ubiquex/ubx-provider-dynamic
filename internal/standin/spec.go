@@ -24,7 +24,9 @@ type Spec struct {
 	doc    map[string]any
 	routes []*route
 	shapes map[string]*shape // by reference
-	fold   bool              // paths are the same in any case
+	// kindsOf has the kinds of each schema with a discriminator, by reference.
+	kindsOf map[string][]aKind
+	fold    bool // paths are the same in any case
 	// marked is that the schema says of each property whether a change can have
 	// it. Without that a name like an ID is reason enough to leave it alone.
 	marked bool
