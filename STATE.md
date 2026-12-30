@@ -5,24 +5,24 @@
 
 ## In flight
 
-UBI-401, branch `roozbeh/ubi-azure-kubernetes-requests-fit`, the first of two
-parts: points 1 to 5 of the ticket. For every provider with an OpenAPI spec, the
-requests keep the names of the API and have the query parameters that it
-requires. They have nothing in them that nobody set or that only the API sets.
-What a user takes out is taken out, or the change is refused. A change of what is
-fixed at creation is refused, and a secret is no difference in the next plan.
+UBI-401, branch `roozbeh/ubi-azure-kubernetes-wait`, the second of two parts:
+points 6 to 10 of the ticket. A create, a change and a delete come back when the
+work is done, and a login goes only to the host of the provider. A create with a
+PUT refuses to overwrite what is there. A change has the ETag that the API
+requires, a body has the type that the operation takes, and a scope keeps its
+slashes. A type that the API can't delete isn't offered.
 
-At Azure v2.1.0 209 of 1,106 types finish the circle, and none did before. 681
-more wait for the second part, which waits until an operation is done. All 92
-types of Kubernetes v3.0.3 now stop at the media type of the PATCH, which is in
-the second part too. How to run it is in `README.md`, "How far each type gets".
+At Azure v2.1.0 865 of 961 types finish the circle, and 33 more work without a
+change. All 92 types of Kubernetes v3.0.3 finish it. With
+everything set it is 732 and 90, and nearly all of the rest is UBI-409, a schema
+without some of the properties. How to run it is in `README.md`, "How far each
+type gets".
 
 The generator now keeps `readOnly`, `x-ms-mutability` and `x-ms-secret` beside a
 reference in a Swagger 2 document. The published snapshots don't have them yet.
 The one of AWS doesn't have `writeOnlyProperties` and `handlers` yet either.
 
-The second part is points 6 to 10, on `roozbeh/ubi-azure-kubernetes-wait`. The
-other providers are tickets of their own, under UBI-394. Nothing is published
+The other providers are tickets of their own, under UBI-394. Nothing is published
 until all of them work.
 
 ## Blocked
