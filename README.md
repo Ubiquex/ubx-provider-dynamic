@@ -421,6 +421,36 @@ anything is sent. A type that has nothing else stops at `no_change`, or at
 it takes. The first line of a result file counts both as types that work without
 a change: a change is refused, and a destroy and a create do the same.
 
+### Which properties have an attribute
+
+`testdata/<provider>-attributes.txt` counts the properties that the requests and
+the answers of the offered types have in the spec, and those without an
+attribute, by reason. The stand-in reads the spec for it, and not the translator.
+A number that changes fails the test in both directions. `-update` writes it.
+
+An object has its own properties, those of every part that it is put together
+from (`allOf`, however deep), those of its branches (`oneOf`, `anyOf`) and those
+of its kinds. In Swagger 2 a base with a `discriminator` doesn't say which kinds
+it has. The provider looks for the schemas that have the base in their `allOf`.
+All of it is in `internal/schema/object.go`.
+
+If one property is in two places, this one counts:
+
+- the object's own, then that of the nearest part, and of two parts as near the
+  later one
+- that of a part before that of a branch
+- that of an earlier branch before that of a later one, if each branch lists all
+  of its properties itself
+
+The last rule loses what only the later branch has inside the property. For kinds
+and for branches that are put together from parts, the attribute has what all of
+them have. If they can't agree on a type, it is open (dynamic).
+
+An object, a list of objects and a map of them are nested attributes, and each
+attribute in them says whether the user has to set it, can set it, or only the
+API does. A list in a list has no place for that. What is inside itself is open
+where it comes again.
+
 ### What a change sends
 
 For a type with an OpenAPI spec, a change goes to the operation that can say all
