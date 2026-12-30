@@ -1,4 +1,4 @@
-# github v2.0.0: 63 types, 44 finish the circle, and 17 more work without a change
+# github v2.0.0: 61 types, 44 finish the circle, and 17 more work without a change
 # type, the step it stops at, and why (Reasons in circle.go). go test ./internal/circle -update writes this file.
 github_actions_hosted_runner	finished
 github_actions_secret	change	nothing_to_change
@@ -10,7 +10,6 @@ github_codespace	finished
 github_codespaces_org_secret	finished
 github_codespaces_secret	change	nothing_to_change
 github_commit_comment	finished
-github_content	read	lost
 github_copilot_space	finished
 github_copilot_space_resource	finished
 github_custom_property	finished
@@ -50,7 +49,6 @@ github_projects_v2_item_with_content	change	nothing_to_change
 github_pull_request_review	finished
 github_pull_request_review_comment	finished
 github_release	finished
-github_release_asset	create	query
 github_repo_codespaces_secret	change	nothing_to_change
 github_repository_ruleset	finished
 github_runner_groups_enterprise	finished

@@ -589,9 +589,23 @@ end isn't known, and `ubx` looks what is there.
 ### What isn't offered
 
 A type that the API can't create, read or delete isn't offered. Without a delete
-`ubx` would say that something is gone, and it is still there. The generator
-notes each one, and the provider says it to whoever asks: "the API has no way to
-delete it".
+`ubx` would say that something is gone, and it is still there. Neither is one
+where the API wants something for it that nobody can know:
+
+- a query parameter that has to be there for a create, a read or a delete, and
+  the spec doesn't say which of its values is meant
+- a body for a read or a delete with something in it
+- a create that takes no JSON, or of which the spec doesn't say that it is an
+  object
+- a create that takes a list and answers with something else, or a list that
+  replaces all there are
+- an ID that the API makes up, and the spec has it in no answer
+
+These are rules in `internal/dynserver/offered.go`, and there is no list of
+types. If a later spec says more, the type is there. The generator notes each
+one, and the provider says the reason to whoever asks: "the API has no way to
+delete it". A thing whose read isn't JSON, like the script of a Worker, is no
+type at all.
 
 ## Constraints
 

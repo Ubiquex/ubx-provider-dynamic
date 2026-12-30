@@ -97,7 +97,6 @@ func TestAnIDThatTheUserGives(t *testing.T) {
 		"a name":                          made("name", "string", thing(`"name": {"type": "string"}`), thing(`"name": {"type": "string"}`), thing(`"name": {"type": "string"}`)),
 		"an ID that the body has to have": made("thing_id", "string", `{"type": "object", "required": ["id"], "properties": {`+hasID+`}}`, thing(hasID), thing(hasID)),
 		"a name in the address, that a body can't have": strings.NewReplacer(`{diskName}`, `{name}`, `"diskName"`, `"name"`, `"properties": {"location"`, `"properties": {"name": {"type": "string", "readOnly": true}, "location"`).Replace(disks),
-		"nothing says where it is":                      made("thing_id", "string", thing(hasSize), thing(hasSize), thing(hasSize)),
 	} {
 		x := newAPI(t, spec)
 		if x.rt.given != nil {

@@ -1,4 +1,4 @@
-# azure v2.1.0: 969 types, 933 finish the circle, and 34 more work without a change
+# azure v2.1.0: 967 types, 933 finish the circle, and 34 more work without a change
 # type, the step it stops at, and why (Reasons in circle.go). go test ./internal/circle -update writes this file.
 azure_advisor_suppression_contract	finished
 azure_analysisservices_analysis_services_server	finished
@@ -473,7 +473,6 @@ azure_machinelearningservices_openapi_code_container	finished
 azure_machinelearningservices_openapi_code_version	finished
 azure_machinelearningservices_openapi_component_container	finished
 azure_machinelearningservices_openapi_component_version	finished
-azure_machinelearningservices_openapi_compute_resource	delete	query
 azure_machinelearningservices_openapi_data_container	finished
 azure_machinelearningservices_openapi_data_version_base	finished
 azure_machinelearningservices_openapi_datastore	finished
@@ -648,7 +647,6 @@ azure_network_virtualwan_vpn_server_configuration	finished
 azure_network_virtualwan_vpn_server_configuration_policy_group	finished
 azure_network_virtualwan_vpn_site	finished
 azure_newrelic_monitored_subscription_properties	finished
-azure_newrelic_new_relic_monitor_resource	delete	query
 azure_newrelic_tag_rule	finished
 azure_nginx_swagger_nginx_certificate	finished
 azure_nginx_swagger_nginx_configuration_response	finished

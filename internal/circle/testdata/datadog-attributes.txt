@@ -1,8 +1,6 @@
 # datadog: the properties in the requests and answers of its types, and the attributes for them (Losses in attributes.go).
 # Below the numbers is each type that loses some, how many, and the first of them. go test ./internal/circle -update writes this file.
-properties	8158
-with an attribute	6395
-inside an open attribute	1728
+properties	8057
+with an attribute	6330
+inside an open attribute	1727
 doesn't say who sets it	2
-without an attribute: union	35
-datadog_service_definition_get_response	35	application

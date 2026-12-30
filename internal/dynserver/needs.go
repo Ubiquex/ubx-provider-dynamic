@@ -22,8 +22,10 @@ type needs struct {
 	// If-None-Match.
 	match, fresh bool
 	// empty is that a read or a delete has to have a body, and that nothing has to
-	// be in it. Cloudflare says so of most of its deletes.
+	// be in it. Cloudflare says so of most of its deletes. body is what has to be
+	// in it otherwise.
 	empty bool
+	body  []string
 	// whole are the parameters of the path that go into it with their slashes.
 	whole []string
 }
@@ -73,26 +75,27 @@ func needsIn(doc *openapi3.T, item *openapi3.PathItem, op *openapi3.Operation) n
 	}
 	q.query = values.Encode()
 	if op == item.Get || op == item.Delete {
-		q.empty = emptyBody(op)
+		q.empty, q.body = bodyOf(op)
 	}
 	return q
 }
 
-// emptyBody is that an operation has to have a body, and that nothing has to be in
-// it.
-func emptyBody(op *openapi3.Operation) bool {
+// bodyOf is what a read or a delete has to have in its body.
+func bodyOf(op *openapi3.Operation) (empty bool, needs []string) {
 	if op.RequestBody == nil || op.RequestBody.Value == nil || !op.RequestBody.Value.Required {
-		return false
+		return false, nil
 	}
 	is := resourcemap.RequestBodySchema(op)
 	if is == nil {
-		return true // the spec doesn't say what it is
+		return true, nil // the spec doesn't say what it is
 	}
 	if o := uschema.Object(is); o != nil {
-		return len(o.Required) == 0
+		return len(o.Required) == 0, o.Required
 	}
-	said := uschema.Said(is)
-	return said.Type == nil || said.Type.Is("object")
+	if said := uschema.Said(is); said.Type != nil && !said.Type.Is("object") {
+		return false, []string{said.Type.Slice()[0]}
+	}
+	return true, nil
 }
 
 func onlyValue(doc *openapi3.T, p *openapi3.Parameter) (string, bool) {
@@ -125,19 +128,14 @@ func (rt *ResourceType) address(template string, op *openapi3.Operation, params 
 	return path, nil
 }
 
-// queryNotes says which operations can't be called for want of a parameter.
+// queryNotes says which changes can't be made for want of a parameter. If it is
+// a create, a read or a delete, there is no such type (NotOffered).
 func queryNotes(rt *ResourceType) []string {
 	var out []string
-	note := func(name string, op *openapi3.Operation) {
-		if open := rt.Needs[op].open; op != nil && len(open) > 0 {
-			out = append(out, fmt.Sprintf("[build] %s: %s requires the query parameter %s, and the spec doesn't say which value is meant", rt.TypeName, name, strings.Join(open, ", ")))
+	for _, w := range rt.Updates {
+		if open := rt.Needs[w.op].open; len(open) > 0 {
+			out = append(out, fmt.Sprintf("[build] %s: update requires the query parameter %s, and the spec doesn't say which value is meant", rt.TypeName, strings.Join(open, ", ")))
 		}
 	}
-	note("create", rt.CreateOperation)
-	note("read", rt.ReadOperation)
-	for _, w := range rt.Updates {
-		note("update", w.op)
-	}
-	note("delete", rt.DeleteOperation)
 	return out
 }

@@ -1,7 +1,7 @@
 # digitalocean: the properties in the requests and answers of its types, and the attributes for them (Losses in attributes.go).
 # Below the numbers is each type that loses some, how many, and the first of them. go test ./internal/circle -update writes this file.
-properties	4886
-with an attribute	4825
+properties	4849
+with an attribute	4788
 inside an open attribute	14
 doesn't say who sets it	0
 without an attribute: value	47

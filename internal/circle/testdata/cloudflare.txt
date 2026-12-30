@@ -1,7 +1,6 @@
-# cloudflare v1.0.2: 245 types, 191 finish the circle, and 42 more work without a change
+# cloudflare v1.0.2: 235 types, 191 finish the circle, and 42 more work without a change
 # type, the step it stops at, and why (Reasons in circle.go). go test ./internal/circle -update writes this file.
 cloudflare_aaa_schemas_single_response	finished
-cloudflare_aaa_silence_components_schemas_response_collection	create	id
 cloudflare_aaa_single_response	finished
 cloudflare_access_idp_federation_grant_response	change	no_change
 cloudflare_access_single_response_10	finished
@@ -35,7 +34,6 @@ cloudflare_bill_subs_api_account_subscription_response_single	finished
 cloudflare_bill_subs_api_payment_method_response_single	finished
 cloudflare_binding	change	no_change
 cloudflare_block_sender	finished
-cloudflare_brand_protection_api_error	create	media
 cloudflare_bucket	change	nothing_to_change
 cloudflare_bulk	change	no_change
 cloudflare_calls_app_response_single	finished
@@ -62,7 +60,6 @@ cloudflare_data_tag_category	finished
 cloudflare_database	finished
 cloudflare_dataset	finished
 cloudflare_deploy_hook	finished
-cloudflare_deployment	create	media
 cloudflare_deployment_group	finished
 cloudflare_digital_experience_monitoring_dex_single_response	finished
 cloudflare_dls_prefix_binding_response	finished
@@ -102,8 +99,6 @@ cloudflare_iam_single_membership_response_with_policies	finished
 cloudflare_iam_single_oauth_client_response	finished
 cloudflare_iam_single_token_response	finished
 cloudflare_iam_sso_connector_response	finished
-cloudflare_image	create	media
-cloudflare_images_image_response_single	create	media
 cloudflare_images_image_variant_simple_response	finished
 cloudflare_images_sourcingkit_migration_single_response	change	no_change
 cloudflare_images_sourcingkit_source_single_response	finished
@@ -115,7 +110,6 @@ cloudflare_integration	finished
 cloudflare_intel_sinkholes_ingress_single_response	finished
 cloudflare_intel_sinkholes_sinkhole_single_response	finished
 cloudflare_ip_profile	finished
-cloudflare_item	create	media
 cloudflare_letter	change	no_change
 cloudflare_level	finished
 cloudflare_lex_dataset_detail_response	finished
@@ -176,7 +170,6 @@ cloudflare_resource_sharing_share_response_single	finished
 cloudflare_route	finished
 cloudflare_rule	finished
 cloudflare_ruleset	finished
-cloudflare_rum_site_response_single	create	id_unsaid
 cloudflare_secondary_dns_single_response	finished
 cloudflare_secondary_dns_single_response_2	finished
 cloudflare_secondary_dns_single_response_3	finished
@@ -190,7 +183,6 @@ cloudflare_sink	change	no_change
 cloudflare_smartshield_single_hc_response	finished
 cloudflare_spectrum_config_app_config_single	finished
 cloudflare_stream	finished
-cloudflare_stream_language_response_single	create	media
 cloudflare_stream_live_input_response_single	finished
 cloudflare_stream_video_response_single	change	no_change
 cloudflare_stream_watermark_response_single	change	no_change
@@ -218,7 +210,6 @@ cloudflare_tls_certificates_and_hostnames_custom_trust_store_response_single	cha
 cloudflare_tls_certificates_and_hostnames_keyless_response_single	finished
 cloudflare_tls_certificates_and_hostnames_per_hostname_settings_response	change	nothing_to_change
 cloudflare_token	finished
-cloudflare_trigger	create	needless
 cloudflare_trusted_domain	finished
 cloudflare_tunnel_cfd_tunnel_response_single	finished
 cloudflare_tunnel_hostname_route_response_single	finished
@@ -228,7 +219,6 @@ cloudflare_tunnel_warp_connector_response_single	finished
 cloudflare_url_ignore_pattern	finished
 cloudflare_user	finished
 cloudflare_user_group	finished
-cloudflare_user_schema	create	media
 cloudflare_waf_product_api_bundle_response_custom_detection	finished
 cloudflare_waitingroom_event_response	finished
 cloudflare_waitingroom_single_response	finished

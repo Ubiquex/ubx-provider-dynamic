@@ -1,12 +1,11 @@
 # cloudflare: the properties in the requests and answers of its types, and the attributes for them (Losses in attributes.go).
 # Below the numbers is each type that loses some, how many, and the first of them. go test ./internal/circle -update writes this file.
-properties	6911
-with an attribute	6447
+properties	6755
+with an attribute	6298
 inside an open attribute	284
 doesn't say who sets it	0
 without an attribute: allOf	19
 without an attribute: change	49
-without an attribute: own	7
 without an attribute: value	105
 cloudflare_access_single_response_4	61	is_default[].any_valid_service_token
 cloudflare_addressing_full_response	2	ips[].created_at
@@ -19,4 +18,3 @@ cloudflare_iam_single_member_response_with_policies	40	roles[].description
 cloudflare_priority	2	labels
 cloudflare_smartshield_single_hc_response	36	errors
 cloudflare_stream_video_response_single	2	input.height
-cloudflare_trigger	7	triggers

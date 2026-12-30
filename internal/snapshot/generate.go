@@ -17,6 +17,7 @@ import (
 	"github.com/ubiquex/ubx-provider-dynamic/internal/dynserver"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/openapi"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/resourcemap"
+	uschema "github.com/ubiquex/ubx-provider-dynamic/internal/schema"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/smithy"
 )
 
@@ -441,12 +442,13 @@ func NotOffered(name string, member *MemberSnapshot) (map[string]string, error) 
 	if err != nil {
 		return nil, fmt.Errorf("member %q: %w", name, err)
 	}
+	uschema.FindKinds(doc)
 	all, _, err := resourcemap.Discover(doc, cmp.Or(member.WireName, name))
 	if err != nil {
 		return nil, fmt.Errorf("member %q: %w", name, err)
 	}
 	for _, res := range all {
-		if why := dynserver.NotOffered(res); why != "" {
+		if why := dynserver.NotOffered(doc, res); why != "" {
 			out[res.TypeName] = why
 		}
 	}
