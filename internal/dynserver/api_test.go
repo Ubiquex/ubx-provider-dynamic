@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"reflect"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
@@ -27,6 +28,7 @@ type api struct {
 	t       *testing.T
 	s       *Server
 	rt      *ResourceType
+	mu      sync.Mutex // a lost connection doesn't wait for the handler
 	got     []request
 	headers []http.Header // of the same requests
 	code    int

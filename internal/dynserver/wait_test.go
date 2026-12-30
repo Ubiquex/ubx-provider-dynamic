@@ -37,6 +37,8 @@ func (x *api) script(lines map[string][]says) {
 	n := map[string]int{}
 	x.got, x.headers = nil, nil
 	srv := httptest.NewServer(x.looked(func(w http.ResponseWriter, r *http.Request) {
+		x.mu.Lock()
+		defer x.mu.Unlock()
 		at := r.Method + " " + r.URL.Path
 		x.got = append(x.got, request{r.Method, r.URL.RequestURI(), ""})
 		x.headers = append(x.headers, r.Header)
@@ -71,6 +73,8 @@ type login struct{}
 func (login) Apply(r *http.Request) error { r.Header.Set("X-Key", "made-up"); return nil }
 
 func (x *api) asked(what string) (n int) {
+	x.mu.Lock()
+	defer x.mu.Unlock()
 	for _, r := range x.got {
 		if r.method+" "+r.url == what {
 			n++

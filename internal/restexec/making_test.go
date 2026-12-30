@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -64,13 +65,13 @@ func TestMaking(t *testing.T) {
 			},
 		} {
 			t.Run(name+"/"+how, func(t *testing.T) {
-				arrives := 0
+				var count atomic.Int32
 				srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-					arrives++
-					c.answers[min(arrives, len(c.answers))-1](w, req)
+					c.answers[min(int(count.Add(1)), len(c.answers))-1](w, req)
 				}))
 				defer srv.Close()
 				err := send(quick(srv.URL).Making())
+				arrives := int(count.Load())
 				if arrives != c.arrives || (err == nil) != c.ok || IsTerminal(err) != c.sure {
 					t.Errorf("it arrived %d times, and %d are right. The error is %v, and it is sure: %t", arrives, c.arrives, err, IsTerminal(err))
 				}
