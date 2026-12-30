@@ -23,19 +23,23 @@ func extractIdentifier(v tftypes.Value, rt *cloudformation.BuiltResource) (strin
 	if len(rt.PrimaryIdentifier) == 0 {
 		return "", fmt.Errorf("resource %s has no known primary identifier", rt.TypeName)
 	}
-	var m map[string]tftypes.Value
-	if err := v.As(&m); err != nil {
-		return "", fmt.Errorf("value is not an object: %w", err)
-	}
 	parts := make([]string, 0, len(rt.PrimaryIdentifier))
-	for _, attr := range rt.PrimaryIdentifier {
-		av, ok := m[attr]
-		if !ok || av.IsNull() || !av.IsKnown() {
-			return "", fmt.Errorf("primary identifier attribute %q is not set", attr)
+	for _, path := range rt.PrimaryIdentifier {
+		at := v
+		for i, attr := range path {
+			var m map[string]tftypes.Value
+			if err := at.As(&m); err != nil {
+				return "", fmt.Errorf("primary identifier attribute %q: what it is in is not an object: %w", strings.Join(path, "."), err)
+			}
+			next, ok := m[attr]
+			if !ok || next.IsNull() || !next.IsKnown() {
+				return "", fmt.Errorf("primary identifier attribute %q is not set", strings.Join(path[:i+1], "."))
+			}
+			at = next
 		}
-		s, err := attrToString(av)
+		s, err := attrToString(at)
 		if err != nil {
-			return "", fmt.Errorf("primary identifier attribute %q: %w", attr, err)
+			return "", fmt.Errorf("primary identifier attribute %q: %w", strings.Join(path, "."), err)
 		}
 		parts = append(parts, s)
 	}
@@ -128,6 +132,13 @@ func desiredStateJSON(planned tftypes.Value, rt *cloudformation.BuiltResource) (
 //
 // An attribute that is unknown gives no operation: it is a value that AWS
 // decides, and never one to send.
+//
+// AWS applies the patch to what it shows. What it never shows isn't there, so
+// it takes only an add for it, and says so ("writeOnlyProperties [...] can only
+// be updated using 'add' operation"). An add of something that is there replaces
+// it (RFC 6902, 4.1). Such a value is sent if it changed, or something else in
+// the same attribute did: the attribute is sent as a whole, and without the
+// value AWS would take it for one that was taken out.
 func buildPatch(prior, planned tftypes.Value, rt *cloudformation.BuiltResource) (string, error) {
 	priorMap, err := objectAsMap(prior)
 	if err != nil {
@@ -151,11 +162,12 @@ func buildPatch(prior, planned tftypes.Value, rt *cloudformation.BuiltResource) 
 			continue
 		}
 		before, after := priorMap[attr], plannedMap[attr]
-		switch value := rekeyToReal(after, n.Children); {
+		value := rekeyToReal(after, patchable(n.Children, n.WriteOnly, false))
+		switch {
 		case after == nil && before != nil:
 			ops = append(ops, op{Op: "remove", Path: "/" + n.Real})
-		case after == nil || sameJSON(value, rekeyToReal(before, n.Children)):
-		case before == nil:
+		case after == nil || sameJSON(rekeyToReal(after, n.Children), rekeyToReal(before, n.Children)):
+		case before == nil || n.WriteOnly || n.Children.Hides():
 			ops = append(ops, op{Op: "add", Path: "/" + n.Real, Value: value})
 		default:
 			ops = append(ops, op{Op: "replace", Path: "/" + n.Real, Value: value})

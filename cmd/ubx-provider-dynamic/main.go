@@ -657,7 +657,7 @@ func run() error {
 		if err != nil {
 			return fmt.Errorf("fetch CloudFormation registry: %w", err)
 		}
-		built, notes, err := cloudformation.Build(files, smithy.DefaultKnownNames())
+		built, notes, err := cloudformation.Build(files)
 		if err != nil {
 			return fmt.Errorf("build CloudFormation resource schemas: %w", err)
 		}

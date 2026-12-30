@@ -26,8 +26,10 @@
 package cloudformation
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -36,7 +38,6 @@ import (
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 
 	uschema "github.com/ubiquex/ubx-provider-dynamic/internal/schema"
-	"github.com/ubiquex/ubx-provider-dynamic/internal/smithy"
 )
 
 // rawSchema is one real CFN JSON-Schema-shaped node -- the real,
@@ -59,6 +60,13 @@ type rawSchema struct {
 	OneOf       []*rawSchema          `json:"oneOf"`
 	AnyOf       []*rawSchema          `json:"anyOf"`
 	AllOf       []*rawSchema          `json:"allOf"`
+
+	// These two say which other properties an object takes: false, or a schema
+	// for them, and a schema by a pattern for the name. The first is false in
+	// hundreds of maps that have the second, so one without the other misleads.
+	// The provider doesn't use them. They are in the snapshot for who does.
+	AdditionalProperties json.RawMessage       `json:"additionalProperties,omitempty"`
+	PatternProperties    map[string]*rawSchema `json:"patternProperties,omitempty"`
 }
 
 // flexType is CFN's own real "type" field -- almost always a bare
@@ -105,6 +113,31 @@ type ResourceSchema struct {
 	ReadOnlyProperties   []string              `json:"readOnlyProperties"`
 	CreateOnlyProperties []string              `json:"createOnlyProperties"`
 	PrimaryIdentifier    []string              `json:"primaryIdentifier"`
+
+	// WriteOnlyProperties are the ones that AWS takes and never shows again.
+	WriteOnlyProperties  []string        `json:"writeOnlyProperties,omitempty"`
+	AdditionalProperties json.RawMessage `json:"additionalProperties,omitempty"`
+
+	// Handlers has what AWS can do with the type: create, read, update, delete
+	// and list, each with the permissions that it takes. It is empty for a type
+	// that Cloud Control can't do anything with, and nil in a snapshot of v4.0.0
+	// or older, which doesn't say.
+	Handlers map[string]json.RawMessage `json:"handlers"`
+}
+
+// lacks are the operations that a type can't be offered without and that AWS
+// doesn't have for it.
+func (rs *ResourceSchema) lacks() []string {
+	var out []string
+	if rs.Handlers == nil {
+		return nil
+	}
+	for _, op := range []string{"create", "read", "delete"} {
+		if _, ok := rs.Handlers[op]; !ok {
+			out = append(out, op)
+		}
+	}
+	return out
 }
 
 // ParseResourceSchema parses one real, raw CFN schema file's bytes.
@@ -116,18 +149,23 @@ func ParseResourceSchema(data []byte) (*ResourceSchema, error) {
 	if rs.TypeName == "" {
 		return nil, fmt.Errorf("parse CFN resource schema: missing typeName")
 	}
+	if rs.Handlers == nil {
+		rs.Handlers = map[string]json.RawMessage{} // AWS says nothing, and that is how it says none
+	}
 	return &rs, nil
 }
 
 // BuiltResource is one real CFN resource type, translated and ready for
 // internal/cloudformation/server to serve real tfplugin6 RPCs against.
 type BuiltResource struct {
-	TypeName          string // real "AWS::<Namespace>::<Type>"
-	ResourceTypeName  string // ubx-provider-dynamic's own real resource type key (naming.go's Resolve)
-	NamingStrategy    smithy.Strategy
-	Schema            *tfprotov6.Schema
-	ObjectType        tftypes.Type
-	PrimaryIdentifier []string // ubx attribute names, already snake_cased by Build (e.g. "queue_url")
+	TypeName         string // real "AWS::<Namespace>::<Type>"
+	ResourceTypeName string // the name in this provider (NameOf)
+	Schema           *tfprotov6.Schema
+	ObjectType       tftypes.Type
+	// PrimaryIdentifier has the attributes that say which resource it is, in
+	// AWS's order and each by its path: [[queue_url]], or [[schedule schedule_id]]
+	// for one inside an object.
+	PrimaryIdentifier [][]string
 	WireNames         WireNames
 }
 
@@ -148,8 +186,18 @@ type wireName struct {
 	Children WireNames
 	// ReadOnly is what only AWS sets, and CreateOnly what a change can't touch.
 	// Each is about this property and what is inside it, and not about the
-	// object that it is in.
-	ReadOnly, CreateOnly bool
+	// object that it is in. WriteOnly is what AWS never shows again.
+	ReadOnly, CreateOnly, WriteOnly bool
+}
+
+// Hides says whether AWS never shows some of what the names are for.
+func (names WireNames) Hides() bool {
+	for _, n := range names {
+		if n.WriteOnly || n.Children.Hides() {
+			return true
+		}
+	}
+	return false
 }
 
 // Note mirrors every other real schema-source package's identical real
@@ -162,11 +210,13 @@ type Note struct {
 }
 
 // Build converts every real, parsed CFN resource schema in files into a
-// real BuiltResource, keyed by ResourceTypeName (this provider's own
-// real resource-type key -- see naming.go's Resolve for how it's
-// derived, and why a collision or unresolved formula is a real Note, not
-// a silent overwrite).
-func Build(files map[string]*ResourceSchema, known smithy.KnownNames) (map[string]*BuiltResource, []Note, error) {
+// real BuiltResource, keyed by ResourceTypeName (NameOf).
+//
+// Two types with one name are an error. Either of them would be missing from
+// the provider, and a note about it is easy to miss: that is how five types
+// were missing up to v4.0.0. One of the two needs a place in the list of short
+// names, or has to lose its place there.
+func Build(files map[string]*ResourceSchema) (map[string]*BuiltResource, []Note, error) {
 	out := make(map[string]*BuiltResource, len(files))
 	var notes []Note
 
@@ -178,14 +228,29 @@ func Build(files map[string]*ResourceSchema, known smithy.KnownNames) (map[strin
 
 	for _, typeName := range typeNames {
 		rs := files[typeName]
+		if lacks := rs.lacks(); len(lacks) > 0 {
+			notes = append(notes, Note{TypeName: typeName, Detail: "not offered, because AWS has no " + strings.Join(lacks, ", ") + " for it"})
+			continue
+		}
 		tr := uschema.NewTranslator()
 
 		root := convertSchema(&rawSchema{Type: "object", Properties: rs.Properties, Required: rs.Required}, rs.Definitions, map[string]bool{})
 		applyReadOnly(root, rs.ReadOnlyProperties)
-		for _, ptr := range rs.CreateOnlyProperties {
-			mark(root, strings.Split(strings.TrimPrefix(ptr, "/"), "/"), func(s *openapi3.Schema) {
-				s.Extensions = map[string]any{createOnly: true}
-			})
+		fixed := slices.Clone(rs.CreateOnlyProperties)
+		if _, ok := rs.Handlers["update"]; !ok && rs.Handlers != nil {
+			for name := range rs.Properties { // AWS has no way to change any of them
+				fixed = append(fixed, "/properties/"+name)
+			}
+		}
+		for word, ptrs := range map[string][]string{createOnly: fixed, writeOnly: rs.WriteOnlyProperties} {
+			for _, ptr := range ptrs {
+				mark(root, strings.Split(strings.TrimPrefix(ptr, "/"), "/"), func(s *openapi3.Schema) {
+					if s.Extensions == nil {
+						s.Extensions = map[string]any{}
+					}
+					s.Extensions[word] = true
+				})
+			}
 		}
 
 		attrs := tr.BuildTopLevel(root, typeName)
@@ -203,24 +268,23 @@ func Build(files map[string]*ResourceSchema, known smithy.KnownNames) (map[strin
 		objType := attrsObjectType(attrs)
 		wireNames := namesOf(root, objType)
 
-		ns, resourceType := SplitTypeName(typeName)
-		resolvedName, strategy := Resolve(ns, resourceType, known)
-		if _, collision := out[resolvedName]; collision {
-			notes = append(notes, Note{TypeName: typeName, Detail: fmt.Sprintf("resource type name %q already claimed by another CFN type -- skipped rather than disambiguated", resolvedName)})
-			continue
+		resolvedName := NameOf(typeName)
+		if other := out[resolvedName]; other != nil {
+			return nil, nil, fmt.Errorf("%s and %s are both called %s: see the list in internal/cloudformation/naming.go", other.TypeName, typeName, resolvedName)
 		}
 
-		primaryID := make([]string, 0, len(rs.PrimaryIdentifier))
+		primaryID := make([][]string, 0, len(rs.PrimaryIdentifier))
 		for _, ptr := range rs.PrimaryIdentifier {
-			if name, ok := topLevelPropertyFromPointer(ptr); ok {
-				primaryID = append(primaryID, uschema.ToSnakeCase(name))
+			var path []string
+			for _, name := range strings.Split(strings.TrimPrefix(ptr, "/properties/"), "/") {
+				path = append(path, uschema.ToSnakeCase(name))
 			}
+			primaryID = append(primaryID, path)
 		}
 
 		out[resolvedName] = &BuiltResource{
 			TypeName:          typeName,
 			ResourceTypeName:  resolvedName,
-			NamingStrategy:    strategy,
 			Schema:            schema,
 			ObjectType:        objType,
 			PrimaryIdentifier: primaryID,
@@ -249,18 +313,15 @@ func SplitTypeName(typeName string) (namespace, resourceType string) {
 	return parts[1], parts[2]
 }
 
-// topLevelPropertyFromPointer is the first property in a pointer such as
-// /properties/QueueUrl.
-func topLevelPropertyFromPointer(ptr string) (string, bool) {
-	segs := strings.Split(strings.TrimPrefix(ptr, "/"), "/")
-	if len(segs) < 2 || segs[0] != "properties" {
-		return "", false
-	}
-	return segs[1], true
-}
-
-// createOnly is the extension that says so on a property.
-const createOnly = "createOnly"
+// createOnly and writeOnly are the extensions that say so on a property.
+//
+// openapi3.Schema has a WriteOnly of its own, and it isn't used. For the
+// translator that is an attribute that Terraform keeps out of the state, and
+// ubx needs the value there to see that it is still the same.
+const (
+	createOnly = "createOnly"
+	writeOnly  = "writeOnly"
+)
 
 // mark calls f for the property at a path, such as [properties Endpoint
 // Address] or [properties Rules * Id], in every branch that has it.
@@ -376,7 +437,15 @@ func convertSchema(raw *rawSchema, definitions map[string]*rawSchema, active map
 		s.AnyOf = append(s.AnyOf, openapi3.NewSchemaRef("", convertSchema(alt, definitions, active)))
 	}
 	for _, alt := range raw.AllOf {
-		s.AllOf = append(s.AllOf, openapi3.NewSchemaRef("", convertSchema(alt, definitions, active)))
+		one := convertSchema(alt, definitions, active)
+		if raw.Type == "" && (one.Type.Is("string") || one.Type.Is("number") || one.Type.Is("boolean")) {
+			// A single value with something said about it, which is how AWS
+			// writes a default beside a $ref. The translator would make an
+			// object without attributes of it.
+			one.Description = cmp.Or(raw.Description, one.Description)
+			return one
+		}
+		s.AllOf = append(s.AllOf, openapi3.NewSchemaRef("", one))
 	}
 	return s
 }
@@ -400,7 +469,7 @@ func namesOf(s *openapi3.Schema, t tftypes.Type) WireNames {
 			return
 		}
 		if out[attr] == nil {
-			out[attr] = &wireName{Real: name, ReadOnly: p.ReadOnly, CreateOnly: p.Extensions[createOnly] != nil}
+			out[attr] = &wireName{Real: name, ReadOnly: p.ReadOnly, CreateOnly: p.Extensions[createOnly] != nil, WriteOnly: p.Extensions[writeOnly] != nil}
 		}
 		// Two branches can have the property, each with something else in it.
 		for child, n := range namesOf(p, at) {
@@ -506,6 +575,10 @@ func nestedObjectType(o *tfprotov6.SchemaObject) tftypes.Type {
 // Reported through the snapshot rather than the protocol: the schema is
 // HashiCorp's wire format and not ours to extend, while the snapshot is
 // already ours and already travels with the provider.
+//
+// For an identifier inside an object it is the object, because ubx looks a
+// resource up by attributes at the top. The provider takes the identifier out
+// of it.
 func (b *BuiltResource) IdentityAttrs() []string {
 	if b == nil || len(b.PrimaryIdentifier) == 0 {
 		return nil
@@ -517,7 +590,11 @@ func (b *BuiltResource) IdentityAttrs() []string {
 		}
 	}
 	out := make([]string, 0, len(b.PrimaryIdentifier))
-	for _, name := range b.PrimaryIdentifier {
+	for _, path := range b.PrimaryIdentifier {
+		name := path[0]
+		if slices.Contains(out, name) {
+			continue
+		}
 		if !have[name] {
 			// A primary identifier naming an attribute this resource does
 			// not actually expose is a real translation gap, not something
@@ -586,18 +663,15 @@ func (b *BuiltResource) IdentityAttrs() []string {
 // own predicate split, which landed first precisely so this change would
 // not silently suppress drift on ~8,000 attributes).
 //
-// WriteOnly is excluded for the same reason inverted: a write-only
-// attribute is never returned, so the provider cannot be said to supply
-// its value. CloudFormation drops writeOnlyProperties at parse time today
-// and produces none, so this guard is currently unreachable; it is here so
-// the rule stays correct if that changes rather than quietly becoming
-// wrong.
+// A property that AWS never shows again (writeOnlyProperties) is one of these
+// too. What is left out of a program then keeps the value that the state has,
+// and the state has the one that was sent.
 func markServerDefaultable(attrs []*tfprotov6.SchemaAttribute) {
 	for _, a := range attrs {
 		if a == nil {
 			continue
 		}
-		if a.Optional && !a.Computed && !a.WriteOnly {
+		if a.Optional && !a.Computed {
 			a.Computed = true
 		}
 		if a.NestedType != nil {

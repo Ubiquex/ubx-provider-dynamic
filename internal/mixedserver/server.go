@@ -35,6 +35,8 @@ import (
 	"fmt"
 
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
+
+	"github.com/ubiquex/ubx-provider-dynamic/internal/cloudformation"
 )
 
 func diagError(summary, detail string) []*tfprotov6.Diagnostic {
@@ -62,7 +64,7 @@ var _ tfprotov6.ProviderServer = (*Server)(nil)
 func (s *Server) resourceOwner(typeName string) (tfprotov6.ProviderServer, error) {
 	sub, ok := s.ResourceOwner[typeName]
 	if !ok {
-		return nil, fmt.Errorf("unknown resource type %q", typeName)
+		return nil, cloudformation.UnknownType(typeName)
 	}
 	return sub, nil
 }

@@ -14,7 +14,6 @@ import (
 
 	"github.com/ubiquex/ubx-provider-dynamic/internal/cloudformation"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/cloudformation/ccapi"
-	"github.com/ubiquex/ubx-provider-dynamic/internal/smithy"
 )
 
 // testQueueSchema is a small, real CFN-shaped fixture -- unmarshaled from
@@ -24,7 +23,7 @@ import (
 // matching the same real shape cloudformation's own package-internal
 // fixture exercises.
 const testQueueSchemaJSON = `{
-  "typeName": "AWS::SQS::Queue",
+  "typeName": "AWS::SQS::Queue", "handlers": {"create": {}, "read": {}, "update": {}, "delete": {}, "list": {}},
   "properties": {
     "QueueName": {"type": "string"},
     "DelaySeconds": {"type": "integer"},
@@ -59,7 +58,7 @@ func testResource(t *testing.T) *cloudformation.BuiltResource {
 		t.Fatalf("ParseResourceSchema: %v", err)
 	}
 	files := map[string]*cloudformation.ResourceSchema{"AWS::SQS::Queue": rs}
-	built, notes, err := cloudformation.Build(files, smithy.KnownNames{"aws_sqs_queue": true})
+	built, notes, err := cloudformation.Build(files)
 	if err != nil {
 		t.Fatalf("Build: %v", err)
 	}

@@ -14,7 +14,6 @@ import (
 
 	"github.com/ubiquex/ubx-provider-dynamic/internal/cloudformation"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/cloudformation/ccapi"
-	"github.com/ubiquex/ubx-provider-dynamic/internal/smithy"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/standin"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/wire"
 )
@@ -23,6 +22,7 @@ import (
 // What the provider sends goes to the strict stand-in for Cloud Control.
 
 const serviceSchema = `{"typeName": "AWS::Test::Service",
+ "handlers": {"create": {}, "read": {}, "update": {}, "delete": {}, "list": {}},
  "properties": {
   "Arn": {"type": "string"},
   "Name": {"type": "string"},
@@ -59,7 +59,7 @@ func newService(t *testing.T, schema string) *service {
 	if err != nil {
 		t.Fatal(err)
 	}
-	built, _, err := cloudformation.Build(map[string]*cloudformation.ResourceSchema{rs.TypeName: rs}, smithy.KnownNames{})
+	built, _, err := cloudformation.Build(map[string]*cloudformation.ResourceSchema{rs.TypeName: rs})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -338,5 +338,30 @@ func TestNothingToSendIsNotDone(t *testing.T) {
 	}
 	if x.asked() != before {
 		t.Error("something was sent")
+	}
+}
+
+// TestIdentifierInside is a resource that AWS knows by something inside an
+// object, as AWS::QuickSight::RefreshSchedule by Schedule.ScheduleId.
+func TestIdentifierInside(t *testing.T) {
+	x := newService(t, `{"typeName": "AWS::Test::Schedule",
+ "handlers": {"create": {}, "read": {}, "update": {}, "delete": {}, "list": {}},
+ "properties": {
+  "Account": {"type": "string"},
+  "Schedule": {"type": "object", "properties": {"ScheduleId": {"type": "string"}, "Group": {"type": "string"}, "Hour": {"type": "integer"}}}},
+ "createOnlyProperties": ["/properties/Account", "/properties/Schedule/ScheduleId", "/properties/Schedule/Group"],
+ "primaryIdentifier": ["/properties/Account", "/properties/Schedule/Group", "/properties/Schedule/ScheduleId"]}`)
+	equal(t, "what ubx looks it up by", x.rt.IdentityAttrs(), []string{"account", "schedule"})
+
+	state := x.must(nil, object{"account": "a", "schedule": object{"schedule_id": "s", "group": "g", "hour": 1}})
+	state = x.must(state, state.with(object{"schedule": object{"schedule_id": "s", "group": "g", "hour": 2}}))
+	equal(t, "the state", state, object{"account": "a", "schedule": object{"schedule_id": "s", "group": "g", "hour": 2}})
+
+	_, wrong := x.apply(object{"account": "a", "schedule": object{"hour": 2}}, state)
+	if !strings.Contains(wrong, `"schedule.group" is not set`) {
+		t.Errorf("without a part of the identifier it says %q", wrong)
+	}
+	if log := x.Log(); !strings.Contains(log[len(log)-1].Body, `"Identifier":"a|g|s"`) {
+		t.Errorf("the last request is %s", log[len(log)-1].Body)
 	}
 }

@@ -25,9 +25,22 @@ import (
 //     schema's primaryIdentifier:
 //     https://docs.aws.amazon.com/cloudcontrolapi/latest/userguide/resource-identifier.html
 //   - A patch can't change a createOnlyProperty, and no request has a
-//     readOnlyProperty. additionalProperties is false in every schema:
+//     readOnlyProperty. A read doesn't show a writeOnlyProperty. handlers has
+//     the operations of a type:
 //     https://docs.aws.amazon.com/cloudformation-cli/latest/userguide/resource-type-schema.html
-//     (the published snapshot has left that out, and writeOnlyProperties too).
+//     Snapshots up to v4.0.0 have no handlers, no writeOnlyProperties and no
+//     additionalProperties. For those every type has every operation, a read
+//     shows all, and an object with properties takes no others.
+//   - A patch is applied to what a read shows. So a writeOnlyProperty only takes
+//     an add, and one that is a createOnlyProperty too can't be in a patch at
+//     all. Two people have the answers of AWS to that:
+//     https://github.com/hashicorp/terraform-provider-aws/issues/50629
+//     https://github.com/go-to-k/cdkd/issues/4423
+//
+// What isn't documented is what a type does in an update without a
+// writeOnlyProperty that it had. Here it keeps the value if the patch doesn't
+// touch the property that it is in. If the patch does, what it has counts: the
+// second link has an answer of AWS that says so for a required one.
 type CloudControl struct {
 	types map[string]*Controlled
 }
@@ -38,9 +51,12 @@ type Controlled struct {
 	name                 string
 	identifier           []string
 	readOnly, createOnly map[string]bool
+	writeOnly            map[string]bool
+	handlers             map[string]any // nil if the snapshot doesn't say
 	schema               map[string]any
 
 	model   map[string]any // what there is
+	had     map[string]any // what there was at the last read, shown or not
 	id      string
 	pending *pending
 }
@@ -66,20 +82,26 @@ func NewCloudControl(raw []byte) (*CloudControl, error) {
 			return nil, fmt.Errorf("read %s: %w", name, err)
 		}
 		t.schema = asMap(filled(t.schema))
-		t.spec = &Spec{doc: t.schema, shapes: map[string]*shape{}}
+		t.spec = &Spec{doc: t.schema, shapes: map[string]*shape{}, marked: true}
 		t.readOnly, t.createOnly = pointers(t.schema["readOnlyProperties"]), pointers(t.schema["createOnlyProperties"])
+		t.writeOnly, t.handlers = pointers(t.schema["writeOnlyProperties"]), asMap(t.schema["handlers"])
 		for _, p := range list(t.schema["primaryIdentifier"]) {
 			t.identifier = append(t.identifier, strings.TrimPrefix(text(p), "/properties/"))
 		}
-		t.close(t.schema)
-		for _, d := range sortedKeys(asMap(t.schema["definitions"])) {
-			t.close(asMap(t.schema["definitions"])[d])
+		if t.handlers == nil {
+			t.close(t.schema)
+			for _, d := range sortedKeys(asMap(t.schema["definitions"])) {
+				t.close(asMap(t.schema["definitions"])[d])
+			}
 		}
 		for _, p := range sortedKeys(t.readOnly) {
 			t.schema = t.mark(t.schema, strings.Split(p, "/"), "readOnly")
 		}
 		for _, p := range sortedKeys(t.createOnly) {
 			t.schema = t.mark(t.schema, strings.Split(p, "/"), "createOnly")
+		}
+		for _, p := range sortedKeys(t.writeOnly) {
+			t.schema = t.mark(t.schema, strings.Split(p, "/"), "writeOnly")
 		}
 		t.schema = map[string]any{"type": "object", "properties": t.schema["properties"], "required": t.schema["required"], "additionalProperties": false}
 		t.Reset()
@@ -207,9 +229,78 @@ func (t *Controlled) only(sent any) string {
 	return ""
 }
 
-// again gives back what only the API sets inside something that was sent.
-func (t *Controlled) again(from map[string]any) {
-	for p := range t.readOnly {
+// shown is what a read shows of the thing.
+func (t *Controlled) shown() map[string]any {
+	out := asMap(clone(t.model))
+	for _, p := range sortedKeys(t.writeOnly) {
+		hide(out, strings.Split(p, "/"))
+	}
+	return out
+}
+
+// hide takes out what is at the path, and an object that has nothing left.
+func hide(v any, path []string) {
+	switch v := v.(type) {
+	case []any:
+		if path[0] == "*" || path[0] == "items" {
+			path = path[1:]
+		}
+		for _, e := range v {
+			hide(e, path)
+		}
+	case map[string]any:
+		if path[0] == "properties" && v["properties"] == nil {
+			path = path[1:]
+		}
+		if len(path) == 1 {
+			delete(v, path[0])
+			return
+		}
+		hide(v[path[0]], path[1:])
+		if in, ok := v[path[0]].(map[string]any); ok && len(in) == 0 {
+			delete(v, path[0])
+		}
+	}
+}
+
+// fixedAndHidden are the writeOnlyProperties that a change can't have.
+func (t *Controlled) fixedAndHidden() map[string]bool {
+	out := map[string]bool{}
+	for p := range t.writeOnly {
+		for c := range t.createOnly {
+			if strings.HasPrefix(p+"/", c+"/") {
+				out[p] = true
+			}
+		}
+	}
+	return out
+}
+
+// hides is the writeOnlyProperty that is at the path, or around it, or in the
+// value for it.
+func (t *Controlled) hides(path []string, value any) string {
+	for _, p := range sortedKeys(t.writeOnly) {
+		parts, found := strings.Split(p, "/"), map[string]any{}
+		if n := len(path); len(parts) > n && slices.Equal(parts[:n], path) {
+			at(value, parts[n:], "", found)
+		}
+		if len(found) > 0 || len(parts) <= len(path) && slices.Equal(path[:len(parts)], parts) {
+			return p
+		}
+	}
+	return ""
+}
+
+// has says whether AWS has the operation for the type.
+func (t *Controlled) has(op string) bool {
+	_, ok := t.handlers[strings.Replace(strings.ToLower(op), "get", "read", 1)]
+	return ok || t.handlers == nil
+}
+
+// again gives back what has gone out of something that was sent, and that nobody
+// can send: what only the API sets, or what is fixed and isn't shown.
+func (t *Controlled) again(from map[string]any, paths map[string]bool) {
+	for p := range paths {
 		had := map[string]any{}
 		at(from, strings.Split(p, "/"), "", had)
 		for where, v := range had {
@@ -237,7 +328,7 @@ func (t *Controlled) again(from map[string]any) {
 // Reset forgets what was made and asked.
 func (t *Controlled) Reset() {
 	t.Standin.Reset()
-	t.model, t.id, t.pending = nil, "", nil
+	t.model, t.had, t.id, t.pending = nil, nil, "", nil
 }
 
 // Smallest is the smallest valid desired state. The method and the paths have
@@ -250,34 +341,64 @@ func (t *Controlled) Smallest(_, _, _ string) (Input, error) {
 	return in, nil
 }
 
-// Changes are the properties that an update can change and a read shows.
+// Shows says whether the thing had this value at the last read. A value that
+// AWS never shows counts too.
+func (t *Controlled) Shows(c Change) bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	now := valueAt(t.had, c.Path)
+	a, _ := json.Marshal(now)
+	b, _ := json.Marshal(c.Value)
+	return now != nil && string(a) == string(b)
+}
+
+// Fullest is a desired state with everything that a user can set, the tags
+// included. Of a oneOf it has the first branch. Two properties that AWS doesn't
+// take together are both in it if only the documentation says so.
+func (t *Controlled) Fullest() (Input, error) {
+	in := Input{Made: true, Giver: ByAPI, Param: "Identifier"}
+	in.Body = asMap(t.spec.fullest(t.schema))
+	return in, nil
+}
+
+// Changes are the properties that an update can change. What a read doesn't
+// show is last.
 func (t *Controlled) Changes(_ string, in Input) ([]Change, Reason) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	var sent, rest []Change
+	var sent, rest, hidden []Change
 	open := false
 	props := asMap(t.schema["properties"])
+	if !t.has("update") {
+		return nil, Path
+	}
 	for _, name := range sortedKeys(props) {
 		sh := t.spec.shape(props[name])
 		if sh.readOnly || sh.createOnly || slices.Contains(t.identifier, name) {
 			continue
 		}
 		open = true
-		now := asMap(t.seen)[name]
-		if now == nil {
-			continue
+		var v any
+		if now := t.had[name]; now != nil {
+			v = another(t.spec, sh, now)
+		} else if t.writeOnly[name] {
+			v = t.spec.smallest(props[name])
 		}
-		v := another(t.spec, sh, now)
 		if v == nil {
 			continue
 		}
-		if in.Body[name] != nil {
+		if _, wrong := t.check(sh, v, name, 1); len(wrong) > 0 {
+			continue // it lacks a value that was never sent and isn't shown
+		}
+		if t.writeOnly[name] {
+			hidden = append(hidden, Change{[]string{name}, v})
+		} else if in.Body[name] != nil {
 			sent = append(sent, Change{[]string{name}, v})
 		} else {
 			rest = append(rest, Change{[]string{name}, v})
 		}
 	}
-	switch all := append(sent, rest...); {
+	switch all := slices.Concat(sent, rest, hidden); {
 	case !open:
 		return nil, Path
 	case len(all) == 0:
@@ -337,6 +458,9 @@ func (t *Controlled) do(action string, in map[string]string, e *Exchange) any {
 	if action != "CreateResource" && action != "GetResourceRequestStatus" && (t.model == nil || in["Identifier"] != t.id) {
 		return e.refuse("ResourceNotFoundException", Gone, "there is no %s with the identifier %q", t.name, in["Identifier"])
 	}
+	if op, ok := strings.CutSuffix(action, "Resource"); ok && !t.has(op) {
+		return e.refuse("UnsupportedActionException", Path, "%s has no %s", t.name, op)
+	}
 	switch action {
 	case "CreateResource":
 		var state any
@@ -352,14 +476,14 @@ func (t *Controlled) do(action string, in map[string]string, e *Exchange) any {
 		}
 		return starts("CREATE", func() { t.make(asMap(kept)) })
 	case "GetResource":
-		out, _ := json.Marshal(t.model)
-		t.seen = clone(t.model)
+		out, _ := json.Marshal(t.shown())
+		t.seen, t.had = clone(t.shown()), asMap(clone(t.model))
 		if t.pending != nil && t.pending.then != nil {
 			e.Reason, e.Text = Waiting, "the "+t.pending.op+" goes on"
 		}
 		return map[string]any{"TypeName": t.name, "ResourceDescription": map[string]any{"Identifier": t.id, "Properties": string(out)}}
 	case "UpdateResource":
-		next := asMap(clone(t.model))
+		next, touched := t.shown(), map[string]bool{}
 		var ops []struct {
 			Op, Path string
 			Value    any
@@ -378,31 +502,45 @@ func (t *Controlled) do(action string, in map[string]string, e *Exchange) any {
 			if p := t.only(map[string]any{path[0]: op.Value}); p != "" || t.readOnly[path[0]] {
 				return e.refuse("NotUpdatableException", Unknown, "%s is only for reading", cmp.Or(p, path[0]))
 			}
+			if p := t.hides(path, op.Value); p != "" && op.Op != "add" {
+				return e.refuse("ValidationException", Value, "Invalid patch update: writeOnlyProperties [/%s] can only be updated using 'add' operation", p)
+			}
+			touched[path[0]] = true
 			if err := patch(next, op.Op, path, op.Value); err != nil {
 				return e.refuse("InvalidRequestException", Value, "%s %s: %v", op.Op, op.Path, err)
 			}
 		}
 		for p := range t.createOnly {
 			was, is := map[string]any{}, map[string]any{}
-			at(t.model, strings.Split(p, "/"), "", was)
+			at(t.shown(), strings.Split(p, "/"), "", was)
 			at(next, strings.Split(p, "/"), "", is)
 			if a, b := fmt.Sprint(was), fmt.Sprint(is); a != b {
 				return e.refuse("NotUpdatableException", Unknown, "%s can't be changed", p)
 			}
 		}
-		sent := map[string]any{}
-		for name, v := range next {
-			if !t.readOnly[name] {
-				sent[name] = v
+		for name, v := range t.model {
+			if !touched[name] {
+				next[name] = v
 			}
 		}
-		if _, wrong := t.check(t.spec.shape(t.schema), sent, "", 0); len(wrong) > 0 {
-			return e.refuse("InvalidRequestException", wrong[0].reason, "%s", wrong[0].text)
+		all := t.spec.shape(t.schema)
+		for _, name := range sortedKeys(touched) {
+			if next[name] == nil && all.required[name] {
+				return e.refuse("InvalidRequestException", Missing, "%s is required", name)
+			}
+			if next[name] == nil {
+				continue
+			}
+			if _, wrong := t.check(t.spec.shape(all.props[name]), next[name], name, 1); len(wrong) > 0 {
+				return e.refuse("InvalidRequestException", wrong[0].reason, "%s", wrong[0].text)
+			}
 		}
 		return starts("UPDATE", func() {
 			before := t.model
 			t.model = next
-			t.again(before)
+			t.again(before, t.readOnly)
+			t.again(before, t.createOnly)
+			t.again(before, t.fixedAndHidden())
 		})
 	case "DeleteResource":
 		return starts("DELETE", func() { t.model = nil })
@@ -437,7 +575,7 @@ func (t *Controlled) make(sent map[string]any) {
 	t.model = asMap(t.spec.full(t.schema))
 	all := asMap(clone(t.model))
 	maps.Copy(t.model, sent)
-	t.again(all)
+	t.again(all, t.readOnly)
 	var parts []string
 	for _, name := range t.identifier {
 		path := strings.Split(name, "/")

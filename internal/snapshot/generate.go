@@ -475,7 +475,7 @@ func GenerateCloudFormationMember(name, schemaURL string, mode Mode, execCfg con
 		return nil, nil, NoChange, fmt.Errorf("marshal fetched spec: %w", err)
 	}
 
-	newBuilt, _, err := cloudformation.Build(files, smithy.DefaultKnownNames())
+	newBuilt, _, err := cloudformation.Build(files)
 	if err != nil {
 		return nil, nil, NoChange, fmt.Errorf("build resource schemas: %w", err)
 	}
@@ -530,7 +530,7 @@ func LoadCloudFormationMember(name string, member *MemberSnapshot) (map[string]*
 	if err := json.Unmarshal(member.RawSpec, &files); err != nil {
 		return nil, fmt.Errorf("parse member %q's own raw_spec: %w", name, err)
 	}
-	resources, _, err := cloudformation.Build(files, smithy.DefaultKnownNames())
+	resources, _, err := cloudformation.Build(files)
 	if err != nil {
 		return nil, fmt.Errorf("rebuild member %q's own resource schemas: %w", name, err)
 	}

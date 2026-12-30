@@ -81,7 +81,7 @@ func (s *Standin) Smallest(method, create, read string) (Input, error) {
 		body := s.spec.bodyOf(o)
 		if valueAt(in.Body, who.inBody) == nil {
 			sh, _ := s.spec.at(body, who.inBody)
-			put(in.Body, who.inBody, s.spec.make(sh, true, 0))
+			put(in.Body, who.inBody, s.spec.make(sh, least, 0))
 		}
 		in.Path[in.Param] = fmt.Sprint(valueAt(in.Body, who.inBody))
 	case ByAPI, Unsaid:
@@ -291,19 +291,40 @@ func another(s *Spec, sh *shape, now any) any {
 		if v := s.shape(sh.values); sh.values != nil && v.kind == "string" && v.enum == nil {
 			return map[string]any{"changed": "yes"}
 		}
+		if sh.values != nil && s.marked {
+			for _, name := range sortedKeys(now) {
+				if v := another(s, s.shape(sh.values), now[name]); v != nil {
+					out := maps.Clone(now)
+					out[name] = v
+					return out
+				}
+			}
+			if v := s.smallest(sh.values); len(now) == 0 && v != nil {
+				return map[string]any{"example": v}
+			}
+		}
 		props := s.propsOf(sh, 0)
 		if len(props) == 0 && sh.values == nil && !sh.closed { // a policy, or a map of anything
 			return map[string]any{"changed": "yes"}
 		}
 		for _, name := range sortedKeys(props) {
 			p := s.shape(props[name])
-			if now[name] == nil || p.readOnly || p.writeOnly || p.createOnly || isID(name) {
+			if now[name] == nil || p.readOnly || p.writeOnly || p.createOnly || isID(name) && !s.marked {
 				continue
 			}
 			if v := another(s, p, now[name]); v != nil {
 				out := maps.Clone(now)
 				out[name] = v
 				return out
+			}
+		}
+		for _, name := range sortedKeys(props) { // nothing to change, so something to add
+			if p := s.shape(props[name]); s.marked && now[name] == nil && !p.readOnly && !p.writeOnly && !p.createOnly {
+				if v := s.smallest(props[name]); v != nil && !s.fixed(p, v) {
+					out := maps.Clone(now)
+					out[name] = v
+					return out
+				}
 			}
 		}
 	case []any:
@@ -315,6 +336,26 @@ func another(s *Spec, sh *shape, now any) any {
 		}
 	}
 	return nil
+}
+
+// fixed says whether v has something in it that only a create can have.
+func (s *Spec) fixed(sh *shape, v any) bool {
+	switch v := v.(type) {
+	case map[string]any:
+		props := s.propsOf(sh, 0)
+		for name, e := range v {
+			if p := s.shape(props[name]); p.createOnly || s.fixed(p, e) {
+				return true
+			}
+		}
+	case []any:
+		for _, e := range v {
+			if s.fixed(s.shape(sh.items), e) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func valueAt(m map[string]any, path []string) any {

@@ -180,6 +180,24 @@ see `config.Provider.TargetPrefix`'s own doc comment.
     a CFN schema is explicitly resource-shaped — no operation-name
     inference or create/read-response merge needed at all.
 
+    A type is called after its service and its own name:
+    `AWS::RefactorSpaces::Route` is `aws_refactor_spaces_route`. A few go
+    without the service, such as `aws_instance` and `aws_route`, because
+    people know them that way from HashiCorp's provider. `naming.go` has the
+    list. If two types end up with one name, the snapshot isn't generated.
+
+    AWS says which operations a type has (`handlers`). One without a create, a
+    read or a delete isn't offered. Who asks for `aws_sqs_queue_policy` or a few
+    others hears which type to take in its place.
+
+    AWS takes some properties and never shows them again
+    (`writeOnlyProperties`), most passwords among them. The state keeps the
+    value that was sent, so the same program gives no difference on the next
+    plan. It goes to AWS again only if it changed, or if something else in the
+    same attribute did. A password that somebody changed elsewhere can't be
+    seen. Snapshots up to v4.0.0 have neither of the two fields. With them all
+    types are offered, and such a value is a difference in each plan.
+
     Real execution goes through Cloud Control API's own real, fixed,
     generic operation set (CreateResource/GetResource/UpdateResource/
     DeleteResource/ListResources), never the per-resource-type Smithy/REST
@@ -391,9 +409,11 @@ reason in its way. It takes a few minutes. Without `UBX_SCHEMAS` these tests are
 skipped, except in CI, where they fail.
 
 A type that finishes was created with the smallest valid input. That says
-nothing about its optional properties. A VPC, an S3 bucket and an SQS queue also
-go through it with a tag, which is changed and taken away, and with a change that
-AWS can't make.
+nothing about its optional properties. So the types of AWS go through a second
+round with everything that a user can set, tags included, and with a change of
+everything that can be changed. `aws-full.txt` has how far they get there. A VPC,
+an S3 bucket and an SQS queue also go through it with a tag, which is changed and
+taken away, and with a change that AWS can't make.
 
 AWS takes some properties only when it creates a thing. A plan of a change of one
 names it as one that needs a new resource, and an apply refuses it before

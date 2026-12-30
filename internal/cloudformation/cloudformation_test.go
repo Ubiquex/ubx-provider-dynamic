@@ -1,14 +1,13 @@
 package cloudformation
 
 import (
+	"fmt"
 	"sort"
 	"strings"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
-
-	"github.com/ubiquex/ubx-provider-dynamic/internal/smithy"
 )
 
 // realQueueFixture mirrors the real, live AWS::SQS::Queue CFN schema's own
@@ -55,9 +54,8 @@ func realQueueFixture() *ResourceSchema {
 
 func TestBuild_RealSQSQueueShapedFixture(t *testing.T) {
 	files := map[string]*ResourceSchema{"AWS::SQS::Queue": realQueueFixture()}
-	known := smithy.KnownNames{"aws_sqs_queue": true}
 
-	built, notes, err := Build(files, known)
+	built, notes, err := Build(files)
 	if err != nil {
 		t.Fatalf("Build: %v", err)
 	}
@@ -69,11 +67,8 @@ func TestBuild_RealSQSQueueShapedFixture(t *testing.T) {
 	if !ok {
 		t.Fatalf("expected resource resolved as aws_sqs_queue, got keys: %v", keysOf(built))
 	}
-	if rt.NamingStrategy != smithy.StrategyPrefixed {
-		t.Fatalf("NamingStrategy = %v, want prefixed", rt.NamingStrategy)
-	}
-	if got, want := rt.PrimaryIdentifier, []string{"queue_url"}; len(got) != 1 || got[0] != want[0] {
-		t.Fatalf("PrimaryIdentifier = %v, want %v", got, want)
+	if got := fmt.Sprint(rt.PrimaryIdentifier); got != "[[queue_url]]" {
+		t.Fatalf("PrimaryIdentifier = %v", got)
 	}
 	if !rt.WireNames["queue_name"].CreateOnly {
 		t.Fatalf("expected queue_name to be create-only")
@@ -132,26 +127,6 @@ func keysOf(m map[string]*BuiltResource) []string {
 	return out
 }
 
-func TestBuild_UnresolvedNamingDoesNotCollide(t *testing.T) {
-	files := map[string]*ResourceSchema{
-		"AWS::AmazonMQ::Broker": {
-			TypeName:   "AWS::AmazonMQ::Broker",
-			Properties: map[string]*rawSchema{"BrokerName": {Type: "string"}},
-		},
-	}
-	built, _, err := Build(files, smithy.KnownNames{})
-	if err != nil {
-		t.Fatalf("Build: %v", err)
-	}
-	rt, ok := built["aws_amazon_mq_broker"]
-	if !ok {
-		t.Fatalf("expected the real, unresolved-but-still-built candidate name, got keys: %v", keysOf(built))
-	}
-	if rt.NamingStrategy != smithy.StrategyUnresolved {
-		t.Fatalf("NamingStrategy = %v, want unresolved", rt.NamingStrategy)
-	}
-}
-
 func TestBuild_NullableTypeArray(t *testing.T) {
 	// Real, confirmed-live registry finding: some real CFN schemas use a
 	// JSON-Schema-draft array-of-types ("type": ["string", "null"]) --
@@ -164,7 +139,7 @@ func TestBuild_NullableTypeArray(t *testing.T) {
 			},
 		},
 	}
-	built, _, err := Build(files, smithy.KnownNames{})
+	built, _, err := Build(files)
 	if err != nil {
 		t.Fatalf("Build: %v", err)
 	}
@@ -194,7 +169,6 @@ func TestBuild_NullableTypeArray(t *testing.T) {
 func TestBuild_OptionalPropertiesAreServerDefaultable(t *testing.T) {
 	built, _, err := Build(
 		map[string]*ResourceSchema{"AWS::SQS::Queue": realQueueFixture()},
-		smithy.KnownNames{"aws_sqs_queue": true},
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -247,7 +221,6 @@ func TestBuild_OptionalPropertiesAreServerDefaultable(t *testing.T) {
 func TestBuild_NestedOptionalPropertiesAreServerDefaultable(t *testing.T) {
 	built, _, err := Build(
 		map[string]*ResourceSchema{"AWS::SQS::Queue": realQueueFixture()},
-		smithy.KnownNames{"aws_sqs_queue": true},
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -274,7 +247,7 @@ func TestBuild_NestedOptionalPropertiesAreServerDefaultable(t *testing.T) {
 }
 
 func TestBuild_NamesInListsAndBranches(t *testing.T) {
-	rs, err := ParseResourceSchema([]byte(`{"typeName": "AWS::Test::Thing", "properties": {
+	rs, err := ParseResourceSchema([]byte(`{"typeName": "AWS::Test::Thing", "handlers": {"create": {}, "read": {}, "update": {}, "delete": {}, "list": {}}, "properties": {
 	  "Tags": {"type": "array", "items": {"$ref": "#/definitions/Tag"}},
 	  "Labels": {"type": "object"},
 	  "Code": {"type": "object",
@@ -286,7 +259,7 @@ func TestBuild_NamesInListsAndBranches(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	built, _, err := Build(map[string]*ResourceSchema{rs.TypeName: rs}, smithy.KnownNames{})
+	built, _, err := Build(map[string]*ResourceSchema{rs.TypeName: rs})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -307,7 +280,7 @@ func TestBuild_NamesInListsAndBranches(t *testing.T) {
 }
 
 func TestBuild_ReadOnlyAndCreateOnlyByWholePath(t *testing.T) {
-	rs, err := ParseResourceSchema([]byte(`{"typeName": "AWS::Test::Thing", "properties": {
+	rs, err := ParseResourceSchema([]byte(`{"typeName": "AWS::Test::Thing", "handlers": {"create": {}, "read": {}, "update": {}, "delete": {}, "list": {}}, "properties": {
 	  "Endpoint": {"$ref": "#/definitions/Endpoint"},
 	  "Other": {"$ref": "#/definitions/Endpoint"},
 	  "Status": {"type": "object", "properties": {"Code": {"type": "string"}, "Text": {"type": "string"}}},
@@ -319,7 +292,7 @@ func TestBuild_ReadOnlyAndCreateOnlyByWholePath(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	built, _, err := Build(map[string]*ResourceSchema{rs.TypeName: rs}, smithy.KnownNames{})
+	built, _, err := Build(map[string]*ResourceSchema{rs.TypeName: rs})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -350,5 +323,28 @@ func TestBuild_ReadOnlyAndCreateOnlyByWholePath(t *testing.T) {
 		if only := a.Computed && !a.Optional; only != (a.Name == "status") {
 			t.Errorf("only AWS sets %s: %v", a.Name, only)
 		}
+	}
+}
+
+// AWS writes a default beside a $ref in an allOf, for example in
+// AWS::SES::MailManagerIngressPoint.
+func TestBuild_AValueInAnAllOf(t *testing.T) {
+	rs, err := ParseResourceSchema([]byte(`{"typeName": "AWS::Test::Thing", "handlers": {"create": {}, "read": {}, "delete": {}},
+ "properties": {"Kind": {"allOf": [{"$ref": "#/definitions/Kind"}, {"default": "A"}]},
+  "Both": {"allOf": [{"type": "object", "properties": {"A": {"type": "string"}}}, {"type": "object", "properties": {"B": {"type": "string"}}}]}},
+ "definitions": {"Kind": {"type": "string", "enum": ["A", "B"]}}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	built, _, err := Build(map[string]*ResourceSchema{rs.TypeName: rs})
+	if err != nil {
+		t.Fatal(err)
+	}
+	types := built[NameOf(rs.TypeName)].ObjectType.(tftypes.Object).AttributeTypes
+	if !types["kind"].Is(tftypes.String) {
+		t.Errorf("kind is %s, want a string", types["kind"])
+	}
+	if both, ok := types["both"].(tftypes.Object); !ok || len(both.AttributeTypes) != 2 {
+		t.Errorf("both is %s, want an object with a and b", types["both"])
 	}
 }
