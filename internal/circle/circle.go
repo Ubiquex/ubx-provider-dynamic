@@ -51,6 +51,7 @@ var Reasons = map[standin.Reason]string{
 	standin.Value:    "the body has a value of the wrong kind",
 	standin.Path:     "the path that is called isn't one of the API",
 	standin.Unsent:   "the provider takes a property for one that only the API sets, and leaves it out of the request",
+	standin.ReadOnly: "the body has a property that only the API sets",
 	standin.Waiting:  "the API goes on after its answer, and the provider doesn't wait",
 	standin.Other:    "the operation that the provider takes for the create makes something else than what it reads",
 	standin.NoAnswer: "the API answers a write with no body, and the provider needs one",

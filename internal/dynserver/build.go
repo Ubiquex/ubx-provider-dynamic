@@ -59,6 +59,8 @@ type ResourceType struct {
 
 	// Names has the API's own name for each attribute, at every depth.
 	Names names.Tree
+	// Create and Update are the requests that make and change one.
+	Create, Update *write
 
 	// Queries has the query of each operation on the paths of this type.
 	Queries map[*openapi3.Operation]query
@@ -181,22 +183,14 @@ func Build(doc *openapi3.T, providerName string, cfg config.Provider) (map[strin
 			PathParamAttr:       pathParamAttr,
 			CreatePathParamAttr: createPathParamAttr,
 			Signals:             signals,
-			Names:               namesOf(res, objType),
 			Queries:             queries(doc, res),
 		}
+		rt.nameAll()
 		out[res.TypeName] = rt
 		notes = append(notes, queryNotes(rt)...)
 	}
 
 	return out, notes, nil
-}
-
-// namesOf has the names for a resource, as the API answers with them and as it
-// takes them. A property can be in only one of the two.
-func namesOf(res resourcemap.Resource, t tftypes.Object) names.Tree {
-	about := func(*openapi3.SchemaRef, *names.Name) {}
-	_, shown := resourcemap.ResponseSchema(res.ReadOperation)
-	return names.Join(names.Of(shown, t, about), names.Of(resourcemap.RequestBodySchema(res.CreateOperation), t, about))
 }
 
 // ensurePathParamsPresent guarantees every read-path {param} segment has a

@@ -1,4 +1,4 @@
-# github v2.0.0: 91 types, 8 finish the circle
+# github v2.0.0: 91 types, 9 finish the circle
 # type, the step it stops at, and why (Reasons in circle.go). go test ./internal/circle -update writes this file.
 github_actions_hosted_runner	create	id
 github_actions_secret	change	nothing_to_change
@@ -31,7 +31,7 @@ github_deployment_branch_policy	create	id
 github_deployment_protection_rule	create	id
 github_deployment_status	create	id
 github_enterprise_team_with_member_count	create	id
-github_environment	change	unknown
+github_environment	finished
 github_full_repository	finished
 github_get_audit_log_stream_config	create	id
 github_get_budget	create	id

@@ -24,20 +24,6 @@ func valueFromResponse(body any, rt *ResourceType) (tftypes.Value, error) {
 	return wire.FromJSON(names.ToAttributes(body, rt.Names), rt.ObjectType)
 }
 
-// requestBody is the body of a request with v: every attribute that has a
-// value, under the name that the API has for it. exclude has the attributes
-// that are in the path of this request.
-func requestBody(v tftypes.Value, rt *ResourceType, exclude []string) (map[string]any, error) {
-	m, err := names.Object(v)
-	if err != nil {
-		return nil, err
-	}
-	for _, name := range exclude {
-		delete(m, name)
-	}
-	return names.ToAPI(m, rt.Names).(map[string]any), nil
-}
-
 // splitImportID parses ImportResourceState's own "owner/repo"-shaped ID
 // convention -- see Server.ImportResourceState's own doc comment for why.
 func splitImportID(id string, params []string) (map[string]string, error) {

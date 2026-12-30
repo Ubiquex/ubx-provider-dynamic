@@ -36,6 +36,7 @@ func TestStandsAlone(t *testing.T) {
 
 // small is a spec with one of everything that the stand-in is strict about.
 const small = `{
+ "info": {"version": "1"},
  "paths": {
   "/zones": {"post": {
     "parameters": [{"name": "api-version", "in": "query", "required": true, "schema": {"type": "string"}}],
@@ -58,6 +59,7 @@ const small = `{
  },
  "components": {"schemas": {
   "new": {"type": "object", "required": ["name"], "additionalProperties": false, "properties": {
+    "made": {"type": "string", "readOnly": true}, "seen": {"type": "string", "x-ms-mutability": ["read"]},
     "name": {"type": "string"}, "size": {"type": "integer"}, "vmSize": {"type": "string"}, "kind": {"type": "string", "enum": ["a", "b"]}}},
   "zone": {"type": "object", "properties": {
     "id": {"type": "string", "readOnly": true}, "name": {"type": "string"}, "size": {"type": "integer"}, "vmSize": {"type": "string"}, "kind": {"type": "string", "enum": ["a", "b"]}}},
@@ -83,6 +85,9 @@ func TestStrict(t *testing.T) {
 		{"a path that isn't there", "GET", "/zone/1", "", "", 404, Path, ""},
 		{"a method that isn't there", "PUT", "/zones/1", json, `{}`, 405, Path, ""},
 		{"no query parameter", "POST", "/zones", json, `{"name":"x"}`, 400, Query, ""},
+		{"another version", "POST", "/zones?api-version=2", json, `{"name":"x"}`, 400, Query, ""},
+		{"a property that only the API sets", "POST", zones, json, `{"name":"x","made":"now"}`, 422, ReadOnly, ""},
+		{"one that Azure marks so", "POST", zones, json, `{"name":"x","seen":"now"}`, 422, ReadOnly, ""},
 		{"no body", "POST", zones, "", "", 400, NoBody, ""},
 		{"another type of body", "POST", zones, "text/plain", `{"name":"x"}`, 415, Media, ""},
 		{"no name", "POST", zones, json, `{"size":1}`, 422, Missing, ""},

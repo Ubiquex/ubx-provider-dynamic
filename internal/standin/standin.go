@@ -18,21 +18,22 @@ import (
 type Reason string
 
 const (
-	Path    Reason = "path"    // the spec has no such path or method
-	Query   Reason = "query"   // a query parameter is required
-	Header  Reason = "header"  // a header is required
-	Media   Reason = "media"   // the body has a type that isn't taken
-	NoBody  Reason = "no_body" // a body is required
-	Names   Reason = "names"   // a property is written in another way
-	Null    Reason = "null"    // a property is null and can't be
-	Unknown Reason = "unknown" // a property that the API doesn't have
-	Missing Reason = "missing" // a property is required
-	Value   Reason = "value"   // a value of the wrong kind
-	Waiting Reason = "waiting" // the work of the last request isn't done
-	Other   Reason = "other"   // the create made something else, or nothing
-	Unsent  Reason = "unsent"  // the user wrote a value, and the request lacks it
-	Gone    Reason = "gone"    // there is no such thing
-	ID      Reason = "id"      // there is one, under another ID
+	Path     Reason = "path"      // the spec has no such path or method
+	Query    Reason = "query"     // a query parameter is required
+	Header   Reason = "header"    // a header is required
+	Media    Reason = "media"     // the body has a type that isn't taken
+	NoBody   Reason = "no_body"   // a body is required
+	Names    Reason = "names"     // a property is written in another way
+	Null     Reason = "null"      // a property is null and can't be
+	Unknown  Reason = "unknown"   // a property that the API doesn't have
+	Missing  Reason = "missing"   // a property is required
+	Value    Reason = "value"     // a value of the wrong kind
+	ReadOnly Reason = "read_only" // a property that only the API sets
+	Waiting  Reason = "waiting"   // the work of the last request isn't done
+	Other    Reason = "other"     // the create made something else, or nothing
+	Unsent   Reason = "unsent"    // the user wrote a value, and the request lacks it
+	Gone     Reason = "gone"      // there is no such thing
+	ID       Reason = "id"        // there is one, under another ID
 
 	NoAnswer Reason = "no_answer" // the answer to a write has no body
 
@@ -173,6 +174,8 @@ func (s *Standin) serve(req *http.Request, raw []byte, e *Exchange) any {
 			return refuse(400, Path, "{%s} goes into the path as it is, and its slashes came escaped", p.name)
 		case p.in == "query" && p.required && !req.URL.Query().Has(p.name) && !s.Forgive[Query]:
 			return refuse(400, Query, "the query parameter %s is required", p.name)
+		case p.in == "query" && req.URL.Query().Has(p.name) && !s.spec.allows(p, req.URL.Query().Get(p.name)):
+			return refuse(400, Query, "the query parameter %s can't be %s", p.name, req.URL.Query().Get(p.name))
 		case p.in == "header" && p.required && req.Header.Get(p.name) == "" && !s.Forgive[Header]:
 			return refuse(400, Header, "the header %s is required", p.name)
 		}
@@ -192,7 +195,7 @@ func (s *Standin) serve(req *http.Request, raw []byte, e *Exchange) any {
 		if err := dec.Decode(&body); err != nil {
 			return refuse(400, Value, "the body is no JSON: %v", err)
 		}
-		kept, wrong := s.check(s.spec.shape(schema), body, "", 0)
+		kept, wrong := s.weigh(s.spec.shape(schema), body, "", 0)
 		wrong = slices.DeleteFunc(wrong, func(c complaint) bool {
 			return s.Forgive[c.reason] || o.partial && c.reason == Missing
 		})

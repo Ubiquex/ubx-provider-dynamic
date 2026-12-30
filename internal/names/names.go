@@ -231,6 +231,49 @@ func ToAPI(v any, names Tree) any {
 	return v
 }
 
+// Settable is a value without what only the API sets. An object that has
+// nothing else in it is left out as a whole, and one that somebody wrote with
+// nothing in it stays.
+func Settable(v any, names Tree) any {
+	if len(names) == 0 {
+		return v
+	}
+	switch t := v.(type) {
+	case map[string]any:
+		out := make(map[string]any, len(t))
+		names := names.For(t)
+		for k, val := range t {
+			n := names[k]
+			if n == nil || n.ReadOnly {
+				continue
+			}
+			in := Settable(val, n.Children)
+			if left, ok := in.(map[string]any); ok && !hasAny(left) && hasAny(val) {
+				continue
+			}
+			out[k] = in
+		}
+		return out
+	case []any:
+		out := make([]any, len(t))
+		for i, e := range t {
+			out[i] = Settable(e, names)
+		}
+		return out
+	}
+	return v
+}
+
+func hasAny(v any) bool {
+	m, _ := v.(map[string]any)
+	for _, e := range m {
+		if e != nil {
+			return true
+		}
+	}
+	return false
+}
+
 // ToAttributes is the way back. It leaves out what the API answers with and the
 // schema doesn't have.
 func ToAttributes(v any, names Tree) any {

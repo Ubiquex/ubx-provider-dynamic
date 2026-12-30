@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
@@ -405,9 +406,13 @@ func (s *Server) applyCreate(ctx context.Context, rt *ResourceType, req *tfproto
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("build create request", err.Error())}, nil
 	}
 
-	body, err := requestBody(planned, rt, resolveAttrNames(rt.CreatePathParams, rt.CreatePathParamAttr))
+	body, err := rt.Create.body(planned, resolveAttrNames(rt.CreatePathParams, rt.CreatePathParamAttr))
 	if err != nil {
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("encode create request body", err.Error())}, nil
+	}
+
+	if lost := rt.lost(planned); len(lost) > 0 {
+		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("create resource", fmt.Sprintf("the API takes no %s in the create of %s. Nothing was sent", strings.Join(lost, ", "), rt.TypeName))}, nil
 	}
 
 	doCtx, cancel := withOperationTimeout(ctx, rt.Timeouts.Create)
@@ -486,7 +491,7 @@ func (s *Server) applyUpdate(ctx context.Context, rt *ResourceType, req *tfproto
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("build update request", err.Error())}, nil
 	}
 
-	body, err := requestBody(planned, rt, resolveAttrNames(rt.PathParams, rt.PathParamAttr))
+	body, err := rt.Update.body(planned, resolveAttrNames(rt.PathParams, rt.PathParamAttr))
 	if err != nil {
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("encode update request body", err.Error())}, nil
 	}

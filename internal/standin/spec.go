@@ -165,6 +165,17 @@ func (s *Spec) operation(r *route, method string, item, op map[string]any) *oper
 	return o
 }
 
+// allows says whether a query parameter can have a value. Azure has one spec
+// for each version of an API, and answers to that api-version alone:
+// "The api-version query parameter (?api-version=) is invalid."
+func (s *Spec) allows(p param, v string) bool {
+	if enum := s.shape(p.schema).enum; enum != nil {
+		return slices.ContainsFunc(enum, func(e any) bool { return fmt.Sprint(e) == v })
+	}
+	version := text(asMap(s.doc["info"])["version"])
+	return p.name != "api-version" || version == "" || v == version
+}
+
 // jsonOf is the schema of the JSON in a response, or nil.
 func (s *Spec) jsonOf(response any) any {
 	content, _ := s.follow(response)["content"].(map[string]any)

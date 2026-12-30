@@ -291,7 +291,7 @@ func (t *Translator) buildProperties(s *openapi3.Schema, path string) []*tfproto
 		prop := deref(propRef)
 		policy := fieldPolicy{required: required[name]}
 		if prop != nil {
-			policy.readOnly = prop.ReadOnly
+			policy.readOnly = ReadOnly(propRef)
 			policy.writeOnly = prop.WriteOnly
 		}
 		attrs = append(attrs, t.BuildAttribute(ToSnakeCase(name), propRef, policy, propPath))
