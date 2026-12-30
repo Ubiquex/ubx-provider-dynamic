@@ -23,19 +23,23 @@ func extractIdentifier(v tftypes.Value, rt *cloudformation.BuiltResource) (strin
 	if len(rt.PrimaryIdentifier) == 0 {
 		return "", fmt.Errorf("resource %s has no known primary identifier", rt.TypeName)
 	}
-	var m map[string]tftypes.Value
-	if err := v.As(&m); err != nil {
-		return "", fmt.Errorf("value is not an object: %w", err)
-	}
 	parts := make([]string, 0, len(rt.PrimaryIdentifier))
-	for _, attr := range rt.PrimaryIdentifier {
-		av, ok := m[attr]
-		if !ok || av.IsNull() || !av.IsKnown() {
-			return "", fmt.Errorf("primary identifier attribute %q is not set", attr)
+	for _, path := range rt.PrimaryIdentifier {
+		at := v
+		for i, attr := range path {
+			var m map[string]tftypes.Value
+			if err := at.As(&m); err != nil {
+				return "", fmt.Errorf("primary identifier attribute %q: what it is in is not an object: %w", strings.Join(path, "."), err)
+			}
+			next, ok := m[attr]
+			if !ok || next.IsNull() || !next.IsKnown() {
+				return "", fmt.Errorf("primary identifier attribute %q is not set", strings.Join(path[:i+1], "."))
+			}
+			at = next
 		}
-		s, err := attrToString(av)
+		s, err := attrToString(at)
 		if err != nil {
-			return "", fmt.Errorf("primary identifier attribute %q: %w", attr, err)
+			return "", fmt.Errorf("primary identifier attribute %q: %w", strings.Join(path, "."), err)
 		}
 		parts = append(parts, s)
 	}

@@ -1,6 +1,7 @@
 package cloudformation
 
 import (
+	"fmt"
 	"sort"
 	"strings"
 	"testing"
@@ -66,8 +67,8 @@ func TestBuild_RealSQSQueueShapedFixture(t *testing.T) {
 	if !ok {
 		t.Fatalf("expected resource resolved as aws_sqs_queue, got keys: %v", keysOf(built))
 	}
-	if got, want := rt.PrimaryIdentifier, []string{"queue_url"}; len(got) != 1 || got[0] != want[0] {
-		t.Fatalf("PrimaryIdentifier = %v, want %v", got, want)
+	if got := fmt.Sprint(rt.PrimaryIdentifier); got != "[[queue_url]]" {
+		t.Fatalf("PrimaryIdentifier = %v", got)
 	}
 	if !rt.WireNames["queue_name"].CreateOnly {
 		t.Fatalf("expected queue_name to be create-only")

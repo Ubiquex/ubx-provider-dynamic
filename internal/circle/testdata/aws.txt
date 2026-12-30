@@ -1,4 +1,4 @@
-# aws v4.0.0: 1728 types, 1526 finish the circle
+# aws v4.0.0: 1728 types, 1529 finish the circle
 # type, the step it stops at, and why (Reasons in circle.go). go test ./internal/circle -update writes this file.
 aws_access_analyzer_analyzer	finished
 aws_access_analyzer_archive_rule	finished
@@ -1288,7 +1288,7 @@ aws_quick_sight_folder	finished
 aws_quick_sight_knowledge_base	finished
 aws_quick_sight_limits_profile	finished
 aws_quick_sight_oauth_client_application	finished
-aws_quick_sight_refresh_schedule	read	gone
+aws_quick_sight_refresh_schedule	finished
 aws_quick_sight_space	finished
 aws_quick_sight_template	finished
 aws_quick_sight_theme	finished
@@ -1425,7 +1425,7 @@ aws_s3_outposts_access_point	finished
 aws_s3_outposts_bucket	finished
 aws_s3_outposts_bucket_policy	finished
 aws_s3_outposts_endpoint	finished
-aws_s3_storage_lens	read	gone
+aws_s3_storage_lens	finished
 aws_s3_storage_lens_group	finished
 aws_s3_tables_namespace	change	no_change
 aws_s3_tables_table	finished
@@ -1444,7 +1444,7 @@ aws_sage_maker_cluster	finished
 aws_sage_maker_code_repository	finished
 aws_sage_maker_context	finished
 aws_sage_maker_data_quality_job_definition	change	no_change
-aws_sage_maker_device	read	gone
+aws_sage_maker_device	finished
 aws_sage_maker_device_fleet	finished
 aws_sage_maker_domain	finished
 aws_sage_maker_endpoint	finished

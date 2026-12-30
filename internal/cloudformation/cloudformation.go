@@ -28,6 +28,7 @@ package cloudformation
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -121,11 +122,14 @@ func ParseResourceSchema(data []byte) (*ResourceSchema, error) {
 // BuiltResource is one real CFN resource type, translated and ready for
 // internal/cloudformation/server to serve real tfplugin6 RPCs against.
 type BuiltResource struct {
-	TypeName          string // real "AWS::<Namespace>::<Type>"
-	ResourceTypeName  string // the name in this provider (NameOf)
-	Schema            *tfprotov6.Schema
-	ObjectType        tftypes.Type
-	PrimaryIdentifier []string // ubx attribute names, already snake_cased by Build (e.g. "queue_url")
+	TypeName         string // real "AWS::<Namespace>::<Type>"
+	ResourceTypeName string // the name in this provider (NameOf)
+	Schema           *tfprotov6.Schema
+	ObjectType       tftypes.Type
+	// PrimaryIdentifier has the attributes that say which resource it is, in
+	// AWS's order and each by its path: [[queue_url]], or [[schedule schedule_id]]
+	// for one inside an object.
+	PrimaryIdentifier [][]string
 	WireNames         WireNames
 }
 
@@ -208,11 +212,13 @@ func Build(files map[string]*ResourceSchema) (map[string]*BuiltResource, []Note,
 			return nil, nil, fmt.Errorf("%s and %s are both called %s: see the list in internal/cloudformation/naming.go", other.TypeName, typeName, resolvedName)
 		}
 
-		primaryID := make([]string, 0, len(rs.PrimaryIdentifier))
+		primaryID := make([][]string, 0, len(rs.PrimaryIdentifier))
 		for _, ptr := range rs.PrimaryIdentifier {
-			if name, ok := topLevelPropertyFromPointer(ptr); ok {
-				primaryID = append(primaryID, uschema.ToSnakeCase(name))
+			var path []string
+			for _, name := range strings.Split(strings.TrimPrefix(ptr, "/properties/"), "/") {
+				path = append(path, uschema.ToSnakeCase(name))
 			}
+			primaryID = append(primaryID, path)
 		}
 
 		out[resolvedName] = &BuiltResource{
@@ -244,16 +250,6 @@ func SplitTypeName(typeName string) (namespace, resourceType string) {
 		return "", typeName
 	}
 	return parts[1], parts[2]
-}
-
-// topLevelPropertyFromPointer is the first property in a pointer such as
-// /properties/QueueUrl.
-func topLevelPropertyFromPointer(ptr string) (string, bool) {
-	segs := strings.Split(strings.TrimPrefix(ptr, "/"), "/")
-	if len(segs) < 2 || segs[0] != "properties" {
-		return "", false
-	}
-	return segs[1], true
 }
 
 // createOnly is the extension that says so on a property.
@@ -503,6 +499,10 @@ func nestedObjectType(o *tfprotov6.SchemaObject) tftypes.Type {
 // Reported through the snapshot rather than the protocol: the schema is
 // HashiCorp's wire format and not ours to extend, while the snapshot is
 // already ours and already travels with the provider.
+//
+// For an identifier inside an object it is the object, because ubx looks a
+// resource up by attributes at the top. The provider takes the identifier out
+// of it.
 func (b *BuiltResource) IdentityAttrs() []string {
 	if b == nil || len(b.PrimaryIdentifier) == 0 {
 		return nil
@@ -514,7 +514,11 @@ func (b *BuiltResource) IdentityAttrs() []string {
 		}
 	}
 	out := make([]string, 0, len(b.PrimaryIdentifier))
-	for _, name := range b.PrimaryIdentifier {
+	for _, path := range b.PrimaryIdentifier {
+		name := path[0]
+		if slices.Contains(out, name) {
+			continue
+		}
 		if !have[name] {
 			// A primary identifier naming an attribute this resource does
 			// not actually expose is a real translation gap, not something
