@@ -40,7 +40,7 @@ const serviceSchema = `{"typeName": "AWS::Test::Service",
     "Zone": {"type": "string"},
     "HostName": {"type": "string"},
     "Rules": {"type": "array", "items": {"$ref": "#/definitions/Rule"}}}},
-  "Rule": {"type": "object", "properties": {"FromPort": {"type": "integer"}, "ToPort": {"type": "integer"}, "RuleId": {"type": "string"}}}},
+  "Rule": {"type": "object", "properties": {"FromPort": {"type": "integer"}, "ToPort": {"type": "integer"}, "Hosts": {"type": "array", "items": {"type": "string"}}, "RuleId": {"type": "string"}}}},
  "readOnlyProperties": ["/properties/Arn", "/properties/Network/HostName", "/properties/Network/Rules/*/RuleId"],
  "createOnlyProperties": ["/properties/Name", "/properties/Network/Zone", "/properties/Network/Rules/*/FromPort"],
  "primaryIdentifier": ["/properties/Arn"]}`
@@ -205,7 +205,7 @@ func TestTakingSomethingOut(t *testing.T) {
 		"network": object{"port": 80, "subnet_ids": nil, "rules": []any{object{"from_port": 1, "to_port": nil}}}}))
 	x.wasSent("UpdateResource", `[{"op":"replace","path":"/Network","value":{"Port":80,"Rules":[{"FromPort":1}]}}]`)
 	equal(t, "network", inside["network"], object{"port": 80, "host_name": "example", "zone": nil, "subnet_ids": nil,
-		"rules": []any{object{"from_port": 1, "to_port": nil, "rule_id": "example"}}})
+		"rules": []any{object{"from_port": 1, "to_port": nil, "hosts": nil, "rule_id": "example"}}})
 
 	top := x.must(inside, inside.with(object{"tags": nil}))
 	x.wasSent("UpdateResource", `[{"op":"remove","path":"/Tags"}]`)
@@ -225,4 +225,118 @@ func TestReadOnlyAndFixedInside(t *testing.T) {
 	state = x.must(state, state.with(object{"network": network.with(object{"port": 81})}))
 	x.wasSent("UpdateResource", `[{"op":"replace","path":"/Network","value":{"Port":81,"Rules":[{"FromPort":1}],"Zone":"z"}}]`)
 	equal(t, "network", state["network"], network.with(object{"port": 81}))
+}
+
+// asked is how many requests AWS got.
+func (x *service) asked() int { return len(x.Log()) }
+
+// replaces is what a plan says that it takes a new resource for.
+func (x *service) replaces(prior, proposed object) string {
+	x.t.Helper()
+	res, err := x.s.PlanResourceChange(context.Background(), &tfprotov6.PlanResourceChangeRequest{
+		TypeName: x.rt.ResourceTypeName, PriorState: x.value(prior), ProposedNewState: x.value(proposed)})
+	if err != nil {
+		x.t.Fatal(err)
+	}
+	if len(res.Diagnostics) > 0 {
+		x.t.Fatal(res.Diagnostics[0].Detail)
+	}
+	var out []string
+	for _, p := range res.RequiresReplace {
+		var names []string
+		for _, s := range p.Steps() {
+			names = append(names, string(s.(tftypes.AttributeName)))
+		}
+		out = append(out, strings.Join(names, "."))
+	}
+	return strings.Join(out, " ")
+}
+
+func TestAChangeOfWhatIsFixedIsRefused(t *testing.T) {
+	x := newService(t, serviceSchema)
+	rule := func(from, to int) object { return object{"from_port": from, "to_port": to} }
+	state := x.must(nil, object{"name": "n", "network": object{"port": 80, "zone": "z", "rules": []any{rule(1, 1), rule(2, 2)}}})
+	network := object(state["network"].(map[string]any))
+	rules := func(r ...any) object { return state.with(object{"network": network.with(object{"rules": r})}) }
+
+	for _, c := range []struct {
+		what    string
+		planned object
+		fixed   string // empty if AWS can do it
+	}{
+		{"the name", state.with(object{"name": "m"}), "name"},
+		{"the name and a tag", state.with(object{"name": "m", "tags": []any{object{"key": "a", "value": "b"}}}), "name"},
+		{"no name", state.with(object{"name": nil}), "name"},
+		{"inside an object", state.with(object{"network": network.with(object{"zone": "y", "port": 81})}), "network.zone"},
+		{"two at once", state.with(object{"name": "m", "network": network.with(object{"zone": nil})}), "name network.zone"},
+		{"no object any more", state.with(object{"network": nil}), "network.zone"},
+		{"inside a list", rules(rule(1, 1), rule(3, 2)), "network.rules"},
+		{"a port in the list that isn't fixed", rules(rule(1, 5), rule(2, 2)), ""},
+		{"a list in the list", rules(rule(1, 1).with(object{"hosts": []any{"h"}}), rule(2, 2)), ""},
+		{"one rule more", rules(rule(1, 1), rule(2, 2), rule(3, 3)), ""},
+		{"no port in the list that isn't fixed", rules(rule(1, 1), object{"from_port": 2}), ""},
+		{"the rules the other way round", rules(rule(2, 2), rule(1, 1)), ""},
+		{"one rule less", rules(rule(2, 2)), ""},
+	} {
+		if got := x.replaces(state, c.planned); got != c.fixed {
+			t.Errorf("%s: a plan says that %q takes a new resource, want %q", c.what, got, c.fixed)
+		}
+		if c.fixed == "" {
+			continue
+		}
+		before := x.asked()
+		got, refused := x.apply(state, c.planned)
+		want := "AWS takes " + strings.ReplaceAll(c.fixed, " ", ", ") + " only in the create of AWS::Test::Service. This change takes a destroy and a create. Nothing was sent."
+		if got != nil || !strings.HasSuffix(refused, want) {
+			t.Errorf("%s: got %v and %q, want %q", c.what, got, refused, want)
+		}
+		if x.asked() != before {
+			t.Errorf("%s: something was sent", c.what)
+		}
+	}
+
+	if got := x.replaces(nil, state) + x.replaces(state, nil); got != "" {
+		t.Errorf("a create or a destroy takes a new resource for %s", got)
+	}
+	x.must(state, rules(rule(1, 5), rule(2, 2)))
+	x.wasSent("UpdateResource", `[{"op":"replace","path":"/Network","value":{"Port":80,"Rules":[{"FromPort":1,"ToPort":5},{"FromPort":2,"ToPort":2}],"Zone":"z"}}]`)
+}
+
+// A change that leaves nothing to send isn't done.
+func TestNothingToSendIsNotDone(t *testing.T) {
+	x := newService(t, serviceSchema)
+	state := x.must(nil, object{"tags": []any{object{"key": "a", "value": "b"}}})
+	before := x.asked()
+
+	if _, refused := x.apply(state, state.with(object{"arn": "other"})); !strings.Contains(refused, "Only AWS sets what is changed in arn. Nothing was sent.") {
+		t.Errorf("a change of the ARN: %q", refused)
+	}
+	equal(t, "the state after no change", x.must(state, state), state)
+
+	// ubx leaves out what it takes away, and an attribute that AWS can fill in
+	// arrives as unknown then.
+	attrs := map[string]tftypes.Value{}
+	planned, err := x.value(state).Unmarshal(x.rt.ObjectType)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := planned.As(&attrs); err != nil {
+		t.Fatal(err)
+	}
+	attrs["tags"] = tftypes.NewValue(attrs["tags"].Type(), tftypes.UnknownValue)
+	dv, err := tfprotov6.NewDynamicValue(x.rt.ObjectType, tftypes.NewValue(x.rt.ObjectType, attrs))
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := x.s.ApplyResourceChange(context.Background(), &tfprotov6.ApplyResourceChangeRequest{
+		TypeName: x.rt.ResourceTypeName, PriorState: x.value(state), PlannedState: &dv})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Diagnostics) == 0 || !strings.Contains(res.Diagnostics[0].Detail, "There is no value for tags. A null takes it out. Nothing was sent.") {
+		t.Errorf("tags without a value: %+v", res)
+	}
+	if x.asked() != before {
+		t.Error("something was sent")
+	}
 }

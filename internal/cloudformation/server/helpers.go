@@ -122,21 +122,13 @@ func desiredStateJSON(planned tftypes.Value, rt *cloudformation.BuiltResource) (
 	return string(b), nil
 }
 
-// buildPatch builds a real, top-level-only RFC 6902 JSON Patch document
-// from prior -> planned (see this package's own doc comment for the
-// real, deliberate top-level-only scope). Create-only attributes are
-// skipped: CCAPI's own real handlers reject a patch touching one of
-// them, and Terraform's own plan/diff already forces a replace (new
-// resource) rather than an update whenever a create-only-shaped
-// attribute genuinely changes -- ubx core's own plan step, not this
-// provider's job to re-derive here.
+// buildPatch is the patch from prior to planned, "[]" if there is nothing to
+// send. What is fixed at creation has no place in it: applyUpdate has refused
+// a change of it by then.
+//
+// An attribute that is unknown gives no operation: it is a value that AWS
+// decides, and never one to send.
 func buildPatch(prior, planned tftypes.Value, rt *cloudformation.BuiltResource) (string, error) {
-	// Same per-attribute skip as desiredStateJSON, for the same reason: an
-	// update's own planned state carries unknowns too, for any Computed
-	// attribute absent from config, so converting either side wholesale
-	// fails identically. A skipped attribute simply produces no patch
-	// operation, which is correct: an unknown is a value CCAPI is about to
-	// decide, never one to send it.
 	priorMap, err := objectAsMap(prior)
 	if err != nil {
 		return "", fmt.Errorf("encode prior state: %w", err)
@@ -151,7 +143,7 @@ func buildPatch(prior, planned tftypes.Value, rt *cloudformation.BuiltResource) 
 		Path  string `json:"path"`
 		Value any    `json:"value,omitempty"`
 	}
-	var ops []op
+	ops := []op{} // a nil slice would become null, and that is no patch
 
 	for _, attr := range slices.Sorted(maps.Keys(plannedMap)) {
 		n := rt.WireNames[attr]
