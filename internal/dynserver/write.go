@@ -62,6 +62,7 @@ func (rt *ResourceType) nameAll(doc *openapi3.T) {
 		rt.Names = names.Tree{}
 	}
 	settle(rt.Names, rt.Create.takes, updates)
+	hide(rt.Names, rt.namesIn(shown))
 	rt.settlePath()
 }
 
@@ -186,6 +187,29 @@ func settle(all, made names.Tree, updates []names.Tree) {
 		n.CreateOnly = sets && (n.CreateOnly || !changes)
 		if sets {
 			settle(n.Children, inMade, in)
+		}
+	}
+}
+
+// hide marks what a request takes and the answer to a read doesn't have, as for
+// the password of a certificate in Azure or the value of a secret in GitHub. The
+// spec has no mark on it, and only says what is in the answer. If the two have
+// nothing in common, the answer has the thing somewhere else in it.
+func hide(all, shown names.Tree) {
+	for attr, n := range all {
+		if !n.ReadOnly && shown[attr] != nil {
+			hideIn(all, shown)
+			return
+		}
+	}
+}
+
+func hideIn(all, shown names.Tree) {
+	for attr, n := range all {
+		if one := shown[attr]; one == nil {
+			n.WriteOnly = !n.ReadOnly
+		} else if one.Told {
+			hideIn(n.Children, one.Children)
 		}
 	}
 }
