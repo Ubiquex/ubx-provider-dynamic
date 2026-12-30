@@ -10,6 +10,7 @@ func TestBuildPath(t *testing.T) {
 		{"subscriptions/1%2F2", "n", "/subscriptions/1%252F2/locks/n"},
 		{"subscriptions/1/../2", "n", ""},
 		{"..", "n", ""},
+		{"subscriptions/a..b", "n", ""},
 		{"subscriptions/1?x=y", "n", ""},
 		{"subscriptions/1#x", "n", ""},
 		{"subscriptions//1", "n", ""},

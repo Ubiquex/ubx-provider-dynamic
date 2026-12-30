@@ -283,3 +283,25 @@ func TestADeleteInKubernetesIsDoneWhenAReadFindsNothing(t *testing.T) {
 		}
 	}
 }
+
+// The API says when to ask again. A minute is longer than this test waits, so
+// nobody asks before that.
+func TestThePauseThatTheAPIWants(t *testing.T) {
+	x := newDisks(t)
+	later := map[string]string{"Retry-After": "60"}
+	for name, c := range map[string]struct {
+		put, op map[string]string
+		asked   int
+	}{
+		"after the write":  {map[string]string{"Location": "HOST/ops/1", "Retry-After": "60"}, quick, 0},
+		"after a question": {loc, later, 1},
+	} {
+		x.script(map[string][]says{"PUT /disks/d": {{201, c.put, is("Creating")}}, "GET /ops/1": {{202, c.op, ""}}, "GET /disks/d": {{200, quick, is("Creating")}}})
+		if _, err := x.s.ApplyResourceChange(t.Context(), x.creates(planned)); err == nil || !strings.Contains(err.Error(), "isn't done") {
+			t.Errorf("%s: %v", name, err)
+		}
+		if n := x.asked("GET /ops/1"); n != c.asked {
+			t.Errorf("%s: %d questions, want %d", name, n, c.asked)
+		}
+	}
+}
