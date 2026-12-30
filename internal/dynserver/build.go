@@ -109,6 +109,7 @@ type ResourceType struct {
 // provider-wide and belongs on the Client that already carries BaseURL/
 // Authenticator.
 func Build(doc *openapi3.T, providerName string, cfg config.Provider) (map[string]*ResourceType, []string, error) {
+	uschema.FindKinds(doc)
 	resources, mapNotes, err := resourcemap.Discover(doc, providerName)
 	if err != nil {
 		return nil, nil, fmt.Errorf("resource mapping: %w", err)

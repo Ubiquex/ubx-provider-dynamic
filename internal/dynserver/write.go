@@ -108,7 +108,7 @@ func words(s *openapi3.Schema, path ...string) []string {
 	for _, v := range s.Enum {
 		out = append(out, fmt.Sprint(v))
 	}
-	for _, ref := range s.AllOf {
+	for _, ref := range slices.Concat(s.AllOf, s.AnyOf) { // the kinds of a thing can have different ones
 		if ref.Value != nil {
 			out = append(out, words(ref.Value)...)
 		}
@@ -117,16 +117,8 @@ func words(s *openapi3.Schema, path ...string) []string {
 }
 
 func property(s *openapi3.Schema, name string) *openapi3.Schema {
-	if s == nil {
-		return nil
-	}
-	if ref := s.Properties[name]; ref != nil {
-		return ref.Value
-	}
-	for _, ref := range s.AllOf {
-		if p := property(ref.Value, name); p != nil {
-			return p
-		}
+	if o := uschema.Object(s, false); o != nil && o.Properties[name] != nil {
+		return o.Properties[name].Value
 	}
 	return nil
 }
@@ -300,7 +292,11 @@ func (w *write) put(m map[string]any, inPath []string) map[string]any {
 			delete(m, attr)
 		}
 	}
-	return names.ToAPI(names.Settable(m, w.takes), w.takes).(map[string]any)
+	return w.settable(names.ToAPI(names.Settable(m, w.takes), w.takes).(map[string]any))
+}
+
+func (w *write) settable(body map[string]any) map[string]any {
+	return uschema.Settable(body, resourcemap.RequestBodySchema(w.op)).(map[string]any)
 }
 
 func (rt *ResourceType) inPath() []string { return resolveAttrNames(rt.PathParams, rt.PathParamAttr) }

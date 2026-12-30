@@ -38,17 +38,20 @@ func TestKeepHidden(t *testing.T) {
 	}
 }
 
-// Whatever has an attribute has a name: what is in a part of a part, and in
-// the elements of a list.
+// Whatever has an attribute has a name: what is in a part of a part, in the
+// elements of a list, and in the kinds of a thing.
 func TestEveryAttributeHasItsName(t *testing.T) {
 	doc, err := openapi3.NewLoader().LoadFromData([]byte(`{"openapi": "3.0.0", "info": {"title": "x", "version": "1"}, "paths": {}, "components": {"schemas": {
 		"Base": {"properties": {"resourceID": {"type": "string"}}},
 		"Middle": {"allOf": [{"$ref": "#/components/schemas/Base"}]},
-		"Link": {"allOf": [{"$ref": "#/components/schemas/Middle"}], "properties": {"linkKind": {"type": "string"}}},
+		"Link": {"allOf": [{"$ref": "#/components/schemas/Middle"}], "discriminator": {"propertyName": "linkKind"}, "properties": {"linkKind": {"type": "string"}}},
+		"Web": {"allOf": [{"$ref": "#/components/schemas/Link"}], "properties": {"typeProperties": {"properties": {"webURL": {"type": "string"}, "proxyOf": {"oneOf": [{"properties": {"at": {"properties": {"hostName": {"type": "string"}}}}}, {"properties": {"at": {"properties": {"portNo": {"type": "string"}}}}}]}}}}},
+		"File": {"allOf": [{"$ref": "#/components/schemas/Link"}], "properties": {"typeProperties": {"properties": {"filePath": {"type": "string"}}}}},
 		"Thing": {"properties": {"allLinks": {"type": "array", "items": {"$ref": "#/components/schemas/Link"}}, "byName": {"type": "object", "additionalProperties": {"$ref": "#/components/schemas/Middle"}}}}}}}`))
 	if err != nil {
 		t.Fatal(err)
 	}
+	schema.FindKinds(doc)
 	thing := doc.Components.Schemas["Thing"].Value
 	types := map[string]tftypes.Type{}
 	for _, a := range schema.NewTranslator().BuildTopLevel(thing, "thing") {
@@ -56,10 +59,10 @@ func TestEveryAttributeHasItsName(t *testing.T) {
 	}
 	tree := Of(thing, tftypes.Object{AttributeTypes: types}, func(*openapi3.SchemaRef, *Name) {})
 	got, _ := json.Marshal(ToAPI(map[string]any{
-		"all_links": []any{map[string]any{"resource_id": "a", "link_kind": "Web"}},
+		"all_links": []any{map[string]any{"resource_id": "a", "link_kind": "Web", "type_properties": map[string]any{"web_url": "b", "file_path": "c", "proxy_of": map[string]any{"at": map[string]any{"host_name": "e", "port_no": "f"}}}}},
 		"by_name":   map[string]any{"my_own": map[string]any{"resource_id": "d"}},
 	}, tree))
-	want := `{"allLinks":[{"linkKind":"Web","resourceID":"a"}],"byName":{"my_own":{"resourceID":"d"}}}`
+	want := `{"allLinks":[{"linkKind":"Web","resourceID":"a","typeProperties":{"filePath":"c","proxyOf":{"at":{"hostName":"e","portNo":"f"}},"webURL":"b"}}],"byName":{"my_own":{"resourceID":"d"}}}`
 	if string(got) != want {
 		t.Errorf("got  %s\nwant %s", got, want)
 	}

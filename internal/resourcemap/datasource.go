@@ -243,6 +243,7 @@ type BuiltDataSource struct {
 // candidate's own real query/path Parameters become Required/Optional
 // attributes, its own response schema becomes Computed attributes.
 func BuildDataSources(doc *openapi3.T, providerName string) (map[string]*BuiltDataSource, []Note, error) {
+	uschema.FindKinds(doc)
 	candidates, notes, err := DiscoverDataSources(doc, providerName)
 	if err != nil {
 		return nil, notes, err

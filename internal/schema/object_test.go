@@ -1,6 +1,7 @@
 package schema
 
 import (
+	"encoding/json"
 	"maps"
 	"slices"
 	"strings"
@@ -10,13 +11,14 @@ import (
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
 
-// document has the schemas of a spec.
+// document has the schemas of a spec, and the kinds that they have.
 func document(t *testing.T, schemas string) openapi3.Schemas {
 	t.Helper()
 	doc, err := openapi3.NewLoader().LoadFromData([]byte(`{"openapi": "3.0.0", "info": {"title": "x", "version": "1"}, "paths": {}, "components": {"schemas": ` + schemas + `}}`))
 	if err != nil {
 		t.Fatal(err)
 	}
+	FindKinds(doc)
 	return doc.Components.Schemas
 }
 
@@ -83,6 +85,26 @@ func TestEveryPropertyHasAnAttribute(t *testing.T) {
 			"Thing": {"allOf": [{"$ref": "#/components/schemas/First"}, {"$ref": "#/components/schemas/Second"}], "properties": {"own": {"type": "string"}}}}`,
 			[]string{"later String", "near String", "own String"}},
 
+		"the kinds of a thing": {`{
+			"Link": {"type": "object", "discriminator": {"propertyName": "kind"}, "required": ["kind"], "properties": {"kind": {"type": "string"}}},
+			"Web": {"allOf": [{"$ref": "#/components/schemas/Link"}], "required": ["more"], "properties": {"more": {"required": ["url"], "properties": {"url": {"type": "string"}}}, "open": {"type": "string"}}},
+			"SafeWeb": {"allOf": [{"$ref": "#/components/schemas/Web"}], "properties": {"cert": {"type": "string"}}},
+			"File": {"allOf": [{"$ref": "#/components/schemas/Link"}], "properties": {"more": {"properties": {"path": {"type": "string"}}}, "open": {"type": "boolean"}}},
+			"Thing": {"properties": {"links": {"type": "array", "items": {"$ref": "#/components/schemas/Link"}}, "file": {"$ref": "#/components/schemas/File"}}}}`,
+			[]string{
+				"file.kind String", "file.more.path String", "file.open Bool", // nothing of the other kinds
+				"links[].cert String", "links[].kind String", "links[].more.path String", "links[].more.url String", "links[].open DynamicPseudoType"}},
+
+		// What is inside something that is joined is joined too, and what comes
+		// after it isn't.
+		"branches inside of kinds": {`{
+			"Link": {"type": "object", "discriminator": {"propertyName": "kind"}, "properties": {"kind": {"type": "string"}}},
+			"Web": {"allOf": [{"$ref": "#/components/schemas/Link"}], "properties": {"any": {"type": "array", "items": {"$ref": "#/components/schemas/Either"}}, "in": {"properties": {"either": {"$ref": "#/components/schemas/Either"}}}}},
+			"File": {"allOf": [{"$ref": "#/components/schemas/Link"}], "properties": {"any": {"type": "array", "items": {"properties": {"r": {"type": "string"}}}}}},
+			"Either": {"oneOf": [{"properties": {"x": {"properties": {"p": {"type": "string"}}}}}, {"properties": {"x": {"properties": {"q": {"type": "string"}}}}}]},
+			"Thing": {"properties": {"a": {"$ref": "#/components/schemas/Link"}, "b": {"$ref": "#/components/schemas/Either"}}}}`,
+			[]string{"a.any[].r String", "a.any[].x.p String", "a.any[].x.q String", "a.in.either.x.p String", "a.in.either.x.q String", "a.kind String", "b.x.p String"}},
+
 		// An object without properties says nothing of what is in it.
 		"a list that is inside itself": {`{
 			"Group": {"properties": {"name": {"type": "string"}, "groups": {"type": "array", "items": {"$ref": "#/components/schemas/Group"}}}},
@@ -105,6 +127,52 @@ func TestEveryPropertyHasAnAttribute(t *testing.T) {
 				t.Errorf("got\n\t%s\nwant\n\t%s", strings.Join(got, "\n\t"), strings.Join(c.want, "\n\t"))
 			}
 		})
+	}
+}
+
+func TestFindKinds(t *testing.T) {
+	s := document(t, `{
+		"Link": {"discriminator": {"propertyName": "kind"}, "properties": {"kind": {"type": "string"}}},
+		"Web": {"x-ms-discriminator-value": "Http", "allOf": [{"$ref": "#/components/schemas/Link"}]},
+		"SafeWeb": {"allOf": [{"$ref": "#/components/schemas/Web"}]},
+		"Listed": {"discriminator": {"propertyName": "kind", "mapping": {"one": "#/components/schemas/One"}}},
+		"One": {"allOf": [{"$ref": "#/components/schemas/Listed"}]},
+		"Two": {"allOf": [{"$ref": "#/components/schemas/Listed"}]}}`)
+	kinds := s["Link"].Value.Discriminator.Mapping
+	if len(kinds) != 2 || kinds["Http"].Value != s["Web"].Value || kinds["SafeWeb"].Value != s["SafeWeb"].Value {
+		t.Errorf("the kinds of Link are %v", kinds)
+	}
+	// A spec that lists the kinds knows best.
+	if kinds := s["Listed"].Value.Discriminator.Mapping; len(kinds) != 1 || kinds["one"].Value != s["One"].Value {
+		t.Errorf("the kinds of Listed are %v", kinds)
+	}
+	FindKinds(nil)
+}
+
+func TestSettable(t *testing.T) {
+	s := document(t, `{
+		"Card": {"properties": {"name": {"type": "string"}, "guid": {"type": "string", "readOnly": true}, "address": {"$ref": "#/components/schemas/Address"}}},
+		"Address": {"properties": {"ip": {"type": "string"}, "etag": {"type": "string", "readOnly": true}, "card": {"$ref": "#/components/schemas/Card"}, "by": {"properties": {"who": {"type": "string", "readOnly": true}}}}},
+		"Rule": {"discriminator": {"propertyName": "kind"}, "properties": {"kind": {"type": "string"}}},
+		"Fusion": {"allOf": [{"$ref": "#/components/schemas/Rule"}], "properties": {"level": {"type": "string", "readOnly": true}}},
+		"Planned": {"allOf": [{"$ref": "#/components/schemas/Rule"}], "properties": {"level": {"type": "string"}}},
+		"Thing": {"properties": {
+			"address": {"$ref": "#/components/schemas/Address"},
+			"rules": {"type": "array", "items": {"$ref": "#/components/schemas/Rule"}},
+			"by": {"type": "object", "additionalProperties": {"$ref": "#/components/schemas/Address"}},
+			"tags": {"type": "object"}}}}`)["Thing"].Value
+	var is any
+	if err := json.Unmarshal([]byte(`{
+		"address": {"ip": "1", "etag": "x", "by": {"who": "me"}, "card": {"name": "n", "guid": "x", "address": {"ip": "2", "etag": "x"}}},
+		"rules": [{"kind": "Fusion", "level": "High"}, {"kind": "Planned", "level": "Low"}, {"kind": "New", "level": "Low"}],
+		"by": {"a": {"etag": "x", "ip": "3"}},
+		"tags": {"etag": "mine"}, "unknown": {"etag": "kept"}}`), &is); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := json.Marshal(Settable(is, s))
+	want := `{"address":{"card":{"address":{"ip":"2"},"name":"n"},"ip":"1"},"by":{"a":{"ip":"3"}},"rules":[{"kind":"Fusion"},{"kind":"Planned","level":"Low"},{"kind":"New","level":"Low"}],"tags":{"etag":"mine"},"unknown":{"etag":"kept"}}`
+	if string(got) != want {
+		t.Errorf("got  %s\nwant %s", got, want)
 	}
 }
 

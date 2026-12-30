@@ -152,8 +152,8 @@ type part struct {
 // the schema has it, and the schemas of its elements.
 func (s *Spec) parts(v any) (in []part, elements []any) {
 	seen := map[string]bool{}
-	var walk func(v any, way Way, asPart string)
-	walk = func(v any, way Way, asPart string) {
+	var walk func(v any, way Way, isPart bool)
+	walk = func(v any, way Way, isPart bool) {
 		m := asMap(v)
 		ref := text(m["$ref"])
 		if ref != "" {
@@ -177,65 +177,92 @@ func (s *Spec) parts(v any) (in []part, elements []any) {
 		}
 		// A kind says that it has everything of its base. The other kinds of the
 		// base aren't meant then.
-		if kinds := s.kinds()[ref]; ref != "" && !slices.Contains(kinds, asPart) {
-			for _, kind := range kinds {
-				walk(map[string]any{"$ref": kind}, OfKind, kind)
+		if ref != "" && !isPart {
+			for _, kind := range s.kinds()[ref] {
+				walk(map[string]any{"$ref": kind.ref}, OfKind, false)
 			}
 		}
 		for _, b := range append(slices.Clone(list(m["oneOf"])), list(m["anyOf"])...) {
 			if way.before(Union) {
-				walk(b, Union, ref)
+				walk(b, Union, false)
 			} else {
-				walk(b, way, ref)
+				walk(b, way, false)
 			}
 		}
 		for _, b := range list(m["allOf"]) {
 			switch way {
 			case Own:
-				walk(b, Part, ref)
+				walk(b, Part, true)
 			case Part:
-				walk(b, Nested, ref)
+				walk(b, Nested, true)
 			default:
-				walk(b, way, ref)
+				walk(b, way, true)
 			}
 		}
 	}
-	walk(v, Own, "")
+	walk(v, Own, false)
 	return in, elements
 }
 
 // before says whether a is a simpler way than b.
 func (a Way) before(b Way) bool { return slices.Index(ways, a) < slices.Index(ways, b) }
 
-// kinds are the schemas that say they are a kind of another one, by reference.
-// In Swagger 2 the base only has a discriminator, and each kind has the base in
-// its allOf: https://swagger.io/specification/v2/#composition-and-inheritance-polymorphism
-func (s *Spec) kinds() map[string][]string {
+// aKind is a schema that says it is a kind of another one, and the value that
+// the discriminator has for it.
+type aKind struct{ ref, value string }
+
+// kinds are the kinds of each schema with a discriminator, by reference. A
+// mapping can list them. In Swagger 2 the base only has a discriminator, and
+// each kind has the base in its allOf. The value is the name of the kind, unless
+// it has another one:
+// https://swagger.io/specification/v2/#composition-and-inheritance-polymorphism
+// https://github.com/Azure/autorest/blob/main/docs/extensions/readme.md#x-ms-discriminator-value
+func (s *Spec) kinds() map[string][]aKind {
 	if s.kindsOf != nil {
 		return s.kindsOf
 	}
-	s.kindsOf = map[string][]string{}
+	s.kindsOf = map[string][]aKind{}
 	all := asMap(asMap(s.doc["components"])["schemas"])
 	under := map[string][]string{}
 	for _, name := range sortedKeys(all) {
 		for _, b := range list(asMap(all[name])["allOf"]) {
 			if ref := text(asMap(b)["$ref"]); ref != "" {
-				under[ref] = append(under[ref], schemas+name)
+				under[ref] = append(under[ref], name)
 			}
 		}
 	}
 	for name := range all {
-		if asMap(all[name])["discriminator"] == nil {
+		base := asMap(all[name])
+		if base["discriminator"] == nil || base["oneOf"] != nil || base["anyOf"] != nil {
 			continue
 		}
-		var out []string
+		values, had := map[string]string{}, map[string]bool{schemas + name: true}
+		for value, ref := range asMap(asMap(base["discriminator"])["mapping"]) {
+			values[text(ref)] = value
+		}
+		var out []aKind
 		for next := under[schemas+name]; len(next) > 0; next = next[1:] {
-			if kind := next[0]; !slices.Contains(out, kind) && kind != schemas+name {
-				out = append(out, kind)
-				next = append(slices.Clone(next), under[kind]...)
+			ref := schemas + next[0]
+			if had[ref] {
+				continue
+			}
+			had[ref] = true
+			value := text(asMap(all[next[0]])["x-ms-discriminator-value"])
+			if value == "" {
+				value = values[ref]
+			}
+			if value == "" {
+				value = next[0]
+			}
+			out = append(out, aKind{ref, value})
+			next = append(slices.Clone(next), under[ref]...)
+		}
+		for ref, value := range values {
+			if !had[ref] {
+				out = append(out, aKind{ref, value})
 			}
 		}
-		slices.Sort(out)
+		slices.SortFunc(out, func(a, b aKind) int { return strings.Compare(a.ref, b.ref) })
 		s.kindsOf[schemas+name] = out
 	}
 	return s.kindsOf

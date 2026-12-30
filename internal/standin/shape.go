@@ -3,6 +3,7 @@ package standin
 import (
 	"encoding/json"
 	"fmt"
+	"reflect"
 	"regexp"
 	"slices"
 	"strings"
@@ -16,7 +17,8 @@ type shape struct {
 	closed     bool // additionalProperties: false
 	values     any  // the schema of additionalProperties
 	items      any
-	branches   []any // of oneOf or anyOf
+	branches   []any  // of oneOf or anyOf, or the kinds
+	by         string // the discriminator, which says of a value which kind it is
 	enum       []any
 	format     string
 	pattern    string
@@ -43,6 +45,49 @@ func (s *shape) fixed() bool {
 const deepest = 6
 
 func (s *Spec) shape(v any) *shape {
+	sh := s.withoutKinds(v)
+	ref, _ := asMap(v)["$ref"].(string)
+	kinds := s.kinds()[ref]
+	if ref == "" || len(kinds) == 0 {
+		return sh
+	}
+	if known := s.shapes["kinds of "+ref]; known != nil {
+		return known
+	}
+	// A value is one of the kinds, and the discriminator says which.
+	out := *sh
+	out.by = text(asMap(s.follow(v)["discriminator"])["propertyName"])
+	for _, kind := range kinds {
+		out.branches = append(out.branches, map[string]any{"allOf": []any{
+			map[string]any{"$ref": kind.ref},
+			map[string]any{"properties": map[string]any{out.by: map[string]any{"enum": []any{kind.value}, "default": kind.value}}},
+		}})
+	}
+	s.shapes["kinds of "+ref] = &out
+	return &out
+}
+
+// kindOfThing is the shape of the kind that a value is, or sh if it doesn't say.
+func (s *Spec) kindOfThing(sh *shape, v any) *shape {
+	is := asMap(v)[sh.by]
+	if sh.by == "" || is == nil {
+		return sh
+	}
+	for _, b := range sh.branches {
+		if p := s.shape(s.shape(b).props[sh.by]); len(p.enum) == 1 && p.enum[0] == is {
+			if one := s.with(sh, b); one != nil {
+				one.by = sh.by
+				return one
+			}
+		}
+	}
+	return sh
+}
+
+// withoutKinds is the shape of a schema by itself, which is what it is for as a
+// part of another: a kind has everything of its base, and nothing of the other
+// kinds.
+func (s *Spec) withoutKinds(v any) *shape {
 	m, _ := v.(map[string]any)
 	ref, _ := m["$ref"].(string)
 	if how, never := m["x-ms-mutability"], m["x-ms-secret"]; ref != "" && (how != nil || never != nil) {
@@ -61,7 +106,7 @@ func (s *Spec) shape(v any) *shape {
 	}
 	m = s.follow(v)
 	for _, part := range list(m["allOf"]) {
-		out.add(s.shape(part))
+		out.add(s.withoutKinds(part))
 	}
 	own := &shape{required: map[string]bool{}}
 	own.kind, _ = m["type"].(string)
@@ -138,7 +183,7 @@ func (s *shape) add(o *shape) {
 		s.items = o.items
 	}
 	if o.branches != nil {
-		s.branches = o.branches
+		s.branches, s.by = o.branches, o.by
 	}
 	if o.enum != nil {
 		s.enum = o.enum
@@ -191,12 +236,19 @@ func (s *Spec) allProps(v any) map[string]any {
 }
 
 func (s *Spec) propsOf(sh *shape, depth int) map[string]any {
-	out := map[string]any{}
+	out, found := map[string]any{}, map[string][]any{}
 	if depth < deepest {
 		for _, b := range sh.branches {
 			for k, v := range s.propsOf(s.shape(b), depth+1) {
-				out[k] = v
+				if !slices.ContainsFunc(found[k], func(had any) bool { return reflect.DeepEqual(had, v) }) {
+					found[k] = append(found[k], v)
+				}
 			}
+		}
+	}
+	for k, of := range found {
+		if out[k] = of[0]; len(of) > 1 { // each branch can have something else for it
+			out[k] = map[string]any{"anyOf": of}
 		}
 	}
 	for k, v := range sh.props {
@@ -239,12 +291,24 @@ func (s *Spec) needsHidden(sh *shape, depth int) bool {
 	if sh.readOnly || depth > 2 {
 		return false
 	}
+	for _, b := range sh.branches { // a value has the first one
+		if one := s.with(sh, b); one != nil {
+			return s.needsHidden(one, depth+1)
+		}
+	}
 	for name := range sh.required {
 		if p := s.shape(sh.props[name]); sh.props[name] != nil && !p.readOnly && (p.writeOnly || s.needsHidden(p, depth+1)) {
 			return true
 		}
 	}
 	return false
+}
+
+// usersOwn says whether an element of a list or a map is one that only the user
+// makes, because it can't be without something that no answer shows. The API has
+// none by itself.
+func (s *Spec) usersOwn(element any, e extent) bool {
+	return e == shown && element != nil && s.needsHidden(s.shape(element), 0)
 }
 
 func (s *Spec) make(sh *shape, e extent, depth int) any {
@@ -269,7 +333,7 @@ func (s *Spec) make(sh *shape, e extent, depth int) any {
 				out[name] = v
 			}
 		}
-		if sh.values != nil && e != least && len(out) == 0 && depth < deepest {
+		if sh.values != nil && e != least && !s.usersOwn(sh.values, e) && len(out) == 0 && depth < deepest {
 			if v := s.make(s.shape(sh.values), e, depth+1); v != nil {
 				out["example"] = v
 			}
@@ -281,7 +345,7 @@ func (s *Spec) make(sh *shape, e extent, depth int) any {
 	case "array":
 		// One element, also in a request: an array that is required and may
 		// be empty is rare, and an element says more.
-		if depth >= deepest {
+		if depth >= deepest || s.usersOwn(sh.items, e) {
 			return []any{}
 		}
 		if v := s.make(s.shape(sh.items), e, depth+1); v != nil && sh.items != nil {

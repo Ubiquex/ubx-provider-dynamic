@@ -51,7 +51,7 @@ cloudflare_cost	create	id
 cloudflare_crawl	create	id
 cloudflare_credential	create	id
 cloudflare_credential_set	create	id
-cloudflare_custom	create	id
+cloudflare_custom	create	id_unsaid
 cloudflare_custom_domain	create	id
 cloudflare_custom_pages_custom_asset_result	read	wrapper
 cloudflare_custom_prompt_topic	create	id
