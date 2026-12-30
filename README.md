@@ -398,12 +398,11 @@ reason in its way. It takes a few minutes. Without `UBX_SCHEMAS` these tests are
 skipped, except in CI, where they fail.
 
 A type that finishes was created with the smallest valid input. That says
-nothing about its optional properties. So the types of AWS, Azure and Kubernetes
-go through a second round with everything that a user can set, tags included, and
-with a change of everything that can be changed. `aws-full.txt`,
-`azure-full.txt` and `kubernetes-full.txt` have how far they get there. A VPC,
-an S3 bucket and an SQS queue also go through it with a tag, which is changed and
-taken away, and with a change that AWS can't make.
+nothing about its optional properties. So every provider but Google goes through
+a second round with everything that a user can set, tags included, and with a
+change of everything that can be changed. `<provider>-full.txt` has how far each
+type gets there. A VPC, an S3 bucket and an SQS queue also go through it with a
+tag, which is changed and taken away, and with a change that AWS can't make.
 
 Three types of Azure with a password or a secret, two without, and a deployment,
 a config map and a namespace of Kubernetes go through more than that, in
@@ -411,8 +410,8 @@ a config map and a namespace of Kubernetes go through more than that, in
 taken out, a change of what is fixed is refused with nothing sent, and a secret
 makes no difference, also if the API shows a mask for it.
 
-Eleven types of GitHub, Datadog, Cloudflare and DigitalOcean go through it too,
-among them a repository, a monitor, a zone and a cluster. For those whose ID the
+Fifteen types of GitHub, Datadog, Cloudflare and DigitalOcean go through it too,
+among them a repository, a monitor, a DNS record and a droplet. For those whose ID the
 API gives, a create with the ID set is refused with nothing sent, the state has
 the ID, and the thing can be adopted by it.
 
@@ -539,7 +538,7 @@ What an answer has for a `writeOnly` property or an `x-ms-secret` is never the
 value. The state keeps what was sent, so somebody who changes a password
 elsewhere isn't seen. The same goes for what a request takes and the answer to a
 read doesn't have in its schema, like the password of a certificate in Azure or
-the value of a secret in GitHub. If the API shows one all the same, that counts.
+the value of a secret in GitHub, in the elements of a list too. If the API shows one all the same, that counts.
 
 ### A create never makes two
 

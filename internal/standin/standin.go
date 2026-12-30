@@ -761,7 +761,7 @@ func (s *Standin) lay(over, sent map[string]any, schema any) {
 		plain := *sh
 		plain.readOnly = false
 		if _, wrong := s.check(&plain, v, name, 0); len(wrong) == 0 && v != nil {
-			over[name] = v
+			over[name] = s.spec.known(clone(v), &plain)
 		} else if v != nil {
 			s.layIn(over, name, v, p)
 		}

@@ -72,8 +72,7 @@ var named = map[string]one{
 	},
 }
 
-// These four came later. A DNS record of Cloudflare, a ruleset of GitHub, and a
-// droplet and a load balancer of DigitalOcean aren't here: their results say why.
+// These four came later.
 func init() {
 	n := func(v string) json.Number { return json.Number(v) }
 	data := func(attributes map[string]any) map[string]any {
@@ -92,6 +91,10 @@ func init() {
 			write:  map[string]any{"active": true, "events": []any{"push"}, "config": map[string]any{"url": "https://example.com/one", "content_type": "json"}},
 			change: map[string]any{"events": []any{"push", "issues"}, "active": false}, id: "hook_id",
 		},
+		"github_repository_ruleset": {
+			write:  map[string]any{"name": "one", "target": "branch", "enforcement": "active", "rules": []any{map[string]any{"type": "deletion"}}},
+			change: map[string]any{"name": "two", "enforcement": "disabled"}, id: "ruleset_id",
+		},
 		"datadog_monitor": {
 			write:  map[string]any{"name": "cpu", "type": "metric alert", "query": "avg(last_5m):avg:system.cpu.user{*} > 90", "tags": []any{"team:a"}, "options": map[string]any{"thresholds": map[string]any{"critical": n("90")}}},
 			change: map[string]any{"tags": []any{"team:b"}, "options.thresholds.critical": n("80")}, id: "monitor_id",
@@ -107,9 +110,21 @@ func init() {
 			write:  map[string]any{"name": "example.com", "account": map[string]any{"id": "023e105f4ecef8ad9ca31a8372d0c353"}, "type": "full"},
 			change: map[string]any{"type": "partial"}, id: "zone_id",
 		},
-		// Nothing changes these two.
+		"cloudflare_dns_records_dns_response_single": {
+			write:  map[string]any{"type": "A", "name": "www.example.com", "content": "192.0.2.1", "ttl": n("300"), "proxied": false},
+			change: map[string]any{"content": "192.0.2.2", "proxied": true}, id: "dns_record_id",
+		},
+		// Nothing changes these three. What resizes a droplet is an action.
 		"cloudflare_bucket":   {},
 		"digitalocean_domain": {},
+		"digitalocean_droplet": {
+			write: map[string]any{"name": "one", "region": "nyc3", "size": "s-1vcpu-1gb", "image": "ubuntu-24-04-x64", "tags": []any{"team:a"}}, id: "droplet_id",
+		},
+		"digitalocean_load_balancer": {
+			write: map[string]any{"name": "one", "region": "nyc3", "forwarding_rules": []any{map[string]any{
+				"entry_protocol": "http", "entry_port": n("80"), "target_protocol": "http", "target_port": n("80")}}},
+			change: map[string]any{"name": "two", "size_unit": n("3")}, id: "lb_id",
+		},
 		"digitalocean_record": {
 			write:  map[string]any{"type": "A", "name": "www", "data": "192.0.2.1", "ttl": n("300")},
 			change: map[string]any{"data": "192.0.2.2", "ttl": n("600")}, id: "domain_record_id",
@@ -179,7 +194,7 @@ func (what one) try(s *Snapshot, member string, def definition) error {
 			return errors.New("a read finds nothing")
 		}
 		for _, c := range leaves(want, nil) {
-			if at := strings.Join(c.Path, "."); !r.has(state, c) || at != what.secret && !api.Shows(c) {
+			if at := strings.Join(c.Path, "."); !r.has(state, c) || at != what.secret && !api.Shows(c) && !r.inside(c) {
 				return fmt.Errorf("%s was to be %v, and it isn't", at, c.Value)
 			}
 		}
@@ -290,6 +305,13 @@ func (what one) try(s *Snapshot, member string, def definition) error {
 		return fmt.Errorf("it is still there after the delete: %v", err)
 	}
 	return nil
+}
+
+// inside is that the answer has an object with the value in it.
+func (r *round) inside(c standin.Change) bool {
+	answer, place := r.api.Seen()
+	in, ok := under(under(answer, place), c.Path).(map[string]any)
+	return ok && shows(in, c.Value)
 }
 
 // over is a body with more in it.

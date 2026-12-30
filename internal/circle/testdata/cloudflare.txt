@@ -1,4 +1,4 @@
-# cloudflare v1.0.2: 235 types, 191 finish the circle, and 42 more work without a change
+# cloudflare v1.0.2: 235 types, 191 finish the circle, and 43 more work without a change
 # type, the step it stops at, and why (Reasons in circle.go). go test ./internal/circle -update writes this file.
 cloudflare_aaa_schemas_single_response	finished
 cloudflare_aaa_single_response	finished
@@ -94,7 +94,7 @@ cloudflare_healthchecks_single_response	change	no_change
 cloudflare_iam_response_single_account	finished
 cloudflare_iam_scim_group	change	nothing_to_change
 cloudflare_iam_scim_user	finished
-cloudflare_iam_single_member_response_with_policies	read_changed	lost
+cloudflare_iam_single_member_response_with_policies	change	nothing_to_change
 cloudflare_iam_single_membership_response_with_policies	finished
 cloudflare_iam_single_oauth_client_response	finished
 cloudflare_iam_single_token_response	finished

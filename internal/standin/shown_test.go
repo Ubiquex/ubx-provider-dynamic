@@ -67,4 +67,28 @@ func TestAnAnswerInAnotherForm(t *testing.T) {
 	}
 	is("a region by its slug", "region", `{"name":"example","slug":"nyc"}`)
 	is("two owners by their login", "owners", `[{"id":1,"login":"mona","name":"example"},{"id":1,"login":"lisa","name":"example"}]`)
+
+	// What only another branch has isn't lost.
+	s.ask(t, "PATCH", at, `{"region": "ams", "parts": [{"on": false, "code": "c"}]}`, 200)
+	is("a change", "region", `{"name":"example","slug":"ams"}`)
+	is("a change", "parts", `[{"on":false}]`) // the code is never shown
+}
+
+// Somebody who changes an element of a list writes all of it, the code that no
+// answer has too.
+func TestAChangeOfAListHasWhatWasSent(t *testing.T) {
+	s := boxesAPI(t)
+	in := Input{Body: map[string]any{"parts": []any{map[string]any{"on": true, "code": "c"}}}, Path: map[string]string{}, Param: "box_id"}
+	made := s.ask(t, "POST", "/boxes", `{"parts": [{"on": true, "code": "c"}]}`, 201)
+	s.ask(t, "GET", "/boxes/"+fmt.Sprint(made["id"]), "", 200)
+	changes, reason := s.Changes("/boxes/{box_id}", in)
+	for _, c := range changes {
+		if c.Path[0] == "parts" {
+			if got, _ := json.Marshal(c.Value); string(got) != `[{"code":"c","on":false}]` {
+				t.Errorf("the change is %s", got)
+			}
+			return
+		}
+	}
+	t.Errorf("no change of the parts: %v %s", changes, reason)
 }

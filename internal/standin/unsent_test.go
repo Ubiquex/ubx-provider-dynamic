@@ -22,7 +22,8 @@ const group = `{
  }}}`
 
 // An answer can have more than was sent, but not a member that nobody could
-// have made: a request can't be without the label. One that was sent is there.
+// have made: a request can't be without the label. One that was sent is there,
+// without the label, which no answer has.
 func TestWhatNobodySent(t *testing.T) {
 	spec, err := Read([]byte(group))
 	if err != nil {
@@ -31,6 +32,6 @@ func TestWhatNobodySent(t *testing.T) {
 	asked(t, New(spec), []ask{
 		{"a group without members", "PUT", `{"title":"x"}`, 200, `{"limits":{"size":1},"title":"x"}`},
 		{"a member without a label", "PUT", `{"title":"x","members":[{"value":"v"}]}`, 422, ""},
-		{"a group with one", "PUT", `{"title":"x","members":[{"value":"v","label":"l"}]}`, 200, `{"limits":{"size":1},"members":[{"label":"l","value":"v"}],"title":"x"}`},
+		{"a group with one", "PUT", `{"title":"x","members":[{"value":"v","label":"l"}]}`, 200, `{"limits":{"size":1},"members":[{"value":"v"}],"title":"x"}`},
 	})
 }

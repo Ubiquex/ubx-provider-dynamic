@@ -249,7 +249,7 @@ func hideIn(all, shown names.Tree) {
 	for attr, n := range all {
 		if one := shown[attr]; one == nil {
 			n.WriteOnly = !n.ReadOnly
-		} else if one.Told {
+		} else if one.Told || len(one.Children) > 0 { // an object, or a list of them
 			hideIn(n.Children, one.Children)
 		}
 	}

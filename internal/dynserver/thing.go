@@ -147,18 +147,25 @@ func (rt *ResourceType) unwrap(doc *openapi3.T) *openapi3.Schema {
 // a read. At Cloudflare the ID of a DLP profile is a number in one and a text in
 // the other.
 func shows(answer, thing, takes openapi3.Schemas) bool {
-	some := len(thing) == 0
+	return len(thing) == 0 || slices.ContainsFunc(slices.Collect(maps.Keys(thing)), func(name string) bool { return answer[name] != nil }) && whole(answer, thing, takes, 0)
+}
+
+// whole is that nothing is missing in an answer, in its objects neither. Datadog
+// answers some creates with the ID and the type in data, without its attributes.
+func whole(answer, thing, takes openapi3.Schemas, depth int) bool {
 	for name, p := range thing {
 		if other := answer[name]; other != nil {
 			if a, b := kind(other.Value), kind(p.Value); a != "" && b != "" && a != b {
 				return false
+			} else if a == "object" && b == "object" && takes[name] != nil && depth < 4 &&
+				!whole(propertiesOf(other.Value), propertiesOf(p.Value), propertiesOf(takes[name].Value), depth+1) {
+				return false
 			}
-			some = true
 		} else if takes[name] != nil {
 			return false
 		}
 	}
-	return some
+	return true
 }
 
 // kind is what a value is, with the kind of its elements if it is a list, or ""

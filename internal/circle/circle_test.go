@@ -96,7 +96,7 @@ func TestCircle(t *testing.T) {
 				}
 			}
 			check(t, s, one, one.Name+".txt", "", got)
-			if slices.Contains([]string{"aws", "azure", "kubernetes"}, one.Name) {
+			if one.Name != "google" { // it has no client yet
 				check(t, s, one, one.Name+"-full.txt", " with everything that can be set", s.Run(Options{Full: true}))
 			}
 		})

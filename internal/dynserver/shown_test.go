@@ -184,3 +184,27 @@ func TestTheOwnerOfARepository(t *testing.T) {
 		}
 	}
 }
+
+// Datadog answers some creates with nothing but the ID and the type. What was
+// sent and is never shown again is kept, so the provider reads the rest.
+func TestAnAnswerWithTooLittle(t *testing.T) {
+	data := func(in string) string { return thing(`"data": ` + thing(in)) }
+	x := newAPI(t, made("thing_id", "string", data(`"attributes": `+thing(hasSize+`, "secret": {"type": "string"}`)), data(hasID), data(hasID+`, "attributes": `+thing(hasSize))))
+	x.script(map[string][]says{
+		"POST /o/mine/things":   {{201, nil, `{"data": {"id": "a7"}}`}},
+		"GET /o/mine/things/a7": {{200, nil, `{"data": {"id": "a7", "attributes": {"size": 1}}}`}},
+	})
+	state := x.must(nil, object{"org": "mine", "thing_id": "?", "data": object{"attributes": object{"size": 1, "secret": "s"}}})
+	equal(t, "data", state["data"], object{"id": "a7", "attributes": object{"size": 1, "secret": "s"}})
+}
+
+// What an answer never has is kept in the elements of a list too, by what the
+// answer has of each one.
+func TestWhatIsNeverShownInAList(t *testing.T) {
+	list := func(in string) string { return thing(hasID + `, "members": ` + listOf(thing(in))) }
+	const member, title = `"value": {"type": "string"}`, `"title": {"type": "string"}`
+	x := newAPI(t, made("thing_id", "string", list(member+`, `+title), list(member), list(member)))
+	state := object{"org": "mine", "thing_id": "a7", "members": []any{object{"value": "a", "title": "A"}, object{"value": "b", "title": "B"}}}
+	x.answers(200, `{"id": "a7", "members": [{"value": "b"}, {"value": "c"}, {"value": "a"}]}`)
+	equal(t, "members", x.read(state)["members"], []any{object{"value": "b", "title": "B"}, object{"value": "c"}, object{"value": "a", "title": "A"}})
+}

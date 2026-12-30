@@ -134,6 +134,60 @@ func (s *Standin) wantsMore(is *shape, props map[string]any, path []string, in I
 	return false
 }
 
+// known is a value without what neither the create nor the change has a
+// property for. An answer can say more about a tag than anybody can write.
+func (s *Spec) known(v any, takes ...*shape) any {
+	switch v := v.(type) {
+	case []any:
+		var items []*shape
+		for _, sh := range takes {
+			if sh.items == nil {
+				return v
+			}
+			items = append(items, s.shape(sh.items))
+		}
+		for i := range v {
+			v[i] = s.known(v[i], items...)
+		}
+	case map[string]any:
+		for name := range v {
+			var in []*shape
+			for _, sh := range takes {
+				props := s.propsOf(sh, 0)
+				if sh.values != nil || len(props) == 0 {
+					return v
+				}
+				if props[name] != nil {
+					in = append(in, s.shape(props[name]))
+				}
+			}
+			if v[name] = s.known(v[name], in...); len(in) == 0 {
+				delete(v, name)
+			}
+		}
+	}
+	return v
+}
+
+// withSent is a new list with what was sent in its elements and no answer has.
+// Somebody who changes one thing in an element still writes the rest.
+func withSent(v, now any, sent []any) any {
+	list, _ := v.([]any)
+	was, _ := now.([]any)
+	if len(list) != len(sent) || len(was) != len(sent) {
+		return v
+	}
+	for i := range list {
+		one, old := asMap(list[i]), asMap(was[i])
+		for name, e := range asMap(sent[i]) {
+			if one != nil && old[name] == nil && one[name] == nil {
+				one[name] = e
+			}
+		}
+	}
+	return list
+}
+
 // settable is that a client can say something with a value: it isn't an object
 // in which everything is only for reading.
 func (s *Spec) settable(v any) bool {
@@ -167,8 +221,10 @@ func (s *Standin) Changes(read string, in Input) ([]Change, Reason) {
 	if len(bodies) == 0 {
 		return nil, Path
 	}
+	var created any
 	for _, t := range s.things {
-		marks = append(marks, t.create)
+		created = t.create
+		marks = append(marks, created)
 	}
 	marks = append(append(marks, bodies...), s.spec.thingIn(item.ops["GET"], s.place))
 	who := identity{}
@@ -231,6 +287,10 @@ func (s *Standin) Changes(read string, in Input) ([]Change, Reason) {
 				if v = s.spec.toSend(sh, v); fmt.Sprint(s.spec.toSend(sh, now)) == fmt.Sprint(v) {
 					continue
 				}
+			}
+			v = s.spec.known(v, sh, s.spec.shape(s.spec.under(created, at)))
+			if had, ok := valueAt(in.Body, at).([]any); ok {
+				v = withSent(v, now, had)
 			}
 			if had, ok := valueAt(in.Body, at).(map[string]any); ok && s.hidesIn(had, at) {
 				continue // the answer has only a part of it, and the rest would be gone
