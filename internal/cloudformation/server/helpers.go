@@ -73,6 +73,7 @@ func desiredStateJSON(planned tftypes.Value, rt *cloudformation.BuiltResource) (
 	if err != nil {
 		return "", fmt.Errorf("encode planned state: %w", err)
 	}
+	delete(m, cloudformation.Region)
 	b, err := json.Marshal(names.ToAPI(m, rt.WireNames))
 	if err != nil {
 		return "", fmt.Errorf("marshal desired state: %w", err)

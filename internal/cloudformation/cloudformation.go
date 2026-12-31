@@ -156,6 +156,11 @@ func ParseResourceSchema(data []byte) (*ResourceSchema, error) {
 	return &rs, nil
 }
 
+// Region is the attribute that every type has besides its own. AWS doesn't know it:
+// it is where the request goes. Five types have a property called Region, which is
+// something else.
+const Region = "aws_region"
+
 // BuiltResource is one real CFN resource type, translated and ready for
 // internal/cloudformation/server to serve real tfplugin6 RPCs against.
 type BuiltResource struct {
@@ -234,12 +239,20 @@ func Build(files map[string]*ResourceSchema) (map[string]*BuiltResource, []Note,
 			notes = append(notes, Note{TypeName: typeName, Detail: n.Path + ": " + n.Detail})
 		}
 
+		if slices.ContainsFunc(attrs, func(a *tfprotov6.SchemaAttribute) bool { return a.Name == Region }) {
+			return nil, nil, fmt.Errorf("%s has a property called %s, and that is the region that it is in", typeName, Region)
+		}
+		attrs = append(attrs, &tfprotov6.SchemaAttribute{Name: Region, Type: tftypes.String, Optional: true, Computed: true,
+			Description: "The region that it is in, such as eu-central-1. It is the setting region of the provider if it is left out, and is fixed at creation"})
+
 		block := &tfprotov6.SchemaBlock{Version: 1, Attributes: attrs}
 		schema := &tfprotov6.Schema{Version: 1, Block: block}
 		objType := attrsObjectType(attrs)
 		wireNames := names.Of(root, objType, true, func(p *openapi3.SchemaRef, n *names.Name) {
 			n.ReadOnly, n.CreateOnly, n.WriteOnly = p.Value.ReadOnly, p.Value.Extensions[createOnly] != nil, p.Value.Extensions[writeOnly] != nil
 		})
+
+		wireNames[Region] = &names.Name{CreateOnly: true}
 
 		resolvedName := NameOf(typeName)
 		if other := out[resolvedName]; other != nil {
@@ -494,6 +507,9 @@ func nestedObjectType(o *tfprotov6.SchemaObject) tftypes.Type {
 // HashiCorp's wire format and not ours to extend, while the snapshot is
 // already ours and already travels with the provider.
 //
+// The region is the last of them. An identifier says nothing of it, and there can
+// be a queue of the same name in another one.
+//
 // For an identifier inside an object it is the object, because ubx looks a
 // resource up by attributes at the top. The provider takes the identifier out
 // of it.
@@ -524,7 +540,7 @@ func (b *BuiltResource) IdentityAttrs() []string {
 		}
 		out = append(out, name)
 	}
-	return out
+	return append(out, Region)
 }
 
 // markServerDefaultable turns every plain-Optional attribute into

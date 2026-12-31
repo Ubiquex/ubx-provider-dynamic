@@ -13,8 +13,10 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
+	"github.com/ubiquex/ubx-provider-dynamic/internal/cloudformation"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/snapshot"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/standin"
 )
@@ -41,9 +43,11 @@ type Snapshot struct {
 	defs map[string][]definition // by member
 	apis map[string]*standin.Standin
 	aws  *standin.CloudControl
-	p    *provider
-	srv  *httptest.Server
-	dir  string
+	// region is the one that every request to AWS has to go to.
+	region atomic.Value
+	p      *provider
+	srv    *httptest.Server
+	dir    string
 }
 
 // Said are the settings that every provider gets here, all of them made up, and
@@ -148,7 +152,11 @@ func (s *Snapshot) copy(dir string) error {
 		if err := json.Unmarshal(raw, &m); err != nil {
 			return err
 		}
-		m["base_url"], _ = json.Marshal(s.srv.URL + "/" + name)
+		to := s.srv.URL + "/" + name
+		if s.name == "aws" {
+			to += "/{region}" // it is in the name of the host otherwise
+		}
+		m["base_url"], _ = json.Marshal(to)
 		m["auth"] = json.RawMessage("{}")
 		if raw, err = json.Marshal(m); err != nil {
 			return err
@@ -171,7 +179,7 @@ func (s *Snapshot) define() error {
 				return err
 			}
 			for served, t := range types {
-				s.defs[name] = append(s.defs[name], definition{name: served, readAt: t.TypeName, identity: t.IdentityAttrs()})
+				s.defs[name] = append(s.defs[name], definition{name: served, readAt: t.TypeName, identity: t.IdentityAttrs(), stands: s.stands(map[string]string{cloudformation.Region: "region"})})
 			}
 			s.aws, err = standin.NewCloudControl(m.RawSpec)
 			return err
@@ -224,12 +232,23 @@ func (s *Snapshot) serve(w http.ResponseWriter, req *http.Request) {
 		http.Error(w, "no stand-in for "+member, http.StatusNotImplemented)
 		return
 	}
-	http.StripPrefix("/"+member, api).ServeHTTP(w, req)
+	before := "/" + member
+	if s.aws != nil {
+		region := s.region.Load().(string)
+		if before += "/" + region; !strings.HasPrefix(req.URL.Path+"/", before+"/") {
+			http.Error(w, `{"__type":"UnrecognizedClientException","message":"`+req.URL.Path+` isn't in `+region+`"}`, http.StatusBadRequest)
+			return
+		}
+	}
+	http.StripPrefix(before, api).ServeHTTP(w, req)
 }
 
 // Run takes the types through the circle, those of one member after another
 // and the members at the same time.
 func (s *Snapshot) Run(o Options) []Result {
+	if s.region.Store(Said["aws"]["region"]); o.Full {
+		s.region.Store(Another["region"])
+	}
 	var mu sync.Mutex
 	var all []Result
 	var wg sync.WaitGroup

@@ -32,6 +32,7 @@ func TestDesiredStateJSON_UnknownComputed_OmittedNotRefused(t *testing.T) {
 	rt := testResource(t)
 
 	planned := tftypes.NewValue(rt.ObjectType, map[string]tftypes.Value{
+		"aws_region": tftypes.NewValue(tftypes.String, nil),
 		"queue_name": tftypes.NewValue(tftypes.String, "my-queue"),
 		// Unknown, not null. AWS assigns these; they cannot be known yet.
 		"queue_url":      tftypes.NewValue(tftypes.String, tftypes.UnknownValue),
@@ -68,6 +69,7 @@ func TestBuildPatch_UnknownComputed_OmittedNotRefused(t *testing.T) {
 	rt := testResource(t)
 
 	prior := tftypes.NewValue(rt.ObjectType, map[string]tftypes.Value{
+		"aws_region":     tftypes.NewValue(tftypes.String, nil),
 		"queue_name":     tftypes.NewValue(tftypes.String, "my-queue"),
 		"queue_url":      tftypes.NewValue(tftypes.String, "https://sqs.example.com/q"),
 		"arn":            tftypes.NewValue(tftypes.String, "arn:aws:sqs:::my-queue"),
@@ -78,6 +80,7 @@ func TestBuildPatch_UnknownComputed_OmittedNotRefused(t *testing.T) {
 	// A real update: delay_seconds changes, and a computed attribute the
 	// user never wrote is unknown again because it is absent from config.
 	planned := tftypes.NewValue(rt.ObjectType, map[string]tftypes.Value{
+		"aws_region":     tftypes.NewValue(tftypes.String, nil),
 		"queue_name":     tftypes.NewValue(tftypes.String, "my-queue"),
 		"queue_url":      tftypes.NewValue(tftypes.String, "https://sqs.example.com/q"),
 		"arn":            tftypes.NewValue(tftypes.String, tftypes.UnknownValue),
@@ -111,6 +114,7 @@ func TestBuildPatch_PlannedNull_StillEmitsRemove(t *testing.T) {
 	rt := testResource(t)
 
 	prior := tftypes.NewValue(rt.ObjectType, map[string]tftypes.Value{
+		"aws_region":     tftypes.NewValue(tftypes.String, nil),
 		"queue_name":     tftypes.NewValue(tftypes.String, "my-queue"),
 		"queue_url":      tftypes.NewValue(tftypes.String, "https://sqs.example.com/q"),
 		"arn":            tftypes.NewValue(tftypes.String, "arn:aws:sqs:::my-queue"),
@@ -119,6 +123,7 @@ func TestBuildPatch_PlannedNull_StillEmitsRemove(t *testing.T) {
 		"tags":           tftypes.NewValue(objAttrType(rt, "tags"), nil),
 	})
 	planned := tftypes.NewValue(rt.ObjectType, map[string]tftypes.Value{
+		"aws_region": tftypes.NewValue(tftypes.String, nil),
 		"queue_name": tftypes.NewValue(tftypes.String, "my-queue"),
 		"queue_url":  tftypes.NewValue(tftypes.String, "https://sqs.example.com/q"),
 		"arn":        tftypes.NewValue(tftypes.String, "arn:aws:sqs:::my-queue"),

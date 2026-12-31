@@ -83,13 +83,13 @@ func TestCollectIdentity_CloudFormationPrimaryIdentifier(t *testing.T) {
 	got := identityOf(t, cfnMember(t, identityQueueSchema, identityCompoundSchema))
 
 	// The exact case that could not be deleted or drift-checked.
-	if want := []string{"queue_url"}; !equalStrs(got["aws_sqs_queue"], want) {
+	if want := []string{"queue_url", "aws_region"}; !equalStrs(got["aws_sqs_queue"], want) {
 		t.Errorf("aws_sqs_queue identity = %v, want %v", got["aws_sqs_queue"], want)
 	}
 	// Order matters: CCAPI joins a compound identifier with "|" in the
 	// resource's own declared order, so a reordered pair is a different
 	// identifier, not the same one.
-	if want := []string{"rest_api_id", "deployment_id"}; !equalStrs(got["aws_api_gateway_deployment"], want) {
+	if want := []string{"rest_api_id", "deployment_id", "aws_region"}; !equalStrs(got["aws_api_gateway_deployment"], want) {
 		t.Errorf("compound identity = %v, want %v in declared order", got["aws_api_gateway_deployment"], want)
 	}
 }

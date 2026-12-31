@@ -80,15 +80,6 @@ func (s *Server) resourceType(typeName string) (*cloudformation.BuiltResource, e
 	return rt, nil
 }
 
-// api is AWS at the place that the stack says.
-func (s *Server) api() (*ccapi.Client, error) {
-	rest, err := s.CCAPI.Rest.For(s.Settings.Values())
-	if err != nil {
-		return nil, err
-	}
-	return &ccapi.Client{Rest: rest}, nil
-}
-
 func diagError(summary, detail string) []*tfprotov6.Diagnostic {
 	return []*tfprotov6.Diagnostic{{Severity: tfprotov6.DiagnosticSeverityError, Summary: summary, Detail: detail}}
 }
@@ -178,11 +169,12 @@ func (s *Server) ImportResourceState(ctx context.Context, req *tfprotov6.ImportR
 		return &tfprotov6.ImportResourceStateResponse{Diagnostics: diagError("unknown resource type", err.Error())}, nil
 	}
 
-	api, err := s.api()
+	region := s.Settings.Values().Get("region") // an import says no other one
+	api, err := s.api(region)
 	if err != nil {
 		return &tfprotov6.ImportResourceStateResponse{Diagnostics: diagError("import resource", err.Error())}, nil
 	}
-	newVal, diags, ambiguous := s.readFromAPI(ctx, api, rt, req.ID, nil)
+	newVal, diags, ambiguous := s.readFromAPI(ctx, api, rt, req.ID, region, nil)
 	if ambiguous != nil {
 		return nil, ambiguous
 	}
@@ -215,7 +207,11 @@ func (s *Server) ReadResource(ctx context.Context, req *tfprotov6.ReadResourceRe
 		return &tfprotov6.ReadResourceResponse{Diagnostics: diagError("read resource", err.Error())}, nil
 	}
 
-	api, err := s.api()
+	current, region, err := s.placed(current, true)
+	if err != nil {
+		return &tfprotov6.ReadResourceResponse{Diagnostics: diagError("read resource", err.Error())}, nil
+	}
+	api, err := s.api(region)
 	if err != nil {
 		return &tfprotov6.ReadResourceResponse{Diagnostics: diagError("read resource", err.Error())}, nil
 	}
@@ -223,7 +219,7 @@ func (s *Server) ReadResource(ctx context.Context, req *tfprotov6.ReadResourceRe
 	if err != nil {
 		return &tfprotov6.ReadResourceResponse{Diagnostics: diagError("decode current state", err.Error())}, nil
 	}
-	newVal, diags, ambiguous := s.readFromAPI(ctx, api, rt, identifier, had)
+	newVal, diags, ambiguous := s.readFromAPI(ctx, api, rt, identifier, region, had)
 	if ambiguous != nil {
 		return nil, ambiguous
 	}
@@ -247,7 +243,7 @@ func (s *Server) ReadResource(ctx context.Context, req *tfprotov6.ReadResourceRe
 // real (nil,nil,nil)/(nil,diags,nil)/(nil,nil,err) contract.
 //
 // had is what the resource was known to have, for what AWS never shows.
-func (s *Server) readFromAPI(ctx context.Context, api *ccapi.Client, rt *cloudformation.BuiltResource, identifier string, had map[string]any) (*tftypes.Value, []*tfprotov6.Diagnostic, error) {
+func (s *Server) readFromAPI(ctx context.Context, api *ccapi.Client, rt *cloudformation.BuiltResource, identifier, region string, had map[string]any) (*tftypes.Value, []*tfprotov6.Diagnostic, error) {
 	propsJSON, err := api.GetResource(ctx, rt.TypeName, identifier)
 	if err != nil {
 		// ccapi.IsNotFound, not restexec.IsNotFound: CCAPI speaks
@@ -270,6 +266,9 @@ func (s *Server) readFromAPI(ctx context.Context, api *ccapi.Client, rt *cloudfo
 		return nil, diagError("decode CCAPI response", err.Error()), nil
 	}
 	answer := names.KeepHidden(names.ToAttributes(raw, rt.WireNames), had, rt.WireNames)
+	if m, ok := answer.(map[string]any); ok && region != "" {
+		m[cloudformation.Region] = region
+	}
 	v, err := wire.FromJSON(answer, rt.ObjectType)
 	if err != nil {
 		return nil, diagError("decode CCAPI response into schema", err.Error()), nil
@@ -285,11 +284,39 @@ func (s *Server) PlanResourceChange(_ context.Context, req *tfprotov6.PlanResour
 	if err != nil {
 		return &tfprotov6.PlanResourceChangeResponse{Diagnostics: diagError("unknown resource type", err.Error())}, nil
 	}
-	out := &tfprotov6.PlanResourceChangeResponse{PlannedState: req.ProposedNewState, PlannedPrivate: plannedPrivateMarker}
-	if out.RequiresReplace, err = names.Replaces(req.PriorState, req.ProposedNewState, rt.ObjectType, rt.WireNames, nil); err != nil {
+	out := &tfprotov6.PlanResourceChangeResponse{PlannedPrivate: plannedPrivateMarker}
+	if out.PlannedState, err = s.planned(rt, req); err != nil {
+		return &tfprotov6.PlanResourceChangeResponse{Diagnostics: diagError("plan resource", err.Error())}, nil
+	}
+	if out.RequiresReplace, err = names.Replaces(req.PriorState, req.ProposedNewState, rt.ObjectType, rt.WireNames, s.stays); err != nil {
 		return &tfprotov6.PlanResourceChangeResponse{Diagnostics: diagError("plan resource", err.Error())}, nil
 	}
 	return out, nil
+}
+
+// planned is what is proposed, with the region that it will be in.
+func (s *Server) planned(rt *cloudformation.BuiltResource, req *tfprotov6.PlanResourceChangeRequest) (*tfprotov6.DynamicValue, error) {
+	proposed, err := req.ProposedNewState.Unmarshal(rt.ObjectType)
+	if err != nil || proposed.IsNull() {
+		return req.ProposedNewState, err
+	}
+	prior, err := req.PriorState.Unmarshal(rt.ObjectType)
+	if err != nil {
+		return nil, err
+	}
+	if !prior.IsNull() {
+		_, proposed, err = s.stays(prior, proposed)
+	} else {
+		var region string
+		if proposed, region, err = s.placed(proposed, false); err == nil {
+			_, err = s.api(region)
+		}
+	}
+	if err != nil {
+		return nil, err
+	}
+	out, err := tfprotov6.NewDynamicValue(rt.ObjectType, proposed)
+	return &out, err
 }
 
 func (s *Server) ApplyResourceChange(ctx context.Context, req *tfprotov6.ApplyResourceChangeRequest) (*tfprotov6.ApplyResourceChangeResponse, error) {
@@ -320,12 +347,16 @@ func (s *Server) applyCreate(ctx context.Context, rt *cloudformation.BuiltResour
 	if err != nil {
 		return unsent.Refuse("decode planned state", err.Error())
 	}
+	planned, region, err := s.placed(planned, true)
+	if err != nil {
+		return unsent.Refuse("create resource", err.Error())
+	}
 	desiredJSON, err := desiredStateJSON(planned, rt)
 	if err != nil {
 		return unsent.Refuse("create resource", err.Error())
 	}
 
-	api, err := s.api()
+	api, err := s.api(region)
 	if err != nil {
 		return unsent.Refuse("create resource", err.Error())
 	}
@@ -338,7 +369,7 @@ func (s *Server) applyCreate(ctx context.Context, rt *cloudformation.BuiltResour
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diags}, nil
 	}
 
-	final, diags, ambiguous := s.finalizeAfterWrite(ctx, api, rt, pe, tftypes.NewValue(rt.ObjectType, nil), planned)
+	final, diags, ambiguous := s.finalizeAfterWrite(ctx, api, rt, pe, region, tftypes.NewValue(rt.ObjectType, nil), planned)
 	if ambiguous != nil {
 		return nil, ambiguous
 	}
@@ -360,6 +391,9 @@ func (s *Server) applyUpdate(ctx context.Context, rt *cloudformation.BuiltResour
 	planned, err := req.PlannedState.Unmarshal(rt.ObjectType)
 	if err != nil {
 		return unsent.Refuse("decode planned state", err.Error())
+	}
+	if prior, planned, err = s.stays(prior, planned); err != nil {
+		return unsent.Refuse("update resource", err.Error())
 	}
 	identifier, err := extractIdentifier(prior, rt)
 	if err != nil {
@@ -395,7 +429,11 @@ func (s *Server) applyUpdate(ctx context.Context, rt *cloudformation.BuiltResour
 		return &tfprotov6.ApplyResourceChangeResponse{NewState: req.PriorState}, nil
 	}
 
-	api, err := s.api()
+	_, region, err := s.placed(prior, true)
+	if err != nil {
+		return unsent.Refuse("update resource", err.Error())
+	}
+	api, err := s.api(region)
 	if err != nil {
 		return unsent.Refuse("update resource", err.Error())
 	}
@@ -408,7 +446,7 @@ func (s *Server) applyUpdate(ctx context.Context, rt *cloudformation.BuiltResour
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diags}, nil
 	}
 
-	final, diags, ambiguous := s.finalizeAfterWrite(ctx, api, rt, pe, prior, planned)
+	final, diags, ambiguous := s.finalizeAfterWrite(ctx, api, rt, pe, region, prior, planned)
 	if ambiguous != nil {
 		return nil, ambiguous
 	}
@@ -438,7 +476,11 @@ func (s *Server) applyDestroy(ctx context.Context, rt *cloudformation.BuiltResou
 		return unsent.Refuse("destroy resource", err.Error())
 	}
 
-	api, err := s.api()
+	_, region, err := s.placed(prior, true)
+	if err != nil {
+		return unsent.Refuse("destroy resource", err.Error())
+	}
+	api, err := s.api(region)
 	if err != nil {
 		return unsent.Refuse("destroy resource", err.Error())
 	}
@@ -483,7 +525,7 @@ func (s *Server) applyDestroy(ctx context.Context, rt *cloudformation.BuiltResou
 // afterward, not the progress event's own body, is this package's real
 // source of truth, mirroring dynserver's and smithy/server's own
 // identical real "read after write" discipline.
-func (s *Server) finalizeAfterWrite(ctx context.Context, api *ccapi.Client, rt *cloudformation.BuiltResource, pe *ccapi.ProgressEvent, prior, planned tftypes.Value) (tftypes.Value, []*tfprotov6.Diagnostic, error) {
+func (s *Server) finalizeAfterWrite(ctx context.Context, api *ccapi.Client, rt *cloudformation.BuiltResource, pe *ccapi.ProgressEvent, region string, prior, planned tftypes.Value) (tftypes.Value, []*tfprotov6.Diagnostic, error) {
 	if pe == nil || pe.RequestToken == "" {
 		return planned, nil, nil
 	}
@@ -507,7 +549,7 @@ func (s *Server) finalizeAfterWrite(ctx context.Context, api *ccapi.Client, rt *
 	if err != nil {
 		return tftypes.Value{}, diagError("encode planned state", err.Error()), nil
 	}
-	newVal, diags, ambiguous := s.readFromAPI(ctx, api, rt, identifier, has)
+	newVal, diags, ambiguous := s.readFromAPI(ctx, api, rt, identifier, region, has)
 	if ambiguous != nil {
 		return tftypes.Value{}, nil, ambiguous
 	}
