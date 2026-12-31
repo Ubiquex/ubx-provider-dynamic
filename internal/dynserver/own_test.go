@@ -106,21 +106,23 @@ func TestAnIDInTheData(t *testing.T) {
 	body := func(in string) string {
 		return `{"type": "object", "required": ["data"], "properties": {"data": {"type": "object", "required": ["id"], "properties": {` + in + `"attributes": ` + thing(hasSize) + `}}}}`
 	}
-	x := newAPI(t, crud("/metrics", "metric_id", "patch", body(`"id": {"type": "string"}, `), body(`"id": {"type": "string"}, `)))
-	made := object{"data": object{"id": "a", "attributes": object{"size": 1}}}
-	x.answers(200, `{"data": {"attributes": {"size": 1}}}`)
-	state := x.must(nil, made)
-	equal(t, "the state", state, made)
-	x.was(request{"POST", "/metrics", `{"data": {"id": "a", "attributes": {"size": 1}}}`})
-	x.answers(200, `{"data": {"attributes": {"size": 1}}}`)
-	equal(t, "a read", x.read(state), made)
-	x.was(request{"GET", "/metrics/a", ""})
-	x.answers(200, `{}`)
-	equal(t, "a read that shows nothing", x.read(state)["data"].(map[string]any)["id"], "a")
-	x.was(request{"GET", "/metrics/a", ""})
-	x.answers(200, `{}`)
-	if _, refused := x.apply(state, object{"data": object{"id": "b", "attributes": object{"size": 1}}}); !strings.Contains(refused, "only in the create") {
-		t.Errorf("another ID says %q", refused)
+	for _, param := range []string{"metric_id", "metric_name"} {
+		x := newAPI(t, crud("/metrics", param, "patch", body(`"id": {"type": "string"}, `), body(`"id": {"type": "string"}, `)))
+		made := object{"data": object{"id": "a", "attributes": object{"size": 1}}}
+		x.answers(200, `{"data": {"attributes": {"size": 1}}}`)
+		state := x.must(nil, made)
+		equal(t, "the state", state, made)
+		x.was(request{"POST", "/metrics", `{"data": {"id": "a", "attributes": {"size": 1}}}`})
+		x.answers(200, `{"data": {"attributes": {"size": 1}}}`)
+		equal(t, "a read", x.read(state), made)
+		x.was(request{"GET", "/metrics/a", ""})
+		x.answers(200, `{}`)
+		equal(t, "a read that shows nothing", x.read(state)["data"].(map[string]any)["id"], "a")
+		x.was(request{"GET", "/metrics/a", ""})
+		x.answers(200, `{}`)
+		if _, refused := x.apply(state, object{"data": object{"id": "b", "attributes": object{"size": 1}}}); !strings.Contains(refused, "only in the create") {
+			t.Errorf("another ID says %q", refused)
+		}
+		x.was()
 	}
-	x.was()
 }

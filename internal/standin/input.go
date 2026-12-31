@@ -17,7 +17,8 @@ type Input struct {
 	// Giver says who gives the ID, which is the value of the parameter Param.
 	Giver Giver
 	Param string
-	// At is where the answer to the create has it, if the API does.
+	// At is where the answer to the create has it, if the API gives it, and where
+	// the body has it, if that names the thing.
 	At []string
 	// Made is false if the create doesn't make what is read there.
 	Made bool
@@ -84,6 +85,11 @@ func (s *Standin) input(method, create, read string, e extent) (Input, error) {
 			in.Body["ref"] = "refs/heads/" + ref
 		}
 		maps.Copy(in.Path, h.fill(in.Body))
+		for name, v := range in.Body {
+			if v == in.Path[in.Param] {
+				in.At = []string{name}
+			}
+		}
 		in.Giver = ByBody
 		return in, nil
 	}
@@ -101,6 +107,7 @@ func (s *Standin) input(method, create, read string, e extent) (Input, error) {
 			sh, _ := s.spec.at(body, who.inBody)
 			put(in.Body, who.inBody, s.spec.make(sh, least, 0))
 		}
+		in.At = who.inBody
 		in.Path[in.Param] = fmt.Sprint(valueAt(in.Body, who.inBody))
 		for name, at := range s.spec.beside(item, o) {
 			put(in.Body, at, in.Path[name])

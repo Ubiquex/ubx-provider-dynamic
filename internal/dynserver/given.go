@@ -96,6 +96,11 @@ func whoGives(doc *openapi3.T, res resourcemap.Resource) (who giver, at []string
 		}
 	}
 	if at == nil {
+		// The ID that Datadog wants in the data of a request can be a name.
+		id := []string{"data", "id"}
+		if p, required := taken(body, id); p != nil && required && isPlain(p) && !uschema.ReadOnly(p) {
+			return byUser, id
+		}
 		return unsaid, nil
 	}
 	return byAPI, at

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	uschema "github.com/ubiquex/ubx-provider-dynamic/internal/schema"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/snapshot"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/standin"
 )
@@ -15,14 +16,13 @@ import (
 // lookedAt are the types where the provider and the stand-in say something else
 // about who gives the ID, or where the answer has it. Somebody has read the
 // spec for each, and says here who is right.
-var lookedAt = map[string]string{
-	"datadog_metric_historical_metrics_configuration": "the stand-in: the id in data is the name of a metric. The user writes it with both",
-}
+var lookedAt = map[string]string{}
 
 // TestWhoGivesTheID compares the rule of the provider with the one of the
 // stand-in, for every type that is made from an OpenAPI spec. They don't share
 // code. If one of them is wrong about a new type, this fails until somebody has
-// read the spec.
+// read the spec. If the user names the thing in the body, that is the only place
+// where the name is written.
 func TestWhoGivesTheID(t *testing.T) {
 	dir := os.Getenv("UBX_SCHEMAS")
 	if dir == "" {
@@ -40,7 +40,7 @@ func TestWhoGivesTheID(t *testing.T) {
 				t.Fatal(err)
 			}
 			apis := map[string]*standin.Standin{}
-			seen := 0
+			seen, names := 0, 0
 			for _, name := range slices.Sorted(keys(types)) {
 				rt, member := types[name], from[name]
 				if apis[member] == nil {
@@ -61,6 +61,13 @@ func TestWhoGivesTheID(t *testing.T) {
 				if in.Giver != standin.ByAPI {
 					other = fmt.Sprint(map[bool]string{true: "unsaid", false: "user"}[in.Giver == standin.Unsaid])
 				}
+				if in.Giver == standin.ByBody && len(in.At) > 0 {
+					names++
+					once := strings.Join(snaked(in.At), ".")
+					if got := rt.Address(); got[len(got)-1] != once {
+						t.Errorf("%s: the user writes its name in %s, and the address is made from %s", name, once, got[len(got)-1])
+					}
+				}
 				why, known := lookedAt[name]
 				if says != other && !known {
 					t.Errorf("%s, %s %s: the provider says %q and the stand-in %q. Look at the spec, and write down who is right", name, rt.CreateMethod, rt.CreatePath, says, other)
@@ -77,7 +84,14 @@ func TestWhoGivesTheID(t *testing.T) {
 					t.Errorf("%s in lookedAt isn't a type", name)
 				}
 			}
-			t.Logf("%d types, %d looked at", len(types), seen)
+			t.Logf("%d types, %d looked at, %d named in the body", len(types), seen, names)
 		})
 	}
+}
+
+func snaked(path []string) (out []string) {
+	for _, s := range path {
+		out = append(out, uschema.ToSnakeCase(s))
+	}
+	return out
 }
