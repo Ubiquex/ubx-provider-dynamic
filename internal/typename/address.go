@@ -171,9 +171,10 @@ func official(address string) []string {
 			words = join(words, singular(split(s)))
 		}
 	}
-	out := []string{"azure_" + strings.Join(join(service, words), "_")}
+	name := func(words []string) string { return strings.Join(join([]string{"azure"}, words), "_") }
+	out := []string{name(join(service, words))}
 	if where := scope(address[:i]); where != nil {
-		out = append(out, "azure_"+strings.Join(join(join(service, where), words), "_"))
+		out = append(out, name(join(join(service, where), words)))
 	}
 	return out
 }

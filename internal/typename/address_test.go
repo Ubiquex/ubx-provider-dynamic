@@ -35,6 +35,7 @@ func TestNames(t *testing.T) {
 		{"azure_network_virtualnetwork", azureGroup + "Microsoft.Network/virtualNetworks/{a}/subnets/{b}", []string{"azure_network_virtual_network_subnet", "azure_network_resource_group_virtual_network_subnet"}},
 		{"azure_storage_openapi", azureGroup + "Microsoft.Storage/storageAccounts/{a}", []string{"azure_storage_account", "azure_storage_resource_group_storage_account"}},
 		{"azure_storage_blob", azureGroup + "Microsoft.Storage/storageAccounts/{a}/blobServices/default/containers/{c}", []string{"azure_storage_account_blob_service_container", "azure_storage_resource_group_storage_account_blob_service_container"}},
+		{"azure_azurestackhci", azureGroup + "Microsoft.AzureStackHCI/clusters/{a}", []string{"azure_stack_hci_cluster", "azure_stack_hci_resource_group_cluster"}},
 		{"azure_nginx", azureGroup + "Nginx.NginxPlus/nginxDeployments/{a}", []string{"azure_nginx_deployment", "azure_nginx_resource_group_nginx_deployment"}},
 		{"azure_resources_locks", "/{scope}/providers/Microsoft.Authorization/locks/{lockName}", []string{"azure_authorization_lock", "azure_authorization_scope_lock"}},
 		{"azure_resources_openapi", "/providers/Microsoft.Management/managementGroups/{g}/providers/Microsoft.Authorization/policyDefinitions/{d}", []string{"azure_authorization_policy_definition", "azure_authorization_management_group_policy_definition"}},
