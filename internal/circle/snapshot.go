@@ -46,13 +46,29 @@ type Snapshot struct {
 	dir  string
 }
 
+// Said are the settings that every provider gets here, all of them made up, and
+// Another is a second value for the ones that something new is made with.
+var (
+	Said = map[string]map[string]string{
+		"aws":        {"region": "eu-central-1"},
+		"azure":      {"subscription_id": "11111111-1111-1111-1111-111111111111"},
+		"google":     {"project": "projects/made-up-project"},
+		"cloudflare": {"account_id": "0123456789abcdef0123456789abcdef"},
+		"github":     {"owner": "made-up-owner"},
+		"kubernetes": {"server": "https://kubernetes.example.invalid", "namespace": "made-up-namespace"},
+	}
+	Another = map[string]string{
+		"region": "us-west-2", "subscription_id": "22222222-2222-2222-2222-222222222222", "project": "another-project",
+		"account_id": "fedcba9876543210fedcba9876543210", "owner": "another-owner", "namespace": "another-namespace",
+	}
+)
+
 // Open copies the snapshot at dir with the address of a stand-in in it and no
-// login, and starts the binary on the copy.
+// login, and starts the binary on the copy with the settings that are Said.
 //
-// A published snapshot has a fixed address and says which login to use. Both
-// are fields of a member (base_url and auth), and nothing else of the copy
-// differs. The way that ubx will get an address and a login to a provider is
-// ADR 0021 and isn't built yet.
+// The members of a published snapshot say where the API is and which login it
+// takes (base_url and auth). Nothing else of the copy differs. TestPlace goes to
+// the addresses as they are.
 func Open(binary, dir string) (*Snapshot, error) {
 	s := &Snapshot{apis: map[string]*standin.Standin{}, defs: map[string][]definition{}}
 	var err error
@@ -70,7 +86,7 @@ func Open(binary, dir string) (*Snapshot, error) {
 	wg.Go(func() {
 		err := s.copy(dir)
 		if err == nil {
-			s.p, err = start(binary, s.name, s.dir)
+			s.p, err = start(binary, s.name, s.dir, Said[s.name])
 		}
 		errs <- err
 	})
@@ -167,7 +183,7 @@ func (s *Snapshot) define() error {
 	}
 	for name, t := range types {
 		m := memberOf[name]
-		s.defs[m] = append(s.defs[m], definition{name: name, method: t.CreateMethod, createPath: t.CreatePath, readAt: t.ReadPath, identity: t.IdentityAttrs()})
+		s.defs[m] = append(s.defs[m], definition{name: name, method: t.CreateMethod, createPath: t.CreatePath, readAt: t.ReadPath, identity: t.IdentityAttrs(), stands: s.stands(t.Stands())})
 	}
 	for m, defs := range s.defs {
 		slices.SortFunc(defs, func(a, b definition) int { return strings.Compare(a.name, b.name) })
@@ -182,6 +198,17 @@ func (s *Snapshot) define() error {
 		s.apis[m] = standin.New(spec)
 	}
 	return nil
+}
+
+// stands are the attributes that a type can be made without, with what they are
+// then.
+func (s *Snapshot) stands(settings map[string]string) []stand {
+	var out []stand
+	for attr, setting := range settings {
+		out = append(out, stand{strings.Split(attr, "."), strings.TrimPrefix(Said[s.name][setting], "projects/"), Another[setting]})
+	}
+	slices.SortFunc(out, func(a, b stand) int { return slices.Compare(a.at, b.at) })
+	return out
 }
 
 // serve passes a request on to the stand-in of its member.
@@ -267,6 +294,9 @@ func (s *Snapshot) one(member string, d definition, o Options) Result {
 		one := s.apis[member]
 		one.Reset()
 		one.Forgive, one.Adopt, one.Spell = forgiven, adopted, snake
+		if one.Login = Said[s.name]["owner"]; o.Full {
+			one.Login = Another["owner"]
+		}
 		a = one
 	}
 	// A type of AWS waits half a minute by itself, and a slow machine has

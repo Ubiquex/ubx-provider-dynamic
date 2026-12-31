@@ -89,7 +89,7 @@ func (s *Standin) input(method, create, read string, e extent) (Input, error) {
 		if ref := text(in.Body["ref"]); ref != "" && !strings.HasPrefix(ref, "refs/") {
 			in.Body["ref"] = "refs/heads/" + ref
 		}
-		maps.Copy(in.Path, h.fill(in.Body))
+		maps.Copy(in.Path, s.mine(h.fill(in.Body)))
 		for name, v := range in.Body {
 			if v == in.Path[in.Param] {
 				in.At = []string{name}

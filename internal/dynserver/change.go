@@ -285,6 +285,10 @@ func (c *change) kept(now map[string]any) []string {
 // organization of a repository. The value that the user writes for one is no
 // change.
 func (rt *ResourceType) fill(prior, planned tftypes.Value) (tftypes.Value, tftypes.Value, error) {
+	prior, err := rt.placed(prior)
+	if err != nil {
+		return prior, planned, err
+	}
 	var was, is map[string]tftypes.Value
 	if err := prior.As(&was); err != nil {
 		return prior, planned, fmt.Errorf("decode prior state: %w", err)
@@ -293,6 +297,7 @@ func (rt *ResourceType) fill(prior, planned tftypes.Value) (tftypes.Value, tftyp
 		return prior, planned, fmt.Errorf("decode planned state: %w", err)
 	}
 	was, is = maps.Clone(was), maps.Clone(is)
+	rt.keepStands(was, is)
 	inRead := rt.inPath()
 	for _, attr := range rt.onlyPath() {
 		if !is[attr].IsKnown() {

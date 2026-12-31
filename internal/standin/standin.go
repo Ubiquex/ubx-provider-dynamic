@@ -1,6 +1,7 @@
 package standin
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -96,12 +97,22 @@ type Standin struct {
 	// Mask is what an answer has in the place of a value that is never shown.
 	// Without it the answer doesn't have the property.
 	Mask any
+	// Login is the account at GitHub that the login is one of.
+	Login string
 	// Adopt is the ID that a new thing gets if ID is forgiven, and adoptAs the
 	// property that a client may write it in.
 	Adopt   string
 	adoptAs string
 	// Spell is how a name is written in an answer if Names is forgiven.
 	Spell func(string) string
+}
+
+// mine puts the account of the login into an address that begins with it.
+func (s *Standin) mine(at map[string]string) map[string]string {
+	if at["owner"] == octocat && s.Login != "" {
+		at["owner"] = s.Login
+	}
+	return at
 }
 
 // thing is what a create made.
@@ -323,7 +334,7 @@ func (s *Standin) serve(header http.Header, req *http.Request, raw []byte, e *Ex
 		// GitHub: whose login this is, and who somebody is.
 		e.Status = o.status
 		who, _ := s.spec.full(o.answer).(map[string]any)
-		who["login"], who["type"] = "octocat", "User"
+		who["login"], who["type"] = cmp.Or(s.Login, octocat), "User"
 		if name := values["username"]; name != "" {
 			who["login"] = name
 		}
@@ -426,7 +437,7 @@ func (s *Standin) serve(header http.Header, req *http.Request, raw []byte, e *Ex
 		names := h.route.names()
 		x := names[len(names)-1]
 		if h.fill != nil {
-			maps.Copy(at, h.fill(sent))
+			maps.Copy(at, s.mine(h.fill(sent)))
 			if t.id == "" {
 				t.id, t.name, t.fill = at[x], x, h.fill
 			}

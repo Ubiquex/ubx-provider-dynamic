@@ -212,13 +212,15 @@ func AssembleGroup(repoName string, prev *Snapshot, members map[string]*MemberSn
 // ID, so there it is an error.
 func collectIdentity(snap *Snapshot) (map[string][]string, error) {
 	out := map[string][]string{}
-	if src, err := snap.GroupSchemaSource(); err == nil && src == SchemaSourceOpenAPI {
+	if src, err := snap.GroupSchemaSource(); err == nil && (src == SchemaSourceOpenAPI || src == SchemaSourceDiscoveryDoc) {
 		types, _, _, err := MergeOpenAPIGroup(snap)
 		if err != nil {
 			return nil, err
 		}
 		for typeName, rt := range types {
-			out[typeName] = rt.IdentityAttrs()
+			if ident := rt.IdentityAttrs(); len(ident) > 0 {
+				out[typeName] = ident
+			}
 		}
 	}
 	for name, member := range snap.Members {

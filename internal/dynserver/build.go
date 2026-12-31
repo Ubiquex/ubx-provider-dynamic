@@ -88,6 +88,9 @@ type ResourceType struct {
 	// own has the attribute of each parameter that the thing itself has under
 	// another name. See own.go.
 	own map[string]string
+	// stands are the attributes that can be left out, because a setting has the
+	// value. See stands.go.
+	stands []stand
 
 	// Needs has what each operation on the paths of this type wants besides.
 	Needs map[*openapi3.Operation]needs
@@ -202,6 +205,7 @@ func Build(doc *openapi3.T, providerName string, cfg config.Provider) (map[strin
 
 		rt.PathParamAttr, rt.CreatePathParamAttr = rt.withOwn(pathParamAttr, res.PathParams), rt.withOwn(createPathParamAttr, res.CreatePathParams)
 		rt.giveID(merged)
+		rt.findStands(merged)
 
 		block := &tfprotov6.SchemaBlock{Version: 1, Attributes: merged}
 		schemaOut := &tfprotov6.Schema{Version: 1, Block: block}

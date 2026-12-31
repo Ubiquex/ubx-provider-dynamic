@@ -57,6 +57,7 @@ type provider struct {
 	client   *plugin.Client
 	conn     *grpc.ClientConn
 	schemas  map[string]schema
+	settings []attribute // of the provider itself
 	// log is what the API of a type was asked, and broken has the answers of
 	// ApplyResourceChange that say something else about it.
 	log    func(typeName string) []standin.Exchange
@@ -92,8 +93,8 @@ func (connOnly) GRPCClient(_ context.Context, _ *plugin.GRPCBroker, conn *grpc.C
 const mostBytes = 256 << 20 // as tf6server and ubx have it
 
 // start runs the provider binary on a snapshot, with the two variables that
-// ubx sets for it.
-func start(binary, name, snapshot string) (*provider, error) {
+// ubx sets for it, and gives it the settings of a stack.
+func start(binary, name, snapshot string, said map[string]string) (*provider, error) {
 	cmd := exec.Command(binary)
 	cmd.Env = append(os.Environ(), "UBX_DYNAMIC_PROVIDER_NAME="+name, "UBX_SNAPSHOT_PATH="+snapshot)
 	client := plugin.NewClient(&plugin.ClientConfig{
@@ -121,11 +122,37 @@ func start(binary, name, snapshot string) (*provider, error) {
 		return nil, err
 	}
 	p.conn = raw.(*grpc.ClientConn)
-	if err := p.readSchemas(); err != nil {
+	err = p.readSchemas()
+	if err == nil {
+		err = p.configure(said)
+	}
+	if err != nil {
 		client.Kill()
 		return nil, err
 	}
 	return p, nil
+}
+
+// configure gives the provider settings. ubx sends every one that the schema has,
+// and null for those that nobody said.
+func (p *provider) configure(said map[string]string) error {
+	t := objectOf(p.settings)
+	all := map[string]tftypes.Value{}
+	for name, typ := range t.AttributeTypes {
+		all[name] = tftypes.NewValue(typ, nil)
+	}
+	for name, v := range said {
+		if all[name] = tftypes.NewValue(tftypes.String, v); t.AttributeTypes[name] == nil {
+			return fmt.Errorf("the provider has no setting %s", name)
+		}
+	}
+	req := message("ConfigureProvider.Request")
+	set(req, "terraform_version", "circle")
+	if err := setState(req, "config", t, tftypes.NewValue(t, all)); err != nil {
+		return err
+	}
+	_, err := p.call(context.Background(), "ConfigureProvider", req)
+	return err
 }
 
 func (p *provider) stop() { p.client.Kill() }
@@ -176,6 +203,9 @@ func (p *provider) readSchemas() error {
 	resp, err := p.call(context.Background(), "GetProviderSchema", message("GetProviderSchema.Request"))
 	if err != nil {
 		return fmt.Errorf("read the schemas: %w", err)
+	}
+	if p.settings, err = attributes(field(field(field(resp, "provider").Message(), "block").Message(), "attributes").List()); err != nil {
+		return err
 	}
 	p.schemas = map[string]schema{}
 	field(resp, "resource_schemas").Map().Range(func(k protoreflect.MapKey, v protoreflect.Value) bool {

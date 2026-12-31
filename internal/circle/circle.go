@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"reflect"
 	"slices"
 	"strings"
@@ -65,6 +66,7 @@ var Reasons = map[standin.Reason]string{
 	Unadopted:        "a read with nothing but what identifies it doesn't find it, or shows something else",
 	Twice:            "after the answer to a create was lost, there are two things, or the provider says that it knows how it ended",
 	Lost:             "a value that was sent is in the answer of the API and not in the state",
+	Unstood:          "what a setting stands for isn't in the state, or a change of it isn't one that makes the thing again",
 	NoChange:         "the API has no operation to change it",
 	Apart:            "no single request of the API can say all of the changes, and ubx refuses them with nothing sent",
 	Accepted:         "a change that the API can't make isn't refused",
@@ -84,6 +86,7 @@ const (
 	Lost            standin.Reason = "lost"
 	Twice           standin.Reason = "twice"
 	Unadopted       standin.Reason = "unadopted"
+	Unstood         standin.Reason = "unstood"
 	NoChange        standin.Reason = "no_change"
 	NothingToChange standin.Reason = "nothing_to_change"
 	Kept            standin.Reason = "kept"
@@ -110,6 +113,15 @@ type definition struct {
 	// identity are the attributes that ubx finds one with, with a dot before one
 	// that is inside another, as identity.json has them.
 	identity []string
+	// stands are the attributes that can be left out, because a setting has the
+	// value.
+	stands []stand
+}
+
+// stand is such an attribute, with the value of the setting and another one.
+type stand struct {
+	at            []string
+	said, another string
 }
 
 // logged is a stand-in that says what was asked.
@@ -273,6 +285,9 @@ func (r *round) run() Result {
 	first, stopped := r.look(Read, made)
 	if stopped {
 		return r.out
+	}
+	if wrong := r.stood(first); wrong != "" {
+		return r.stop(Read, Unstood, "%s", wrong)
 	}
 	for _, sent := range leaves(in.Body, nil) {
 		if _, ok := attrPath(first, sent.Path); !ok && r.forgiven[NoAttribute] {
@@ -670,7 +685,78 @@ func (r *round) write(in standin.Input) (map[string]any, bool) {
 	if a := pathAttribute(types, in.Param); in.Giver == standin.ByAPI && r.forgiven[standin.ID] && a != "" {
 		out[a] = adopted
 	}
+	for _, s := range r.def.stands {
+		// The smallest input leaves it out, and the fullest has another value than
+		// the setting.
+		v := s.said
+		if r.full {
+			v = s.another
+		}
+		swap(in.Body, s.at, v) // to compare the answer with
+		if swap(out, s.at, v); !r.full {
+			out = without(out, s.at)
+		} else if len(s.at) == 1 {
+			out[s.at[0]] = v
+		}
+	}
 	return out, false
+}
+
+// swap puts another value at a path that a body has one at.
+func swap(body map[string]any, at []string, v string) {
+	name, ok := attrFor(body, at[0])
+	if !ok {
+		return
+	}
+	if len(at) == 1 {
+		body[name] = v
+	} else if in, ok := body[name].(map[string]any); ok {
+		swap(in, at[1:], v)
+	}
+}
+
+// without is a copy that hasn't the value at a path.
+func without(body map[string]any, at []string) map[string]any {
+	body = maps.Clone(body)
+	name, ok := attrFor(body, at[0])
+	if !ok {
+		return body
+	}
+	if len(at) == 1 {
+		delete(body, name)
+	} else if in, ok := body[name].(map[string]any); ok {
+		body[name] = without(in, at[1:])
+	}
+	return body
+}
+
+// stood says whether the state has what a setting stands for, and a plan with
+// another value that the thing has to be made again.
+func (r *round) stood(state tftypes.Value) string {
+	for _, s := range r.def.stands {
+		is, other := s.said, s.another
+		if r.full {
+			is, other = other, is
+		}
+		at := strings.Join(s.at, ".")
+		if v, ok := valueAt(state, s.at); !ok || plain(v) != is {
+			return fmt.Sprintf("%s was to be %s, and the state has %v", at, is, plain(v))
+		}
+		next, err := with(state, s.at, other)
+		if err != nil {
+			return err.Error()
+		}
+		if n, err := r.p.replaces(r.ctx, r.def.name, state, next); err != nil || n != 1 {
+			return fmt.Sprintf("a plan with another %s says that %d attributes are fixed: %v", at, n, err)
+		}
+		if next, err = with(state, s.at, nil); err != nil {
+			return err.Error()
+		}
+		if n, err := r.p.replaces(r.ctx, r.def.name, state, next); err != nil || n != 0 {
+			return fmt.Sprintf("a plan that leaves %s out says that %d attributes are fixed: %v", at, n, err)
+		}
+	}
+	return ""
 }
 
 // standInFor is a value for an attribute that the API doesn't ask for.

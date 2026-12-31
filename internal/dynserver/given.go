@@ -336,7 +336,7 @@ func (rt *ResourceType) giveID(attrs []*tfprotov6.SchemaAttribute) {
 // so a thing of Kubernetes is found by metadata.name and metadata.namespace.
 func (rt *ResourceType) IdentityAttrs() []string {
 	var out []string
-	for _, attr := range rt.Address() {
+	for _, attr := range append(rt.Address(), rt.findsToo()...) {
 		if !slices.Contains(out, attr) {
 			out = append(out, attr)
 		}

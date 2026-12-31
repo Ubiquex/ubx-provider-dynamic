@@ -387,6 +387,9 @@ type home struct {
 	fill  func(body map[string]any) map[string]string
 }
 
+// octocat is whose login it is, if Standin.Login doesn't say it.
+const octocat = "octocat"
+
 // elsewhere are creates whose thing is read at a path that isn't under the
 // path of the create, as the documentation of the API has it.
 var elsewhere = map[string][]struct {
@@ -397,7 +400,7 @@ var elsewhere = map[string][]struct {
 	// user", and "GET /repos/{owner}/{repo}":
 	// https://docs.github.com/rest/repos/repos#create-a-repository-for-the-authenticated-user
 	"/user/repos": {{"/repos/{owner}/{repo}", func(body map[string]any) map[string]string {
-		return map[string]string{"owner": "octocat", "repo": text(body["name"])}
+		return map[string]string{"owner": octocat, "repo": text(body["name"])}
 	}}},
 	// A release has two addresses, the second by its tag:
 	// https://docs.github.com/rest/releases/releases#get-a-release-by-tag-name

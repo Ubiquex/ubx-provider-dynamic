@@ -21,7 +21,7 @@ func Digest(dir string) (string, error) {
 	if len(files) == 0 {
 		return "", fmt.Errorf("%s has no members", dir)
 	}
-	if identity := filepath.Join(dir, "identity.json"); exists(identity) { // a provider of Google's kind has none
+	if identity := filepath.Join(dir, "identity.json"); exists(identity) { // one from before UBI-399 has none for Google
 		files = append(files, identity)
 	}
 	slices.Sort(files)
