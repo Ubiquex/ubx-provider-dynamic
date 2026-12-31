@@ -173,6 +173,7 @@ func (s *Snapshot) SubsetBySource(src SchemaSource) *Snapshot {
 		Version:      s.Version,
 		Members:      members,
 		Exclude:      s.Exclude,
+		Needs:        s.Needs,
 	}
 }
 

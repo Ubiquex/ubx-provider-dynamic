@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"net/url"
 	"sync"
 
 	"golang.org/x/oauth2"
@@ -18,7 +19,17 @@ import (
 // own tf6server, confirmed via `go get` reporting an upgrade rather than a
 // new module), not hand-rolled token-endpoint logic.
 func init() {
-	Register("oauth2_client_credentials", buildOAuth2ClientCredentials)
+	Register("oauth2_client_credentials", buildOAuth2ClientCredentials, func(params map[string]any) (Needs, error) {
+		var p oauth2ClientCredentialsParams
+		if err := paramsAs(params, &p); err != nil {
+			return Needs{}, err
+		}
+		u, err := url.Parse(p.TokenURL)
+		if err != nil {
+			return Needs{}, err
+		}
+		return Needs{Environment: []string{p.ClientIDEnv, p.ClientSecretEnv}, Hosts: []string{u.Host}}, nil
+	})
 }
 
 // oauth2ClientCredentialsParams is this type's own

@@ -103,6 +103,9 @@ func AssembleGroup(repoName string, prev *Snapshot, members map[string]*MemberSn
 		}
 	}
 	var err error
+	if snap.Needs, err = needsOf(repoName, members); err != nil {
+		return nil, fmt.Errorf("what %q needs: %w", repoName, err)
+	}
 	if snap.Identity, err = collectIdentity(snap); err != nil {
 		return nil, fmt.Errorf("what identifies the resources of %q: %w", repoName, err)
 	}
@@ -167,7 +170,7 @@ func AssembleGroup(repoName string, prev *Snapshot, members map[string]*MemberSn
 		if level == NoChange && !maps.EqualFunc(prev.Identity, snap.Identity, slices.Equal) {
 			level = Patch
 		}
-		if level == NoChange && moved {
+		if level == NoChange && (moved || !snap.Needs.Equal(prev.Needs)) {
 			level = Patch
 		}
 		// The explicit force, off unless the caller asked. See

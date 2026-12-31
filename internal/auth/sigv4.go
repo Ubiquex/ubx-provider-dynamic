@@ -37,7 +37,37 @@ import (
 // (Phase 2) and re-verified this session against real signed requests
 // (TestSigV4_RealListQueuesAgainstLiveAWS). No interface change was needed.
 func init() {
-	Register("aws_sigv4", buildSigV4)
+	Register("aws_sigv4", buildSigV4, func(params map[string]any) (Needs, error) {
+		var p sigV4Params
+		if err := paramsAs(params, &p); err != nil {
+			return Needs{}, err
+		}
+		n := Needs{Environment: []string{"AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN"}}
+		if p.CredentialSource == "profile" || p.CredentialSource == "instance_role" {
+			n = Needs{Environment: slices.Clone(awsEnvironment), Hosts: slices.Clone(awsLogins)}
+		}
+		return n, nil
+	})
+}
+
+// awsEnvironment are the variables with which the SDK of AWS finds a login. It reads
+// more, and they aren't for that: how often it tries again, and other addresses for
+// its services (AWS_ENDPOINT_URL), which are a way around the hosts that a
+// provider declares.
+var awsEnvironment = []string{
+	"AWS_PROFILE", "AWS_DEFAULT_PROFILE", "AWS_CONFIG_FILE", "AWS_SHARED_CREDENTIALS_FILE",
+	"AWS_ACCESS_KEY_ID", "AWS_ACCESS_KEY", "AWS_SECRET_ACCESS_KEY", "AWS_SECRET_KEY", "AWS_SESSION_TOKEN",
+	"AWS_ROLE_ARN", "AWS_ROLE_SESSION_NAME", "AWS_WEB_IDENTITY_TOKEN_FILE", "AWS_LOGIN_CACHE_DIRECTORY",
+	"AWS_CONTAINER_CREDENTIALS_FULL_URI", "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI",
+	"AWS_CONTAINER_AUTHORIZATION_TOKEN", "AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE",
+	"AWS_EC2_METADATA_DISABLED",
+}
+
+// awsLogins are the hosts that give a login: for a role and for a single sign-on
+// (sts, sso and oidc), and for one that `aws login` made (signin).
+var awsLogins = []string{
+	"*.amazonaws.com", "*.amazonaws.com.cn", "*.amazonaws.eu",
+	"*.signin.aws.amazon.com", "*.signin.amazonaws.cn", "*.signin.amazonaws-us-gov.com", "*.signin.amazonaws-eusc.eu",
 }
 
 // sigV4Params is [dynamic_providers.<name>.auth.params]'s own shape for

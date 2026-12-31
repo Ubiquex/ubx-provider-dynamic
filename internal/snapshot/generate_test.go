@@ -748,7 +748,11 @@ func TestAssembleGroup_AddressesHaveTheSettings(t *testing.T) {
 		"cloudflare": {"https://api.cloudflare.com/client/v4", "https://api.cloudflare.com/client/v4", "2.0.0"},
 	} {
 		members := map[string]*MemberSnapshot{"m": {SchemaSource: SchemaSourceSmithy, Mode: ModeDataSource, BaseURL: tt.was}}
-		prev := &Snapshot{Provider: provider, Version: "2.0.0", Members: maps.Clone(members), GeneratedByBinaryVersion: "1.0.0"}
+		needs, err := needsOf(provider, map[string]*MemberSnapshot{"m": {BaseURL: tt.is}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		prev := &Snapshot{Provider: provider, Version: "2.0.0", Members: maps.Clone(members), Needs: needs, GeneratedByBinaryVersion: "1.0.0"}
 		got, err := AssembleGroup(provider, prev, members, map[string]ChangeLevel{"m": NoChange}, nil)
 		if err != nil {
 			t.Fatal(err)

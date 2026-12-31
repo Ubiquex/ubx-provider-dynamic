@@ -18,6 +18,9 @@ type provider struct {
 	settings []Setting
 	// parts are the {names} in an address that aren't just what a setting says.
 	parts map[string]part
+	// wide is for a provider with a host for each API, too many to read: what they
+	// are together, as *.example.com.
+	wide []string
 }
 
 // part is something in an address that comes from a setting.
@@ -49,7 +52,7 @@ var providers = map[string]provider{
 		{Name: "tenant_id", Stays: true, read: like(uuid, aUUID),
 			Description: "The Microsoft Entra tenant of the subscription. The Azure portal shows it under Microsoft Entra ID, and `az account show` prints it as tenantId."},
 	}},
-	"google": {settings: []Setting{
+	"google": {wide: []string{"*.googleapis.com"}, settings: []Setting{
 		{Name: "project", Required: true, read: project,
 			Description: "The ID of the Google Cloud project where new resources are made, such as my-project or projects/my-project. The Google Cloud console shows it in the list of projects, and `gcloud config get project` prints it."},
 	}},
