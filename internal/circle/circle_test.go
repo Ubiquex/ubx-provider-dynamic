@@ -97,8 +97,30 @@ func TestCircle(t *testing.T) {
 			}
 			check(t, s, one, one.Name+".txt", "", got)
 			check(t, s, one, one.Name+"-full.txt", " with everything that can be set", s.Run(Options{Full: true}))
+			for _, line := range s.p.broken {
+				t.Error(line)
+			}
+			if err := unknownType(s.p); err != nil {
+				t.Error(err)
+			}
+			n := s.p.refused
+			t.Logf("%d changes were refused with nothing sent and %d by the API", n[0], n[1])
+			if n[0] < len(s.p.schemas) || n[1] < len(s.p.schemas) {
+				t.Error("that is less than one of each for a type")
+			}
 		})
 	}
+}
+
+// unknownType changes something of a type that the provider doesn't have.
+func unknownType(p *provider) error {
+	req := message("ApplyResourceChange.Request")
+	set(req, "type_name", "nobody_has_this")
+	_, err := p.call(context.Background(), "ApplyResourceChange", req)
+	if says := new(refusal); !errors.As(err, &says) || !says.unsent {
+		return fmt.Errorf("a type that isn't there: %v, without the mark for nothing was sent", err)
+	}
+	return nil
 }
 
 // check compares the results with a file, or writes it. how is what the header

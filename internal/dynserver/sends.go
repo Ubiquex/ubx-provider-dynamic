@@ -19,6 +19,7 @@ import (
 	"github.com/ubiquex/ubx-provider-dynamic/internal/resourcemap"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/restexec"
 	uschema "github.com/ubiquex/ubx-provider-dynamic/internal/schema"
+	"github.com/ubiquex/ubx-provider-dynamic/internal/unsent"
 )
 
 // This file sends the changes of Google. discoverydoc.Change says how an API wants
@@ -97,9 +98,14 @@ func (rt *ResourceType) takenOut(prior, planned tftypes.Value) (tftypes.Value, e
 
 // google makes a change at an API of Google. final is the state after it, and the
 // other two are why it wasn't made.
-func (s *Server) google(ctx context.Context, rt *ResourceType, c *change, w *write, prior, planned tftypes.Value) (final tftypes.Value, a answer, diags []*tfprotov6.Diagnostic, err error) {
-	refuse := func(detail string) (tftypes.Value, answer, []*tfprotov6.Diagnostic, error) {
-		return final, a, diagError("update resource", detail), nil
+func (s *Server) google(ctx context.Context, rt *ResourceType, c *change, w *write, prior, planned tftypes.Value) (final tftypes.Value, a answer, refused *tfprotov6.ApplyResourceChangeResponse, err error) {
+	left := false // a request of this change
+	refuse := func(detail string) (tftypes.Value, answer, *tfprotov6.ApplyResourceChangeResponse, error) {
+		if left {
+			return final, a, unmarked("update resource", detail), nil
+		}
+		refused, err := unsent.Refuse("update resource", detail)
+		return final, a, refused, err
 	}
 	params, err := rt.whereIs(prior)
 	if err != nil {
@@ -135,18 +141,19 @@ func (s *Server) google(ctx context.Context, rt *ResourceType, c *change, w *wri
 		so := func(text string) string { return text + progress(parts, i) }
 		now, raw, err := rt.now(ctx, c, prior, params)
 		if err != nil {
-			return refuse(so("the read before the change failed. " + unsent(i) + err.Error()))
+			return refuse(so("the read before the change failed. " + nothingYet(i) + err.Error()))
 		}
 		if differs := c.meanwhile(now, part); len(differs) > 0 {
-			return refuse(so(fmt.Sprintf("%s of %s isn't what ubx knows any more. Somebody else changed it. %sPlan again to see what is there now.", strings.Join(differs, ", "), rt.TypeName, unsent(i))))
+			return refuse(so(fmt.Sprintf("%s of %s isn't what ubx knows any more. Somebody else changed it. %sPlan again to see what is there now.", strings.Join(differs, ", "), rt.TypeName, nothingYet(i))))
 		}
 		body, query, header := c.toGoogle(w, part, now, raw)
 		if body, err = rt.around(w.op, body, params); err != nil {
-			return refuse(so(unsent(i) + err.Error()))
+			return refuse(so(nothingYet(i) + err.Error()))
 		}
 		besides(w.how(), body, query, c)
 		to, _ := sameRequest(w.op, with(path, query))
 		doCtx, cancel := withOperationTimeout(ctx, rt.Timeouts.Update)
+		left = true
 		status, answered, head, err := client.Send(doCtx, rt.call(w.op, restexec.Call{Method: w.method, Path: to, Type: w.media, Header: header, Body: body}))
 		cancel()
 		if err != nil {
@@ -156,18 +163,19 @@ func (s *Server) google(ctx context.Context, rt *ResourceType, c *change, w *wri
 			return refuse(so(outdated(err)))
 		}
 		a = answer{w.op, status, answered, head, params}
+		var diags []*tfprotov6.Diagnostic
 		if final, diags, err = s.after(ctx, rt, a, "update", planned, had); err != nil {
 			return final, a, nil, fmt.Errorf("%w%s", err, progress(parts, i))
 		}
 		if diags != nil {
 			diags[0].Detail = so(diags[0].Detail)
-			return final, a, diags, nil
+			return final, a, &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diags}, nil
 		}
 	}
 	return final, a, nil, nil
 }
 
-func unsent(before int) string {
+func nothingYet(before int) string {
 	if before > 0 {
 		return ""
 	}

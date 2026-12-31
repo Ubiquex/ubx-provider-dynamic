@@ -43,6 +43,7 @@ import (
 	"github.com/ubiquex/ubx-provider-dynamic/internal/restexec"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/smithy"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/smithy/wireexec"
+	"github.com/ubiquex/ubx-provider-dynamic/internal/unsent"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/wire"
 )
 
@@ -277,15 +278,15 @@ func (s *Server) PlanResourceChange(_ context.Context, req *tfprotov6.PlanResour
 func (s *Server) ApplyResourceChange(ctx context.Context, req *tfprotov6.ApplyResourceChangeRequest) (*tfprotov6.ApplyResourceChangeResponse, error) {
 	rt, err := s.resourceType(req.TypeName)
 	if err != nil {
-		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("unknown resource type", err.Error())}, nil
+		return unsent.Refuse("unknown resource type", err.Error())
 	}
 	priorNull, err := req.PriorState.IsNull()
 	if err != nil {
-		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("decode prior state", err.Error())}, nil
+		return unsent.Refuse("decode prior state", err.Error())
 	}
 	plannedNull, err := req.PlannedState.IsNull()
 	if err != nil {
-		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("decode planned state", err.Error())}, nil
+		return unsent.Refuse("decode planned state", err.Error())
 	}
 	switch {
 	case plannedNull:
@@ -300,11 +301,11 @@ func (s *Server) ApplyResourceChange(ctx context.Context, req *tfprotov6.ApplyRe
 func (s *Server) applyCreate(ctx context.Context, rt *smithy.BuiltResource, req *tfprotov6.ApplyResourceChangeRequest) (*tfprotov6.ApplyResourceChangeResponse, error) {
 	planned, err := req.PlannedState.Unmarshal(rt.ObjectType)
 	if err != nil {
-		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("decode planned state", err.Error())}, nil
+		return unsent.Refuse("decode planned state", err.Error())
 	}
 	params, err := stateAsMap(planned)
 	if err != nil {
-		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("create resource", err.Error())}, nil
+		return unsent.Refuse("create resource", err.Error())
 	}
 
 	_, body, _, err := s.Wire.Making().Do(ctx, rt.CreateOperationID, params)
@@ -333,18 +334,18 @@ func (s *Server) applyCreate(ctx context.Context, rt *smithy.BuiltResource, req 
 
 func (s *Server) applyUpdate(ctx context.Context, rt *smithy.BuiltResource, req *tfprotov6.ApplyResourceChangeRequest) (*tfprotov6.ApplyResourceChangeResponse, error) {
 	if rt.UpdateOperationID == "" {
-		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError(
+		return unsent.Refuse(
 			"resource has no update operation",
 			fmt.Sprintf("%s was discovered with no Update/Modify/Put/Set-shaped operation -- this resource is create/delete-only", rt.HashiCorpName),
-		)}, nil
+		)
 	}
 	planned, err := req.PlannedState.Unmarshal(rt.ObjectType)
 	if err != nil {
-		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("decode planned state", err.Error())}, nil
+		return unsent.Refuse("decode planned state", err.Error())
 	}
 	params, err := stateAsMap(planned)
 	if err != nil {
-		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("update resource", err.Error())}, nil
+		return unsent.Refuse("update resource", err.Error())
 	}
 
 	_, body, _, err := s.Wire.Do(ctx, rt.UpdateOperationID, params)
@@ -381,24 +382,24 @@ func (s *Server) applyUpdate(ctx context.Context, rt *smithy.BuiltResource, req 
 
 func (s *Server) applyDestroy(ctx context.Context, rt *smithy.BuiltResource, req *tfprotov6.ApplyResourceChangeRequest) (*tfprotov6.ApplyResourceChangeResponse, error) {
 	if len(req.PlannedPrivate) == 0 {
-		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError(
+		return unsent.Refuse(
 			"destroy called without PlannedPrivate",
 			"a real destroy requires a prior PlanResourceChange call -- this provider refuses to silently no-op",
-		)}, nil
+		)
 	}
 	if rt.DeleteOperationID == "" {
-		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError(
+		return unsent.Refuse(
 			"resource has no delete operation",
 			fmt.Sprintf("%s was discovered with no Delete-shaped operation -- this resource cannot be destroyed through this provider", rt.HashiCorpName),
-		)}, nil
+		)
 	}
 	prior, err := req.PriorState.Unmarshal(rt.ObjectType)
 	if err != nil {
-		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("decode prior state", err.Error())}, nil
+		return unsent.Refuse("decode prior state", err.Error())
 	}
 	params, err := stateAsMap(prior)
 	if err != nil {
-		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("destroy resource", err.Error())}, nil
+		return unsent.Refuse("destroy resource", err.Error())
 	}
 
 	_, _, _, err = s.Wire.Do(ctx, rt.DeleteOperationID, params)

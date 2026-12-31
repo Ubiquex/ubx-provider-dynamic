@@ -429,6 +429,8 @@ func (c *CloudControl) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	var answer any
 	had := t.makes
 	switch {
+	case t.denies(&e):
+		answer = map[string]any{"__type": "com.amazon.coral.service#AccessDeniedException", "message": e.Text}
 	case !ok || req.Method != "POST" || req.URL.Path != "/":
 		answer = e.refuse("UnknownOperationException", Path, "a request is a POST to / with X-Amz-Target CloudApiService.<action>")
 	case e.Type != "application/x-amz-json-1.0":

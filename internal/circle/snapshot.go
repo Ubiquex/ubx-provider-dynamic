@@ -80,6 +80,17 @@ func Open(binary, dir string) (*Snapshot, error) {
 		s.Close()
 		return nil, err
 	}
+	apis := map[string]logged{}
+	for member, defs := range s.defs {
+		for _, d := range defs {
+			if s.aws != nil {
+				apis[d.name] = s.aws.Type(d.readAt)
+			} else {
+				apis[d.name] = s.apis[member]
+			}
+		}
+	}
+	s.p.log = func(typeName string) []standin.Exchange { return apis[typeName].Log() }
 	if s.aws == nil { // the provider asks AWS only every five seconds
 		s.p.patience = time.Minute
 	}

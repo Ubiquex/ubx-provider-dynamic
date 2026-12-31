@@ -413,6 +413,10 @@ among them a repository, a monitor, a DNS record and a droplet. For those whose 
 API gives, a create with the ID set is refused with nothing sent, the state has
 the ID, and the thing can be adopted by it.
 
+Every type also has changes that are refused: without any value, with nothing to
+change, with a login that has no right to read or to change, and a delete that wasn't
+planned. The answer has to say that nothing was sent if that is so, and only then.
+
 A type that is made with a PUT is made a second time in the circle. That is
 refused with nothing sent, and the thing is as it was.
 
@@ -675,6 +679,18 @@ A PUT to the address of the thing makes the same one again, so it is sent again.
 AWS gets a `ClientToken`, and makes one thing of two requests with the same one.
 So do many creates of Google, with a `requestId`. Each create has its own, and
 every attempt of it has the same.
+
+### When nothing was sent
+
+If a create, a change or a delete is refused before a request for it left, the answer
+says so: `Private` is `{"ubx":{"sent":false}}`, beside the error (`internal/unsent`).
+`ubx` then records it as failed, and it can be planned again without a look at the
+API. Reads may have been made. Every other error has no mark, also when the API
+refused the request, because a mark that is wrong could make two of something, and
+one that is missing only costs a look.
+
+The circle compares the answer to every change of every type with the requests that
+the stand-in got.
 
 ### When something is there already
 

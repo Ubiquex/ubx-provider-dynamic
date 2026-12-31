@@ -129,6 +129,7 @@ type api interface {
 	Reset()
 	Losing()
 	Makes() int
+	Deny(standin.Deny)
 }
 
 // round is one type on its way.
@@ -261,6 +262,9 @@ func (r *round) run() Result {
 			return r.stop(Create, Twice, "the answer to %s %s was lost, and there are %d now. The provider says %v", r.def.method, r.def.createPath, n, err)
 		}
 	}
+	if !r.full {
+		r.refusedCreates(plan)
+	}
 	made, err := r.p.apply(r.ctx, r.def.name, null, plan)
 	if err != nil {
 		return r.failed(Create, err)
@@ -311,6 +315,12 @@ func (r *round) run() Result {
 	}
 
 	state := second
+	if !r.full {
+		r.refusedChanges(second)
+		if state, stopped = r.look(ReadAgain, second); stopped {
+			return r.out
+		}
+	}
 	changes, reason := r.api.Changes(r.def.readAt, in)
 	switch {
 	case reason == standin.Path && !r.forgiven[NoChange]:

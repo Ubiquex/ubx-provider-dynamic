@@ -5,6 +5,8 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
+
+	"github.com/ubiquex/ubx-provider-dynamic/internal/unsent"
 )
 
 // stubServer is a real, minimal tfprotov6.ProviderServer used only to
@@ -95,6 +97,10 @@ func TestReadResource_RealUnknownType_FailsLoud(t *testing.T) {
 	}
 	if len(resp.Diagnostics) == 0 {
 		t.Fatal("expected a real diagnostic for an unrouted resource type")
+	}
+	made, err := s.ApplyResourceChange(context.Background(), &tfprotov6.ApplyResourceChangeRequest{TypeName: "aws_does_not_exist"})
+	if err != nil || len(made.Diagnostics) == 0 || string(made.Private) != unsent.Mark {
+		t.Errorf("a change of it says %+v, %v", made, err)
 	}
 }
 
