@@ -41,6 +41,8 @@ const (
 	// Wrapper is never a reason to refuse, and neither is NoAnswer. They are
 	// here because a stand-in can forgive them.
 	Wrapper Reason = "wrapper"
+	// Later isn't one either: the API can change the thing, and ubx can't yet.
+	Later Reason = "not_yet"
 )
 
 // Exchange is one request and what became of it.
@@ -75,6 +77,12 @@ type Standin struct {
 	homes  map[*route]bool
 	seen   any      // the last answer to a GET
 	place  []string // where in it the thing is
+
+	// google has the things of an API of Google by address, ops its operations,
+	// and asked its requests by their requestId.
+	google map[string]*oneOfGoogle
+	ops    []*working
+	asked  map[string]*before
 
 	nullIsUnset bool
 	merging     bool // the request on its way is a merge patch
@@ -153,6 +161,7 @@ func (s *Standin) Reset() {
 	defer s.mu.Unlock()
 	s.things, s.homes = map[string]*thing{}, map[*route]bool{}
 	s.log, s.made, s.works, s.seen, s.place = nil, nil, nil, nil, nil
+	s.google, s.ops, s.asked = map[string]*oneOfGoogle{}, nil, map[string]*before{}
 	s.losing, s.makes = false, 0
 }
 
@@ -196,7 +205,11 @@ func (s *Standin) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		e.Path += "?" + req.URL.RawQuery
 	}
 	had := s.makes
-	answer := s.serve(w.Header(), req, raw, &e)
+	serve := s.serve
+	if s.spec.bare {
+		serve = s.serveGoogle
+	}
+	answer := serve(w.Header(), req, raw, &e)
 	if e.Reason != "" && answer == nil {
 		answer = map[string]any{"message": e.Text}
 	}
@@ -927,19 +940,28 @@ func (s *Standin) fixed(t *thing, was, is, sent map[string]any) []string {
 		}
 		marks = append(marks, s.spec.thingIn(get, place), s.spec.bodyOf(t.home.ops["PATCH"]), s.spec.bodyOf(t.home.ops["PUT"]))
 	}
-	var walk func(was, is, sent map[string]any, schema any, at []string) []string
-	walk = func(was, is, sent map[string]any, schema any, at []string) []string {
-		props := s.spec.allProps(schema)
-		for _, name := range sortedKeys(props) {
+	// marks go down together with the values. A type with a hundred kinds takes
+	// too long if each property is looked up from the top.
+	var walk func(was, is, sent map[string]any, marks []any, at []string) []string
+	walk = func(was, is, sent map[string]any, marks []any, at []string) []string {
+		props := make([]map[string]any, len(marks))
+		for i, schema := range marks {
+			props[i] = s.spec.allProps(schema)
+		}
+		for _, name := range sortedKeys(props[0]) {
 			here := append(slices.Clone(at), name)
 			a, b := was[name], is[name]
-			if !s.spec.onlyCreated(here, marks) {
+			below := make([]any, len(marks))
+			for i := range marks {
+				below[i] = props[i][name]
+			}
+			if !s.spec.onlyCreated(nil, below) {
 				if y, ok := b.(map[string]any); ok && len(here) < deepest {
 					y = maps.Clone(y)
 					is[name] = y
 					x, _ := a.(map[string]any)
 					z, _ := sent[name].(map[string]any)
-					if deeper := walk(x, y, z, props[name], here); deeper != nil {
+					if deeper := walk(x, y, z, below, here); deeper != nil {
 						return deeper
 					}
 				}
@@ -960,7 +982,7 @@ func (s *Standin) fixed(t *thing, was, is, sent map[string]any) []string {
 		}
 		return nil
 	}
-	return walk(was, is, sent, t.create, nil)
+	return walk(was, is, sent, marks, nil)
 }
 
 // leaveOut takes what was taken out of an answer, which has everything that

@@ -7,6 +7,7 @@ import (
 
 	"github.com/getkin/kin-openapi/openapi3"
 
+	"github.com/ubiquex/ubx-provider-dynamic/internal/discoverydoc"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/dsfilter"
 	uschema "github.com/ubiquex/ubx-provider-dynamic/internal/schema"
 )
@@ -164,6 +165,30 @@ func (x operations) creates(read op, noun string) (create *op, refused string, w
 		refused, why = "", ""
 	}
 	return create, refused, why
+}
+
+// said is the create of a document of Google, which has it where it belongs: a
+// POST to the collection, or a PUT to the thing itself.
+func (x operations) said(path string) *op {
+	is := func(o op) bool { return !discoverydoc.OwnOf(o.sub).Changes }
+	for _, o := range x.puts[place(path)] {
+		if o.path == path && is(o) {
+			return &o
+		}
+	}
+	for above, last := path, "}"; strings.HasSuffix(last, "}"); { // a record is above its name and its type
+		at := strings.LastIndex(above, "/")
+		if at < 0 {
+			break
+		}
+		above, last = above[:at], above[:at]
+		for _, o := range x.posts[place(above)] {
+			if o.path == above && is(o) {
+				return &o
+			}
+		}
+	}
+	return nil
 }
 
 // unknown is how many parameters above the thing itself the path of a read has

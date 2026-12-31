@@ -10,11 +10,9 @@ import (
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 
 	"github.com/ubiquex/ubx-provider-dynamic/internal/cloudformation"
-	"github.com/ubiquex/ubx-provider-dynamic/internal/discoverydoc"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/dynserver"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/resourcemap"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/smithy"
-	"github.com/ubiquex/ubx-provider-dynamic/internal/typename"
 )
 
 // UBI-182 real, follow-up finding, closed here rather than left as two
@@ -37,7 +35,7 @@ import (
 // assumed.
 //
 // GroupSchemaSource/MergeOpenAPIGroup/MergeSmithyGroup/
-// MergeDiscoveryDocGroup/MergeCloudFormationGroup below let a single
+// MergeCloudFormationGroup below let a single
 // pinned launch serve EVERY real member of its own group together --
 // one server, one real GetProviderSchema response carrying both
 // ResourceSchemas and DataSourceSchemas, matching what a real
@@ -250,7 +248,7 @@ func (s *Snapshot) MemberNamesByMode(mode Mode) []string {
 func MergeOpenAPIGroup(snap *Snapshot) (resources map[string]*dynserver.ResourceType, dataSources map[string]*resourcemap.BuiltDataSource, resourceMemberOf map[string]string, err error) {
 	if src, err := snap.GroupSchemaSource(); err != nil {
 		return nil, nil, nil, err
-	} else if src != SchemaSourceOpenAPI {
+	} else if !src.translated() {
 		return nil, nil, nil, fmt.Errorf("group %q is %q, not openapi", snap.Provider, src)
 	}
 
@@ -265,7 +263,7 @@ func MergeOpenAPIGroup(snap *Snapshot) (resources map[string]*dynserver.Resource
 			// Two members can have the same address, each from a specification of
 			// its own, as Azure's managed applications do. That is one type, and the
 			// newer specification has it.
-			if other := resources[typeName]; other != nil && sameAddress(other.ReadPath, rt.ReadPath) {
+			if other := resources[typeName]; other != nil && strings.EqualFold(other.Resource.Address, rt.Resource.Address) {
 				if other.APIVersion > rt.APIVersion {
 					delete(built, typeName)
 				} else if other.APIVersion < rt.APIVersion {
@@ -291,45 +289,6 @@ func MergeOpenAPIGroup(snap *Snapshot) (resources map[string]*dynserver.Resource
 		}
 	}
 	return resources, dataSources, resourcePlacedBy, nil
-}
-
-func sameAddress(a, b string) bool {
-	return strings.EqualFold(typename.Address(a), typename.Address(b))
-}
-
-// MergeDiscoveryDocGroup mirrors MergeOpenAPIGroup for discoverydoc-sourced
-// groups (GCP's own real Discovery Documents).
-func MergeDiscoveryDocGroup(snap *Snapshot) (resources map[string]*discoverydoc.BuiltResource, dataSources map[string]*discoverydoc.BuiltDataSource, err error) {
-	if src, err := snap.GroupSchemaSource(); err != nil {
-		return nil, nil, err
-	} else if src != SchemaSourceDiscoveryDoc {
-		return nil, nil, fmt.Errorf("group %q is %q, not discovery_docs", snap.Provider, src)
-	}
-
-	resources = map[string]*discoverydoc.BuiltResource{}
-	resourcePlacedBy := map[string]string{}
-	for _, name := range snap.MemberNamesByMode(ModeResource) {
-		built, _, err := LoadDiscoveryDocMember(name, snap.Members[name])
-		if err != nil {
-			return nil, nil, fmt.Errorf("member %q: %w", name, err)
-		}
-		if err := mergeWithExclude(resources, resourcePlacedBy, built, name, snap.Exclude, "resource"); err != nil {
-			return nil, nil, err
-		}
-	}
-
-	dataSources = map[string]*discoverydoc.BuiltDataSource{}
-	dataSourcePlacedBy := map[string]string{}
-	for _, name := range snap.MemberNamesByMode(ModeDataSource) {
-		_, built, err := LoadDiscoveryDocMember(name, snap.Members[name])
-		if err != nil {
-			return nil, nil, fmt.Errorf("member %q: %w", name, err)
-		}
-		if err := mergeWithExclude(dataSources, dataSourcePlacedBy, built, name, snap.Exclude, "data source"); err != nil {
-			return nil, nil, err
-		}
-	}
-	return resources, dataSources, nil
 }
 
 // MergeCloudFormationGroup mirrors MergeOpenAPIGroup for cloudformation-
@@ -422,14 +381,8 @@ func MergeSmithyGroup(snap *Snapshot) (resources map[string]*smithy.BuiltResourc
 // counts together.
 func realTypeNamesForSource(snap *Snapshot, src SchemaSource) (resources, dataSources map[string]struct{}, err error) {
 	switch src {
-	case SchemaSourceOpenAPI:
+	case SchemaSourceOpenAPI, SchemaSourceDiscoveryDoc:
 		r, d, _, err := MergeOpenAPIGroup(snap)
-		if err != nil {
-			return nil, nil, err
-		}
-		return typeNameSet(r), typeNameSet(d), nil
-	case SchemaSourceDiscoveryDoc:
-		r, d, err := MergeDiscoveryDocGroup(snap)
 		if err != nil {
 			return nil, nil, err
 		}

@@ -311,11 +311,22 @@ func (s *Spec) usersOwn(element any, e extent) bool {
 	return e == shown && element != nil && s.needsHidden(s.shape(element), 0)
 }
 
-func (s *Spec) make(sh *shape, e extent, depth int) any {
+// make is a value of a shape. in are the shapes that it is inside of. One that is
+// in itself for the third time stops there, because a schema for schemas has six
+// ways to have another one in it.
+func (s *Spec) make(sh *shape, e extent, depth int, in ...*shape) any {
+	again := 0
+	for _, one := range in {
+		if one == sh {
+			again++
+		}
+	}
+	in = append(slices.Clone(in), sh)
+	deep := depth >= deepest || again > 1
 	if len(sh.branches) > 0 && depth < deepest*2 {
 		for _, b := range sh.branches {
 			if made := s.with(sh, b); made != nil {
-				if v := s.make(made, e, depth+1); v != nil {
+				if v := s.make(made, e, depth+1, in...); v != nil {
 					return v
 				}
 			}
@@ -326,15 +337,15 @@ func (s *Spec) make(sh *shape, e extent, depth int) any {
 		out := map[string]any{}
 		for _, name := range sortedKeys(sh.props) {
 			p := s.shape(sh.props[name])
-			if !e.has(p) && (e != least || !sh.required[name] && !s.needsHidden(p, 0) || p.readOnly) || depth >= deepest && !sh.required[name] || depth >= deepest*2 {
+			if !e.has(p) && (e != least || !sh.required[name] && !s.needsHidden(p, 0) || p.readOnly) || deep && !sh.required[name] || depth >= deepest*2 {
 				continue
 			}
-			if v := s.make(p, e, depth+1); v != nil {
+			if v := s.make(p, e, depth+1, in...); v != nil {
 				out[name] = v
 			}
 		}
-		if sh.values != nil && e != least && !s.usersOwn(sh.values, e) && len(out) == 0 && depth < deepest {
-			if v := s.make(s.shape(sh.values), e, depth+1); v != nil {
+		if sh.values != nil && e != least && !s.usersOwn(sh.values, e) && len(out) == 0 && !deep {
+			if v := s.make(s.shape(sh.values), e, depth+1, in...); v != nil {
 				out["example"] = v
 			}
 		}
@@ -345,10 +356,10 @@ func (s *Spec) make(sh *shape, e extent, depth int) any {
 	case "array":
 		// One element, also in a request: an array that is required and may
 		// be empty is rare, and an element says more.
-		if depth >= deepest || s.usersOwn(sh.items, e) {
+		if deep || s.usersOwn(sh.items, e) {
 			return []any{}
 		}
-		if v := s.make(s.shape(sh.items), e, depth+1); v != nil && sh.items != nil {
+		if v := s.make(s.shape(sh.items), e, depth+1, in...); v != nil && sh.items != nil {
 			return []any{v}
 		}
 		return []any{}
@@ -401,6 +412,12 @@ func simple(sh *shape) any {
 		tries = []string{"2001:db8::1"}
 	case "hostname":
 		tries = []string{"example.com"}
+	case "google-int64", "google-uint64":
+		tries = []string{"1"}
+	case "google-datetime":
+		tries = []string{"2026-01-02T03:04:05Z"}
+	case "google-duration":
+		tries = []string{"3s"}
 	case "byte":
 		tries = []string{"ZXhhbXBsZQ=="}
 	}
@@ -522,6 +539,11 @@ func (s *Standin) weigh(sh *shape, v any, at string, depth int) (kept any, wrong
 			out, wrong = append(out, k), append(wrong, w...)
 		}
 		return out, wrong
+	}
+	if t, ok := v.(string); ok && (sh.format == "google-int64" || sh.format == "google-uint64") {
+		if _, err := json.Number(t).Int64(); err != nil {
+			return v, []complaint{{Value, fmt.Sprintf("%s is %q, and it must be a number", at, t)}}
+		}
 	}
 	if sh.enum != nil {
 		for _, e := range sh.enum {

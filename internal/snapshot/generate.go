@@ -397,14 +397,29 @@ func buildOpenAPISchemasForMode(doc *openapi3.T, wireName string, mode Mode, exe
 // own "defaults to name" convention and LoadSmithyMember's own identical
 // real fallback).
 func LoadOpenAPIMember(name string, member *MemberSnapshot) (resources map[string]*dynserver.ResourceType, dataSources map[string]*resourcemap.BuiltDataSource, err error) {
-	if member.SchemaSource != SchemaSourceOpenAPI {
+	if !member.SchemaSource.translated() {
 		return nil, nil, fmt.Errorf("member %q's own schema_source %q is not openapi", name, member.SchemaSource)
 	}
 	wireName := member.WireName
 	if wireName == "" {
 		wireName = name
 	}
-	doc, err := openapi.Parse(member.RawSpec, nil)
+	if member.SchemaSource == SchemaSourceDiscoveryDoc && member.Mode == ModeDataSource {
+		doc, err := member.discovery()
+		if err != nil {
+			return nil, nil, fmt.Errorf("parse member %q's own raw_spec: %w", name, err)
+		}
+		built, _, err := discoverydoc.BuildDataSources(doc, wireName, member.VersionQualifier)
+		if err != nil {
+			return nil, nil, fmt.Errorf("rebuild member %q's own data source schemas: %w", name, err)
+		}
+		dataSources = make(map[string]*resourcemap.BuiltDataSource, len(built))
+		for typeName, ds := range built {
+			dataSources[typeName] = &resourcemap.BuiltDataSource{Schema: ds.Schema}
+		}
+		return nil, dataSources, nil
+	}
+	doc, err := member.document()
 	if err != nil {
 		return nil, nil, fmt.Errorf("parse member %q's own raw_spec: %w", name, err)
 	}
@@ -444,21 +459,39 @@ func NotOffered(name string, member *MemberSnapshot) (map[string]string, error) 
 	return out, err
 }
 
-// mayHave says whether a type can be from a member of Azure, which has hundreds.
-// It looks only at the paths, because reading all of every one takes long.
+// mayHave says whether a type can be from a member of Azure or Google, which have
+// hundreds. Of Azure's it looks only at the paths, because reading all of every
+// one takes long.
 func mayHave(member *MemberSnapshot, provider, typeName string) bool {
 	if typename.Family(provider) == provider {
 		return strings.HasPrefix(typeName, provider[:strings.IndexByte(provider+"_", '_')])
 	}
+	if !strings.HasPrefix(typeName, typename.Family(provider)+"_") {
+		return false
+	}
 	var doc struct {
 		Paths map[string]json.RawMessage `json:"paths"`
 	}
-	if !strings.HasPrefix(typeName, typename.Family(provider)+"_") || json.Unmarshal(member.RawSpec, &doc) != nil {
+	at := ""
+	if member.SchemaSource == SchemaSourceDiscoveryDoc {
+		d, err := member.discovery()
+		if err != nil {
+			return false
+		}
+		all, err := d.OpenAPI()
+		if err != nil {
+			return false
+		}
+		at, doc.Paths = discoverydoc.At(all), map[string]json.RawMessage{}
+		for path := range all.Paths.Map() {
+			doc.Paths[path] = nil
+		}
+	} else if json.Unmarshal(member.RawSpec, &doc) != nil {
 		return false
 	}
 	fixed := typename.FixedNames(provider)
 	for path := range doc.Paths {
-		address := typename.Address(path)
+		address := typename.Address(at + path)
 		if fixed.At(address) == typeName || slices.Contains(typename.Names(provider, address), typeName) {
 			return true
 		}
@@ -754,25 +787,9 @@ func LoadSmithyMemberSchemas(name string, member *MemberSnapshot) (map[string]*t
 // discovery_docs
 // ---------------------------------------------------------------------
 
-// GenerateDiscoveryDocMember mirrors GenerateOpenAPIMember for GCP's real
-// Discovery Documents. versionQualifier is stored onto the returned
-// MemberSnapshot -- necessary once a pinned entry is the only config a
-// caller has. ModeDataSource uses discoverydoc.BuildDataSources, the
-// identical pipeline run()'s own live-fetch branch already uses.
-//
-// wireName is deliberately used ONLY for ModeDataSource, not
-// ModeResource -- mirrors run()'s own real, documented asymmetry
-// exactly: every existing real [dynamic_providers.google_<api>]
-// RESOURCE entry's own table key already IS its real, correct provider
-// identity (no separate data-source-mode sibling existed historically to
-// need a distinct key from), but a DATA-SOURCE-mode entry needs a TOML
-// key distinct from its own resource-mode sibling (TOML tables require
-// unique keys), so wireName is what recovers the real, shared identity
-// for that case specifically -- using bare name for data sources too
-// would reproduce the exact real bug this session's own
-// dataSourceWireType doc comment already found and fixed on the
-// live-fetch path (a distinct table key leaking into the wire type's
-// own second token, corrupting the derived service/local split).
+// GenerateDiscoveryDocMember is GenerateOpenAPIMember for a Discovery document of
+// Google. The snapshot has the document as Google writes it, and it is
+// translated whenever it is read.
 func GenerateDiscoveryDocMember(name, wireName, schemaURL, versionQualifier string, mode Mode, execCfg config.Provider, prevMember *MemberSnapshot) (*MemberSnapshot, map[string]*tfprotov6.Schema, ChangeLevel, error) {
 	doc, err := discoverydoc.Load(schemaURL)
 	if err != nil {
@@ -782,11 +799,6 @@ func GenerateDiscoveryDocMember(name, wireName, schemaURL, versionQualifier stri
 	rawSpec, err := json.Marshal(doc)
 	if err != nil {
 		return nil, nil, NoChange, fmt.Errorf("marshal fetched spec: %w", err)
-	}
-
-	newSchemas, err := buildDiscoveryDocSchemasForMode(doc, name, wireName, mode, versionQualifier)
-	if err != nil {
-		return nil, nil, NoChange, err
 	}
 
 	member := &MemberSnapshot{
@@ -802,10 +814,14 @@ func GenerateDiscoveryDocMember(name, wireName, schemaURL, versionQualifier stri
 		VersionQualifier: versionQualifier,
 		RawSpec:          rawSpec,
 	}
+	newSchemas, err := LoadOpenAPIMemberSchemas(name, member)
+	if err != nil {
+		return nil, nil, NoChange, err
+	}
 
 	var oldSchemas map[string]*tfprotov6.Schema
 	if prevMember != nil {
-		oldSchemas, err = LoadDiscoveryDocMemberSchemas(name, prevMember)
+		oldSchemas, err = LoadOpenAPIMemberSchemas(name, prevMember)
 		if err != nil {
 			return nil, nil, NoChange, fmt.Errorf("reconstruct prior member %q's own real schema for diffing: %w", name, err)
 		}
@@ -815,84 +831,28 @@ func GenerateDiscoveryDocMember(name, wireName, schemaURL, versionQualifier stri
 	return member, newSchemas, level, nil
 }
 
-func buildDiscoveryDocSchemasForMode(doc *discoverydoc.Document, name, wireName string, mode Mode, versionQualifier string) (map[string]*tfprotov6.Schema, error) {
-	switch mode {
-	case ModeResource:
-		built, _, err := discoverydoc.Build(doc, name, versionQualifier)
-		if err != nil {
-			return nil, fmt.Errorf("build resource schemas: %w", err)
-		}
-		schemas := make(map[string]*tfprotov6.Schema, len(built))
-		for typeName, rt := range built {
-			schemas[typeName] = rt.Schema
-		}
-		return schemas, nil
-	case ModeDataSource:
-		built, _, err := discoverydoc.BuildDataSources(doc, wireName, versionQualifier)
-		if err != nil {
-			return nil, fmt.Errorf("build data source schemas: %w", err)
-		}
-		schemas := make(map[string]*tfprotov6.Schema, len(built))
-		for typeName, ds := range built {
-			schemas[typeName] = ds.Schema
-		}
-		return schemas, nil
-	default:
-		return nil, fmt.Errorf("%w: discovery_docs member %q requested mode %q", ErrUnsupportedMode, name, mode)
-	}
+// translated says whether a type of this source comes from an OpenAPI document,
+// as it is or made of a Discovery document.
+func (s SchemaSource) translated() bool {
+	return s == SchemaSourceOpenAPI || s == SchemaSourceDiscoveryDoc
 }
 
-// LoadDiscoveryDocMember is GenerateDiscoveryDocMember's own real,
-// network-free counterpart. Reads VersionQualifier/WireName from member
-// itself -- WireName falls back to name when empty (a real, pre-fix
-// member, or a resource-mode member, which never sets it), matching
-// GenerateDiscoveryDocMember's own identical resource/data-source
-// asymmetry.
-func LoadDiscoveryDocMember(name string, member *MemberSnapshot) (resources map[string]*discoverydoc.BuiltResource, dataSources map[string]*discoverydoc.BuiltDataSource, err error) {
-	if member.SchemaSource != SchemaSourceDiscoveryDoc {
-		return nil, nil, fmt.Errorf("member %q's own schema_source %q is not discovery_docs", name, member.SchemaSource)
+// document is the OpenAPI document of a member.
+func (m *MemberSnapshot) document() (*openapi3.T, error) {
+	if m.SchemaSource != SchemaSourceDiscoveryDoc {
+		return openapi.Parse(m.RawSpec, nil)
 	}
-	wireName := member.WireName
-	if wireName == "" {
-		wireName = name
-	}
-	var doc discoverydoc.Document
-	if err := json.Unmarshal(member.RawSpec, &doc); err != nil {
-		return nil, nil, fmt.Errorf("parse member %q's own raw_spec: %w", name, err)
-	}
-	switch member.Mode {
-	case ModeResource:
-		resources, _, err = discoverydoc.Build(&doc, name, member.VersionQualifier)
-		if err != nil {
-			return nil, nil, fmt.Errorf("rebuild member %q's own resource schemas: %w", name, err)
-		}
-	case ModeDataSource:
-		dataSources, _, err = discoverydoc.BuildDataSources(&doc, wireName, member.VersionQualifier)
-		if err != nil {
-			return nil, nil, fmt.Errorf("rebuild member %q's own data source schemas: %w", name, err)
-		}
-	default:
-		return nil, nil, fmt.Errorf("%w: discovery_docs member %q has mode %q", ErrUnsupportedMode, name, member.Mode)
-	}
-	return resources, dataSources, nil
-}
-
-// LoadDiscoveryDocMemberSchemas mirrors LoadOpenAPIMemberSchemas.
-func LoadDiscoveryDocMemberSchemas(name string, member *MemberSnapshot) (map[string]*tfprotov6.Schema, error) {
-	resources, dataSources, err := LoadDiscoveryDocMember(name, member)
+	doc, err := m.discovery()
 	if err != nil {
 		return nil, err
 	}
-	if member.Mode == ModeDataSource {
-		schemas := make(map[string]*tfprotov6.Schema, len(dataSources))
-		for typeName, ds := range dataSources {
-			schemas[typeName] = ds.Schema
-		}
-		return schemas, nil
+	return doc.OpenAPI()
+}
+
+func (m *MemberSnapshot) discovery() (*discoverydoc.Document, error) {
+	var doc discoverydoc.Document
+	if err := json.Unmarshal(m.RawSpec, &doc); err != nil {
+		return nil, err
 	}
-	schemas := make(map[string]*tfprotov6.Schema, len(resources))
-	for typeName, rt := range resources {
-		schemas[typeName] = rt.Schema
-	}
-	return schemas, nil
+	return &doc, nil
 }

@@ -19,16 +19,16 @@ import (
 var lookedAt = map[string]string{}
 
 // TestWhoGivesTheID compares the rule of the provider with the one of the
-// stand-in, for every type that is made from an OpenAPI spec. They don't share
-// code. If one of them is wrong about a new type, this fails until somebody has
-// read the spec. If the user names the thing in the body, that is the only place
+// stand-in, for every type that is made from an OpenAPI spec or a Discovery
+// document. They don't share code. If one of them is wrong about a new type, this
+// fails until somebody has read the spec. If the user names the thing in the body, that is the only place
 // where the name is written.
 func TestWhoGivesTheID(t *testing.T) {
 	dir := os.Getenv("UBX_SCHEMAS")
 	if dir == "" {
 		t.Skip("UBX_SCHEMAS isn't set. scripts/fetch-schemas.sh fetches them")
 	}
-	for _, provider := range []string{"github", "datadog", "cloudflare", "digitalocean", "azure", "kubernetes"} {
+	for _, provider := range []string{"github", "datadog", "cloudflare", "digitalocean", "azure", "kubernetes", "google"} {
 		t.Run(provider, func(t *testing.T) {
 			t.Parallel()
 			snap, err := snapshot.LoadSplit(filepath.Join(dir, provider))
@@ -44,7 +44,11 @@ func TestWhoGivesTheID(t *testing.T) {
 			for _, name := range slices.Sorted(keys(types)) {
 				rt, member := types[name], from[name]
 				if apis[member] == nil {
-					spec, err := standin.Read(snap.Members[member].RawSpec)
+					read := standin.Read
+					if provider == "google" {
+						read = standin.ReadDiscovery
+					}
+					spec, err := read(snap.Members[member].RawSpec)
 					if err != nil {
 						t.Fatal(err)
 					}

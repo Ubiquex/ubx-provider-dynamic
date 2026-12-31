@@ -8,6 +8,7 @@ import (
 
 	"github.com/getkin/kin-openapi/openapi3"
 
+	"github.com/ubiquex/ubx-provider-dynamic/internal/discoverydoc"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/resourcemap"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/restexec"
 	uschema "github.com/ubiquex/ubx-provider-dynamic/internal/schema"
@@ -67,6 +68,9 @@ func needsIn(doc *openapi3.T, item *openapi3.PathItem, op *openapi3.Operation) n
 		if p == nil || p.In != openapi3.ParameterInQuery || !p.Required || values.Has(p.Name) || slices.Contains(q.open, p.Name) {
 			continue // the ones of the operation come first and count
 		}
+		if discoverydoc.OwnOf(op).Query[p.Name] != "" {
+			continue // an attribute has it
+		}
 		if v, ok := onlyValue(doc, p); ok {
 			values.Set(p.Name, v)
 		} else {
@@ -114,7 +118,10 @@ func onlyValue(doc *openapi3.T, p *openapi3.Parameter) (string, bool) {
 
 // address is where op is sent to.
 func (rt *ResourceType) address(template string, op *openapi3.Operation, params map[string]string) (string, error) {
-	q := rt.Needs[op]
+	q, own := rt.Needs[op], discoverydoc.OwnOf(op)
+	if own.Path != "" {
+		template = own.Path
+	}
 	path, err := restexec.BuildPath(template, params, q.whole...)
 	if err != nil {
 		return "", err
@@ -122,8 +129,8 @@ func (rt *ResourceType) address(template string, op *openapi3.Operation, params 
 	if len(q.open) > 0 {
 		return "", fmt.Errorf("the API requires the query parameter %s, and its spec doesn't say which value is meant. Nothing was sent", strings.Join(q.open, ", "))
 	}
-	if q.query != "" {
-		path += "?" + q.query
+	if query := withQuery(q.query, own, params); query != "" {
+		path += "?" + query
 	}
 	return path, nil
 }

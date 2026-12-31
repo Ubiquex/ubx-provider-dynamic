@@ -396,7 +396,7 @@ reason in its way. It takes a few minutes. Without `UBX_SCHEMAS` these tests are
 skipped, except in CI, where they fail.
 
 A type that finishes was created with the smallest valid input. That says
-nothing about its optional properties. So every provider but Google goes through
+nothing about its optional properties. So every provider goes through
 a second round with everything that a user can set, tags included, and with a
 change of everything that can be changed. `<provider>-full.txt` has how far each
 type gets there. A VPC, an S3 bucket and an SQS queue also go through it with a
@@ -463,8 +463,17 @@ UBX_SCHEMAS=/tmp/schemas go test ./internal/circle -run Names -update
 `internal/circle/testdata/<provider>-paths.txt` counts the paths of a spec that
 can be read and deleted, and has a reason for each one without a type.
 
-AWS has a rule of its own (above). Google has no names of this kind yet, and the
-names of data sources still come from the schema of the answer.
+In Google the name has the API in front, and not the project or the place:
+`//run.googleapis.com/v2/projects/{}/locations/{}/services/{}` is
+`google_run_service`. The address has the host of the API, because two APIs can
+have the same path. A version that isn't stable is always in the name
+(`google_compute_beta_address`), and so is the older one of two that are. If a
+thing is in more than one place, the short name is for the place that people
+mean most, and the others say theirs: `google_compute_address` is in a region,
+and there is a `google_compute_global_address`.
+
+AWS has a rule of its own (above). The names of data sources still come from the
+schema of the answer.
 
 ### Which operation creates a type
 
@@ -605,7 +614,8 @@ no connection came about, or the answer is a 429, or a 503 with `Retry-After`.
 Otherwise the end isn't known, and `ubx` hears that (`internal/restexec/making.go`).
 A PUT to the address of the thing makes the same one again, so it is sent again.
 AWS gets a `ClientToken`, and makes one thing of two requests with the same one.
-No other API here has a key like that for its creates.
+So do many creates of Google, with a `requestId`. Each create has its own, and
+every attempt of it has the same.
 
 ### When something is there already
 
@@ -635,12 +645,41 @@ for it. A `Retry-After` is followed. In Azure an operation says where to ask in
 `Azure-AsyncOperation` or `Location`, and the state is what a read shows after
 the end. A delete in Kubernetes is done when a read finds nothing.
 
+In Google the answer itself is an operation. It has `done`, or a `status` that is
+`DONE` at the end, and the document has a place where one can ask for it: in the
+same project, in the zone, or everywhere. If it has an error at the end, it has
+failed, and what counts for the state is a read.
+
 The address in such a header is a whole one. A login is only sent to the host of
 the provider, so another host is an error, and nothing is sent there.
 
 An operation that fails is an error with the text of the API. If the connection
 is lost on the way, the provider goes on asking. If it can't, it says that the
 end isn't known, and `ubx` looks what is there.
+
+### What is Google's own
+
+Google describes its APIs in Discovery documents. `internal/discoverydoc` makes
+an OpenAPI document of one, and everything after that is the code that the other
+providers have. What OpenAPI has no word for is in an extension at the operation
+(`own.go`):
+
+- The methods of a thing are together in a Discovery document, so a read, a create
+  and a delete stand at one address, also if one of them is sent elsewhere.
+- The `name` of a thing is its whole path. The user writes the project, the place
+  and the ID, each once, and the name is only shown.
+- The ID of a new thing goes into the query (`serviceId`), into the body, or beside
+  the thing in the body. If the API makes it up, it is computed. The document
+  doesn't say which it is, so `openapi.go` has the rule, with Google's guide for it
+  (https://google.aip.dev/133), and a short list of what no text says.
+- Nothing in a document says that a property is required. The descriptions do, in
+  fixed words at the beginning: "Required.", "Output only.", "Immutable.",
+  "Input only." (`marks.go`). Words in the middle of a text don't count.
+- A number of 64 bits is a text, as it is in the JSON.
+
+**The provider doesn't send a change to Google yet.** A change of a type that the
+API can change is refused with nothing sent, and a plan of it doesn't say that the
+thing has to be made again. In `testdata/google.txt` these types stop at `not_yet`.
 
 ### What isn't offered
 
@@ -656,6 +695,7 @@ where the API wants something for it that nobody can know:
 - a create that takes a list and answers with something else, or a list that
   replaces all there are
 - an ID or a key that the API makes up, and the spec has it in no answer
+- a secret beside the thing in the answer to the create, which no read shows
 
 These are rules in `internal/dynserver/offered.go`, and there is no list of
 types. If a later spec says more, the type is there. The generator notes each

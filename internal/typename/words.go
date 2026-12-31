@@ -52,11 +52,16 @@ var compound = map[string]string{
 	"adfcdcs":                "change_data_captures",
 	"aigateway":              "ai_gateway",
 	"aigateways":             "ai_gateways",
+	"apicategories":          "api_categories",
+	"apidocs":                "api_docs",
+	"apiproducts":            "api_products",
+	"appgroups":              "app_groups",
 	"artifactsources":        "artifact_sources",
 	"attachednetworks":       "attached_networks",
 	"cloudngfw":              "cloud_ngfw",
 	"consumergroups":         "consumer_groups",
 	"customimages":           "custom_images",
+	"datacollectors":         "data_collectors",
 	"dataflows":              "data_flows",
 	"devboxdefinitions":      "dev_box_definitions",
 	"devcenters":             "dev_centers",
@@ -67,12 +72,14 @@ var compound = map[string]string{
 	"featurestoreentities":   "feature_store_entities",
 	"fhirdestinations":       "fhir_destinations",
 	"fhirservices":           "fhir_services",
+	"firewallpolicies":       "firewall_policies",
 	"fleetspace":             "fleet_space",
 	"p2svpn":                 "p2s_vpn",
 	"fleetspaces":            "fleet_spaces",
 	"fqdnlists":              "fqdn_lists",
 	"hybridconnection":       "hybrid_connection",
 	"iotconnectors":          "iot_connectors",
+	"keyvaluemaps":           "key_value_maps",
 	"linkedservices":         "linked_services",
 	"notificationchannels":   "notification_channels",
 	"pagerules":              "page_rules",
@@ -80,6 +87,8 @@ var compound = map[string]string{
 	"premieraddons":          "premier_addons",
 	"prefixlists":            "prefix_lists",
 	"raitopics":              "rai_topics",
+	"rateplans":              "rate_plans",
+	"resourcefiles":          "resource_files",
 	"resourcegroups":         "resource_groups",
 	"schemagroups":           "schema_groups",
 	"serverfarms":            "server_farms",
@@ -90,6 +99,7 @@ var compound = map[string]string{
 	"sourcecontrols":         "source_controls",
 	"statuspages":            "status_pages",
 	"streamingjobs":          "streaming_jobs",
+	"targetservers":          "target_servers",
 	"trafficmanagerprofiles": "traffic_manager_profiles",
 	"virtualendpoints":       "virtual_endpoints",
 	"virtualmachines":        "virtual_machines",
@@ -118,7 +128,7 @@ var asIs = map[string]bool{
 
 // irregular has the words whose singular the endings below get wrong.
 var irregular = map[string]string{
-	"aliases": "alias", "analyses": "analysis", "apis": "api", "caches": "cache", "cnis": "cni",
+	"aliases": "alias", "analyses": "analysis", "apis": "api", "caches": "cache", "cnis": "cni", "corpora": "corpus",
 }
 
 // one is a word in the singular.
@@ -167,3 +177,6 @@ func join(words, next []string) []string {
 	}
 	return append(words[:len(words):len(words)], next...)
 }
+
+// Words are the words of a segment of an address, the last one in the singular.
+func Words(segment string) []string { return singular(split(segment)) }

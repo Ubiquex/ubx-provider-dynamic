@@ -5,10 +5,13 @@
 
 ## In flight
 
-UBI-411, branch `roozbeh/ubi-names-of-types`: a type is named after its address,
-the names are written down and stay, nothing is hidden behind another type's
-name, and the user writes a name once. The rules are in `README.md`. How many
-types work, of those that are offered:
+UBI-403, branch `roozbeh/ubi-google-sends-requests`, the first of two parts:
+Google goes the way of the other providers. Its types are created, read and
+deleted, and their names are written down and stay. The second part is the
+changes: `updateMask`, `etag` and `fingerprint`, and the 86 things that only have
+an `update`. Until then a change of a thing of Google is refused with nothing
+sent. The rules are in `README.md`. How many types work, of those that are
+offered:
 
 | | finish the circle | work without a change | stop | offered |
 | -- | -- | -- | -- | -- |
@@ -19,9 +22,13 @@ types work, of those that are offered:
 | Azure v2.1.0 | 1,013 | 36 | 0 | 1,049 |
 | Kubernetes v3.0.3 | 92 | 0 | 0 | 92 |
 | AWS v4.0.0 | 1,540 | 188 | 0 | 1,728 |
+| Google v3.0.0 | 0 | 315 | 1,289 (the change) | 1,604 |
 
 With everything set they get as far, but for two types of Azure, one of AWS and
-one of Cloudflare. Google has no client yet, and no names from addresses.
+one of Cloudflare.
+
+Known and open in Google: the key of a service account is only in the answer to
+its create, and a later read doesn't have it.
 
 The two of Cloudflare contradict themselves in the spec:
 `cloudflare_firewall_ua_rule` about `ua`, and `cloudflare_workflow_instance`

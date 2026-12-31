@@ -1,9 +1,11 @@
 package circle
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -12,8 +14,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-
-	"github.com/hashicorp/terraform-plugin-go/tftypes"
 
 	"github.com/ubiquex/ubx-provider-dynamic/internal/snapshot"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/standin"
@@ -44,10 +44,6 @@ type Snapshot struct {
 	p    *provider
 	srv  *httptest.Server
 	dir  string
-	// google has the types of a provider that nothing can be sent to, by member,
-	// and docs what the stand-in reads of their specs.
-	google map[string][]definition
-	docs   map[string]*standin.Standin
 }
 
 // Open copies the snapshot at dir with the address of a stand-in in it and no
@@ -154,9 +150,6 @@ func (s *Snapshot) define() error {
 			return err
 		}
 	}
-	if src, err := s.snap.GroupSchemaSource(); err != nil || src != snapshot.SchemaSourceOpenAPI {
-		return cmpFirst(err, s.defineGoogle())
-	}
 	types, _, memberOf, err := snapshot.MergeOpenAPIGroup(s.snap)
 	if err != nil {
 		return err
@@ -167,31 +160,15 @@ func (s *Snapshot) define() error {
 	}
 	for m, defs := range s.defs {
 		slices.SortFunc(defs, func(a, b definition) int { return strings.Compare(a.name, b.name) })
-		spec, err := standin.Read(s.snap.Members[m].RawSpec)
+		read := standin.Read
+		if s.snap.Members[m].SchemaSource == snapshot.SchemaSourceDiscoveryDoc {
+			read = standin.ReadDiscovery
+		}
+		spec, err := read(s.snap.Members[m].RawSpec)
 		if err != nil {
 			return fmt.Errorf("%s: %w", m, err)
 		}
 		s.apis[m] = standin.New(spec)
-	}
-	return nil
-}
-
-func (s *Snapshot) defineGoogle() error {
-	s.google, s.docs = map[string][]definition{}, map[string]*standin.Standin{}
-	for _, name := range s.snap.MemberNamesByMode(snapshot.ModeResource) {
-		m := s.snap.Members[name]
-		types, _, err := snapshot.LoadDiscoveryDocMember(name, m)
-		if err != nil {
-			return err
-		}
-		spec, err := standin.ReadDiscovery(m.RawSpec)
-		if err != nil {
-			return fmt.Errorf("%s: %w", name, err)
-		}
-		s.docs[name] = standin.New(spec)
-		for served, t := range types {
-			s.google[name] = append(s.google[name], definition{name: served, method: t.Resource.CreateMethod, createPath: t.Resource.CreatePath, readAt: t.Resource.ReadPath})
-		}
 	}
 	return nil
 }
@@ -219,7 +196,12 @@ func (s *Snapshot) Run(o Options) []Result {
 	var all []Result
 	var wg sync.WaitGroup
 	slots := make(chan struct{}, 8)
-	for m, defs := range s.defs {
+	// The one with the most types goes first, so that nothing waits for it at the end.
+	members := slices.SortedFunc(maps.Keys(s.defs), func(a, b string) int {
+		return cmp.Or(len(s.defs[b])-len(s.defs[a]), strings.Compare(a, b))
+	})
+	for _, m := range members {
+		defs := s.defs[m]
 		if s.aws != nil {
 			// Each type has a stand-in of its own, so all of them go at once.
 			// Most of the time goes by with waiting, because the provider asks
@@ -240,8 +222,8 @@ func (s *Snapshot) Run(o Options) []Result {
 			}
 			continue
 		}
+		slots <- struct{}{}
 		wg.Go(func() {
-			slots <- struct{}{}
 			defer func() { <-slots }()
 			for _, d := range defs {
 				if len(o.Only) > 0 && !slices.Contains(o.Only, d.name) {
@@ -258,9 +240,6 @@ func (s *Snapshot) Run(o Options) []Result {
 		})
 	}
 	wg.Wait()
-	if len(s.defs) == 0 {
-		all = s.withoutClient(o)
-	}
 	slices.SortFunc(all, func(a, b Result) int { return strings.Compare(a.Type, b.Type) })
 	return all
 }
@@ -319,36 +298,6 @@ func (s *Snapshot) Behind() (stops map[string][]Result, stuck map[string]bool) {
 			return stops, stuck
 		}
 	}
-}
-
-type noLog struct{}
-
-func (noLog) Log() []standin.Exchange { return nil }
-
-// withoutClient is for a provider that can't call its API at all: a create of
-// each type, with nothing in it.
-func (s *Snapshot) withoutClient(o Options) []Result {
-	var all []Result
-	for name, sch := range s.p.schemas {
-		if len(o.Only) > 0 && !slices.Contains(o.Only, name) {
-			continue
-		}
-		out := Result{Type: name, Step: Finished}
-		plan, err := planned(sch, nil)
-		if err == nil {
-			_, err = s.p.apply(context.Background(), name, tftypes.NewValue(sch.object, nil), plan)
-		}
-		if err != nil {
-			out.Step, out.Reason, out.Detail = Create, why(err, noLog{}), err.Error()
-			// A type without a client fails at a create with another message:
-			// it has no type to read the plan with. A read says what is wrong.
-			if _, err := s.p.read(context.Background(), name, tftypes.NewValue(sch.object, nil)); err != nil && why(err, noLog{}) == NoClient {
-				out.Reason, out.Detail = NoClient, out.Detail+". A read says: "+err.Error()
-			}
-		}
-		all = append(all, out)
-	}
-	return all
 }
 
 // snake is how the provider writes a name. It is only for asking what would

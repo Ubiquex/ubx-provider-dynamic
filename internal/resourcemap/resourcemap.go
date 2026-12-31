@@ -10,13 +10,16 @@ package resourcemap
 
 import (
 	"fmt"
+	"maps"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
 
 	"github.com/getkin/kin-openapi/openapi3"
 
+	"github.com/ubiquex/ubx-provider-dynamic/internal/discoverydoc"
 	uschema "github.com/ubiquex/ubx-provider-dynamic/internal/schema"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/typename"
 )
@@ -29,6 +32,10 @@ type Resource struct {
 
 	// Names is what the rule would call it, the shortest first.
 	Names []string
+
+	// Address is what the name is from: ReadPath without the names of its
+	// parameters, and for Google with the host of the API in front.
+	Address string
 
 	// APIVersion is what the document calls its version.
 	APIVersion string
@@ -118,7 +125,7 @@ func Discover(doc *openapi3.T, providerName string) ([]Resource, []Note, error) 
 	var cands []candidate
 	for _, rc := range filterReadCandidates(ops) {
 		none := func(why string) { notes = append(notes, Note{Path: rc.path, Detail: why, NoType: true}) }
-		if same := fixed.Same(typename.Address(rc.path)); same != "" {
+		if same := fixed.Same(address(doc, rc.path)); same != "" {
 			none(fmt.Sprintf("it is %s, and ubx uses its other address", same))
 			continue
 		}
@@ -133,6 +140,9 @@ func Discover(doc *openapi3.T, providerName string) ([]Resource, []Note, error) 
 		}
 		_, _, noun, _ := deriveNoun(refName, rc.path)
 		create, refused, why := by.creates(rc, noun)
+		if discoverydoc.At(doc) != "" {
+			create, refused = by.said(rc.path), "" // the document says it, and nothing has to be found out
+		}
 		if create == nil {
 			// It is a data source.
 			reason := "nothing in the spec creates it"
@@ -150,7 +160,7 @@ func Discover(doc *openapi3.T, providerName string) ([]Resource, []Note, error) 
 		}
 	}
 
-	names, err := nameAll(cands, fixed, providerName)
+	names, err := nameAll(doc, cands, fixed, providerName)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -161,7 +171,8 @@ func Discover(doc *openapi3.T, providerName string) ([]Resource, []Note, error) 
 		}
 		res := Resource{
 			TypeName:              names[i],
-			Names:                 namesFor(providerName, c.rc),
+			Names:                 namesFor(doc, providerName, c.rc),
+			Address:               address(doc, c.rc.path),
 			APIVersion:            apiVersion,
 			ReadPath:              c.rc.path,
 			ReadOperation:         c.rc.sub,
@@ -169,7 +180,7 @@ func Discover(doc *openapi3.T, providerName string) ([]Resource, []Note, error) 
 			CreateMethod:          c.create.method,
 			CreateOperation:       c.create.sub,
 			PathParams:            pathParams(c.rc.path),
-			CreatePathParams:      pathParams(c.create.path),
+			CreatePathParams:      createParams(c.create, pathParams(c.rc.path)),
 			ResponseSchemaRefName: c.refName,
 		}
 
@@ -197,7 +208,7 @@ func Discover(doc *openapi3.T, providerName string) ([]Resource, []Note, error) 
 // that can be deleted choose first, because the others aren't offered, and of
 // those the newest version of an API. One that can't be deleted and finds no
 // name has "".
-func nameAll(cands []candidate, fixed *typename.Fixed, provider string) ([]string, error) {
+func nameAll(doc *openapi3.T, cands []candidate, fixed *typename.Fixed, provider string) ([]string, error) {
 	order := make([]int, len(cands))
 	for i := range cands {
 		order[i] = i
@@ -207,12 +218,15 @@ func nameAll(cands []candidate, fixed *typename.Fixed, provider string) ([]strin
 		if (ca.delete != nil) != (cb.delete != nil) {
 			return ca.delete != nil
 		}
-		return versionPriority(typename.Version(ca.rc.path)).higherThan(versionPriority(typename.Version(cb.rc.path)))
+		if pa, pb := versionPriority(typename.Version(ca.rc.path)), versionPriority(typename.Version(cb.rc.path)); pa != pb {
+			return pa.higherThan(pb)
+		}
+		return !typename.Apart(address(doc, ca.rc.path)) && typename.Apart(address(doc, cb.rc.path))
 	})
 	taken := map[string]string{}
 	out := make([]string, len(cands))
 	for _, i := range order {
-		name, err := fixed.Choose(typename.Address(cands[i].rc.path), namesFor(provider, cands[i].rc), taken)
+		name, err := fixed.Choose(address(doc, cands[i].rc.path), namesFor(doc, provider, cands[i].rc), taken)
 		if err != nil && cands[i].delete != nil {
 			return nil, err
 		}
@@ -222,12 +236,17 @@ func nameAll(cands []candidate, fixed *typename.Fixed, provider string) ([]strin
 }
 
 // namesFor is what the thing that o reads can be called.
-func namesFor(provider string, o op) []string {
+func namesFor(doc *openapi3.T, provider string, o op) []string {
 	if kind, ok := o.sub.Extensions["x-kubernetes-group-version-kind"].(map[string]any); ok {
 		part := func(name string) string { s, _ := kind[name].(string); return s }
 		return typename.KindNames(provider, part("group"), part("version"), part("kind"))
 	}
-	return typename.Names(provider, typename.Address(o.path))
+	return typename.Names(provider, address(doc, o.path))
+}
+
+// address is what a thing at a path of doc is named by.
+func address(doc *openapi3.T, path string) string {
+	return typename.Address(discoverydoc.At(doc) + path)
 }
 
 // candidate is what a GET reads and something creates.
@@ -266,6 +285,24 @@ func pathParams(path string) []string {
 	for _, seg := range strings.Split(path, "/") {
 		if strings.HasPrefix(seg, "{") && strings.HasSuffix(seg, "}") {
 			out = append(out, strings.TrimSuffix(strings.TrimPrefix(seg, "{"), "}"))
+		}
+	}
+	return out
+}
+
+// createParams are the parameters of a create: the ones of its path, and at
+// Google the ones of its query, and the ID if the body has it in a place of its
+// own.
+func createParams(create *op, of []string) []string {
+	out := pathParams(create.path)
+	own := discoverydoc.OwnOf(create.sub)
+	add := slices.Sorted(maps.Values(own.Query))
+	if own.ID != "" || own.Name {
+		add = append(add, of[len(of)-1])
+	}
+	for _, p := range add {
+		if !slices.Contains(out, p) {
+			out = append(out, p)
 		}
 	}
 	return out

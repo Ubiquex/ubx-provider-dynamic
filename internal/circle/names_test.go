@@ -41,7 +41,7 @@ func TestNames(t *testing.T) {
 func compareNames(f *typename.Fixed, paths []snapshot.Path) (add, gone []typename.Line) {
 	there := map[string]bool{}
 	for _, p := range paths {
-		address := typename.Address(p.Path)
+		address := p.Address
 		there[strings.ToLower(address)] = true
 		if p.Type == "" || !p.Deletes || f.At(address) != "" {
 			continue
@@ -49,7 +49,7 @@ func compareNames(f *typename.Fixed, paths []snapshot.Path) (add, gone []typenam
 		l := typename.Line{Name: p.Type, Address: address}
 		if p.Type != p.Names[0] {
 			l.Why = "place"
-			if v := typename.Version(p.Path); v != "" && strings.Contains(p.Type+"_", "_"+v+"_") {
+			if v := typename.Version(p.Address); v != "" && strings.Contains(p.Type+"_", "_"+v+"_") {
 				l.Why = "version"
 			}
 		}
@@ -93,11 +93,11 @@ func TestCompareNames(t *testing.T) {
 		t.Fatal(err)
 	}
 	add, gone := compareNames(f, []snapshot.Path{
-		{Path: "/accounts/{a}/things/{id}", Deletes: true, Type: "one_account_thing", Names: []string{"one_thing", "one_account_thing"}},
-		{Path: "/crates/boxes/{id}", Deletes: true, Type: "one_crates_box", Names: []string{"one_crates_box"}},
-		{Path: "/events/{id}", Type: "one_event", Names: []string{"one_event"}},
-		{Path: "/v1/old/{id}", Deletes: true, Type: "one_v1_old", Names: []string{"one_old", "one_v1_old"}},
-		{Path: "/Zones/{z}/things/{other}", Deletes: true, Type: "one_thing", Names: []string{"one_thing", "one_zone_thing"}},
+		{Address: "/accounts/{}/things/{}", Deletes: true, Type: "one_account_thing", Names: []string{"one_thing", "one_account_thing"}},
+		{Address: "/crates/boxes/{}", Deletes: true, Type: "one_crates_box", Names: []string{"one_crates_box"}},
+		{Address: "/events/{}", Type: "one_event", Names: []string{"one_event"}},
+		{Address: "/v1/old/{}", Deletes: true, Type: "one_v1_old", Names: []string{"one_old", "one_v1_old"}},
+		{Address: "/Zones/{}/things/{}", Deletes: true, Type: "one_thing", Names: []string{"one_thing", "one_zone_thing"}},
 	})
 	if want := []typename.Line{{Name: "one_account_thing", Address: "/accounts/{}/things/{}", Why: "place"}, {Name: "one_crates_box", Address: "/crates/boxes/{}"}, {Name: "one_v1_old", Address: "/v1/old/{}", Why: "version"}}; !slices.Equal(add, want) {
 		t.Errorf("new are %+v, want %+v", add, want)

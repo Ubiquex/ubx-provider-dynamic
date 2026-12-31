@@ -95,3 +95,23 @@ metadata, a manifest of Kubernetes couldn't be copied as it is.
 The circle fills in whatever a schema asks for, so it couldn't see that a name
 is asked for twice. `TestWhoGivesTheID` compares the place with the one that the
 stand-in finds.
+
+## UBI-403, first part (2026-12-31): Google sends requests
+
+Google had a server of its own that served schemas and sent nothing. The choice
+was a client for it, or a translation of its documents into OpenAPI. The
+translation won, because names, waiting, IDs, errors and the circle came with it.
+What Google has of its own is about a dozen facts at an operation
+(`discoverydoc.Own`).
+
+A document doesn't say who gives a thing its ID, and that decides what a user
+writes. The provider and the stand-in each got a rule of their own, from the
+descriptions. They differed for 58 types. Somebody read the document of each, and
+now they agree for all.
+
+The changes are a part of their own. In between, a type of Google looked like one
+that can't be changed, and a plan would have said that a database has to be made
+again to get a label. So the read says that there is a way to change the thing.
+
+Three types aren't offered because the answer to the create has a secret beside
+the thing, and no read has it: `ubx` would have lost it without a word.

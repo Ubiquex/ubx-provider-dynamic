@@ -12,6 +12,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 
+	"github.com/ubiquex/ubx-provider-dynamic/internal/discoverydoc"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/resourcemap"
 	uschema "github.com/ubiquex/ubx-provider-dynamic/internal/schema"
 )
@@ -53,6 +54,9 @@ func whoGives(doc *openapi3.T, res resourcemap.Resource) (who giver, at []string
 		return byUser, nil
 	}
 	param := res.PathParams[len(res.PathParams)-1]
+	if own := discoverydoc.OwnOf(res.CreateOperation); own.Gives != "" {
+		return giver(own.Gives), own.At
+	}
 	if slices.Contains(res.CreatePathParams, param) || samePlace(res.CreatePath, res.ReadPath) {
 		return byUser, nil
 	}
@@ -365,6 +369,9 @@ func (g *given) from(rt *ResourceType, body any) string {
 	case json.Number:
 		return v.String()
 	case string:
+		if id := lastOf(rt, v); id != "" {
+			return id
+		}
 		// The id of Azure is the whole path of the thing.
 		parts, read := strings.Split(strings.Trim(v, "/"), "/"), strings.Split(strings.Trim(rt.ReadPath, "/"), "/")
 		if len(parts) > 1 && len(parts) == len(read) && slices.EqualFunc(parts, read, func(is, of string) bool { return strings.HasPrefix(of, "{") || strings.EqualFold(is, of) }) {
@@ -440,7 +447,7 @@ func (rt *ResourceType) lostID(a answer) error {
 // answers. ubx has no state for it then, so the text says how to find it.
 func (rt *ResourceType) unread(state tftypes.Value, err error) error {
 	found := ""
-	if params, err := extractStringAttrs(state, rt.PathParams, rt.PathParamAttr); err == nil {
+	if params, err := rt.whereIs(state); err == nil {
 		if path, err := rt.address(rt.ReadPath, rt.ReadOperation, params); err == nil {
 			found = " It is at " + path + "."
 		}

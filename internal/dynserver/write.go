@@ -38,8 +38,8 @@ func (rt *ResourceType) nameAll(doc *openapi3.T) {
 	rt.Names = names.Join(has(), rt.namesIn(made))
 	rt.Create = &write{method: rt.CreateMethod, op: rt.CreateOperation, media: mediaOf(rt.CreateOperation), takes: rt.namesIn(made)}
 	var updates []names.Tree
-	if item := doc.Paths.Find(rt.ReadPath); item != nil {
-		for _, w := range []*write{{method: "PATCH", op: item.Patch}, {method: "PUT", op: item.Put}} {
+	if patch, put := rt.changes(doc); true {
+		for _, w := range []*write{{method: "PATCH", op: patch}, {method: "PUT", op: put}} {
 			body := resourcemap.RequestBodySchema(w.op)
 			if !rt.usable(w.op) {
 				continue
@@ -367,5 +367,7 @@ func (rt *ResourceType) inPath() []string { return resolveAttrNames(rt.PathParam
 // onlyPath are the attributes that are there for the paths of the read and the
 // create. One that the thing has itself under another name isn't one of them.
 func (rt *ResourceType) onlyPath() []string {
-	return slices.DeleteFunc(slices.Concat(rt.inPath(), resolveAttrNames(rt.CreatePathParams, rt.CreatePathParamAttr)), rt.isOwn)
+	return slices.DeleteFunc(slices.Concat(rt.inPath(), resolveAttrNames(rt.CreatePathParams, rt.CreatePathParamAttr)), func(attr string) bool {
+		return rt.isOwn(attr) || rt.inBoth(attr)
+	})
 }

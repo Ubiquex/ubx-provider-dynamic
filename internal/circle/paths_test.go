@@ -20,7 +20,7 @@ import (
 func overPaths(t *testing.T, f func(*testing.T, published.Snapshot, []snapshot.Path)) {
 	for _, one := range published.All() {
 		if len(typename.FixedNames(one.Name).Lines) == 0 {
-			continue // AWS names its types itself, and Google has no client yet
+			continue // AWS names its types itself
 		}
 		t.Run(one.Name, func(t *testing.T) {
 			t.Parallel()

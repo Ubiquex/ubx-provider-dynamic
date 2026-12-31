@@ -30,8 +30,12 @@ type Spec struct {
 	// marked is that the schema says of each property whether a change can have
 	// it. Without that a name like an ID is reason enough to leave it alone.
 	marked bool
-	// bare is that an answer is always the thing itself, as at Google.
-	bare bool
+	// bare is that this is an API of Google, where an answer is always the thing
+	// itself. resources has its things by where they are read, and of by their
+	// operations.
+	bare      bool
+	resources map[*route]*resource
+	of        map[*operation]*resource
 }
 
 // route is one path of the spec with its operations.
