@@ -614,7 +614,7 @@ where the API wants something for it that nobody can know:
   object
 - a create that takes a list and answers with something else, or a list that
   replaces all there are
-- an ID that the API makes up, and the spec has it in no answer
+- an ID or a key that the API makes up, and the spec has it in no answer
 
 These are rules in `internal/dynserver/offered.go`, and there is no list of
 types. If a later spec says more, the type is there. The generator notes each

@@ -1,6 +1,7 @@
-# datadog v3.0.0: 193 paths can be read and deleted. 154 have a type that is offered, and these 39 don't.
+# datadog v3.0.0: 193 paths can be read and deleted. 152 have a type that is offered, and these 41 don't.
 # path, member, the name of the type if it has one, and why. go test ./internal/circle -run Paths -update writes this file.
 /api/unstable/llm-obs/config/evaluators/custom/{eval_name}	datadog_v2		nothing in the spec creates it
+/api/v1/application_key/{key}	datadog	datadog_v1_application_key	the API gives it an ID when it is created, and the spec doesn't say where the answer has it
 /api/v1/dashboard	datadog		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
 /api/v1/dashboard/public/{token}/invitation	datadog		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
 /api/v1/integration/aws	datadog		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
@@ -16,6 +17,7 @@
 /api/v2/cost/budget/{budget_id}/custom-forecast	datadog_v2		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
 /api/v2/cost/custom_costs/{file_id}	datadog_v2		nothing in the spec creates it
 /api/v2/cost/tag_descriptions/{tag_key}	datadog_v2		nothing in the spec creates it
+/api/v2/current_user/application_keys/{app_key_id}	datadog_v2		it is datadog_application_key, and ubx uses its other address
 /api/v2/dashboard/lists/manual/{dashboard_list_id}/dashboards	datadog_v2		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
 /api/v2/incidents/config/global/incident-handles	datadog_v2		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
 /api/v2/integration/aws/accounts/{aws_account_config_id}/ccm_config	datadog_v2		its address doesn't end with an ID, so it is a whole list, or something that its parent has once

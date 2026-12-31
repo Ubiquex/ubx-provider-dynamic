@@ -38,8 +38,8 @@ const (
 // The property of the answer that has it is the one with the name of the
 // parameter ({hook_id} is hook_id), then with the end of that name ({hook_id} is
 // id, {issue_number} is number, {team_slug} is slug), then any ID, then the
-// name. It can be in the thing itself, in its data, its metadata or its
-// attributes. If the parameter is a number, it isn't a text.
+// name, unless the parameter is a key. It can be in the thing itself, in its data,
+// its metadata or its attributes. If the parameter is a number, it isn't a text.
 //
 // If nothing in the spec says where it is, the user has to write it, as before.
 //
@@ -226,11 +226,11 @@ func means(name, param []string) int {
 		last == "username" && whole == "login",                          // of GitHub
 		whole == last+"name" || whole == strings.Join(param, "")+"name": // {dispatch_namespace} is namespace_name
 		return alike + len(ids)
-	case whole == "name" && !isID(param): // {repo} is the name of a repository, which has an id too
+	case whole == "name" && last != "key" && !isID(param): // {repo} is the name of a repository, which has an id too
 		return alike + len(ids) + 1
 	case id >= 0 && last != "name": // and {cni} an id
 		return other + id
-	case whole == "name":
+	case whole == "name" && last != "key": // {key} is what the answer calls hash in Datadog's v1, and nothing says so
 		return other + len(ids)
 	}
 	return -1
