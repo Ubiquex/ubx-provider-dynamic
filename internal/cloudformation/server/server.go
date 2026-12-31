@@ -31,6 +31,7 @@ import (
 	"github.com/ubiquex/ubx-provider-dynamic/internal/cloudformation/ccapi"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/names"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/restexec"
+	"github.com/ubiquex/ubx-provider-dynamic/internal/settings"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/unsent"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/wait"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/wire"
@@ -42,7 +43,9 @@ import (
 type Server struct {
 	ProviderName string
 	Resources    map[string]*cloudformation.BuiltResource
-	CCAPI        *ccapi.Client
+	// Settings has what the stack says, from ConfigureProvider on.
+	Settings *settings.Chosen
+	CCAPI    *ccapi.Client
 
 	// PollInterval/PollTimeout govern AwaitTerminal's own real poll loop
 	// (ccapi.Client.AwaitTerminal) -- fixed defaults (5s and wait.Limit) are
@@ -114,7 +117,7 @@ func (s *Server) GetProviderSchema(context.Context, *tfprotov6.GetProviderSchema
 		resourceSchemas[name] = rt.Schema
 	}
 	return &tfprotov6.GetProviderSchemaResponse{
-		Provider:        &tfprotov6.Schema{Version: 1, Block: &tfprotov6.SchemaBlock{}},
+		Provider:        settings.Schema(s.ProviderName),
 		ResourceSchemas: resourceSchemas,
 	}, nil
 }
@@ -124,11 +127,11 @@ func (s *Server) GetResourceIdentitySchemas(context.Context, *tfprotov6.GetResou
 }
 
 func (s *Server) ValidateProviderConfig(_ context.Context, req *tfprotov6.ValidateProviderConfigRequest) (*tfprotov6.ValidateProviderConfigResponse, error) {
-	return &tfprotov6.ValidateProviderConfigResponse{PreparedConfig: req.Config}, nil
+	return settings.Validate(s.ProviderName, req)
 }
 
-func (s *Server) ConfigureProvider(context.Context, *tfprotov6.ConfigureProviderRequest) (*tfprotov6.ConfigureProviderResponse, error) {
-	return &tfprotov6.ConfigureProviderResponse{}, nil
+func (s *Server) ConfigureProvider(_ context.Context, req *tfprotov6.ConfigureProviderRequest) (*tfprotov6.ConfigureProviderResponse, error) {
+	return s.Settings.Configure(s.ProviderName, req)
 }
 
 func (s *Server) StopProvider(context.Context, *tfprotov6.StopProviderRequest) (*tfprotov6.StopProviderResponse, error) {

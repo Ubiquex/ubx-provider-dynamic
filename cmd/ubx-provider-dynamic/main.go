@@ -32,6 +32,7 @@ import (
 	"github.com/ubiquex/ubx-provider-dynamic/internal/resourcemap"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/restexec"
 	uschema "github.com/ubiquex/ubx-provider-dynamic/internal/schema"
+	"github.com/ubiquex/ubx-provider-dynamic/internal/settings"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/smithy"
 	smithyserver "github.com/ubiquex/ubx-provider-dynamic/internal/smithy/server"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/smithy/wireexec"
@@ -360,6 +361,7 @@ func run() error {
 
 			server := &smithyserver.Server{
 				ProviderName: name,
+				Settings:     new(settings.Chosen),
 				DataSources:  builtDS,
 				Model:        smithyDoc,
 			}
@@ -477,6 +479,7 @@ func run() error {
 		}
 		server := &smithyserver.Server{
 			ProviderName: name,
+			Settings:     new(settings.Chosen),
 			Resources:    built,
 			DataSources:  builtDS,
 			Model:        smithyDoc,
@@ -550,6 +553,7 @@ func run() error {
 		restClient.Retry = retryPolicy
 
 		server := cfnserver.New(name, built, &ccapi.Client{Rest: restClient})
+		server.Settings = new(settings.Chosen)
 		return tf6server.Serve("registry.terraform.io/ubiquex/"+name, func() tfprotov6.ProviderServer {
 			return server
 		})
@@ -615,7 +619,7 @@ func run() error {
 		for typeName, ds := range builtDS {
 			dsResources[typeName] = &dynserver.ResourceType{Schema: ds.Schema}
 		}
-		server := &dynserver.Server{ProviderName: name, DataSources: dsResources}
+		server := &dynserver.Server{ProviderName: name, DataSources: dsResources, Settings: new(settings.Chosen)}
 		return tf6server.Serve("registry.terraform.io/ubiquex/"+name, func() tfprotov6.ProviderServer {
 			return server
 		})
@@ -746,6 +750,7 @@ func run() error {
 
 	server := &dynserver.Server{
 		ProviderName: name,
+		Settings:     new(settings.Chosen),
 		Resources:    resources,
 		DataSources:  dataSourcesToResourceTypes(builtDS),
 	}
@@ -843,7 +848,7 @@ func runServeSnapshot(name, snapPath string) error {
 	// resource/data-source type.
 	src, err := snap.GroupSchemaSource()
 	if err == nil {
-		server, _, _, err := buildServerForSource(name, snap, src)
+		server, _, _, err := buildServerForSource(name, snap, src, new(settings.Chosen))
 		if err != nil {
 			return fmt.Errorf("build server for group %q in snapshot %s: %w", name, snapPath, err)
 		}
@@ -875,15 +880,15 @@ func runServeSnapshot(name, snapPath string) error {
 // subset), plus that source's own real resource/data-source schema
 // maps -- returned alongside the server so buildMixedSourceServer can
 // merge them across real sources without re-deriving anything.
-func buildServerForSource(name string, snap *snapshot.Snapshot, src snapshot.SchemaSource) (server tfprotov6.ProviderServer, resourceSchemas, dataSourceSchemas map[string]*tfprotov6.Schema, err error) {
+func buildServerForSource(name string, snap *snapshot.Snapshot, src snapshot.SchemaSource, chosen *settings.Chosen) (server tfprotov6.ProviderServer, resourceSchemas, dataSourceSchemas map[string]*tfprotov6.Schema, err error) {
 	switch src {
 	case snapshot.SchemaSourceOpenAPI, snapshot.SchemaSourceDiscoveryDoc:
-		return buildOpenAPIServer(name, snap)
+		return buildOpenAPIServer(name, snap, chosen)
 	case snapshot.SchemaSourceCloudFormation:
-		server, resourceSchemas, err := buildCloudFormationServer(name, snap)
+		server, resourceSchemas, err := buildCloudFormationServer(name, snap, chosen)
 		return server, resourceSchemas, nil, err
 	case snapshot.SchemaSourceSmithy:
-		return buildSmithyServer(name, snap)
+		return buildSmithyServer(name, snap, chosen)
 	default:
 		return nil, nil, nil, fmt.Errorf("group %q's own schema_source %q is not a real, known schema source", name, src)
 	}
@@ -896,7 +901,7 @@ func buildServerForSource(name string, snap *snapshot.Snapshot, src snapshot.Sch
 // genuinely disagree on BaseURL/Auth (Azure/Google, confirmed live).
 // clientCache avoids building the same real member's client twice when
 // many resource types share one origin.
-func buildOpenAPIServer(name string, snap *snapshot.Snapshot) (tfprotov6.ProviderServer, map[string]*tfprotov6.Schema, map[string]*tfprotov6.Schema, error) {
+func buildOpenAPIServer(name string, snap *snapshot.Snapshot, chosen *settings.Chosen) (tfprotov6.ProviderServer, map[string]*tfprotov6.Schema, map[string]*tfprotov6.Schema, error) {
 	resources, dataSources, resourceMemberOf, err := snapshot.MergeOpenAPIGroup(snap)
 	if err != nil {
 		return nil, nil, nil, err
@@ -917,7 +922,7 @@ func buildOpenAPIServer(name string, snap *snapshot.Snapshot) (tfprotov6.Provide
 		}
 		rt.Client = client
 	}
-	server := &dynserver.Server{ProviderName: name, Resources: resources, DataSources: dataSourcesToResourceTypes(dataSources)}
+	server := &dynserver.Server{ProviderName: name, Resources: resources, DataSources: dataSourcesToResourceTypes(dataSources), Settings: chosen}
 	server.NotOffered = func(typeName string) string { return snapshot.WhyNotOffered(snap, typeName) }
 	resourceSchemas := make(map[string]*tfprotov6.Schema, len(resources))
 	for typeName, rt := range resources {
@@ -946,7 +951,7 @@ func buildOpenAPIServer(name string, snap *snapshot.Snapshot) (tfprotov6.Provide
 // different exec config, this would need the same per-type treatment
 // dynserver already got -- untested today, confirmed not assumed
 // (UBI-193's own scope note).
-func buildCloudFormationServer(name string, snap *snapshot.Snapshot) (tfprotov6.ProviderServer, map[string]*tfprotov6.Schema, error) {
+func buildCloudFormationServer(name string, snap *snapshot.Snapshot, chosen *settings.Chosen) (tfprotov6.ProviderServer, map[string]*tfprotov6.Schema, error) {
 	resources, err := snapshot.MergeCloudFormationGroup(snap)
 	if err != nil {
 		return nil, nil, err
@@ -960,6 +965,7 @@ func buildCloudFormationServer(name string, snap *snapshot.Snapshot) (tfprotov6.
 		return nil, nil, fmt.Errorf("member %q: %w", cfnMemberNames[0], err)
 	}
 	server := cfnserver.New(name, resources, &ccapi.Client{Rest: cfnClient})
+	server.Settings = chosen
 	resourceSchemas := make(map[string]*tfprotov6.Schema, len(resources))
 	for typeName, br := range resources {
 		resourceSchemas[typeName] = br.Schema
@@ -985,7 +991,7 @@ func buildCloudFormationServer(name string, snap *snapshot.Snapshot) (tfprotov6.
 // refusing to serve schema-only content that's genuinely real.
 // smithyserver.Server.GetProviderSchema is confirmed, by direct
 // reading, to never touch Model/Wire -- safe.
-func buildSmithyServer(name string, snap *snapshot.Snapshot) (tfprotov6.ProviderServer, map[string]*tfprotov6.Schema, map[string]*tfprotov6.Schema, error) {
+func buildSmithyServer(name string, snap *snapshot.Snapshot, chosen *settings.Chosen) (tfprotov6.ProviderServer, map[string]*tfprotov6.Schema, map[string]*tfprotov6.Schema, error) {
 	resources, dataSources, model, err := snapshot.MergeSmithyGroup(snap)
 	if err != nil {
 		return nil, nil, nil, err
@@ -1007,7 +1013,7 @@ func buildSmithyServer(name string, snap *snapshot.Snapshot) (tfprotov6.Provider
 		}
 		wireClient = &wireexec.Client{Rest: smithyClient, Model: model, Service: svc, TargetPrefix: resourceMember.TargetPrefix}
 	}
-	server := &smithyserver.Server{ProviderName: name, Resources: resources, DataSources: dataSources, Model: model, Wire: wireClient}
+	server := &smithyserver.Server{ProviderName: name, Resources: resources, DataSources: dataSources, Model: model, Wire: wireClient, Settings: chosen}
 	resourceSchemas := make(map[string]*tfprotov6.Schema, len(resources))
 	for typeName, br := range resources {
 		resourceSchemas[typeName] = br.Schema
@@ -1035,6 +1041,7 @@ func buildSmithyServer(name string, snap *snapshot.Snapshot) (tfprotov6.Provider
 // different sub-server than the one whose schema was actually placed
 // for it.
 func buildMixedSourceServer(name string, snap *snapshot.Snapshot) (tfprotov6.ProviderServer, error) {
+	chosen := new(settings.Chosen)
 	resourceSchemas := map[string]*tfprotov6.Schema{}
 	resourcePlacedBy := map[string]string{}
 	dataSourceSchemas := map[string]*tfprotov6.Schema{}
@@ -1045,7 +1052,7 @@ func buildMixedSourceServer(name string, snap *snapshot.Snapshot) (tfprotov6.Pro
 	for _, src := range snap.DistinctSources() {
 		sourceName := string(src)
 		subSnap := snap.SubsetBySource(src)
-		subServer, subResourceSchemas, subDataSourceSchemas, err := buildServerForSource(name, subSnap, src)
+		subServer, subResourceSchemas, subDataSourceSchemas, err := buildServerForSource(name, subSnap, src, chosen)
 		if err != nil {
 			return nil, fmt.Errorf("source %q: %w", sourceName, err)
 		}
@@ -1073,6 +1080,7 @@ func buildMixedSourceServer(name string, snap *snapshot.Snapshot) (tfprotov6.Pro
 
 	return &mixedserver.Server{
 		ProviderName:      name,
+		Settings:          chosen,
 		ResourceOwner:     resourceOwner,
 		DataSourceOwner:   dataSourceOwner,
 		ResourceSchemas:   resourceSchemas,

@@ -20,6 +20,8 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+
+	"github.com/ubiquex/ubx-provider-dynamic/internal/hosts"
 )
 
 // Authenticator is Phase 2's own real seam, stubbed here per Phase 1's
@@ -150,20 +152,10 @@ func (c *Client) own(address string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("restexec: the API named an address that isn't one: %w", err)
 	}
-	if !sameHost(base, u) {
+	if !hosts.Same(base, u) {
 		return "", fmt.Errorf("restexec: the API is at %s, and its answer names %s://%s: %w. Nothing was sent there", base.Host, u.Scheme, u.Host, ErrOtherHost)
 	}
 	return u.String(), nil
-}
-
-func sameHost(a, b *url.URL) bool {
-	port := func(u *url.URL) string {
-		if p := u.Port(); p != "" {
-			return p
-		}
-		return map[string]string{"https": "443", "http": "80"}[strings.ToLower(u.Scheme)]
-	}
-	return b.User == nil && strings.EqualFold(a.Scheme, b.Scheme) && strings.EqualFold(a.Hostname(), b.Hostname()) && port(a) == port(b)
 }
 
 // stay refuses a redirect to another host. Go leaves the Authorization header
@@ -172,7 +164,7 @@ func stay(req *http.Request, via []*http.Request) error {
 	if len(via) >= 10 {
 		return errors.New("stopped after 10 redirects")
 	}
-	if !sameHost(via[0].URL, req.URL) {
+	if !hosts.Same(via[0].URL, req.URL) {
 		return fmt.Errorf("the API is at %s and redirects to %s://%s: %w. Nothing was sent there", via[0].URL.Host, req.URL.Scheme, req.URL.Host, ErrOtherHost)
 	}
 	return nil

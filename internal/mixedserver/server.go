@@ -37,6 +37,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 
 	"github.com/ubiquex/ubx-provider-dynamic/internal/cloudformation"
+	"github.com/ubiquex/ubx-provider-dynamic/internal/settings"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/unsent"
 )
 
@@ -53,6 +54,9 @@ func diagError(summary, detail string) []*tfprotov6.Diagnostic {
 // served for it.
 type Server struct {
 	ProviderName string
+	// Settings has what the stack says, from ConfigureProvider on. The servers
+	// behind this one have the same.
+	Settings *settings.Chosen
 
 	ResourceOwner     map[string]tfprotov6.ProviderServer
 	DataSourceOwner   map[string]tfprotov6.ProviderServer
@@ -78,10 +82,8 @@ func (s *Server) dataSourceOwner(typeName string) (tfprotov6.ProviderServer, err
 	return sub, nil
 }
 
-// --- Provider-level RPCs: answered directly, the SAME real, trivial
-// response every one of the three real sub-server types already gives
-// (confirmed identical before building this, not assumed) -- no
-// delegation, no ambiguity about which sub-server would even own these. ---
+// The provider itself is answered here. What a stack says goes to every server
+// behind this one, because they all have the same Settings.
 
 func (s *Server) GetMetadata(context.Context, *tfprotov6.GetMetadataRequest) (*tfprotov6.GetMetadataResponse, error) {
 	resources := make([]tfprotov6.ResourceMetadata, 0, len(s.ResourceSchemas))
@@ -97,7 +99,7 @@ func (s *Server) GetMetadata(context.Context, *tfprotov6.GetMetadataRequest) (*t
 
 func (s *Server) GetProviderSchema(context.Context, *tfprotov6.GetProviderSchemaRequest) (*tfprotov6.GetProviderSchemaResponse, error) {
 	return &tfprotov6.GetProviderSchemaResponse{
-		Provider:          &tfprotov6.Schema{Version: 1, Block: &tfprotov6.SchemaBlock{}},
+		Provider:          settings.Schema(s.ProviderName),
 		ResourceSchemas:   s.ResourceSchemas,
 		DataSourceSchemas: s.DataSourceSchemas,
 	}, nil
@@ -108,11 +110,11 @@ func (s *Server) GetResourceIdentitySchemas(context.Context, *tfprotov6.GetResou
 }
 
 func (s *Server) ValidateProviderConfig(_ context.Context, req *tfprotov6.ValidateProviderConfigRequest) (*tfprotov6.ValidateProviderConfigResponse, error) {
-	return &tfprotov6.ValidateProviderConfigResponse{PreparedConfig: req.Config}, nil
+	return settings.Validate(s.ProviderName, req)
 }
 
-func (s *Server) ConfigureProvider(context.Context, *tfprotov6.ConfigureProviderRequest) (*tfprotov6.ConfigureProviderResponse, error) {
-	return &tfprotov6.ConfigureProviderResponse{}, nil
+func (s *Server) ConfigureProvider(_ context.Context, req *tfprotov6.ConfigureProviderRequest) (*tfprotov6.ConfigureProviderResponse, error) {
+	return s.Settings.Configure(s.ProviderName, req)
 }
 
 func (s *Server) StopProvider(context.Context, *tfprotov6.StopProviderRequest) (*tfprotov6.StopProviderResponse, error) {

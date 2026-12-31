@@ -13,6 +13,7 @@ import (
 
 	"github.com/ubiquex/ubx-provider-dynamic/internal/names"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/restexec"
+	"github.com/ubiquex/ubx-provider-dynamic/internal/settings"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/unsent"
 )
 
@@ -42,6 +43,8 @@ func withOperationTimeout(ctx context.Context, d time.Duration) (context.Context
 type Server struct {
 	ProviderName string
 	Resources    map[string]*ResourceType
+	// Settings has what the stack says, from ConfigureProvider on.
+	Settings *settings.Chosen
 	// DataSources is UBI-186's own real data-source-serving field,
 	// populated only by a [dynamic_providers.<name>] entry with
 	// data_sources = true (main.go's own discoverydoc dispatch --
@@ -169,13 +172,7 @@ func (s *Server) GetProviderSchema(context.Context, *tfprotov6.GetProviderSchema
 		dataSourceSchemas[name] = rt.Schema
 	}
 	return &tfprotov6.GetProviderSchemaResponse{
-		// Empty provider-level config block: this binary's own real
-		// configuration comes from .ubx/config at process startup (see
-		// internal/config's own doc comment on why GetProviderSchema
-		// can't wait for a ConfigureProvider-delivered config to exist),
-		// not from an HCL provider block Terraform/ubx would populate
-		// here.
-		Provider:          &tfprotov6.Schema{Version: 1, Block: &tfprotov6.SchemaBlock{}},
+		Provider:          settings.Schema(s.ProviderName),
 		ResourceSchemas:   resourceSchemas,
 		DataSourceSchemas: dataSourceSchemas,
 	}, nil
@@ -186,14 +183,11 @@ func (s *Server) GetResourceIdentitySchemas(context.Context, *tfprotov6.GetResou
 }
 
 func (s *Server) ValidateProviderConfig(_ context.Context, req *tfprotov6.ValidateProviderConfigRequest) (*tfprotov6.ValidateProviderConfigResponse, error) {
-	return &tfprotov6.ValidateProviderConfigResponse{PreparedConfig: req.Config}, nil
+	return settings.Validate(s.ProviderName, req)
 }
 
-func (s *Server) ConfigureProvider(context.Context, *tfprotov6.ConfigureProviderRequest) (*tfprotov6.ConfigureProviderResponse, error) {
-	// Real auth wiring is Phase 2 (UBI-158's own explicit scope) -- this
-	// binary is already fully configured from .ubx/config by the time
-	// main.go builds the Server, so there is nothing left to do here.
-	return &tfprotov6.ConfigureProviderResponse{}, nil
+func (s *Server) ConfigureProvider(_ context.Context, req *tfprotov6.ConfigureProviderRequest) (*tfprotov6.ConfigureProviderResponse, error) {
+	return s.Settings.Configure(s.ProviderName, req)
 }
 
 func (s *Server) StopProvider(context.Context, *tfprotov6.StopProviderRequest) (*tfprotov6.StopProviderResponse, error) {

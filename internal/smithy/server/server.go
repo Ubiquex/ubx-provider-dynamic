@@ -41,6 +41,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 
 	"github.com/ubiquex/ubx-provider-dynamic/internal/restexec"
+	"github.com/ubiquex/ubx-provider-dynamic/internal/settings"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/smithy"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/smithy/wireexec"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/unsent"
@@ -53,6 +54,8 @@ import (
 type Server struct {
 	ProviderName string
 	Resources    map[string]*smithy.BuiltResource
+	// Settings has what the stack says, from ConfigureProvider on.
+	Settings *settings.Chosen
 	// DataSources is UBI-186's own real data-source-serving field --
 	// populated only by a [dynamic_providers.<name>] entry with
 	// data_sources = true (main.go's own dispatch), always nil/empty
@@ -131,7 +134,7 @@ func (s *Server) GetProviderSchema(context.Context, *tfprotov6.GetProviderSchema
 		dataSourceSchemas[name] = ds.Schema
 	}
 	return &tfprotov6.GetProviderSchemaResponse{
-		Provider:          &tfprotov6.Schema{Version: 1, Block: &tfprotov6.SchemaBlock{}},
+		Provider:          settings.Schema(s.ProviderName),
 		ResourceSchemas:   resourceSchemas,
 		DataSourceSchemas: dataSourceSchemas,
 	}, nil
@@ -142,11 +145,11 @@ func (s *Server) GetResourceIdentitySchemas(context.Context, *tfprotov6.GetResou
 }
 
 func (s *Server) ValidateProviderConfig(_ context.Context, req *tfprotov6.ValidateProviderConfigRequest) (*tfprotov6.ValidateProviderConfigResponse, error) {
-	return &tfprotov6.ValidateProviderConfigResponse{PreparedConfig: req.Config}, nil
+	return settings.Validate(s.ProviderName, req)
 }
 
-func (s *Server) ConfigureProvider(context.Context, *tfprotov6.ConfigureProviderRequest) (*tfprotov6.ConfigureProviderResponse, error) {
-	return &tfprotov6.ConfigureProviderResponse{}, nil
+func (s *Server) ConfigureProvider(_ context.Context, req *tfprotov6.ConfigureProviderRequest) (*tfprotov6.ConfigureProviderResponse, error) {
+	return s.Settings.Configure(s.ProviderName, req)
 }
 
 func (s *Server) StopProvider(context.Context, *tfprotov6.StopProviderRequest) (*tfprotov6.StopProviderResponse, error) {
