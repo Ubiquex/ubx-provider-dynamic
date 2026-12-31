@@ -107,6 +107,16 @@ func (rt *ResourceType) requireClient() (*restexec.Client, error) {
 	return rt.Client.For(rt.Settings.Values())
 }
 
+// change is requireClient for a request that makes, changes or deletes something. The
+// login for it is there then, or nothing was sent.
+func (rt *ResourceType) change(ctx context.Context) (*restexec.Client, error) {
+	client, err := rt.requireClient()
+	if err == nil {
+		err = client.Ready(ctx)
+	}
+	return client, err
+}
+
 func diagError(summary, detail string) []*tfprotov6.Diagnostic {
 	return []*tfprotov6.Diagnostic{{Severity: tfprotov6.DiagnosticSeverityError, Summary: summary, Detail: detail}}
 }
@@ -487,7 +497,7 @@ func (s *Server) applyCreate(ctx context.Context, rt *ResourceType, req *tfproto
 		return unsent.Refuse("create resource", fmt.Sprintf("the API takes no %s in the create of %s. Nothing was sent", strings.Join(lost, ", "), rt.TypeName))
 	}
 
-	client, err := rt.requireClient()
+	client, err := rt.change(ctx)
 	if err != nil {
 		return unsent.Refuse("create resource", err.Error())
 	}
@@ -654,7 +664,7 @@ func (s *Server) send(ctx context.Context, rt *ResourceType, c *change, w *write
 		return refuse("build update request", err.Error())
 	}
 
-	client, err := rt.requireClient()
+	client, err := rt.change(ctx)
 	if err != nil {
 		return refuse("update resource", err.Error())
 	}
@@ -714,7 +724,7 @@ func (s *Server) applyDestroy(ctx context.Context, rt *ResourceType, req *tfprot
 	}
 	path, _ = sameRequest(rt.DeleteOperation, path)
 
-	client, err := rt.requireClient()
+	client, err := rt.change(ctx)
 	if err != nil {
 		return unsent.Refuse("destroy resource", err.Error())
 	}

@@ -305,6 +305,7 @@ type atPlace struct {
 	dir  string // has the snapshot
 	net  *internet
 	read map[string]bool // the variables that a run has read
+	bare bool            // it starts with nothing in its environment, also no proxy
 }
 
 func openPlace(t *testing.T, name string) *atPlace {
@@ -387,6 +388,9 @@ func (x *atPlace) start(t *testing.T, binary string, said map[string]string) (*r
 	cmd.Dir = t.TempDir()
 	cmd.Env = []string{"UBX_TEST_SERVE=1", "UBX_DYNAMIC_PROVIDER_NAME=" + x.name, "UBX_SNAPSHOT_PATH=" + x.dir,
 		"HOME=" + cmd.Dir, "TMPDIR=" + os.TempDir(), "HTTPS_PROXY=" + x.net.URL, "HTTP_PROXY=" + x.net.URL, "SSL_CERT_FILE=" + filepath.Join(x.dir, "ca.pem")}
+	if x.bare {
+		cmd.Env = cmd.Env[:3]
+	}
 	for name, v := range x.env {
 		if !slices.Contains(x.needs.Environment, name) {
 			t.Errorf("%s isn't in needs, so ubx doesn't give it", name)

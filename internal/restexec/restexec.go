@@ -177,10 +177,25 @@ func (c *Client) leave(req *http.Request) error {
 	}
 	if c.Authenticator != nil {
 		if err := c.Authenticator.Apply(req); err != nil {
-			return &unsent{fmt.Errorf("restexec: apply auth: %w", err)}
+			later, _ := err.(interface{ Later() bool })
+			return &unsent{&NoLogin{why: err, Later: later != nil && later.Later()}}
 		}
 	}
 	return nil
+}
+
+// Ready looks for the login that a request needs, and sends nothing. A change asks
+// for it before it does anything else: what fails here is surely a change that
+// nothing was sent for.
+func (c *Client) Ready(ctx context.Context) error {
+	if c.Authenticator == nil {
+		return nil
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.BaseURL, nil)
+	if err != nil {
+		return fmt.Errorf("restexec: the address of the API: %w", err)
+	}
+	return c.leave(req)
 }
 
 // stay refuses a redirect to another host. Go leaves the Authorization header

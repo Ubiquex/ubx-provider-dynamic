@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"fmt"
 	"maps"
 
@@ -28,6 +29,16 @@ func (s *Server) api(region string) (*ccapi.Client, error) {
 		return nil, err
 	}
 	return &ccapi.Client{Rest: rest}, nil
+}
+
+// change is api for a request that makes, changes or deletes something. The login
+// for it is there then, or nothing was sent. A plan needs none.
+func (s *Server) change(ctx context.Context, region string) (*ccapi.Client, error) {
+	api, err := s.api(region)
+	if err == nil {
+		err = api.Rest.Ready(ctx)
+	}
+	return api, err
 }
 
 // placed is a state with its region. One that has none is from before the state had

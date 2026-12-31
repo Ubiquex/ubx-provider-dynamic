@@ -36,6 +36,18 @@ type unsent struct{ why error }
 func (e *unsent) Error() string { return e.why.Error() }
 func (e *unsent) Unwrap() error { return e.why }
 
+// NoLogin is that there is no login for a request, so it never left.
+type NoLogin struct {
+	why error
+	// Later is that there can be one in a moment: who gives it had no answer.
+	Later bool
+	// Unclear is as in APIError: an attempt before this one can have done the work.
+	Unclear bool
+}
+
+func (e *NoLogin) Error() string { return e.why.Error() }
+func (e *NoLogin) Unwrap() error { return e.why }
+
 // send does a request, and again as c.Retry says if the API can't answer now or
 // the connection is lost.
 func (c *Client) send(ctx context.Context, what string, once func() (int, any, http.Header, error)) (status int, decoded any, header http.Header, err error) {
@@ -55,6 +67,13 @@ func (c *Client) send(ctx context.Context, what string, once func() (int, any, h
 		var refused *APIError
 		if errors.As(err, &refused) {
 			refused.Unclear = unclear
+		}
+		var nobody *NoLogin
+		if errors.As(err, &nobody) {
+			nobody.Unclear = unclear
+			if !nobody.Later {
+				return 0, nil, nil, c.undone(unclear, err)
+			}
 		}
 		if errors.Is(err, ErrOtherHost) || errors.Is(err, hosts.ErrNotDeclared) || status != 0 && !isRetryableStatus(status) || refused != nil && refused.Refused {
 			return status, decoded, header, err
