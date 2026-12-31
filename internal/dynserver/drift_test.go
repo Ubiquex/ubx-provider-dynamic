@@ -52,7 +52,6 @@ func TestReadResource_DriftIgnore_NeverReportsConfiguredFields(t *testing.T) {
 
 	current := objValue(rt, map[string]tftypes.Value{
 		"owner":   tftypes.NewValue(tftypes.String, "acme"),
-		"repo":    tftypes.NewValue(tftypes.String, "widgets"),
 		"name":    tftypes.NewValue(tftypes.String, "widgets"),
 		"private": tftypes.NewValue(tftypes.Bool, true),
 	})
@@ -101,7 +100,6 @@ func TestApplyResourceChange_Create_DriftNormalize_LowercasesBeforeRecording(t *
 	planned := objValue(rt, map[string]tftypes.Value{
 		"org":   tftypes.NewValue(tftypes.String, "acme"),
 		"owner": tftypes.NewValue(tftypes.String, "acme"),
-		"repo":  tftypes.NewValue(tftypes.String, "widgets-example"),
 		"name":  tftypes.NewValue(tftypes.String, "WIDGETS-Example"),
 	})
 

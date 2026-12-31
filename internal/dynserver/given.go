@@ -203,9 +203,13 @@ func ofOne(s *openapi3.Schema) openapi3.Schemas {
 func means(name, param []string) int {
 	whole, last := strings.Join(name, ""), param[len(param)-1]
 	for i := range param {
-		if whole == strings.Join(param[i:], "") {
-			return i
+		if whole != strings.Join(param[i:], "") {
+			continue
 		}
+		if part := i > 0 && i < len(param)-1; part && isID(param) {
+			return len(param) + i // {share_resource_id} is the id of the answer, and its resource_id is what is shared
+		}
+		return i
 	}
 	const (
 		alike = 10 // after any end of the name
@@ -280,11 +284,7 @@ type given struct {
 
 // giveID makes the attribute for the ID one that only the API sets, if the API
 // gives it.
-func (rt *ResourceType) giveID(doc *openapi3.T, attrs []*tfprotov6.SchemaAttribute) {
-	rt.who, rt.whoAt = whoGives(doc, rt.Resource)
-	if rt.who == byUser && len(rt.whoAt) > 0 {
-		rt.asWritten, rt.whoAt = rt.whoAt, nil
-	}
+func (rt *ResourceType) giveID(attrs []*tfprotov6.SchemaAttribute) {
 	if rt.who != byAPI {
 		return
 	}
@@ -321,9 +321,23 @@ func (rt *ResourceType) giveID(doc *openapi3.T, attrs []*tfprotov6.SchemaAttribu
 	}
 }
 
-// IdentityAttrs are the attributes that one of this type is found with: the
-// parameters of the path that it is read at.
-func (rt *ResourceType) IdentityAttrs() []string { return rt.inPath() }
+// IdentityAttrs are the attributes that one of this type is found with, for
+// identity.json: what has the parameters of the path that it is read at. ubx
+// looks for them at the top of a state, so for a name in the metadata it is the
+// metadata.
+func (rt *ResourceType) IdentityAttrs() []string {
+	var out []string
+	for _, attr := range rt.Address() {
+		if attr, _, _ = strings.Cut(attr, "."); !slices.Contains(out, attr) {
+			out = append(out, attr)
+		}
+	}
+	return out
+}
+
+// Address are the attributes that the address is made from, with a dot before
+// one that is inside another.
+func (rt *ResourceType) Address() []string { return rt.inPath() }
 
 // WhoGivesTheID is the rule above for this type, for comparing it with another one.
 func (rt *ResourceType) WhoGivesTheID() (who string, at []string) {
@@ -387,25 +401,6 @@ func (rt *ResourceType) sent(planned tftypes.Value) string {
 		}
 	}
 	return ""
-}
-
-// another refuses a create whose body has another ID than the address where the
-// thing is read, like the name and the repo of a repository. ubx would make the
-// one, and read and delete the other.
-func (rt *ResourceType) another(planned tftypes.Value, body any) error {
-	attr := ""
-	if n := len(rt.PathParams); n > 0 {
-		attr = rt.inPath()[n-1]
-	}
-	params, err := extractStringAttrs(planned, rt.PathParams, rt.PathParamAttr)
-	if err != nil || len(rt.asWritten) == 0 {
-		return nil // the read says what is missing
-	}
-	is, wants := params[rt.PathParams[len(rt.PathParams)-1]], (&given{at: rt.asWritten}).from(rt, body)
-	if wants == "" || strings.EqualFold(is, wants) {
-		return nil
-	}
-	return fmt.Errorf("%s and %s are the same thing to the API, and here they are two. Nothing was sent", attr, strings.Join(rt.asWritten, "."))
 }
 
 // written refuses a create that has the ID already.

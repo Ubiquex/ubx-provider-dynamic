@@ -218,7 +218,6 @@ func TestServer_FullCRUDLifecycle(t *testing.T) {
 	planned := objValue(rt, map[string]tftypes.Value{
 		"org":     tftypes.NewValue(tftypes.String, "acme"),
 		"owner":   tftypes.NewValue(tftypes.String, "acme"),
-		"repo":    tftypes.NewValue(tftypes.String, "widgets"),
 		"name":    tftypes.NewValue(tftypes.String, "widgets"),
 		"private": tftypes.NewValue(tftypes.Bool, true),
 		"id":      tftypes.NewValue(tftypes.Number, nil),
@@ -330,7 +329,6 @@ func TestServer_DestroyWithoutPlannedPrivate_Refused(t *testing.T) {
 
 	prior := objValue(rt, map[string]tftypes.Value{
 		"owner": tftypes.NewValue(tftypes.String, "acme"),
-		"repo":  tftypes.NewValue(tftypes.String, "widgets"),
 		"name":  tftypes.NewValue(tftypes.String, "widgets"),
 	})
 	resp, err := srv.ApplyResourceChange(ctx, &tfprotov6.ApplyResourceChangeRequest{

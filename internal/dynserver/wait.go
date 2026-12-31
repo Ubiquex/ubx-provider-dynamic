@@ -106,7 +106,10 @@ func (s *Server) after(ctx context.Context, rt *ResourceType, a answer, verb str
 	if v, err = applyNormalizers(v, rt.Drift.Normalize); err != nil {
 		return v, diagError("normalize "+verb+" result", err.Error()), nil
 	}
-	if v, err = mergeCarryForward(v, planned, carryForwardFields(rt)); err != nil {
+	if v, err = mergeCarryForward(v, planned, carryForwardFields(rt)); err == nil {
+		v, err = rt.keepOwn(v, planned)
+	}
+	if err != nil {
 		return v, diagError("merge "+verb+" result", err.Error()), nil
 	}
 	return v, nil, nil

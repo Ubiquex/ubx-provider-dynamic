@@ -269,7 +269,7 @@ func (rt *ResourceType) settlePath() {
 		}
 		rt.Names[g.attr].ReadOnly = true
 	}
-	for _, attr := range slices.Concat(rt.inPath(), resolveAttrNames(rt.CreatePathParams, rt.CreatePathParamAttr)) {
+	for _, attr := range rt.onlyPath() {
 		if owned[attr] || slices.ContainsFunc(rt.Updates, func(w *write) bool { return w.takes[attr] != nil && !w.takes[attr].ReadOnly }) {
 			continue
 		}
@@ -278,6 +278,7 @@ func (rt *ResourceType) settlePath() {
 		}
 		rt.Names[attr].ReadOnly, rt.Names[attr].CreateOnly = false, true
 	}
+	rt.settleOwn()
 }
 
 // lost is what the user wrote and a create can't say. It would be reported as
@@ -360,4 +361,11 @@ func (w *write) settable(body map[string]any) map[string]any {
 	return uschema.Settable(body, resourcemap.RequestBodySchema(w.op)).(map[string]any)
 }
 
+// inPath are the attributes with the parameters of the path that it is read at.
 func (rt *ResourceType) inPath() []string { return resolveAttrNames(rt.PathParams, rt.PathParamAttr) }
+
+// onlyPath are the attributes that are there for the paths of the read and the
+// create. One that the thing has itself under another name isn't one of them.
+func (rt *ResourceType) onlyPath() []string {
+	return slices.DeleteFunc(slices.Concat(rt.inPath(), resolveAttrNames(rt.CreatePathParams, rt.CreatePathParamAttr)), rt.isOwn)
+}

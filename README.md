@@ -454,15 +454,24 @@ A spec has no word for who gives an ID. The rule is in
 Where they differ, somebody has looked, and the test has the list.
 
 If the user gives the ID, it can be in the address and in the body under two
-names, like `repo` and `name` of a repository, or `name` and `metadata.name` in
-Kubernetes. A create with two different ones is refused with nothing sent. `ubx`
-would make the one, and read and delete the other.
+names: a repository is read at `/repos/{owner}/{repo}` and created with a `name`.
+The user writes it once, where the thing itself has it, and the address is made
+from that. So a repository has a `name` and no `repo`, and everything in
+Kubernetes has its `metadata.name` and `metadata.namespace` and no `name` and
+`namespace` beside the metadata (`internal/dynserver/own.go`).
+
+A new name in a change is what the thing is called after it, if a change takes
+one. An ID never changes, and neither does what the spec says cannot be updated,
+like the name of a thing in Kubernetes.
 
 If the API made a thing and the answer has no ID, that is an error that says so
 and what the answer had. The thing is there, and `ubx` doesn't know it.
 
-`identity.json` of a snapshot has all parameters of the read path for every type
-with an OpenAPI spec. The engine finds a thing with them. A snapshot that was
+`identity.json` of a snapshot has the attributes that the read path is made from,
+for every type with an OpenAPI spec. The engine finds a thing with them. It looks
+for them at the top of a state. So for a name in the metadata the file has
+`metadata`, and somebody who adopts a config map writes
+`{"metadata": {"name": "a", "namespace": "b"}}`. A snapshot that was
 generated before this has no such file, or one without these types, so a release
 of this provider needs new snapshots.
 

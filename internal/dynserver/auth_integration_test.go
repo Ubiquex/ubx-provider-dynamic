@@ -55,7 +55,7 @@ func TestServer_AuthenticatedReadResource_RealAuthFlow(t *testing.T) {
 
 	current := objValue(rt, map[string]tftypes.Value{
 		"owner": tftypes.NewValue(tftypes.String, "acme"),
-		"repo":  tftypes.NewValue(tftypes.String, "widgets"),
+		"name":  tftypes.NewValue(tftypes.String, "widgets"),
 	})
 	resp, err := srv.ReadResource(t.Context(), &tfprotov6.ReadResourceRequest{
 		TypeName:     "test_repo",
@@ -88,7 +88,7 @@ func TestServer_UnauthenticatedReadResource_RealRejection(t *testing.T) {
 
 	current := objValue(rt, map[string]tftypes.Value{
 		"owner": tftypes.NewValue(tftypes.String, "acme"),
-		"repo":  tftypes.NewValue(tftypes.String, "widgets"),
+		"name":  tftypes.NewValue(tftypes.String, "widgets"),
 	})
 	resp, err := srv.ReadResource(t.Context(), &tfprotov6.ReadResourceRequest{
 		TypeName:     "test_repo",

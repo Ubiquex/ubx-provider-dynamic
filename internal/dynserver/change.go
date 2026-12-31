@@ -150,7 +150,7 @@ func (c *change) whole(w *write) (map[string]any, []string) {
 		}
 	}
 	// What is in the path is in the body too if it changes, or has to be there.
-	same := slices.DeleteFunc(c.rt.inPath(), func(attr string) bool { return !names.Same(c.was[attr], c.is[attr]) })
+	same := slices.DeleteFunc(c.rt.inPath(), func(attr string) bool { return c.rt.isOwn(attr) || !names.Same(c.was[attr], c.is[attr]) })
 	return w.put(c.is, same), cannot
 }
 
@@ -277,7 +277,7 @@ func (rt *ResourceType) fill(prior, planned tftypes.Value) (tftypes.Value, tftyp
 	}
 	was, is = maps.Clone(was), maps.Clone(is)
 	inRead := rt.inPath()
-	for _, attr := range slices.Concat(inRead, resolveAttrNames(rt.CreatePathParams, rt.CreatePathParamAttr)) {
+	for _, attr := range rt.onlyPath() {
 		if !is[attr].IsKnown() {
 			is[attr] = was[attr]
 		} else if was[attr].IsNull() && !slices.Contains(inRead, attr) {

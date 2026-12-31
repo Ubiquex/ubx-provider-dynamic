@@ -105,8 +105,8 @@ type Result struct {
 type definition struct {
 	name                       string
 	method, createPath, readAt string
-	// identity are the attributes that ubx finds one with, as the generator
-	// writes them into identity.json.
+	// identity are the attributes that ubx finds one with, with a dot before one
+	// that is inside another. identity.json has what is before the dot.
 	identity []string
 }
 
@@ -393,18 +393,16 @@ func unknown(err error) bool {
 // adopt reads the thing with what identifies it and nothing else, which is all
 // that ubx has when it takes over what somebody else has made.
 func (r *round) adopt(state tftypes.Value) (stopped bool) {
-	all, only := map[string]tftypes.Value{}, map[string]tftypes.Value{}
-	if err := state.As(&all); err != nil {
+	all := map[string]tftypes.Value{}
+	only, err := r.only(state)
+	if err == nil {
+		err = state.As(&all)
+	}
+	if err != nil {
 		r.stop(ReadAgain, unclear, "%v", err)
 		return true
 	}
-	for name, v := range all {
-		only[name] = tftypes.NewValue(v.Type(), nil)
-		if slices.Contains(r.def.identity, name) {
-			only[name] = v
-		}
-	}
-	got, err := r.p.read(r.ctx, r.def.name, tftypes.NewValue(state.Type(), only))
+	got, err := r.p.read(r.ctx, r.def.name, only)
 	adopted := map[string]tftypes.Value{}
 	if err == nil {
 		err = got.As(&adopted)
@@ -433,6 +431,27 @@ func (r *round) adopt(state tftypes.Value) (stopped bool) {
 		}
 	}
 	return false
+}
+
+// only is a state with what identifies the thing and nothing else.
+func (r *round) only(state tftypes.Value) (tftypes.Value, error) {
+	none := map[string]tftypes.Value{}
+	for name, t := range state.Type().(tftypes.Object).AttributeTypes {
+		none[name] = tftypes.NewValue(t, nil)
+	}
+	only := tftypes.NewValue(state.Type(), none)
+	for _, attr := range r.def.identity {
+		path := strings.Split(attr, ".")
+		v, ok := valueAt(state, path)
+		if !ok {
+			return only, fmt.Errorf("the state has no %s", attr)
+		}
+		var err error
+		if only, err = with(only, path, plain(v)); err != nil {
+			return only, err
+		}
+	}
+	return only, nil
 }
 
 // shows says whether an answer has what was sent under its name. If it has an

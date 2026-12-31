@@ -116,6 +116,10 @@ func TestWhoGivesTheID(t *testing.T) {
 		// https://developers.cloudflare.com/api/resources/zones/methods/create/
 		{"cloudflare", "cloudflare", "POST", "/zones", "/zones/{zone_id}", ByAPI, "result.id"},
 
+		// What is shared has a resource_id, which the request has, and the share
+		// of it an id. The answer has to have both.
+		{"cloudflare", "cloudflare", "POST", "/accounts/{account_id}/shares/{share_id}/resources", "/accounts/{account_id}/shares/{share_id}/resources/{share_resource_id}", ByAPI, "result.id"},
+
 		// "name must be unique within a namespace", and the client gives it:
 		// https://kubernetes.io/docs/concepts/overview/working-with-objects/names/
 		{"kubernetes", "kubernetes", "POST", "/api/v1/namespaces/{namespace}/configmaps", "/api/v1/namespaces/{namespace}/configmaps/{name}", ByBody, "metadata.name"},

@@ -163,7 +163,7 @@ func (s *Snapshot) define() error {
 	}
 	for name, t := range types {
 		m := memberOf[name]
-		s.defs[m] = append(s.defs[m], definition{name: name, method: t.CreateMethod, createPath: t.CreatePath, readAt: t.ReadPath, identity: t.IdentityAttrs()})
+		s.defs[m] = append(s.defs[m], definition{name: name, method: t.CreateMethod, createPath: t.CreatePath, readAt: t.ReadPath, identity: t.Address()})
 	}
 	for m, defs := range s.defs {
 		slices.SortFunc(defs, func(a, b definition) int { return strings.Compare(a.name, b.name) })

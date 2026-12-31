@@ -51,7 +51,6 @@ func TestApplyResourceChange_Create_TerminalStatus_ReturnsDiagnosticsNoError(t *
 	planned := objValue(rt, map[string]tftypes.Value{
 		"org":   tftypes.NewValue(tftypes.String, "acme"),
 		"owner": tftypes.NewValue(tftypes.String, "acme"),
-		"repo":  tftypes.NewValue(tftypes.String, "widgets"),
 		"name":  tftypes.NewValue(tftypes.String, "widgets"),
 	})
 
@@ -76,7 +75,6 @@ func TestApplyResourceChange_Create_AmbiguousStatus_ReturnsErrorNoDiagnostics(t 
 	planned := objValue(rt, map[string]tftypes.Value{
 		"org":   tftypes.NewValue(tftypes.String, "acme"),
 		"owner": tftypes.NewValue(tftypes.String, "acme"),
-		"repo":  tftypes.NewValue(tftypes.String, "widgets"),
 		"name":  tftypes.NewValue(tftypes.String, "widgets"),
 	})
 
@@ -110,12 +108,10 @@ func TestApplyResourceChange_Update_TerminalVsAmbiguous(t *testing.T) {
 			srv, rt := buildTestServerWithClient(t, noRetryClient(ts.URL))
 			state := objValue(rt, map[string]tftypes.Value{
 				"owner": tftypes.NewValue(tftypes.String, "acme"),
-				"repo":  tftypes.NewValue(tftypes.String, "widgets"),
 				"name":  tftypes.NewValue(tftypes.String, "widgets"),
 			})
 			renamed := objValue(rt, map[string]tftypes.Value{
 				"owner": tftypes.NewValue(tftypes.String, "acme"),
-				"repo":  tftypes.NewValue(tftypes.String, "widgets"),
 				"name":  tftypes.NewValue(tftypes.String, "gadgets"),
 			})
 
@@ -154,7 +150,6 @@ func TestApplyResourceChange_Destroy_TerminalVsAmbiguous(t *testing.T) {
 			srv, rt := buildTestServerWithClient(t, noRetryClient(ts.URL))
 			state := objValue(rt, map[string]tftypes.Value{
 				"owner": tftypes.NewValue(tftypes.String, "acme"),
-				"repo":  tftypes.NewValue(tftypes.String, "widgets"),
 				"name":  tftypes.NewValue(tftypes.String, "widgets"),
 			})
 
@@ -193,7 +188,7 @@ func TestReadResource_AmbiguousStatus_ReturnsErrorNoResponse(t *testing.T) {
 	srv, rt := buildTestServerWithClient(t, noRetryClient(ts.URL))
 	current := objValue(rt, map[string]tftypes.Value{
 		"owner": tftypes.NewValue(tftypes.String, "acme"),
-		"repo":  tftypes.NewValue(tftypes.String, "widgets"),
+		"name":  tftypes.NewValue(tftypes.String, "widgets"),
 	})
 
 	resp, err := srv.ReadResource(t.Context(), &tfprotov6.ReadResourceRequest{

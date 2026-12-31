@@ -102,6 +102,9 @@ func (s *Standin) input(method, create, read string, e extent) (Input, error) {
 			put(in.Body, who.inBody, s.spec.make(sh, least, 0))
 		}
 		in.Path[in.Param] = fmt.Sprint(valueAt(in.Body, who.inBody))
+		for name, at := range s.spec.beside(item, o) {
+			put(in.Body, at, in.Path[name])
+		}
 	case ByAPI, Unsaid:
 		delete(in.Path, in.Param)
 		in.At = s.spec.whereID(o.answer, s.spec.place(o.answer, s.spec.bodyOf(o)), item)
@@ -230,12 +233,12 @@ func (s *Standin) Changes(read string, in Input) ([]Change, Reason) {
 		marks = append(marks, created)
 	}
 	marks = append(append(marks, bodies...), s.spec.thingIn(item.ops["GET"], s.place))
-	who := identity{}
+	who, beside := identity{}, map[string][]string{}
 	for _, r := range s.spec.routes {
 		for _, c := range r.ops {
 			for _, h := range s.spec.makes(c) {
 				if h.route == item && h.fill == nil && who.inBody == nil {
-					who = s.spec.identify(item, c)
+					who, beside = s.spec.identify(item, c), s.spec.beside(item, c)
 				}
 			}
 		}
@@ -274,7 +277,7 @@ func (s *Standin) Changes(read string, in Input) ([]Change, Reason) {
 			if s.spec.fold && (name == "provisioningState" || strings.EqualFold(name, "etag")) {
 				continue // the API sets them, whatever a spec says
 			}
-			if sh.readOnly || sh.writeOnly || slices.Equal(at, who.inBody) || slices.Equal(at, id) || len(at) == 1 && where[Letters(name)] || Letters(name) == Letters(in.Param) || s.spec.onlyCreated(at, marks) {
+			if sh.readOnly || sh.writeOnly || slices.Equal(at, who.inBody) || slices.Equal(at, beside[name]) || slices.Equal(at, id) || len(at) == 1 && where[Letters(name)] || Letters(name) == Letters(in.Param) || s.spec.onlyCreated(at, marks) {
 				continue
 			}
 			if len(s.spec.allProps(props[name])) > 0 && len(at) < 3 {

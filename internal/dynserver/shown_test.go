@@ -158,10 +158,6 @@ func TestTheOwnerOfARepository(t *testing.T) {
 	x := newAPI(t, spec)
 	const isUser, isOrg, me = `{"login": "mona", "type": "User"}`, `{"login": "acme", "type": "Organization"}`, `{"login": "Mona"}`
 	made := says{201, nil, `{"name": "r", "size": 1, "owner": {"login": "o"}}`}
-	x.script(map[string][]says{"GET /users/acme": {{200, nil, isOrg}}})
-	if _, refused := x.apply(nil, object{"name": "r", "owner_path": "acme", "repo": "s"}); !strings.Contains(refused, "repo and name are the same thing to the API, and here they are two. Nothing was sent") {
-		t.Errorf("a create of r that is read at s says %q", refused)
-	}
 	for _, c := range []struct {
 		does, owner string
 		user, login says
@@ -177,7 +173,7 @@ func TestTheOwnerOfARepository(t *testing.T) {
 	} {
 		script := map[string][]says{"GET /users/" + c.owner: {c.user}, "GET /user": {c.login}, "POST /user/repos": {made}, "POST /orgs/acme/repos": {made}, "GET /repos/" + c.owner + "/r": {made}}
 		x.script(script)
-		_, refused := x.apply(nil, object{"name": "r", "owner_path": c.owner, "repo": "r", "size": c.size})
+		_, refused := x.apply(nil, object{"name": "r", "owner_path": c.owner, "size": c.size})
 		if (refused == "") != (c.says == "") || !strings.Contains(refused, c.says) {
 			t.Errorf("%s: the create says %q, want %q in it", c.does, refused, c.says)
 		}
