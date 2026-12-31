@@ -144,7 +144,7 @@ func googleFile(ctx context.Context, l *login, file string, raw []byte) (*pass, 
 	}
 	token, err := found.TokenSource.Token()
 	if err != nil {
-		return nil, err
+		return nil, errors.Join(err, lost(client))
 	}
 	out := bearer(token.AccessToken, token.Expiry)
 	if person {

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net"
+	"net/http"
 	"os"
 	"regexp"
 	"strings"
@@ -63,7 +64,7 @@ func findAzure(ctx context.Context, l *login) (*pass, error) {
 	switch {
 	case password != "":
 		made, err := azidentity.NewClientSecretCredential(tenant, id, password, &azidentity.ClientSecretCredentialOptions{ClientOptions: how, DisableInstanceDiscovery: true})
-		return azureToken(ctx, "the secret in AZURE_CLIENT_SECRET", made, err)
+		return azureToken(ctx, client, "the secret in AZURE_CLIENT_SECRET", made, err)
 	case certificate != "":
 		raw, err := os.ReadFile(certificate)
 		if err != nil {
@@ -75,7 +76,7 @@ func findAzure(ctx context.Context, l *login) (*pass, error) {
 			return nil, problemf("%s isn't a certificate with its key, or AZURE_CLIENT_CERTIFICATE_PASSWORD isn't its password", certificate)
 		}
 		made, err := azidentity.NewClientCertificateCredential(tenant, id, certs, key, &azidentity.ClientCertificateCredentialOptions{ClientOptions: how, DisableInstanceDiscovery: true})
-		return azureToken(ctx, "the certificate in "+certificate, made, err)
+		return azureToken(ctx, client, "the certificate in "+certificate, made, err)
 	case federated != "":
 		if _, err := os.Stat(federated); err != nil {
 			return nil, problemf("AZURE_FEDERATED_TOKEN_FILE names %s, and that can't be read", federated)
@@ -84,7 +85,7 @@ func findAzure(ctx context.Context, l *login) (*pass, error) {
 			secret.Know(string(raw))
 		}
 		made, err := azidentity.NewWorkloadIdentityCredential(&azidentity.WorkloadIdentityCredentialOptions{ClientOptions: how, ClientID: id, TenantID: tenant, TokenFilePath: federated, DisableInstanceDiscovery: true})
-		return azureToken(ctx, "the token in "+federated, made, err)
+		return azureToken(ctx, client, "the token in "+federated, made, err)
 	}
 
 	// A machine of another cloud answers at the same address, and one of Azure can be
@@ -96,7 +97,7 @@ func findAzure(ctx context.Context, l *login) (*pass, error) {
 			options.ID = azidentity.ClientID(id)
 		}
 		made, err := azidentity.NewManagedIdentityCredential(options)
-		p, err := azureToken(ctx, "the identity of this machine", made, err)
+		p, err := azureToken(ctx, client, "the identity of this machine", made, err)
 		var no *problem
 		if err == nil || name != "" || errors.As(err, &no) && no.later {
 			return p, err
@@ -143,7 +144,7 @@ var aadsts = regexp.MustCompile(`\bAADSTS[0-9]{4,8}\b`)
 // azureToken asks one place for a token. Of an error only the number is shown, which
 // Microsoft explains at https://login.microsoftonline.com/error. The text has the
 // whole answer in it.
-func azureToken(ctx context.Context, from string, source azcore.TokenCredential, err error) (*pass, error) {
+func azureToken(ctx context.Context, client *http.Client, from string, source azcore.TokenCredential, err error) (*pass, error) {
 	if err != nil {
 		return nil, problemf("%s can't be used", from)
 	}
@@ -151,7 +152,7 @@ func azureToken(ctx context.Context, from string, source azcore.TokenCredential,
 	if err == nil {
 		return bearer(token.Token, token.ExpiresOn), nil
 	}
-	if text, later := saysHTTP(err); text != "" {
+	if text, later := saysHTTP(errors.Join(err, lost(client))); text != "" {
 		return nil, &problem{text: text, later: later}
 	}
 	var no *azidentity.AuthenticationFailedError

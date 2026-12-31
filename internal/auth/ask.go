@@ -3,15 +3,18 @@ package auth
 import (
 	"bytes"
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"os"
 	"os/exec"
 	"strings"
+	"sync"
 	"time"
 
 	"golang.org/x/oauth2"
@@ -44,7 +47,7 @@ func asks(may *hosts.Allowed, only ...string) (*http.Client, error) {
 	may.Guard(t, machine)
 	to.Guard(t, machine)
 	return &http.Client{
-		Transport:     again{t},
+		Transport:     &again{to: t},
 		Timeout:       time.Minute,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}, nil
@@ -52,9 +55,34 @@ func asks(may *hosts.Allowed, only ...string) (*http.Client, error) {
 
 // again asks up to three times, if there is no answer or one that says that it is
 // too much or broken for now. To ask for a login twice does nothing.
-type again struct{ to http.RoundTripper }
+type again struct {
+	to http.RoundTripper
 
-func (a again) RoundTrip(req *http.Request) (*http.Response, error) {
+	mu   sync.Mutex
+	lost error
+}
+
+// lost is why the last request of a client had no answer, if it had none. The
+// libraries of Azure and Google give only a text of that.
+func lost(client *http.Client) error {
+	a := client.Transport.(*again)
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.lost
+}
+
+func (a *again) RoundTrip(req *http.Request) (*http.Response, error) {
+	resp, err := a.tries(req)
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.lost = nil
+	if err != nil {
+		a.lost = &url.Error{Op: req.Method, URL: "https://" + req.URL.Host, Err: err}
+	}
+	return resp, err
+}
+
+func (a *again) tries(req *http.Request) (*http.Response, error) {
 	for n := 1; ; n++ {
 		resp, err := a.to.RoundTrip(req)
 		if n == 3 || err == nil && resp.StatusCode < 500 && resp.StatusCode != http.StatusTooManyRequests ||
@@ -101,6 +129,13 @@ func saysHTTP(err error) (text string, later bool) {
 	var no *oauth2.RetrieveError
 	var op *net.OpError
 	var dns *net.DNSError
+	var none *url.Error
+	who := ""
+	if errors.As(err, &none) {
+		if u, err := url.Parse(none.URL); err == nil {
+			who = " from " + u.Host
+		}
+	}
 	switch {
 	case errors.As(err, &there):
 		return there.Error(), false
@@ -112,9 +147,13 @@ func saysHTTP(err error) (text string, later bool) {
 	case errors.As(err, &op) && op.Addr != nil:
 		return "no connection to " + op.Addr.String(), true
 	case errors.Is(err, context.DeadlineExceeded) || os.IsTimeout(err):
-		return "there was no answer in time", true
+		return "there was no answer" + who + " in time", true
 	case errors.Is(err, context.Canceled):
 		return "the request was stopped", true
+	case errors.As(err, new(*tls.CertificateVerificationError)):
+		return "the certificate" + strings.Replace(who, " from ", " of ", 1) + " isn't one that this machine trusts", false
+	case none != nil:
+		return "the connection ended without an answer" + who, true
 	}
 	return "", false
 }

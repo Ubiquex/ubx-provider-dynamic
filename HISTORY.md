@@ -228,3 +228,8 @@ once it had such a profile.
 The tests of the first part used addresses that can't exist, or looked first whether the
 proxy is used. That depends on somebody thinking of it. In a network where every address
 is this machine nothing can leave, and what tries is seen and fails the test.
+
+On the machines of GitHub nothing was found in that network at first, because their
+resolv.conf names 127.0.0.53. That is how it came out that a connection without an answer
+wasn't tested: the program crashed when STS was away, and for Azure and Google it said
+that there is no login. Now each way is tried with somebody who hangs up.

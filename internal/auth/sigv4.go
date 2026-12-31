@@ -345,13 +345,15 @@ func awsSays(err error) error {
 	case errors.As(err, &no) && word(no.ErrorCode()):
 		why = "AWS says " + no.ErrorCode()
 		later = no.ErrorFault() == smithy.FaultServer
-	case errors.As(err, &answer) && answer.HTTPResponse() != nil && !machine(answer.HTTPResponse().Request.URL.Hostname()):
+	case errors.As(err, &answer) && answer.HTTPResponse() != nil && answer.HTTPResponse().Request != nil && !machine(answer.HTTPResponse().Request.URL.Hostname()):
 		p := refused(answer.HTTPResponse().Request.URL.Host, answer.HTTPStatusCode(), "")
 		why, later = p.text, p.later
 	case errors.As(err, &profile):
 		why = "there is no profile " + profile.Profile
 	default:
-		if text, l := saysHTTP(err); text != "" && !strings.Contains(text, "169.254.") {
+		// Most machines have nothing at 169.254.169.254, and that says nothing. One that
+		// takes a connection there has something.
+		if text, l := saysHTTP(err); text != "" && (!strings.Contains(text, "169.254.169.254") || strings.HasPrefix(text, "the connection ended")) {
 			why, later = text, l
 		}
 	}

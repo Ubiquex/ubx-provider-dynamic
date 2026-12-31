@@ -5,10 +5,12 @@ import (
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/sha1"
+	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/json"
 	"encoding/pem"
+	"errors"
 	"fmt"
 	"io"
 	"maps"
@@ -37,7 +39,7 @@ func TestMain(m *testing.M) { offline.Main(m) }
 type world struct {
 	*testing.T
 	home string
-	fail string // "" or how every stand-in fails, see TestNothingOfALogin
+	fail string // "" or how every stand-in fails, see TestNothingOfALogin and TestNoAnswer
 
 	mu   sync.Mutex
 	got  []*http.Request
@@ -107,6 +109,12 @@ func (w *world) answers(at string, answer func(req *http.Request, body string) (
 		w.mu.Unlock()
 		if strings.HasPrefix(req.URL.Path, "/computeMetadata") {
 			rw.Header().Set("Metadata-Flavor", "Google")
+		}
+		if w.fail == "closes" {
+			if c, _, err := rw.(http.Hijacker).Hijack(); err == nil {
+				c.Close()
+			}
+			return
 		}
 		if w.fail != "" {
 			w.echo(rw, req, string(raw))
@@ -537,3 +545,36 @@ func everyLogin(w *world) {
 }
 
 func sha1Of(s string) string { return fmt.Sprintf("%x", sha1.Sum([]byte(s))) }
+
+// TestNoAnswer is that who gives the login is away: each connection is closed without
+// an answer. The error says so, and a wait goes on.
+func TestNoAnswer(t *testing.T) {
+	asked := 0
+	for name, x := range ways {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t)
+			w.fail = "closes"
+			x.prepare(w)
+			_, err := w.apply(x.provider, x.at, x.said)
+			if len(w.got) == 0 {
+				return // this way asks nobody
+			}
+			asked++
+			var p *problem
+			if !errors.As(err, &p) || !p.later || !strings.Contains(p.text, "the connection ended without an answer from "+w.got[0].Host) {
+				t.Errorf("it says %v, and that it can be there later is %v", err, p != nil && p.later)
+			}
+		})
+	}
+	if asked < 8 {
+		t.Errorf("only %d ways ask somebody", asked)
+	}
+}
+
+// A certificate that isn't trusted doesn't get better with waiting.
+func TestACertificateThatIsNotTrusted(t *testing.T) {
+	err := &url.Error{Op: "POST", URL: "https://login.example.com/hush", Err: &tls.CertificateVerificationError{Err: x509.UnknownAuthorityError{}}}
+	if text, later := saysHTTP(err); later || text != "the certificate of login.example.com isn't one that this machine trusts" {
+		t.Errorf("it says %q, and that it can be there later is %v", text, later)
+	}
+}
