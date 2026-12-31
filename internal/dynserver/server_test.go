@@ -163,9 +163,9 @@ func buildTestServer(t *testing.T, baseURL string) (*Server, *ResourceType) {
 	if err != nil {
 		t.Fatalf("Build: %v (notes: %v)", err, notes)
 	}
-	rt, ok := resources["test_repository"]
+	rt, ok := resources["test_repo"]
 	if !ok {
-		t.Fatalf("expected test_repository, got %v", resources)
+		t.Fatalf("expected test_repo, got %v", resources)
 	}
 	rt.Client = restexec.NewClient(baseURL, nil)
 	srv := &Server{ProviderName: "test", Resources: resources}
@@ -218,13 +218,12 @@ func TestServer_FullCRUDLifecycle(t *testing.T) {
 	planned := objValue(rt, map[string]tftypes.Value{
 		"org":     tftypes.NewValue(tftypes.String, "acme"),
 		"owner":   tftypes.NewValue(tftypes.String, "acme"),
-		"repo":    tftypes.NewValue(tftypes.String, "widgets"),
 		"name":    tftypes.NewValue(tftypes.String, "widgets"),
 		"private": tftypes.NewValue(tftypes.Bool, true),
 		"id":      tftypes.NewValue(tftypes.Number, nil),
 	})
 	applyResp, err := srv.ApplyResourceChange(ctx, &tfprotov6.ApplyResourceChangeRequest{
-		TypeName:     "test_repository",
+		TypeName:     "test_repo",
 		PriorState:   mustDV(t, rt, tftypes.NewValue(rt.ObjectType, nil)),
 		PlannedState: mustDV(t, rt, planned),
 	})
@@ -248,7 +247,7 @@ func TestServer_FullCRUDLifecycle(t *testing.T) {
 
 	// --- Read ---
 	readResp, err := srv.ReadResource(ctx, &tfprotov6.ReadResourceRequest{
-		TypeName:     "test_repository",
+		TypeName:     "test_repo",
 		CurrentState: mustDV(t, rt, tftypes.NewValue(rt.ObjectType, created)),
 	})
 	if err != nil {
@@ -269,7 +268,7 @@ func TestServer_FullCRUDLifecycle(t *testing.T) {
 	}
 	updatePlanned["private"] = tftypes.NewValue(tftypes.Bool, false)
 	applyResp, err = srv.ApplyResourceChange(ctx, &tfprotov6.ApplyResourceChangeRequest{
-		TypeName:     "test_repository",
+		TypeName:     "test_repo",
 		PriorState:   mustDV(t, rt, tftypes.NewValue(rt.ObjectType, readBack)),
 		PlannedState: mustDV(t, rt, tftypes.NewValue(rt.ObjectType, updatePlanned)),
 	})
@@ -287,7 +286,7 @@ func TestServer_FullCRUDLifecycle(t *testing.T) {
 
 	// --- Destroy ---
 	planResp, err := srv.PlanResourceChange(ctx, &tfprotov6.PlanResourceChangeRequest{
-		TypeName:         "test_repository",
+		TypeName:         "test_repo",
 		PriorState:       mustDV(t, rt, tftypes.NewValue(rt.ObjectType, updated)),
 		ProposedNewState: mustDV(t, rt, tftypes.NewValue(rt.ObjectType, nil)),
 	})
@@ -295,7 +294,7 @@ func TestServer_FullCRUDLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 	applyResp, err = srv.ApplyResourceChange(ctx, &tfprotov6.ApplyResourceChangeRequest{
-		TypeName:       "test_repository",
+		TypeName:       "test_repo",
 		PriorState:     mustDV(t, rt, tftypes.NewValue(rt.ObjectType, updated)),
 		PlannedState:   mustDV(t, rt, tftypes.NewValue(rt.ObjectType, nil)),
 		PlannedPrivate: planResp.PlannedPrivate,
@@ -309,7 +308,7 @@ func TestServer_FullCRUDLifecycle(t *testing.T) {
 
 	// --- Read after destroy: genuinely gone ---
 	readResp, err = srv.ReadResource(ctx, &tfprotov6.ReadResourceRequest{
-		TypeName:     "test_repository",
+		TypeName:     "test_repo",
 		CurrentState: mustDV(t, rt, tftypes.NewValue(rt.ObjectType, updated)),
 	})
 	if err != nil {
@@ -330,11 +329,10 @@ func TestServer_DestroyWithoutPlannedPrivate_Refused(t *testing.T) {
 
 	prior := objValue(rt, map[string]tftypes.Value{
 		"owner": tftypes.NewValue(tftypes.String, "acme"),
-		"repo":  tftypes.NewValue(tftypes.String, "widgets"),
 		"name":  tftypes.NewValue(tftypes.String, "widgets"),
 	})
 	resp, err := srv.ApplyResourceChange(ctx, &tfprotov6.ApplyResourceChangeRequest{
-		TypeName:     "test_repository",
+		TypeName:     "test_repo",
 		PriorState:   mustDV(t, rt, prior),
 		PlannedState: mustDV(t, rt, tftypes.NewValue(rt.ObjectType, nil)),
 	})

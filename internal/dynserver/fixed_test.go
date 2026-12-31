@@ -181,10 +181,10 @@ func TestWhatOnlyThePathOfTheCreateSays(t *testing.T) {
 	 "/repos/{owner}/{repo}": {"parameters": [{"name": "owner", "in": "path", "required": true, "schema": {"type": "string"}}, {"name": "repo", "in": "path", "required": true, "schema": {"type": "string"}}],
 	  "get": {`+ok("200")+`}, "patch": {"requestBody": {"content": {"application/json": {"schema": {"$ref": "#/components/schemas/repo"}}}}, `+ok("200")+`}, "delete": {"responses": {"204": {"description": "ok"}}}}}, "components": {"schemas": {"repo": `+body+`}}}`)
 	x.answers(200, `{"name": "r", "note": "m", "owner": "o"}`)
-	has := object{"owner": "o", "repo": "r", "name": "r", "note": "n"}
-	state := x.must(has, x.with(has, object{"org": "o", "note": "m", "repo": "?"}))
+	has := object{"owner": "o", "name": "r", "note": "n"}
+	state := x.must(has, x.with(has, object{"org": "o", "note": "m"}))
 	x.was(request{"PATCH", "/repos/o/r", `{"note": "m"}`})
-	equal(t, "the state", state, object{"owner": "o", "repo": "r", "org": "o", "name": "r", "note": "m"})
+	equal(t, "the state", state, object{"owner": "o", "org": "o", "name": "r", "note": "m"})
 	x.answers(200, `{}`)
 	equal(t, "the organization alone", x.must(has, x.with(has, object{"org": "o"})), x.with(has, object{"org": "o"}))
 	if got := x.replaces(has, x.with(has, object{"org": "o"})); got != "" {

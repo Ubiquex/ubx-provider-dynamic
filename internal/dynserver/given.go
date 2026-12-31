@@ -38,8 +38,8 @@ const (
 // The property of the answer that has it is the one with the name of the
 // parameter ({hook_id} is hook_id), then with the end of that name ({hook_id} is
 // id, {issue_number} is number, {team_slug} is slug), then any ID, then the
-// name. It can be in the thing itself, in its data, its metadata or its
-// attributes. If the parameter is a number, it isn't a text.
+// name, unless the parameter is a key. It can be in the thing itself, in its data,
+// its metadata or its attributes. If the parameter is a number, it isn't a text.
 //
 // If nothing in the spec says where it is, the user has to write it, as before.
 //
@@ -96,6 +96,11 @@ func whoGives(doc *openapi3.T, res resourcemap.Resource) (who giver, at []string
 		}
 	}
 	if at == nil {
+		// The ID that Datadog wants in the data of a request can be a name.
+		id := []string{"data", "id"}
+		if p, required := taken(body, id); p != nil && required && isPlain(p) && !uschema.ReadOnly(p) {
+			return byUser, id
+		}
 		return unsaid, nil
 	}
 	return byAPI, at
@@ -203,9 +208,13 @@ func ofOne(s *openapi3.Schema) openapi3.Schemas {
 func means(name, param []string) int {
 	whole, last := strings.Join(name, ""), param[len(param)-1]
 	for i := range param {
-		if whole == strings.Join(param[i:], "") {
-			return i
+		if whole != strings.Join(param[i:], "") {
+			continue
 		}
+		if part := i > 0 && i < len(param)-1; part && isID(param) {
+			return len(param) + i // {share_resource_id} is the id of the answer, and its resource_id is what is shared
+		}
+		return i
 	}
 	const (
 		alike = 10 // after any end of the name
@@ -222,11 +231,11 @@ func means(name, param []string) int {
 		last == "username" && whole == "login",                          // of GitHub
 		whole == last+"name" || whole == strings.Join(param, "")+"name": // {dispatch_namespace} is namespace_name
 		return alike + len(ids)
-	case whole == "name" && !isID(param): // {repo} is the name of a repository, which has an id too
+	case whole == "name" && last != "key" && !isID(param): // {repo} is the name of a repository, which has an id too
 		return alike + len(ids) + 1
 	case id >= 0 && last != "name": // and {cni} an id
 		return other + id
-	case whole == "name":
+	case whole == "name" && last != "key": // {key} is what the answer calls hash in Datadog's v1, and nothing says so
 		return other + len(ids)
 	}
 	return -1
@@ -280,11 +289,7 @@ type given struct {
 
 // giveID makes the attribute for the ID one that only the API sets, if the API
 // gives it.
-func (rt *ResourceType) giveID(doc *openapi3.T, attrs []*tfprotov6.SchemaAttribute) {
-	rt.who, rt.whoAt = whoGives(doc, rt.Resource)
-	if rt.who == byUser && len(rt.whoAt) > 0 {
-		rt.asWritten, rt.whoAt = rt.whoAt, nil
-	}
+func (rt *ResourceType) giveID(attrs []*tfprotov6.SchemaAttribute) {
 	if rt.who != byAPI {
 		return
 	}
@@ -321,9 +326,23 @@ func (rt *ResourceType) giveID(doc *openapi3.T, attrs []*tfprotov6.SchemaAttribu
 	}
 }
 
-// IdentityAttrs are the attributes that one of this type is found with: the
-// parameters of the path that it is read at.
-func (rt *ResourceType) IdentityAttrs() []string { return rt.inPath() }
+// IdentityAttrs are the attributes that one of this type is found with, for
+// identity.json: what has the parameters of the path that it is read at. ubx
+// looks for them at the top of a state, so for a name in the metadata it is the
+// metadata.
+func (rt *ResourceType) IdentityAttrs() []string {
+	var out []string
+	for _, attr := range rt.Address() {
+		if attr, _, _ = strings.Cut(attr, "."); !slices.Contains(out, attr) {
+			out = append(out, attr)
+		}
+	}
+	return out
+}
+
+// Address are the attributes that the address is made from, with a dot before
+// one that is inside another.
+func (rt *ResourceType) Address() []string { return rt.inPath() }
 
 // WhoGivesTheID is the rule above for this type, for comparing it with another one.
 func (rt *ResourceType) WhoGivesTheID() (who string, at []string) {
@@ -387,25 +406,6 @@ func (rt *ResourceType) sent(planned tftypes.Value) string {
 		}
 	}
 	return ""
-}
-
-// another refuses a create whose body has another ID than the address where the
-// thing is read, like the name and the repo of a repository. ubx would make the
-// one, and read and delete the other.
-func (rt *ResourceType) another(planned tftypes.Value, body any) error {
-	attr := ""
-	if n := len(rt.PathParams); n > 0 {
-		attr = rt.inPath()[n-1]
-	}
-	params, err := extractStringAttrs(planned, rt.PathParams, rt.PathParamAttr)
-	if err != nil || len(rt.asWritten) == 0 {
-		return nil // the read says what is missing
-	}
-	is, wants := params[rt.PathParams[len(rt.PathParams)-1]], (&given{at: rt.asWritten}).from(rt, body)
-	if wants == "" || strings.EqualFold(is, wants) {
-		return nil
-	}
-	return fmt.Errorf("%s and %s are the same thing to the API, and here they are two. Nothing was sent", attr, strings.Join(rt.asWritten, "."))
 }
 
 // written refuses a create that has the ID already.

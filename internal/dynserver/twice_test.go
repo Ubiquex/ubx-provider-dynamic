@@ -13,7 +13,7 @@ import (
 func TestACreateNeverMakesTwo(t *testing.T) {
 	post := made("thing_id", "string", thing(hasSize), thing(hasID+`, `+hasSize), thing(hasID+`, `+hasSize))
 	put := one(thing(hasSize), "", thing(hasSize))
-	const dunno = "nobody knows whether the API made a test_thing"
+	const dunno = "nobody knows whether the API made a test_o_thing"
 	ok := says{200, nil, `{"id": "a7", "size": 1}`}
 	for _, c := range []struct {
 		does, spec, at string

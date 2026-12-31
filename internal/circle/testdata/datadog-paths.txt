@@ -1,0 +1,43 @@
+# datadog v3.0.0: 193 paths can be read and deleted. 152 have a type that is offered, and these 41 don't.
+# path, member, the name of the type if it has one, and why. go test ./internal/circle -run Paths -update writes this file.
+/api/unstable/llm-obs/config/evaluators/custom/{eval_name}	datadog_v2		nothing in the spec creates it
+/api/v1/application_key/{key}	datadog	datadog_v1_application_key	the API gives it an ID when it is created, and the spec doesn't say where the answer has it
+/api/v1/dashboard	datadog		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/api/v1/dashboard/public/{token}/invitation	datadog		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/api/v1/integration/aws	datadog		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/api/v1/integration/aws/event_bridge	datadog		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/api/v1/integration/aws/filtering	datadog		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/api/v1/integration/aws/logs	datadog		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/api/v1/integration/azure	datadog		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/api/v1/integration/gcp	datadog		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/api/v2/actions-datastores/{datastore_id}/items	datadog_v2		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/api/v2/actions/app_key_registrations/{app_key_id}	datadog_v2		nothing in the spec creates it
+/api/v2/app-builder/apps	datadog_v2		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/api/v2/cloud_security_management/custom_frameworks/{handle}/{version}	datadog_v2		nothing in the spec creates it
+/api/v2/cost/budget/{budget_id}/custom-forecast	datadog_v2		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/api/v2/cost/custom_costs/{file_id}	datadog_v2		nothing in the spec creates it
+/api/v2/cost/tag_descriptions/{tag_key}	datadog_v2		nothing in the spec creates it
+/api/v2/current_user/application_keys/{app_key_id}	datadog_v2		it is datadog_application_key, and ubx uses its other address
+/api/v2/dashboard/lists/manual/{dashboard_list_id}/dashboards	datadog_v2		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/api/v2/incidents/config/global/incident-handles	datadog_v2		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/api/v2/integration/aws/accounts/{aws_account_config_id}/ccm_config	datadog_v2		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/api/v2/integration/aws/event_bridge	datadog_v2		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/api/v2/integration/google-chat/organizations/{organization_binding_id}	datadog_v2		nothing in the spec creates it
+/api/v2/integration/google-chat/organizations/{organization_binding_id}/delegated-user	datadog_v2		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/api/v2/integration/statuspage/account	datadog_v2		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/api/v2/logs/config/archives/{archive_id}/readers	datadog_v2		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/api/v2/logs/config/restriction_queries/{restriction_query_id}/roles	datadog_v2		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/api/v2/metrics/{metric_name}/tag-indexing-rule-exemptions	datadog_v2		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/api/v2/metrics/{metric_name}/tags	datadog_v2		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/api/v2/model-lab-api/runs/{run_id}	datadog_v2		nothing in the spec creates it
+/api/v2/oauth2/clients/{client_uuid}/scopes_restriction	datadog_v2		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/api/v2/org_authorized_clients/{org_authorized_client_id}	datadog_v2		nothing in the spec creates it
+/api/v2/reference-tables/tables/{id}/rows	datadog_v2		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/api/v2/roles/{role_id}/permissions	datadog_v2		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/api/v2/roles/{role_id}/users	datadog_v2		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/api/v2/rum/replay/playlists/{playlist_id}/sessions	datadog_v2		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/api/v2/seats/users	datadog_v2		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/api/v2/services/definitions/{service_name}	datadog_v2	datadog_service_definition	the spec leaves open what the create takes: it can be an object or something else
+/api/v2/sourcemaps	datadog_v2		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/api/v2/team/connections	datadog_v2		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/api/v2/user_authorized_clients/{user_authorized_client_id}	datadog_v2		nothing in the spec creates it

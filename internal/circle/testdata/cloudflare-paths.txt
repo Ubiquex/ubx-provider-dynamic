@@ -1,0 +1,96 @@
+# cloudflare v1.0.2: 366 paths can be read and deleted. 272 have a type that is offered, and these 94 don't.
+# path, member, the name of the type if it has one, and why. go test ./internal/circle -run Paths -update writes this file.
+/accounts/{accountId}/v1/images/{imageId}	cloudflare		it is cloudflare_image, and ubx uses its other address
+/accounts/{account_id}/access/apps/{app_id}/ca	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/accounts/{account_id}/agent-memory/namespaces/{namespace_name}/profiles/{profile_name}/memories/{memory_id}	cloudflare		nothing in the spec creates it
+/accounts/{account_id}/ai-gateway/billing/spending-limit	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/accounts/{account_id}/ai-gateway/billing/topup/config	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/accounts/{account_id}/ai-gateway/gateways/{gateway_id}/logs	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/accounts/{account_id}/ai-search/namespaces/{name}/instances/{id}/items/{item_id}	cloudflare	cloudflare_ai_search_namespace_instance_item	the API takes multipart/form-data to create it, and no JSON
+/accounts/{account_id}/alerting/v3/destinations/pagerduty	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/accounts/{account_id}/alerting/v3/silences/{silence_id}	cloudflare	cloudflare_alerting_silence	the API takes a list to create it, and doesn't answer with a list of what it made
+/accounts/{account_id}/billing/profile	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/accounts/{account_id}/brand-protection/brands	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/accounts/{account_id}/brand-protection/brands/patterns	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/accounts/{account_id}/brand-protection/logos/{logo_id}	cloudflare	cloudflare_brand_protection_logo	the API takes application/x-www-form-urlencoded to create it, and no JSON
+/accounts/{account_id}/brand-protection/queries	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/accounts/{account_id}/browser-extension/config	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/accounts/{account_id}/browser-rendering/devtools/browser/{session_id}	cloudflare		the spec doesn't say what a read answers with
+/accounts/{account_id}/cfd_tunnel/{tunnel_id}/connections	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/accounts/{account_id}/cloudforce-one/rules	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/accounts/{account_id}/cloudforce-one/rules/exemptions	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/accounts/{account_id}/cloudforce-one/v2/threat-signals/skills/{skill_id}	cloudflare		the spec doesn't say what a read answers with
+/accounts/{account_id}/devices/physical-devices/{device_id}	cloudflare		nothing in the spec creates it
+/accounts/{account_id}/devices/registrations	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/accounts/{account_id}/devices/registrations/{registration_id}	cloudflare		nothing in the spec creates it
+/accounts/{account_id}/devices/settings	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/accounts/{account_id}/dlp/settings	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/accounts/{account_id}/email-security/settings/domains	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/accounts/{account_id}/email/sending/suppression/{suppression_id}	cloudflare		it is cloudflare_email_sending_suppression, and ubx uses its other address
+/accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}	cloudflare		nothing in the spec creates it
+/accounts/{account_id}/images/v1/{image_id}	cloudflare	cloudflare_image	the API takes multipart/form-data to create it, and no JSON
+/accounts/{account_id}/logs/control/cmb/config	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/accounts/{account_id}/magic/advanced_dns_protection/configs/dns_protection/rules	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/accounts/{account_id}/magic/advanced_tcp_protection/configs/allowlist	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/accounts/{account_id}/magic/advanced_tcp_protection/configs/prefixes	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/accounts/{account_id}/magic/advanced_tcp_protection/configs/syn_protection/filters	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/accounts/{account_id}/magic/advanced_tcp_protection/configs/syn_protection/rules	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/accounts/{account_id}/magic/advanced_tcp_protection/configs/tcp_flow_protection/filters	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/accounts/{account_id}/magic/advanced_tcp_protection/configs/tcp_flow_protection/rules	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/accounts/{account_id}/magic/routes	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/accounts/{account_id}/magic/sites/{site_id}/netflow_config	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/accounts/{account_id}/mnm/config	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/accounts/{account_id}/pages/projects/{project_name}/deployments/{deployment_id}	cloudflare	cloudflare_pages_project_deployment	the API takes multipart/form-data to create it, and no JSON
+/accounts/{account_id}/pay-per-crawl/crawler/stripe	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/accounts/{account_id}/pay-per-crawl/publisher/stripe	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/accounts/{account_id}/r2/buckets/{bucket_name}/cors	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/accounts/{account_id}/r2/buckets/{bucket_name}/objects	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/accounts/{account_id}/r2/buckets/{bucket_name}/objects/{object_key}	cloudflare		nothing in the spec creates it
+/accounts/{account_id}/r2/buckets/{bucket_name}/sippy	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/accounts/{account_id}/rules/lists/{list_id}/items	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/accounts/{account_id}/rulesets/{ruleset_id}/versions/{ruleset_version}	cloudflare		nothing in the spec creates it
+/accounts/{account_id}/rum/site_info/{site_id}	cloudflare	cloudflare_web_analytics_site	the API gives it an ID when it is created, and the spec doesn't say where the answer has it
+/accounts/{account_id}/secrets_store/stores/{store_id}/secrets	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/accounts/{account_id}/storage/kv/namespaces/{namespace_id}/values/{key_name}	cloudflare		nothing in the spec creates it
+/accounts/{account_id}/stream/webhook	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/accounts/{account_id}/stream/{identifier}/captions/{language}	cloudflare	cloudflare_stream_caption	the API takes multipart/form-data to create it, and no JSON
+/accounts/{account_id}/stream/{identifier}/downloads	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/accounts/{account_id}/tags	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/accounts/{account_id}/triggers/{script_name}	cloudflare	cloudflare_workers_script_triggers	the API takes a list of them, which replaces all that are there
+/accounts/{account_id}/workers/dispatch/namespaces/{dispatch_namespace}/scripts	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/accounts/{account_id}/workers/dispatch/namespaces/{dispatch_namespace}/scripts/{script_name}	cloudflare		nothing in the spec creates it
+/accounts/{account_id}/workers/dispatch/namespaces/{dispatch_namespace}/scripts/{script_name}/secrets/{secret_name}	cloudflare		nothing in the spec creates it
+/accounts/{account_id}/workers/domains/{domain_id}	cloudflare		nothing in the spec creates it
+/accounts/{account_id}/workers/observability/metricsexport	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/accounts/{account_id}/workers/scripts/{script_name}	cloudflare		nothing in the spec creates it
+/accounts/{account_id}/workers/scripts/{script_name}/secrets/{secret_name}	cloudflare		nothing in the spec creates it
+/accounts/{account_id}/workers/scripts/{script_name}/subdomain	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/accounts/{account_id}/workers/subdomain	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/organizations/{organization_id}/members/{member_id}	cloudflare	cloudflare_organization_member	the API requires a body with member_id to delete it, and nobody can know what is meant
+/user/organizations/{organization_id}	cloudflare		nothing in the spec creates it
+/zones/{zone_id}/access/apps/{app_id}/ca	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/zones/{zone_id}/api_gateway/operations	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/zones/{zone_id}/api_gateway/user_schemas/{schema_id}	cloudflare	cloudflare_api_gateway_user_schema	the API takes multipart/form-data to create it, and no JSON
+/zones/{zone_id}/cache/tiered_cache_smart_topology_enable	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/zones/{zone_id}/cache/variants	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/zones/{zone_id}/custom_hostnames/fallback_origin	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/zones/{zone_id}/dnssec	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/zones/{zone_id}/email/routing/dns	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/zones/{zone_id}/filters	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/zones/{zone_id}/firewall/rules	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/zones/{zone_id}/hold	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/zones/{zone_id}/managed_headers	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/zones/{zone_id}/origin/cloud_regions/{origin_ip}	cloudflare		nothing in the spec creates it
+/zones/{zone_id}/rulesets/{ruleset_id}/versions/{ruleset_version}	cloudflare		nothing in the spec creates it
+/zones/{zone_id}/schema_validation/settings/operations/{operation_id}	cloudflare		nothing in the spec creates it
+/zones/{zone_id}/secondary_dns/incoming	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/zones/{zone_id}/secondary_dns/outgoing	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/zones/{zone_id}/security-center/securitytxt	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/zones/{zone_id}/settings/origin_tls_compliance_modes	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/zones/{zone_id}/snippets/snippet_rules	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/zones/{zone_id}/snippets/{snippet_name}	cloudflare		nothing in the spec creates it
+/zones/{zone_id}/speed_api/pages/{url}/tests	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/zones/{zone_id}/ssl/certificate_packs/{certificate_pack_id}	cloudflare		nothing in the spec creates it
+/zones/{zone_id}/subscription	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/zones/{zone_id}/tags	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/zones/{zone_id}/url_normalization	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once

@@ -279,7 +279,7 @@ func TestADeleteInKubernetesIsDoneWhenAReadFindsNothing(t *testing.T) {
 		x := newAPI(t, spec)
 		x.s.WaitLimit = time.Second
 		x.script(map[string][]says{"DELETE /namespaces/a": {{200, nil, `{"status": "Success"}`}}, "GET /namespaces/a": reads})
-		if _, refused := x.apply(object{"name": "a", "metadata": object{"name": "a", "uid": "1"}}, nil); refused != "" {
+		if _, refused := x.apply(object{"metadata": object{"name": "a", "uid": "1"}}, nil); refused != "" {
 			t.Errorf("%s: %s", name, refused)
 		}
 		if n := x.asked("GET /namespaces/a"); n != len(reads) {

@@ -117,13 +117,13 @@ func validateSpec(t *testing.T, providerName, url string, wantAtLeastOneOf []str
 	// PathParamAttr/CreatePathParamAttr -- identity for the common case,
 	// a real rename when ensurePathParamsPresent found a genuine name
 	// collision) to a real STRING or NUMBER attribute -- confirmed live
-	// this session that github_full_repository's own "owner" path segment
+	// this session that github_repository's own "owner" path segment
 	// silently collided with its own, differently-typed (Object) response
 	// attribute of the same name before that fix, breaking every real
 	// ReadResource/ApplyResourceChange call for the type outright
 	// (extractStringAttrs' own real "cannot be used as a path parameter"
 	// error). This exercises every discovered resource from this spec,
-	// not just github_full_repository, since the same name-collision
+	// not just github_repository, since the same name-collision
 	// shape can happen to any real API this engine points at.
 	for _, name := range names {
 		rt := resources[name]

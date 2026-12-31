@@ -26,13 +26,13 @@ func (a attribute) who() string {
 // who says of a few attributes who sets them. Most are in the elements of a
 // list, where a plain type would have no place for that.
 var who = map[string]map[string]string{
-	"azure_network_virtualnetwork_virtual_network": {
+	"azure_network_virtual_network": {
 		"properties.virtual_network_peerings.id":                                   byEither,
 		"properties.virtual_network_peerings.etag":                                 byAPI,
 		"properties.virtual_network_peerings.properties.resource_guid":             byAPI,
 		"properties.virtual_network_peerings.properties.remote_virtual_network.id": byEither,
 	},
-	"azure_virtual_machine": {
+	"azure_compute_virtual_machine": {
 		"properties.storage_profile.os_disk.managed_disk.id":    byEither,
 		"properties.storage_profile.data_disks.lun":             byUser,
 		"properties.storage_profile.data_disks.managed_disk.id": byEither,

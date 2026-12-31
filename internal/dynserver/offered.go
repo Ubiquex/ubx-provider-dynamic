@@ -58,11 +58,16 @@ func NotOffered(doc *openapi3.T, res resourcemap.Resource) string {
 	if body := resourcemap.RequestBodySchema(res.CreateOperation); body != nil && len(propertiesOf(body)) == 0 && len(body.OneOf)+len(body.AnyOf) > 0 {
 		return "the spec leaves open what the create takes: it can be an object or something else"
 	}
-	// A name is something that the user knows. An ID is what the API makes up.
-	if who, _ := whoGives(doc, res); who == unsaid && isID(wordsOf(res.PathParams[len(res.PathParams)-1])) {
+	// A name is something that the user knows. An ID or a key is what the API makes up.
+	if who, _ := whoGives(doc, res); who == unsaid && (isID(wordsOf(res.PathParams[len(res.PathParams)-1])) || isKey(res)) {
 		return "the API gives it an ID when it is created, and the spec doesn't say where the answer has it"
 	}
 	return ""
+}
+
+func isKey(res resourcemap.Resource) bool {
+	last := wordsOf(res.PathParams[len(res.PathParams)-1])
+	return last[len(last)-1] == "key"
 }
 
 // notJSON is what an operation takes if that can't be JSON, or "".

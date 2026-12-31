@@ -35,7 +35,7 @@ func extractStringAttrs(v tftypes.Value, templateParams []string, attrFor map[st
 		if renamed, ok := attrFor[tp]; ok {
 			attrName = renamed
 		}
-		attr, ok := m[attrName]
+		attr, ok := attrAt(m, attrName)
 		if !ok {
 			return nil, fmt.Errorf("dynserver: object has no attribute %q", attrName)
 		}

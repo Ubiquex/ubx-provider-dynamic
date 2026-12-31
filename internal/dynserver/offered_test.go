@@ -35,6 +35,8 @@ func TestWhatIsNotOfferedAndWhy(t *testing.T) {
 		{"a list and one answer", strings.Replace(fine, takes, strings.Replace(takes, thing(hasSize), listOf(thing(hasSize)), 1), 1), "doesn't answer with a list of what it made"},
 		{"a list for all of them", one(listOf(thing(hasSize)), "", thing(hasSize)), "replaces all that are there"},
 		{"an ID that nothing shows", made("thing_id", "string", thing(hasSize), thing(hasSize), thing(hasSize)), "the spec doesn't say where the answer has it"},
+		{"a key that is the name for nobody", made("key", "string", thing(`"name": {"type": "string"}`), thing(`"name": {"type": "string"}, "hash": {"type": "string"}`), thing(`"name": {"type": "string"}, "hash": {"type": "string"}`)), "the spec doesn't say where the answer has it"},
+		{"a key that the answer has", made("key", "string", thing(`"name": {"type": "string"}`), thing(`"name": {"type": "string"}, "key": {"type": "string"}`), thing(`"name": {"type": "string"}`)), ""},
 		{"an object or a text", strings.Replace(fine, takes, strings.Replace(takes, thing(hasSize), `{"oneOf": [`+thing(hasSize)+`, {"type": "string"}]}`, 1), 1), "leaves open what the create takes"},
 	} {
 		doc, err := openapi.Parse([]byte(c.spec), nil)

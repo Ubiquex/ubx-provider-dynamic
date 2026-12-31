@@ -28,7 +28,7 @@ func buildTestServerWithClient(t *testing.T, client *restexec.Client) (*Server, 
 	if err != nil {
 		t.Fatalf("Build: %v (notes: %v)", err, notes)
 	}
-	rt := resources["test_repository"]
+	rt := resources["test_repo"]
 	rt.Client = client
 	return &Server{ProviderName: "test", Resources: resources}, rt
 }
@@ -51,12 +51,11 @@ func TestApplyResourceChange_Create_TerminalStatus_ReturnsDiagnosticsNoError(t *
 	planned := objValue(rt, map[string]tftypes.Value{
 		"org":   tftypes.NewValue(tftypes.String, "acme"),
 		"owner": tftypes.NewValue(tftypes.String, "acme"),
-		"repo":  tftypes.NewValue(tftypes.String, "widgets"),
 		"name":  tftypes.NewValue(tftypes.String, "widgets"),
 	})
 
 	resp, err := srv.ApplyResourceChange(t.Context(), &tfprotov6.ApplyResourceChangeRequest{
-		TypeName:     "test_repository",
+		TypeName:     "test_repo",
 		PriorState:   mustDV(t, rt, tftypes.NewValue(rt.ObjectType, nil)),
 		PlannedState: mustDV(t, rt, planned),
 	})
@@ -76,12 +75,11 @@ func TestApplyResourceChange_Create_AmbiguousStatus_ReturnsErrorNoDiagnostics(t 
 	planned := objValue(rt, map[string]tftypes.Value{
 		"org":   tftypes.NewValue(tftypes.String, "acme"),
 		"owner": tftypes.NewValue(tftypes.String, "acme"),
-		"repo":  tftypes.NewValue(tftypes.String, "widgets"),
 		"name":  tftypes.NewValue(tftypes.String, "widgets"),
 	})
 
 	resp, err := srv.ApplyResourceChange(t.Context(), &tfprotov6.ApplyResourceChangeRequest{
-		TypeName:     "test_repository",
+		TypeName:     "test_repo",
 		PriorState:   mustDV(t, rt, tftypes.NewValue(rt.ObjectType, nil)),
 		PlannedState: mustDV(t, rt, planned),
 	})
@@ -110,17 +108,15 @@ func TestApplyResourceChange_Update_TerminalVsAmbiguous(t *testing.T) {
 			srv, rt := buildTestServerWithClient(t, noRetryClient(ts.URL))
 			state := objValue(rt, map[string]tftypes.Value{
 				"owner": tftypes.NewValue(tftypes.String, "acme"),
-				"repo":  tftypes.NewValue(tftypes.String, "widgets"),
 				"name":  tftypes.NewValue(tftypes.String, "widgets"),
 			})
 			renamed := objValue(rt, map[string]tftypes.Value{
 				"owner": tftypes.NewValue(tftypes.String, "acme"),
-				"repo":  tftypes.NewValue(tftypes.String, "widgets"),
 				"name":  tftypes.NewValue(tftypes.String, "gadgets"),
 			})
 
 			resp, err := srv.ApplyResourceChange(t.Context(), &tfprotov6.ApplyResourceChangeRequest{
-				TypeName:     "test_repository",
+				TypeName:     "test_repo",
 				PriorState:   mustDV(t, rt, state),
 				PlannedState: mustDV(t, rt, renamed),
 			})
@@ -154,12 +150,11 @@ func TestApplyResourceChange_Destroy_TerminalVsAmbiguous(t *testing.T) {
 			srv, rt := buildTestServerWithClient(t, noRetryClient(ts.URL))
 			state := objValue(rt, map[string]tftypes.Value{
 				"owner": tftypes.NewValue(tftypes.String, "acme"),
-				"repo":  tftypes.NewValue(tftypes.String, "widgets"),
 				"name":  tftypes.NewValue(tftypes.String, "widgets"),
 			})
 
 			planResp, err := srv.PlanResourceChange(t.Context(), &tfprotov6.PlanResourceChangeRequest{
-				TypeName:         "test_repository",
+				TypeName:         "test_repo",
 				PriorState:       mustDV(t, rt, state),
 				ProposedNewState: mustDV(t, rt, tftypes.NewValue(rt.ObjectType, nil)),
 			})
@@ -168,7 +163,7 @@ func TestApplyResourceChange_Destroy_TerminalVsAmbiguous(t *testing.T) {
 			}
 
 			resp, err := srv.ApplyResourceChange(t.Context(), &tfprotov6.ApplyResourceChangeRequest{
-				TypeName:       "test_repository",
+				TypeName:       "test_repo",
 				PriorState:     mustDV(t, rt, state),
 				PlannedState:   mustDV(t, rt, tftypes.NewValue(rt.ObjectType, nil)),
 				PlannedPrivate: planResp.PlannedPrivate,
@@ -193,11 +188,11 @@ func TestReadResource_AmbiguousStatus_ReturnsErrorNoResponse(t *testing.T) {
 	srv, rt := buildTestServerWithClient(t, noRetryClient(ts.URL))
 	current := objValue(rt, map[string]tftypes.Value{
 		"owner": tftypes.NewValue(tftypes.String, "acme"),
-		"repo":  tftypes.NewValue(tftypes.String, "widgets"),
+		"name":  tftypes.NewValue(tftypes.String, "widgets"),
 	})
 
 	resp, err := srv.ReadResource(t.Context(), &tfprotov6.ReadResourceRequest{
-		TypeName:     "test_repository",
+		TypeName:     "test_repo",
 		CurrentState: mustDV(t, rt, current),
 	})
 	if err == nil {

@@ -103,6 +103,9 @@ type thing struct {
 	id   string
 	name string // the parameter that the ID is for
 	home *route // where it is read
+	// fill makes the address from the body, if the create doesn't have it. With
+	// another name in the body the thing is somewhere else then.
+	fill func(body map[string]any) map[string]string
 	// create is the body that the thing came from, for finding it in answers.
 	create any
 	// out is what was taken out, in the form of a body with nil in it.
@@ -383,6 +386,7 @@ func (s *Standin) serve(header http.Header, req *http.Request, raw []byte, e *Ex
 		t.out = taken(t.body, next, sent, t.out)
 		t.body = next
 		t.writes++
+		s.moves(t, address, values)
 		if s.begins(o, t, was.body, header, req) {
 			was.work = t.work
 			return s.answer(o, &was, e)
@@ -409,10 +413,15 @@ func (s *Standin) serve(header http.Header, req *http.Request, raw []byte, e *Ex
 		if h.fill != nil {
 			maps.Copy(at, h.fill(sent))
 			if t.id == "" {
-				t.id, t.name = at[x], x
+				t.id, t.name, t.fill = at[x], x, h.fill
 			}
 		} else {
 			who := s.spec.identify(h.route, o)
+			for name, path := range s.spec.beside(h.route, o) {
+				if v := valueAt(sent, path); v != nil && fmt.Sprint(v) != at[name] {
+					return refuse(400, Other, "%s is %v, and the address has %s", strings.Join(path, "."), v, at[name])
+				}
+			}
 			id := s.newID(h.route, o, who, values[x], sent)
 			at[x] = id
 			if i == 0 || t.id == "" {
@@ -505,6 +514,42 @@ func (s *Standin) taken(o *operation, contentType string) (any, bool) {
 		}
 	}
 	return s.spec.bodyOf(o), s.Forgive[Media]
+}
+
+// moves gives a thing with a new name its new address, as GitHub does for a
+// repository that is renamed: "name: The name of the repository" in the PATCH.
+// The real one keeps the old address too, and leads from there to the new one.
+func (s *Standin) moves(t *thing, from string, values map[string]string) {
+	if t.fill == nil {
+		return
+	}
+	id := t.fill(t.body)[t.name]
+	if id == "" || id == t.id {
+		return
+	}
+	at := maps.Clone(values)
+	at[t.name], t.id = id, id
+	delete(s.things, from)
+	s.things[s.address(t.home, at)] = t
+}
+
+// beside are the parents of a thing that its body has next to its name, as in the
+// metadata of Kubernetes: "Namespace defines the space within which each name must
+// be unique". It has to be the one of the address.
+func (s *Spec) beside(item *route, create *operation) map[string][]string {
+	who, body := s.identify(item, create), s.bodyOf(create)
+	out := map[string][]string{}
+	names := item.names()
+	if who.giver != ByBody || len(who.inBody) < 2 {
+		return out
+	}
+	for _, name := range names[:len(names)-1] {
+		at := append(slices.Clone(who.inBody[:len(who.inBody)-1]), name)
+		if sh, _ := s.at(body, at); sh != nil && sh.kind == "string" && !sh.readOnly {
+			out[name] = at
+		}
+	}
+	return out
 }
 
 func (s *Standin) address(r *route, values map[string]string) string {

@@ -320,6 +320,9 @@ func (s *Server) ReadResource(ctx context.Context, req *tfprotov6.ReadResourceRe
 	// null the first time this resource is refreshed. Drift.Ignore fields
 	// ride the identical mechanism (UBI-158 Phase 3).
 	merged, err := mergeCarryForward(normalized, current, carryForwardFields(rt))
+	if err == nil {
+		merged, err = rt.keepOwn(merged, current)
+	}
 	if err != nil {
 		return &tfprotov6.ReadResourceResponse{Diagnostics: diagError("merge read result", err.Error())}, nil
 	}
@@ -447,9 +450,6 @@ func (s *Server) applyCreate(ctx context.Context, rt *ResourceType, req *tfproto
 		if err := rt.given.written(planned); err != nil {
 			return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("create resource", err.Error())}, nil
 		}
-	}
-	if err := rt.another(planned, body); err != nil {
-		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("create resource", err.Error())}, nil
 	}
 	if lost := rt.lost(planned, w); len(lost) > 0 {
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("create resource", fmt.Sprintf("the API takes no %s in the create of %s. Nothing was sent", strings.Join(lost, ", "), rt.TypeName))}, nil
@@ -776,8 +776,7 @@ func carryForwardFields(rt *ResourceType) []string {
 	// needs carrying forward; the ORIGINAL "owner" is real response data,
 	// already legitimately (re)populated by every fresh read, and carrying
 	// IT forward instead would be both wrong and pointless.
-	add(resolveAttrNames(rt.PathParams, rt.PathParamAttr))
-	add(resolveAttrNames(rt.CreatePathParams, rt.CreatePathParamAttr))
+	add(rt.onlyPath())
 	add(rt.Drift.Ignore)
 	return out
 }

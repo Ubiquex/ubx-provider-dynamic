@@ -1,0 +1,54 @@
+# The names of the types of digitalocean, each with its address, and why it isn't the shortest name of the rule if it isn't (Reasons in fixed.go).
+# A name that is here stays. UBX_SCHEMAS=<dir> go test ./internal/circle -run Names -update adds new ones, and changes none.
+digitalocean_add_on	/v2/add-ons/saas/{}	clear
+digitalocean_app	/v2/apps/{}
+digitalocean_byoip_prefix	/v2/byoip_prefixes/{}
+digitalocean_cdn_endpoint	/v2/cdn/endpoints/{}
+digitalocean_certificate	/v2/certificates/{}
+digitalocean_database_cluster	/v2/databases/{}	known
+digitalocean_database_connection_pool	/v2/databases/{}/pools/{}	known
+digitalocean_database_db	/v2/databases/{}/dbs/{}
+digitalocean_database_kafka_topic	/v2/databases/{}/topics/{}	known
+digitalocean_database_logsink	/v2/databases/{}/logsink/{}
+digitalocean_database_replica	/v2/databases/{}/replicas/{}
+digitalocean_database_schema_registry	/v2/databases/{}/schema-registry/{}
+digitalocean_database_user	/v2/databases/{}/users/{}
+digitalocean_dedicated_inference	/v2/dedicated-inferences/{}
+digitalocean_domain	/v2/domains/{}
+digitalocean_domain_record	/v2/domains/{}/records/{}
+digitalocean_droplet	/v2/droplets/{}
+digitalocean_droplet_autoscale	/v2/droplets/autoscale/{}
+digitalocean_firewall	/v2/firewalls/{}
+digitalocean_floating_ip	/v2/floating_ips/{}
+digitalocean_function_namespace	/v2/functions/namespaces/{}
+digitalocean_function_namespace_trigger	/v2/functions/namespaces/{}/triggers/{}
+digitalocean_gen_ai_agent	/v2/gen-ai/agents/{}
+digitalocean_gen_ai_anthropic_key	/v2/gen-ai/anthropic/keys/{}
+digitalocean_gen_ai_knowledge_base	/v2/gen-ai/knowledge_bases/{}
+digitalocean_gen_ai_model_evaluation_run	/v2/gen-ai/model_evaluation_runs/{}
+digitalocean_gen_ai_model_router	/v2/gen-ai/models/routers/{}
+digitalocean_gen_ai_openai_key	/v2/gen-ai/openai/keys/{}
+digitalocean_gen_ai_workspace	/v2/gen-ai/workspaces/{}
+digitalocean_image	/v2/images/{}
+digitalocean_kubernetes_cluster	/v2/kubernetes/clusters/{}
+digitalocean_kubernetes_cluster_node_pool	/v2/kubernetes/clusters/{}/node_pools/{}
+digitalocean_load_balancer	/v2/load_balancers/{}
+digitalocean_monitoring_alert	/v2/monitoring/alerts/{}
+digitalocean_monitoring_sink	/v2/monitoring/sinks/{}
+digitalocean_monitoring_sink_destination	/v2/monitoring/sinks/destinations/{}
+digitalocean_nfs	/v2/nfs/{}
+digitalocean_partner_network_connect_attachment	/v2/partner_network_connect/attachments/{}
+digitalocean_project	/v2/projects/{}
+digitalocean_registry	/v2/registries/{}
+digitalocean_reserved_ip	/v2/reserved_ips/{}
+digitalocean_reserved_ipv6	/v2/reserved_ipv6/{}
+digitalocean_spaces_key	/v2/spaces/keys/{}
+digitalocean_ssh_key	/v2/account/keys/{}	known
+digitalocean_tag	/v2/tags/{}
+digitalocean_uptime_check	/v2/uptime/checks/{}
+digitalocean_uptime_check_alert	/v2/uptime/checks/{}/alerts/{}
+digitalocean_vector_database	/v2/vector-databases/{}
+digitalocean_volume	/v2/volumes/{}
+digitalocean_vpc	/v2/vpcs/{}
+digitalocean_vpc_nat_gateway	/v2/vpc_nat_gateways/{}
+digitalocean_vpc_peering	/v2/vpc_peerings/{}

@@ -17,7 +17,8 @@ type Input struct {
 	// Giver says who gives the ID, which is the value of the parameter Param.
 	Giver Giver
 	Param string
-	// At is where the answer to the create has it, if the API does.
+	// At is where the answer to the create has it, if the API gives it, and where
+	// the body has it, if that names the thing.
 	At []string
 	// Made is false if the create doesn't make what is read there.
 	Made bool
@@ -84,6 +85,11 @@ func (s *Standin) input(method, create, read string, e extent) (Input, error) {
 			in.Body["ref"] = "refs/heads/" + ref
 		}
 		maps.Copy(in.Path, h.fill(in.Body))
+		for name, v := range in.Body {
+			if v == in.Path[in.Param] {
+				in.At = []string{name}
+			}
+		}
 		in.Giver = ByBody
 		return in, nil
 	}
@@ -101,7 +107,11 @@ func (s *Standin) input(method, create, read string, e extent) (Input, error) {
 			sh, _ := s.spec.at(body, who.inBody)
 			put(in.Body, who.inBody, s.spec.make(sh, least, 0))
 		}
+		in.At = who.inBody
 		in.Path[in.Param] = fmt.Sprint(valueAt(in.Body, who.inBody))
+		for name, at := range s.spec.beside(item, o) {
+			put(in.Body, at, in.Path[name])
+		}
 	case ByAPI, Unsaid:
 		delete(in.Path, in.Param)
 		in.At = s.spec.whereID(o.answer, s.spec.place(o.answer, s.spec.bodyOf(o)), item)
@@ -230,12 +240,12 @@ func (s *Standin) Changes(read string, in Input) ([]Change, Reason) {
 		marks = append(marks, created)
 	}
 	marks = append(append(marks, bodies...), s.spec.thingIn(item.ops["GET"], s.place))
-	who := identity{}
+	who, beside := identity{}, map[string][]string{}
 	for _, r := range s.spec.routes {
 		for _, c := range r.ops {
 			for _, h := range s.spec.makes(c) {
 				if h.route == item && h.fill == nil && who.inBody == nil {
-					who = s.spec.identify(item, c)
+					who, beside = s.spec.identify(item, c), s.spec.beside(item, c)
 				}
 			}
 		}
@@ -274,7 +284,7 @@ func (s *Standin) Changes(read string, in Input) ([]Change, Reason) {
 			if s.spec.fold && (name == "provisioningState" || strings.EqualFold(name, "etag")) {
 				continue // the API sets them, whatever a spec says
 			}
-			if sh.readOnly || sh.writeOnly || slices.Equal(at, who.inBody) || slices.Equal(at, id) || len(at) == 1 && where[Letters(name)] || Letters(name) == Letters(in.Param) || s.spec.onlyCreated(at, marks) {
+			if sh.readOnly || sh.writeOnly || slices.Equal(at, who.inBody) || slices.Equal(at, beside[name]) || slices.Equal(at, id) || len(at) == 1 && where[Letters(name)] || Letters(name) == Letters(in.Param) || s.spec.onlyCreated(at, marks) {
 				continue
 			}
 			if len(s.spec.allProps(props[name])) > 0 && len(at) < 3 {

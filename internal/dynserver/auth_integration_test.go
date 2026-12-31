@@ -49,16 +49,16 @@ func TestServer_AuthenticatedReadResource_RealAuthFlow(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Build: %v (notes: %v)", err, notes)
 	}
-	rt := resources["test_repository"]
+	rt := resources["test_repo"]
 	rt.Client = restexec.NewClient(ts.URL, authenticator)
 	srv := &Server{ProviderName: "test", Resources: resources}
 
 	current := objValue(rt, map[string]tftypes.Value{
 		"owner": tftypes.NewValue(tftypes.String, "acme"),
-		"repo":  tftypes.NewValue(tftypes.String, "widgets"),
+		"name":  tftypes.NewValue(tftypes.String, "widgets"),
 	})
 	resp, err := srv.ReadResource(t.Context(), &tfprotov6.ReadResourceRequest{
-		TypeName:     "test_repository",
+		TypeName:     "test_repo",
 		CurrentState: mustDV(t, rt, current),
 	})
 	if err != nil {
@@ -82,16 +82,16 @@ func TestServer_UnauthenticatedReadResource_RealRejection(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Build: %v (notes: %v)", err, notes)
 	}
-	rt := resources["test_repository"]
+	rt := resources["test_repo"]
 	rt.Client = restexec.NewClient(ts.URL, nil) // no auth configured
 	srv := &Server{ProviderName: "test", Resources: resources}
 
 	current := objValue(rt, map[string]tftypes.Value{
 		"owner": tftypes.NewValue(tftypes.String, "acme"),
-		"repo":  tftypes.NewValue(tftypes.String, "widgets"),
+		"name":  tftypes.NewValue(tftypes.String, "widgets"),
 	})
 	resp, err := srv.ReadResource(t.Context(), &tfprotov6.ReadResourceRequest{
-		TypeName:     "test_repository",
+		TypeName:     "test_repo",
 		CurrentState: mustDV(t, rt, current),
 	})
 	if err != nil {

@@ -82,6 +82,9 @@ type ResourceType struct {
 	whoAt  []string
 	// asWritten is where the body of a create has the ID that the user gives.
 	asWritten []string
+	// own has the attribute of each parameter that the thing itself has under
+	// another name. See own.go.
+	own map[string]string
 
 	// Needs has what each operation on the paths of this type wants besides.
 	Needs map[*openapi3.Operation]needs
@@ -96,7 +99,8 @@ type ResourceType struct {
 	// attribute with the same name as the template parameter); only
 	// populated when ensurePathParamsPresent found a genuine name
 	// collision and had to synthesize a differently-named attribute (see
-	// its own doc comment) -- e.g. template parameter "owner" but schema
+	// its own doc comment) or the thing itself has the parameter under
+	// another name, like metadata.name (own.go) -- e.g. template parameter "owner" but schema
 	// attribute "owner_path", because "owner" itself is already a real,
 	// differently-typed response attribute on this type.
 	PathParamAttr       map[string]string
@@ -181,17 +185,21 @@ func Build(doc *openapi3.T, providerName string, cfg config.Provider) (map[strin
 		// A number has no place for a text: the account_id in a query of Cloudflare
 		// is another one than the account that the query is in.
 		isText := func(param string) bool { return kindOf(doc, res, param) == "string" }
-		pathParamAttr := ensurePathParamsPresent(&merged, res.PathParams, isText)
+		if rt.who, rt.whoAt = whoGives(doc, res); rt.who == byUser {
+			rt.asWritten, rt.whoAt = rt.whoAt, nil
+		}
+		rt.ownNames(merged)
+		pathParamAttr := ensurePathParamsPresent(&merged, rt.others(res.PathParams), isText)
 		if len(pathParamAttr) > 0 {
 			notes = append(notes, renameNotes(res.TypeName, pathParamAttr)...)
 		}
-		createPathParamAttr := ensurePathParamsPresent(&merged, res.CreatePathParams, isText)
+		createPathParamAttr := ensurePathParamsPresent(&merged, rt.others(res.CreatePathParams), isText)
 		if len(createPathParamAttr) > 0 {
 			notes = append(notes, renameNotes(res.TypeName, createPathParamAttr)...)
 		}
 
-		rt.PathParamAttr, rt.CreatePathParamAttr = pathParamAttr, createPathParamAttr
-		rt.giveID(doc, merged)
+		rt.PathParamAttr, rt.CreatePathParamAttr = rt.withOwn(pathParamAttr, res.PathParams), rt.withOwn(createPathParamAttr, res.CreatePathParams)
+		rt.giveID(merged)
 
 		block := &tfprotov6.SchemaBlock{Version: 1, Attributes: merged}
 		schemaOut := &tfprotov6.Schema{Version: 1, Block: block}
@@ -244,7 +252,7 @@ func renames(attr string, pathParams []string) bool {
 // Real, confirmed finding, UBI-158 Phase 5 (the conformance gate): a path
 // parameter's own name can genuinely COLLIDE with an EXISTING, differently
 // -typed response attribute -- confirmed live against GitHub's own real
-// github_full_repository: the read path is "/repos/{owner}/{repo}", but
+// github_repository: the read path is "/repos/{owner}/{repo}", but
 // the response body ALSO carries its own real "owner" field, a nested
 // OBJECT (login/id/avatar_url/...), not a string. Before this fix, the
 // object attribute silently won -- extractStringAttrs/requestBody then

@@ -112,6 +112,11 @@ func meanings(x string) []string {
 	for i := range w {
 		out = append(out, strings.Join(w[i:], ""))
 	}
+	if n := len(out); n > 2 && slices.Contains(idWords, w[n-1]) {
+		// What is shared has a resource_id, and the share of it, which is at
+		// {share_resource_id}, an id: both are in the answer (Cloudflare's spec).
+		out = append([]string{out[0], out[n-1]}, out[1:n-1]...)
+	}
 	if last := w[len(w)-1]; slices.Contains(idWords, last) {
 		out = append(append(out, idWords...), "tag") // "tag: Sending subdomain identifier", at Cloudflare
 		if len(w) > 1 {
@@ -153,6 +158,16 @@ func (s *Spec) whereID(answer any, place []string, item *route) []string {
 	for _, name := range sortedKeys(top) {
 		if len(s.allProps(top[name])) > 0 {
 			if found := s.search(answer, []string{name}, meanings(x)); found != nil {
+				return found
+			}
+		}
+	}
+	// Or it is one deeper: a new DLP dataset of Cloudflare is result.dataset,
+	// beside its version.
+	inside := s.allProps(s.under(answer, place))
+	for _, name := range sortedKeys(inside) {
+		if len(place) > 0 && Letters(name) == strings.Join(words(x)[:len(words(x))-1], "") && len(s.allProps(inside[name])) > 0 {
+			if found := s.search(answer, append(slices.Clone(place), name), meanings(x)); found != nil {
 				return found
 			}
 		}

@@ -72,3 +72,26 @@ nobody could make. Making it stricter about lists found a value of the user that
 the provider lost there. Both read the schema of a new NAT gateway of
 DigitalOcean the same wrong way, so the circle couldn't see it. A list of the
 types whose address is a name in the body showed it.
+
+## UBI-411 (2026-12-31): names of types
+
+A type was called after the schema that a read answers with. 632 of 1,468 had
+words like `response` or `contract` in the name, or a number that counted
+schemas. Such a name changes when somebody tidies a spec, and it is in every
+ledger. An address can't change without breaking the users of the API.
+
+The rule alone would let a new version of a spec rename a type, because a second
+thing with the same words makes both names longer. So the names are in a file,
+and what is there counts. The file also has the choices of a person: what people
+know from another provider, and what would mislead them.
+
+Two types with one name were one type and a note. Now that stops the generation,
+and 143 types are there that nobody could use before.
+
+A name that is both in the address and in the body is written once, where the
+thing has it. The other way round, with `name` at the top and none in the
+metadata, a manifest of Kubernetes couldn't be copied as it is.
+
+The circle fills in whatever a schema asks for, so it couldn't see that a name
+is asked for twice. `TestWhoGivesTheID` compares the place with the one that the
+stand-in finds.

@@ -1,20 +1,21 @@
 # cloudflare: the properties in the requests and answers of its types, and the attributes for them (Losses in attributes.go).
 # Below the numbers is each type that loses some, how many, and the first of them. go test ./internal/circle -update writes this file.
-properties	6755
-with an attribute	6298
+properties	7984
+with an attribute	7526
 inside an open attribute	284
 doesn't say who sets it	0
 without an attribute: allOf	19
-without an attribute: change	49
+without an attribute: change	50
 without an attribute: value	105
-cloudflare_access_single_response_4	61	is_default[].any_valid_service_token
-cloudflare_addressing_full_response	2	ips[].created_at
-cloudflare_asset	19	errors
-cloudflare_document_fingerprint	1	file
-cloudflare_email_destination_address_response_single	1	status
-cloudflare_iam_scim_group	5	Operations
-cloudflare_iam_scim_user	4	Operations
-cloudflare_iam_single_member_response_with_policies	40	roles[].description
-cloudflare_priority	2	labels
-cloudflare_smartshield_single_hc_response	36	errors
-cloudflare_stream_video_response_single	2	input.height
+cloudflare_access_group	61	is_default[].any_valid_service_token
+cloudflare_account_member	40	roles[].description
+cloudflare_addressing_address_map	2	ips[].created_at
+cloudflare_ai_search_namespace_instance	1	new_namespace
+cloudflare_cloudforce_one_request_asset	19	errors
+cloudflare_cloudforce_one_request_priority	2	labels
+cloudflare_dlp_document_fingerprint	1	file
+cloudflare_email_routing_address	1	status
+cloudflare_scim_group	5	Operations
+cloudflare_scim_user	4	Operations
+cloudflare_smart_shield_healthcheck	36	errors
+cloudflare_stream	2	input.height

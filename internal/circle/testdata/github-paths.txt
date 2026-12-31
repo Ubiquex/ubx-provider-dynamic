@@ -1,0 +1,76 @@
+# github v2.0.0: 150 paths can be read and deleted. 76 have a type that is offered, and these 74 don't.
+# path, member, the name of the type if it has one, and why. go test ./internal/circle -run Paths -update writes this file.
+/enterprises/{enterprise}/actions/hosted-runners/images/custom/{image_definition_id}	github		nothing in the spec creates it
+/enterprises/{enterprise}/actions/hosted-runners/images/custom/{image_definition_id}/versions/{version}	github		nothing in the spec creates it
+/enterprises/{enterprise}/actions/runners/{runner_id}	github		nothing in the spec creates it
+/enterprises/{enterprise}/actions/runners/{runner_id}/labels	github		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/enterprises/{enterprise}/announcement	github		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/enterprises/{enterprise}/copilot/custom-agents/source	github		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/enterprises/{enterprise}/secret-scanning/custom-patterns	github		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/gists/{gist_id}/star	github		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/notifications/threads/{thread_id}	github		nothing in the spec creates it
+/notifications/threads/{thread_id}/subscription	github		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/orgs/{org}	github		nothing in the spec creates it
+/orgs/{org}/actions/hosted-runners/images/custom/{image_definition_id}	github		nothing in the spec creates it
+/orgs/{org}/actions/hosted-runners/images/custom/{image_definition_id}/versions/{version}	github		nothing in the spec creates it
+/orgs/{org}/actions/runners/{runner_id}	github		nothing in the spec creates it
+/orgs/{org}/actions/runners/{runner_id}/labels	github		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/orgs/{org}/announcement	github		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/orgs/{org}/blocks/{username}	github		the spec doesn't say what a read answers with
+/orgs/{org}/custom_roles/{role_id}	github		it is github_custom_repository_role, and ubx uses its other address
+/orgs/{org}/interaction-limits	github		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/orgs/{org}/members/{username}	github		the spec doesn't say what a read answers with
+/orgs/{org}/migrations/{migration_id}/archive	github		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/orgs/{org}/packages/{package_type}/{package_name}	github		nothing in the spec creates it
+/orgs/{org}/packages/{package_type}/{package_name}/versions/{package_version_id}	github		nothing in the spec creates it
+/orgs/{org}/public_members/{username}	github		the spec doesn't say what a read answers with
+/orgs/{org}/secret-scanning/custom-patterns	github		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/orgs/{org}/teams/{team_slug}/external-groups	github		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/repos/{owner}/{repo}/actions/artifacts/{artifact_id}	github		nothing in the spec creates it
+/repos/{owner}/{repo}/actions/caches	github		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/repos/{owner}/{repo}/actions/runners/{runner_id}	github		nothing in the spec creates it
+/repos/{owner}/{repo}/actions/runners/{runner_id}/labels	github		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/repos/{owner}/{repo}/actions/runs/{run_id}	github		nothing in the spec creates it
+/repos/{owner}/{repo}/actions/runs/{run_id}/logs	github		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/repos/{owner}/{repo}/automated-security-fixes	github		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/repos/{owner}/{repo}/branches/{branch}/protection	github		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/repos/{owner}/{repo}/branches/{branch}/protection/enforce_admins	github		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/repos/{owner}/{repo}/branches/{branch}/protection/required_pull_request_reviews	github		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/repos/{owner}/{repo}/branches/{branch}/protection/required_signatures	github		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/repos/{owner}/{repo}/branches/{branch}/protection/required_status_checks	github		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/repos/{owner}/{repo}/branches/{branch}/protection/required_status_checks/contexts	github		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/repos/{owner}/{repo}/branches/{branch}/protection/restrictions	github		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/repos/{owner}/{repo}/branches/{branch}/protection/restrictions/apps	github		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/repos/{owner}/{repo}/branches/{branch}/protection/restrictions/teams	github		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/repos/{owner}/{repo}/branches/{branch}/protection/restrictions/users	github		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/repos/{owner}/{repo}/code-scanning/analyses/{analysis_id}	github		nothing in the spec creates it
+/repos/{owner}/{repo}/code-scanning/codeql/databases/{language}	github		nothing in the spec creates it
+/repos/{owner}/{repo}/collaborators/{username}	github		the spec doesn't say what a read answers with
+/repos/{owner}/{repo}/contents/{path}	github	github_content	the API requires a body with message, sha to delete it, and nobody can know what is meant
+/repos/{owner}/{repo}/immutable-releases	github		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/repos/{owner}/{repo}/import	github		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/repos/{owner}/{repo}/interaction-limits	github		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/repos/{owner}/{repo}/interaction-limits/pulls/bypass-list	github		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/repos/{owner}/{repo}/issues/{issue_number}/labels	github		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/repos/{owner}/{repo}/pages	github		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/repos/{owner}/{repo}/private-vulnerability-reporting	github		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/repos/{owner}/{repo}/pulls/{pull_number}/requested_reviewers	github		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/repos/{owner}/{repo}/releases/assets/{asset_id}	github	github_release_asset	the API requires the query parameter name to create it, and the spec doesn't say which value is meant
+/repos/{owner}/{repo}/secret-scanning/custom-patterns	github		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/repos/{owner}/{repo}/subscription	github		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/repos/{owner}/{repo}/vulnerability-alerts	github		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/teams/{team_id}	github		it is github_team, and ubx uses its other address
+/teams/{team_id}/members/{username}	github		the spec doesn't say what a read answers with
+/teams/{team_id}/memberships/{username}	github		it is github_team_membership, and ubx uses its other address
+/teams/{team_id}/repos/{owner}/{repo}	github		it is github_team_repository, and ubx uses its other address
+/user/blocks/{username}	github		the spec doesn't say what a read answers with
+/user/emails	github		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/user/following/{username}	github		the spec doesn't say what a read answers with
+/user/interaction-limits	github		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/user/migrations/{migration_id}/archive	github		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/user/packages/{package_type}/{package_name}	github		nothing in the spec creates it
+/user/packages/{package_type}/{package_name}/versions/{package_version_id}	github		nothing in the spec creates it
+/user/social_accounts	github		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/user/starred/{owner}/{repo}	github		the spec doesn't say what a read answers with
+/users/{username}/packages/{package_type}/{package_name}	github		nothing in the spec creates it
+/users/{username}/packages/{package_type}/{package_name}/versions/{package_version_id}	github		nothing in the spec creates it
