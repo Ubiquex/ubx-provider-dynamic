@@ -2,11 +2,13 @@ package snapshot
 
 import (
 	"cmp"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"maps"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
@@ -402,6 +404,18 @@ func buildOpenAPISchemasForMode(doc *openapi3.T, wireName string, mode Mode, exe
 // own "defaults to name" convention and LoadSmithyMember's own identical
 // real fallback).
 func LoadOpenAPIMember(name string, member *MemberSnapshot) (resources map[string]*dynserver.ResourceType, dataSources map[string]*resourcemap.BuiltDataSource, err error) {
+	return (&spec{}).load(name, member)
+}
+
+// spec is a specification that is read once, for all the members that have it. A
+// provider has most of them in two, one for the resources and one for the data
+// sources.
+type spec struct {
+	doc       *openapi3.T
+	discovery *discoverydoc.Document
+}
+
+func (s *spec) load(name string, member *MemberSnapshot) (resources map[string]*dynserver.ResourceType, dataSources map[string]*resourcemap.BuiltDataSource, err error) {
 	if !member.SchemaSource.translated() {
 		return nil, nil, fmt.Errorf("member %q's own schema_source %q is not openapi", name, member.SchemaSource)
 	}
@@ -409,12 +423,11 @@ func LoadOpenAPIMember(name string, member *MemberSnapshot) (resources map[strin
 	if wireName == "" {
 		wireName = name
 	}
-	if member.SchemaSource == SchemaSourceDiscoveryDoc && member.Mode == ModeDataSource {
-		doc, err := member.discovery()
-		if err != nil {
-			return nil, nil, fmt.Errorf("parse member %q's own raw_spec: %w", name, err)
-		}
-		built, _, err := discoverydoc.BuildDataSources(doc, wireName, member.VersionQualifier)
+	if err := s.read(member); err != nil {
+		return nil, nil, fmt.Errorf("parse member %q's own raw_spec: %w", name, err)
+	}
+	if s.discovery != nil && member.Mode == ModeDataSource {
+		built, _, err := discoverydoc.BuildDataSources(s.discovery, wireName, member.VersionQualifier)
 		if err != nil {
 			return nil, nil, fmt.Errorf("rebuild member %q's own data source schemas: %w", name, err)
 		}
@@ -424,10 +437,6 @@ func LoadOpenAPIMember(name string, member *MemberSnapshot) (resources map[strin
 		}
 		return nil, dataSources, nil
 	}
-	doc, err := member.document()
-	if err != nil {
-		return nil, nil, fmt.Errorf("parse member %q's own raw_spec: %w", name, err)
-	}
 	execCfg := config.Provider{
 		BaseURL:  member.BaseURL,
 		Auth:     member.Auth,
@@ -436,12 +445,12 @@ func LoadOpenAPIMember(name string, member *MemberSnapshot) (resources map[strin
 	}
 	switch member.Mode {
 	case ModeResource:
-		resources, _, err = dynserver.Build(doc, wireName, execCfg)
+		resources, _, err = dynserver.Build(s.doc, wireName, execCfg)
 		if err != nil {
 			return nil, nil, fmt.Errorf("rebuild member %q's own resource schemas: %w", name, err)
 		}
 	case ModeDataSource:
-		dataSources, _, err = resourcemap.BuildDataSources(doc, wireName, dynserver.InAnswers(doc))
+		dataSources, _, err = resourcemap.BuildDataSources(s.doc, wireName, dynserver.InAnswers(s.doc))
 		if err != nil {
 			return nil, nil, fmt.Errorf("rebuild member %q's own data source schemas: %w", name, err)
 		}
@@ -449,6 +458,85 @@ func LoadOpenAPIMember(name string, member *MemberSnapshot) (resources map[strin
 		return nil, nil, fmt.Errorf("%w: openapi member %q has mode %q", ErrUnsupportedMode, name, member.Mode)
 	}
 	return resources, dataSources, nil
+}
+
+// read reads what member needs of the specification and wasn't read yet.
+func (s *spec) read(member *MemberSnapshot) (err error) {
+	if member.SchemaSource != SchemaSourceDiscoveryDoc {
+		if s.doc == nil {
+			s.doc, err = openapi.Parse(member.RawSpec, nil)
+		}
+		return err
+	}
+	if s.discovery == nil {
+		if s.discovery, err = member.discovery(); err != nil {
+			return err
+		}
+	}
+	if s.doc == nil && member.Mode != ModeDataSource {
+		s.doc, err = s.discovery.OpenAPI()
+	}
+	return err
+}
+
+// loaded is what was made of one member.
+type loaded struct {
+	resources   map[string]*dynserver.ResourceType
+	dataSources map[string]*resourcemap.BuiltDataSource
+	err         error
+}
+
+// atOnce is how many specifications are read at the same time. Eight make the start
+// of Azure no shorter on four cores.
+const atOnce = 4
+
+// loadMembers loads the members of a group, each specification once. What comes
+// out for a member doesn't depend on what was read before it.
+func loadMembers(snap *Snapshot) map[string]*loaded {
+	out := map[string]*loaded{}
+	type specOf struct {
+		source SchemaSource
+		sum    [sha256.Size]byte
+	}
+	same := map[specOf][]string{}
+	var order []specOf
+	for _, mode := range []Mode{ModeResource, ModeDataSource} {
+		for _, name := range snap.MemberNamesByMode(mode) {
+			out[name] = &loaded{}
+			m := snap.Members[name]
+			of := specOf{m.SchemaSource, sha256.Sum256(m.RawSpec)}
+			if same[of] == nil {
+				order = append(order, of)
+			}
+			same[of] = append(same[of], name)
+		}
+	}
+	each(len(order), func(i int) {
+		var s spec
+		for _, name := range same[order[i]] {
+			l := out[name]
+			l.resources, l.dataSources, l.err = s.load(name, snap.Members[name])
+		}
+	})
+	return out
+}
+
+// each calls do for 0 to n-1, atOnce of them at the same time.
+func each(n int, do func(i int)) {
+	next := make(chan int)
+	var all sync.WaitGroup
+	for range atOnce {
+		all.Go(func() {
+			for i := range next {
+				do(i)
+			}
+		})
+	}
+	for i := range n {
+		next <- i
+	}
+	close(next)
+	all.Wait()
 }
 
 // NotOffered has the types of an OpenAPI member that aren't offered, each with

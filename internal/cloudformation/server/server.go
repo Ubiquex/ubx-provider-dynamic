@@ -31,6 +31,7 @@ import (
 	"github.com/ubiquex/ubx-provider-dynamic/internal/cloudformation/ccapi"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/names"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/restexec"
+	"github.com/ubiquex/ubx-provider-dynamic/internal/unsent"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/wait"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/wire"
 )
@@ -274,15 +275,15 @@ func (s *Server) PlanResourceChange(_ context.Context, req *tfprotov6.PlanResour
 func (s *Server) ApplyResourceChange(ctx context.Context, req *tfprotov6.ApplyResourceChangeRequest) (*tfprotov6.ApplyResourceChangeResponse, error) {
 	rt, err := s.resourceType(req.TypeName)
 	if err != nil {
-		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("unknown resource type", err.Error())}, nil
+		return unsent.Refuse("unknown resource type", err.Error())
 	}
 	priorNull, err := req.PriorState.IsNull()
 	if err != nil {
-		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("decode prior state", err.Error())}, nil
+		return unsent.Refuse("decode prior state", err.Error())
 	}
 	plannedNull, err := req.PlannedState.IsNull()
 	if err != nil {
-		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("decode planned state", err.Error())}, nil
+		return unsent.Refuse("decode planned state", err.Error())
 	}
 	switch {
 	case plannedNull:
@@ -297,11 +298,11 @@ func (s *Server) ApplyResourceChange(ctx context.Context, req *tfprotov6.ApplyRe
 func (s *Server) applyCreate(ctx context.Context, rt *cloudformation.BuiltResource, req *tfprotov6.ApplyResourceChangeRequest) (*tfprotov6.ApplyResourceChangeResponse, error) {
 	planned, err := req.PlannedState.Unmarshal(rt.ObjectType)
 	if err != nil {
-		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("decode planned state", err.Error())}, nil
+		return unsent.Refuse("decode planned state", err.Error())
 	}
 	desiredJSON, err := desiredStateJSON(planned, rt)
 	if err != nil {
-		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("create resource", err.Error())}, nil
+		return unsent.Refuse("create resource", err.Error())
 	}
 
 	pe, err := s.CCAPI.CreateResource(ctx, rt.TypeName, desiredJSON)
@@ -330,42 +331,42 @@ func (s *Server) applyCreate(ctx context.Context, rt *cloudformation.BuiltResour
 func (s *Server) applyUpdate(ctx context.Context, rt *cloudformation.BuiltResource, req *tfprotov6.ApplyResourceChangeRequest) (*tfprotov6.ApplyResourceChangeResponse, error) {
 	prior, err := req.PriorState.Unmarshal(rt.ObjectType)
 	if err != nil {
-		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("decode prior state", err.Error())}, nil
+		return unsent.Refuse("decode prior state", err.Error())
 	}
 	planned, err := req.PlannedState.Unmarshal(rt.ObjectType)
 	if err != nil {
-		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("decode planned state", err.Error())}, nil
+		return unsent.Refuse("decode planned state", err.Error())
 	}
 	identifier, err := extractIdentifier(prior, rt)
 	if err != nil {
-		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("update resource", err.Error())}, nil
+		return unsent.Refuse("update resource", err.Error())
 	}
 	fixed, err := names.FixedChanges(prior, planned, rt.WireNames)
 	if err != nil {
-		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("update resource", err.Error())}, nil
+		return unsent.Refuse("update resource", err.Error())
 	}
 	if len(fixed) > 0 {
-		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("fixed at creation", names.WhyFixed("AWS", rt.TypeName, fixed, prior, rt.WireNames))}, nil
+		return unsent.Refuse("fixed at creation", names.WhyFixed("AWS", rt.TypeName, fixed, prior, rt.WireNames))
 	}
 	hidden, err := hiddenTakenOut(prior, planned, rt)
 	if err != nil {
-		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("update resource", err.Error())}, nil
+		return unsent.Refuse("update resource", err.Error())
 	}
 	if len(hidden) > 0 {
-		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("can't be taken out", fmt.Sprintf(
-			"AWS never shows %s of %s and takes only a new value for it, so it can't be taken out. Nothing was sent.", strings.Join(hidden, ", "), rt.TypeName))}, nil
+		return unsent.Refuse("can't be taken out", fmt.Sprintf(
+			"AWS never shows %s of %s and takes only a new value for it, so it can't be taken out. Nothing was sent.", strings.Join(hidden, ", "), rt.TypeName))
 	}
 	patchJSON, err := buildPatch(prior, planned, rt)
 	if err != nil {
-		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("update resource", err.Error())}, nil
+		return unsent.Refuse("update resource", err.Error())
 	}
 	if patchJSON == "[]" {
 		why, err := names.NothingSent(prior, planned, rt.WireNames, "AWS")
 		if err != nil {
-			return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("update resource", err.Error())}, nil
+			return unsent.Refuse("update resource", err.Error())
 		}
 		if why != "" {
-			return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("nothing to change", why)}, nil
+			return unsent.Refuse("nothing to change", why)
 		}
 		return &tfprotov6.ApplyResourceChangeResponse{NewState: req.PriorState}, nil
 	}
@@ -395,18 +396,18 @@ func (s *Server) applyUpdate(ctx context.Context, rt *cloudformation.BuiltResour
 
 func (s *Server) applyDestroy(ctx context.Context, rt *cloudformation.BuiltResource, req *tfprotov6.ApplyResourceChangeRequest) (*tfprotov6.ApplyResourceChangeResponse, error) {
 	if len(req.PlannedPrivate) == 0 {
-		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError(
+		return unsent.Refuse(
 			"destroy called without PlannedPrivate",
 			"a real destroy requires a prior PlanResourceChange call -- this provider refuses to silently no-op",
-		)}, nil
+		)
 	}
 	prior, err := req.PriorState.Unmarshal(rt.ObjectType)
 	if err != nil {
-		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("decode prior state", err.Error())}, nil
+		return unsent.Refuse("decode prior state", err.Error())
 	}
 	identifier, err := extractIdentifier(prior, rt)
 	if err != nil {
-		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("destroy resource", err.Error())}, nil
+		return unsent.Refuse("destroy resource", err.Error())
 	}
 
 	pe, err := s.CCAPI.DeleteResource(ctx, rt.TypeName, identifier)

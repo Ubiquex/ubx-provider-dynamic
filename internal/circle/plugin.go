@@ -12,6 +12,8 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"strings"
+	"sync"
 	"time"
 
 	"github.com/hashicorp/go-hclog"
@@ -23,6 +25,9 @@ import (
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/reflect/protoregistry"
 	"google.golang.org/protobuf/types/dynamicpb"
+
+	"github.com/ubiquex/ubx-provider-dynamic/internal/standin"
+	"github.com/ubiquex/ubx-provider-dynamic/internal/unsent"
 )
 
 // attribute is what the circle needs of a schema.
@@ -52,7 +57,24 @@ type provider struct {
 	client   *plugin.Client
 	conn     *grpc.ClientConn
 	schemas  map[string]schema
+	// log is what the API of a type was asked, and broken has the answers of
+	// ApplyResourceChange that say something else about it.
+	log    func(typeName string) []standin.Exchange
+	mu     sync.Mutex
+	broken []string
+	// refused is how many changes were refused with nothing sent, by the API, and
+	// before the API was asked for a change because of what it is in.
+	refused [3]int
 }
+
+// refusal is an answer with an error in it. An error without an answer is another
+// one, and nobody knows then what happened.
+type refusal struct {
+	text   string
+	unsent bool // it has the mark for "nothing was sent"
+}
+
+func (r *refusal) Error() string { return r.text }
 
 // connOnly gives the bare connection. tfplugin's own client is internal to
 // terraform-plugin-go, and its messages can be had from the registry of
@@ -129,11 +151,23 @@ func (p *provider) call(ctx context.Context, name string, req *dynamicpb.Message
 	if err := p.conn.Invoke(ctx, "/tfplugin6.Provider/"+name, req, resp); err != nil {
 		return nil, err
 	}
+	// Private is where an ApplyResourceChange says that nothing was sent.
+	var private string
+	if f := resp.Descriptor().Fields().ByName("private"); f != nil && name == "ApplyResourceChange" {
+		private = string(resp.Get(f).Bytes())
+	}
 	diags := field(resp, "diagnostics").List()
 	for i := range diags.Len() {
 		if d := diags.Get(i).Message(); field(d, "severity").Enum() == 1 {
-			return nil, fmt.Errorf("%s: %s", field(d, "summary").String(), field(d, "detail").String())
+			text := fmt.Sprintf("%s: %s", field(d, "summary").String(), field(d, "detail").String())
+			if private != "" && private != unsent.Mark {
+				return nil, fmt.Errorf("Private has %q in it: %s", private, text)
+			}
+			return nil, &refusal{text, private != ""}
 		}
+	}
+	if private != "" {
+		return nil, fmt.Errorf("this went well, and Private has %q in it", private)
 	}
 	return resp, nil
 }
@@ -268,12 +302,59 @@ func (p *provider) apply(ctx context.Context, typeName string, prior, planned tf
 	if err != nil {
 		return tftypes.Value{}, err
 	}
+	return p.send(ctx, typeName, req, private)
+}
+
+// send is one ApplyResourceChange, and compares what its answer says about the
+// requests with those that the API got.
+func (p *provider) send(ctx context.Context, typeName string, req *dynamicpb.Message, private []byte) (tftypes.Value, error) {
 	set(req, "planned_private", private)
+	had := len(p.log(typeName))
 	resp, err := p.call(ctx, "ApplyResourceChange", req)
+	wrong := saysOfSent(err, p.log(typeName)[had:])
+	p.mu.Lock()
+	if says := new(refusal); wrong != "" {
+		p.broken = append(p.broken, typeName+": "+wrong)
+	} else if errors.As(err, &says) {
+		switch {
+		case says.unsent:
+			p.refused[0]++
+		case strings.Contains(says.text, notThere):
+			p.refused[2]++
+		default:
+			p.refused[1]++
+		}
+	}
+	p.mu.Unlock()
 	if err != nil {
 		return tftypes.Value{}, err
 	}
 	return stateIn(resp, "new_state", p.schemas[typeName].object)
+}
+
+// saysOfSent is what is wrong with the mark for "nothing was sent" in the answer
+// to a change, or its absence. sent is what the API got.
+func saysOfSent(err error, sent []standin.Exchange) string {
+	var write *standin.Exchange
+	for i := range sent {
+		if sent[i].Writes() {
+			write = &sent[i]
+		}
+	}
+	var says *refusal
+	switch {
+	case !errors.As(err, &says) && err != nil && strings.Contains(err.Error(), "Private has"):
+		return err.Error()
+	case says == nil:
+		return "" // it went well, or nobody knows how it went
+	case says.unsent && write != nil:
+		return fmt.Sprintf("it says that nothing was sent, and the API got %s. %s", write, says)
+	case !says.unsent && write == nil && !strings.Contains(says.text, notThere):
+		return "it doesn't say that nothing was sent, and the API got nothing that changes something. " + says.text
+	case says.unsent && strings.Contains(says.text, notThere):
+		return "ubx doesn't try it again, and what it is in can be there in a moment. " + says.text
+	}
+	return ""
 }
 
 // replaces is how many attributes a plan says can't change without a destroy and

@@ -37,6 +37,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 
 	"github.com/ubiquex/ubx-provider-dynamic/internal/cloudformation"
+	"github.com/ubiquex/ubx-provider-dynamic/internal/unsent"
 )
 
 func diagError(summary, detail string) []*tfprotov6.Diagnostic {
@@ -196,7 +197,7 @@ func (s *Server) PlanResourceChange(ctx context.Context, req *tfprotov6.PlanReso
 func (s *Server) ApplyResourceChange(ctx context.Context, req *tfprotov6.ApplyResourceChangeRequest) (*tfprotov6.ApplyResourceChangeResponse, error) {
 	sub, err := s.resourceOwner(req.TypeName)
 	if err != nil {
-		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("routing", err.Error())}, nil
+		return unsent.Refuse("routing", err.Error())
 	}
 	return sub.ApplyResourceChange(ctx, req)
 }

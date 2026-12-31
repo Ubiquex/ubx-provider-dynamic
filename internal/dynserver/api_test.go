@@ -1,6 +1,7 @@
 package dynserver
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"io"
@@ -9,6 +10,7 @@ import (
 	"reflect"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
@@ -17,6 +19,7 @@ import (
 	"github.com/ubiquex/ubx-provider-dynamic/internal/config"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/openapi"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/restexec"
+	"github.com/ubiquex/ubx-provider-dynamic/internal/unsent"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/wire"
 )
 
@@ -36,6 +39,7 @@ type api struct {
 	// looks is that the next read is the one before a create, and whole that the
 	// test sees that one too.
 	looks, whole bool
+	marked       bool
 }
 
 type request struct{ method, url, body string }
@@ -190,15 +194,44 @@ func (x *api) creates(planned object) *tfprotov6.ApplyResourceChangeRequest {
 	return &tfprotov6.ApplyResourceChangeRequest{TypeName: x.rt.TypeName, PriorState: x.value(nil), PlannedState: x.value(planned)}
 }
 
-// apply sends a change and gives back the new state or the text of the refusal.
+// counting counts the requests that make, change or delete something.
+type counting struct {
+	http.RoundTripper
+	writes *atomic.Int32
+}
+
+func (c counting) RoundTrip(r *http.Request) (*http.Response, error) {
+	if r.Method != "GET" {
+		c.writes.Add(1)
+	}
+	return cmp.Or(c.RoundTripper, http.DefaultTransport).RoundTrip(r)
+}
+
+// apply sends a change and gives back the new state or the text of the refusal. It
+// checks what the answer says about the requests: x.marked is that it has the mark
+// for "nothing was sent".
 func (x *api) apply(prior, planned object) (object, string) {
 	x.t.Helper()
 	x.looks = prior == nil && x.rt.CreateMethod == "PUT" && !x.whole
+	var writes atomic.Int32
+	if client := x.rt.Client; client != nil {
+		mine, h := *client, http.Client{}
+		if client.HTTPClient != nil {
+			h = *client.HTTPClient
+		}
+		h.Transport = counting{h.Transport, &writes}
+		mine.HTTPClient, x.rt.Client = &h, &mine
+		defer func() { x.rt.Client = client }()
+	}
 	resp, err := x.s.ApplyResourceChange(context.Background(), &tfprotov6.ApplyResourceChangeRequest{
 		TypeName: x.rt.TypeName, PriorState: x.value(prior), PlannedState: x.value(planned), PlannedPrivate: plannedPrivateMarker,
 	})
 	if err != nil {
 		return nil, err.Error()
+	}
+	x.marked = string(resp.Private) == unsent.Mark
+	if x.marked && (len(resp.Diagnostics) == 0 || writes.Load() > 0) || !x.marked && len(resp.Private) > 0 {
+		x.t.Errorf("%d requests, %d errors, and Private is %q", writes.Load(), len(resp.Diagnostics), resp.Private)
 	}
 	if len(resp.Diagnostics) > 0 {
 		return nil, resp.Diagnostics[0].Summary + ": " + resp.Diagnostics[0].Detail

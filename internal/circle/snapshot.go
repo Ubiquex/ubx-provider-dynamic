@@ -80,6 +80,17 @@ func Open(binary, dir string) (*Snapshot, error) {
 		s.Close()
 		return nil, err
 	}
+	apis := map[string]logged{}
+	for member, defs := range s.defs {
+		for _, d := range defs {
+			if s.aws != nil {
+				apis[d.name] = s.aws.Type(d.readAt)
+			} else {
+				apis[d.name] = s.apis[member]
+			}
+		}
+	}
+	s.p.log = func(typeName string) []standin.Exchange { return apis[typeName].Log() }
 	if s.aws == nil { // the provider asks AWS only every five seconds
 		s.p.patience = time.Minute
 	}
@@ -156,7 +167,7 @@ func (s *Snapshot) define() error {
 	}
 	for name, t := range types {
 		m := memberOf[name]
-		s.defs[m] = append(s.defs[m], definition{name: name, method: t.CreateMethod, createPath: t.CreatePath, readAt: t.ReadPath, identity: t.Address()})
+		s.defs[m] = append(s.defs[m], definition{name: name, method: t.CreateMethod, createPath: t.CreatePath, readAt: t.ReadPath, identity: t.IdentityAttrs()})
 	}
 	for m, defs := range s.defs {
 		slices.SortFunc(defs, func(a, b definition) int { return strings.Compare(a.name, b.name) })

@@ -87,6 +87,7 @@ type Standin struct {
 
 	losing bool
 	makes  int
+	deny   Deny
 
 	// Forgive has the reasons that the stand-in doesn't insist on. It is for
 	// finding out what a fix would bring: with Query forgiven, a type goes on
@@ -160,7 +161,7 @@ func (s *Standin) Reset() {
 	s.things, s.homes = map[string]*thing{}, map[*route]bool{}
 	s.log, s.made, s.works, s.seen, s.place = nil, nil, nil, nil, nil
 	s.google, s.ops, s.asked = map[string]*oneOfGoogle{}, nil, map[string]*before{}
-	s.losing, s.makes = false, 0
+	s.losing, s.makes, s.deny = false, 0, Deny{}
 }
 
 // Losing loses the answer to the next request that makes something: the thing is
@@ -207,7 +208,10 @@ func (s *Standin) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	if s.spec.bare {
 		serve = s.serveGoogle
 	}
-	answer := serve(w.Header(), req, raw, &e)
+	var answer any
+	if !s.denies(&e) {
+		answer = serve(w.Header(), req, raw, &e)
+	}
 	if e.Reason != "" && answer == nil {
 		answer = map[string]any{"message": e.Text}
 	}

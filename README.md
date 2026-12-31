@@ -372,6 +372,13 @@ published OpenAPI specs is gated separately:
 UBX_LIVE_VALIDATION=1 go test ./internal/dynserver/... -run TestLive -v
 ```
 
+### How a provider starts
+
+A provider makes its schema from the specs in the snapshot at every start. Four are
+read at a time, and each once, also if it has a member for the resources and one for
+the data sources. Azure is ready after about 9 s with 1.5 GB, Google after 5 s with
+1.0 GB, and AWS after 5 s with 0.8 GB, on four cores.
+
 ### How far each type gets
 
 `internal/circle` takes every type of ubx's own providers, at the versions in
@@ -412,6 +419,10 @@ Fifteen types of GitHub, Datadog, Cloudflare and DigitalOcean go through it too,
 among them a repository, a monitor, a DNS record and a droplet. For those whose ID the
 API gives, a create with the ID set is refused with nothing sent, the state has
 the ID, and the thing can be adopted by it.
+
+Every type also has changes that are refused: without any value, with nothing to
+change, with a login that has no right to read or to change, and a delete that wasn't
+planned. The answer has to say that nothing was sent if that is so, and only then.
 
 A type that is made with a PUT is made a second time in the circle. That is
 refused with nothing sent, and the thing is as it was.
@@ -574,9 +585,10 @@ If the API made a thing and the answer has no ID, that is an error that says so
 and what the answer had. The thing is there, and `ubx` doesn't know it.
 
 `identity.json` of a snapshot has the attributes that the read path is made from,
-for every type with an OpenAPI spec. The engine finds a thing with them. It looks
-for them at the top of a state. So for a name in the metadata the file has
-`metadata`, and somebody who adopts a config map writes
+for every type with an OpenAPI spec. The engine finds a thing with them. A dot is
+for an attribute inside an object: a config map has `metadata.namespace` and
+`metadata.name`. The engine records an object with only those two in it, and
+somebody who adopts a config map writes the same:
 `{"metadata": {"name": "a", "namespace": "b"}}`. A snapshot that was
 generated before this has no such file, or one without these types, so a release
 of this provider needs new snapshots.
@@ -675,6 +687,23 @@ A PUT to the address of the thing makes the same one again, so it is sent again.
 AWS gets a `ClientToken`, and makes one thing of two requests with the same one.
 So do many creates of Google, with a `requestId`. Each create has its own, and
 every attempt of it has the same.
+
+### When nothing was sent
+
+If a create, a change or a delete is refused before a request for it left, the answer
+says so: `Private` is `{"ubx":{"sent":false}}`, beside the error (`internal/unsent`).
+`ubx` then records it as failed, and it can be planned again without a look at the
+API. Reads may have been made. Every other error has no mark, also when the API
+refused the request, because a mark that is wrong could make two of something, and
+one that is missing only costs a look.
+
+There is one refusal with nothing sent that has no mark either. A create with a PUT
+reads first, and the API can answer that what the new thing is in doesn't exist. If
+that was made a moment ago in the same change, `ubx` tries the create again, and it
+does that only without the mark.
+
+The circle compares the answer to every change of every type with the requests that
+the stand-in got.
 
 ### When something is there already
 

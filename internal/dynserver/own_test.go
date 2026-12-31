@@ -55,7 +55,7 @@ func TestTheNameInTheMetadata(t *testing.T) {
 			t.Errorf("%s is required: %v", path, a.Required)
 		}
 	}
-	equal(t, "what identifies it", x.rt.IdentityAttrs(), []string{"metadata"})
+	equal(t, "what identifies it", x.rt.IdentityAttrs(), []string{"metadata.namespace", "metadata.name"})
 	equal(t, "the address", x.rt.Address(), []string{"metadata.namespace", "metadata.name"})
 
 	x.answers(200, `{"metadata": {"name": "a", "namespace": "n"}, "spec": {"size": 1}}`)

@@ -5,11 +5,14 @@
 
 ## In flight
 
-UBI-416, branch `roozbeh/ubi-azure-has-all-services`: a program works out which
-specs Azure and Google are made from (`cmd/spec-list`, `internal/specs`), and the
-tests use snapshots made from those lists. **They aren't published.** The steps for
-that are in `README.md`, "Which specs a provider is made from". How many types
-work, of those that are offered:
+UBI-406, second part, branch `roozbeh/ubi-nothing-was-sent`. A refusal with nothing
+sent says so, `identity.json` has paths like `metadata.name`, and four specs are read
+at a time, each once. ubx reads the mark and the paths since its #300.
+
+The specs of Azure and Google come from lists that a program makes (`cmd/spec-list`,
+`internal/specs`), and the tests use snapshots made from them. **They aren't
+published.** The steps for that are in `README.md`, "Which specs a provider is made
+from". How many types work, of those that are offered:
 
 | | finish the circle | work without a change | stop | offered |
 | -- | -- | -- | -- | -- |
@@ -25,10 +28,9 @@ work, of those that are offered:
 With everything set they get as far, but for a few: Azure has 16 that stop then, and
 one more of AWS and of Cloudflare does.
 
-Azure takes 29 s and 1.3 GB until it is ready, and Google 12 s and 0.8 GB. Most of it
-is reading the specs, one member after the other, and each spec twice, for the
-resources and for the data sources. Four at a time would make it 12 s and 1.6 GB
-(tried, and not in the code). UBI-413 is the real answer.
+Until it is ready, Azure takes 9 s and 1.5 GB (it was 26 s and 1.4 GB), Google 5 s and
+1.0 GB (10 s and 0.9 GB), and AWS 5 s and 0.8 GB (6 s and 0.7 GB). UBI-413 is the real
+answer.
 
 Six types of Azure and 22 of Google that were offered are gone, because the service
 is shut down or the API has no way any more to make or delete them. They are marked
@@ -54,10 +56,6 @@ recorded as shipped, and the next scan shows the difference.
 The two of Cloudflare contradict themselves in the spec:
 `cloudflare_firewall_ua_rule` about `ua`, and `cloudflare_workflow_instance`
 about `params`.
-
-`identity.json` can only name attributes at the top of a state, because the
-engine looks nowhere else. So a thing in Kubernetes is found with its whole
-`metadata`. That works, and the engine records more than it needs.
 
 A release needs new snapshots of every provider with an OpenAPI spec, because the
 engine finds a thing with `identity.json`. The published ones don't have it yet.

@@ -15,6 +15,7 @@ import (
 	"github.com/ubiquex/ubx-provider-dynamic/internal/cloudformation"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/cloudformation/ccapi"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/standin"
+	"github.com/ubiquex/ubx-provider-dynamic/internal/unsent"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/wire"
 )
 
@@ -115,10 +116,20 @@ func (x *service) plain(dv *tfprotov6.DynamicValue) object {
 // apply creates or changes, and says what the provider says if it refuses.
 func (x *service) apply(prior, planned object) (object, string) {
 	x.t.Helper()
+	had := len(x.Log())
 	res, err := x.s.ApplyResourceChange(context.Background(), &tfprotov6.ApplyResourceChangeRequest{
 		TypeName: x.rt.ResourceTypeName, PriorState: x.value(prior), PlannedState: x.value(planned)})
 	if err != nil {
 		x.t.Fatal(err)
+	}
+	writes := 0
+	for _, e := range x.Log()[had:] {
+		if e.Writes() {
+			writes++
+		}
+	}
+	if marked := string(res.Private) == unsent.Mark; marked != (writes == 0 && len(res.Diagnostics) > 0) {
+		x.t.Errorf("%d requests, %d errors, and Private is %q", writes, len(res.Diagnostics), res.Private)
 	}
 	if len(res.Diagnostics) > 0 {
 		return nil, res.Diagnostics[0].Summary + ": " + res.Diagnostics[0].Detail
