@@ -49,6 +49,9 @@ func compareNames(f *typename.Fixed, paths []snapshot.Path) (add, gone []typenam
 		l := typename.Line{Name: p.Type, Address: address}
 		if p.Type != p.Names[0] {
 			l.Why = "place"
+			if v := typename.Version(p.Path); v != "" && strings.Contains(p.Type+"_", "_"+v+"_") {
+				l.Why = "version"
+			}
 		}
 		add = append(add, l)
 	}
@@ -93,9 +96,10 @@ func TestCompareNames(t *testing.T) {
 		{Path: "/accounts/{a}/things/{id}", Deletes: true, Type: "one_account_thing", Names: []string{"one_thing", "one_account_thing"}},
 		{Path: "/crates/boxes/{id}", Deletes: true, Type: "one_crates_box", Names: []string{"one_crates_box"}},
 		{Path: "/events/{id}", Type: "one_event", Names: []string{"one_event"}},
+		{Path: "/v1/old/{id}", Deletes: true, Type: "one_v1_old", Names: []string{"one_old", "one_v1_old"}},
 		{Path: "/Zones/{z}/things/{other}", Deletes: true, Type: "one_thing", Names: []string{"one_thing", "one_zone_thing"}},
 	})
-	if want := []typename.Line{{Name: "one_account_thing", Address: "/accounts/{}/things/{}", Why: "place"}, {Name: "one_crates_box", Address: "/crates/boxes/{}"}}; !slices.Equal(add, want) {
+	if want := []typename.Line{{Name: "one_account_thing", Address: "/accounts/{}/things/{}", Why: "place"}, {Name: "one_crates_box", Address: "/crates/boxes/{}"}, {Name: "one_v1_old", Address: "/v1/old/{}", Why: "version"}}; !slices.Equal(add, want) {
 		t.Errorf("new are %+v, want %+v", add, want)
 	}
 	if want := []typename.Line{{Name: "one_box", Address: "/boxes/{}"}, {Name: "one_old", Address: "/old/{}"}}; !slices.Equal(gone, want) {
@@ -111,7 +115,7 @@ func TestCompareNames(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, err := os.ReadFile(file)
-	if want := "# head\none_account_thing\t/accounts/{}/things/{}\tplace\none_box\t/boxes/{}\none_crates_box\t/crates/boxes/{}\none_thing\t/zones/{}/things/{}\tknown\n"; err != nil || string(got) != want {
+	if want := "# head\none_account_thing\t/accounts/{}/things/{}\tplace\none_box\t/boxes/{}\none_crates_box\t/crates/boxes/{}\none_thing\t/zones/{}/things/{}\tknown\none_v1_old\t/v1/old/{}\tversion\n"; err != nil || string(got) != want {
 		t.Errorf("the file is\n%s\nwant\n%s", got, want)
 	}
 }
