@@ -38,6 +38,8 @@ type Client struct {
 	BaseURL       string
 	HTTPClient    *http.Client
 	Authenticator Authenticator
+	// Hosts are the ones that a request can go to, see leave.
+	Hosts *hosts.Allowed
 
 	// Retry governs transport-level resilience (429/5xx/network-error
 	// retries) -- see RetryPolicy's own doc comment for how this differs
@@ -158,6 +160,22 @@ func (c *Client) own(address string) (string, error) {
 	return u.String(), nil
 }
 
+// leave makes a request ready to go: it looks whether the provider may send to that
+// host, and only then puts the login on it. Every request of the program goes
+// through here. One that an answer redirects can only go to the same host, see
+// stay.
+func (c *Client) leave(req *http.Request) error {
+	if err := c.Hosts.Check(req.URL); err != nil {
+		return &unsent{err}
+	}
+	if c.Authenticator != nil {
+		if err := c.Authenticator.Apply(req); err != nil {
+			return &unsent{fmt.Errorf("restexec: apply auth: %w", err)}
+		}
+	}
+	return nil
+}
+
 // stay refuses a redirect to another host. Go leaves the Authorization header
 // out there, but not a key in a header of its own.
 func stay(req *http.Request, via []*http.Request) error {
@@ -203,10 +221,8 @@ func (c *Client) once(ctx context.Context, call Call) (statusCode int, decoded a
 	for name, v := range call.Header {
 		req.Header.Set(name, v)
 	}
-	if c.Authenticator != nil {
-		if err := c.Authenticator.Apply(req); err != nil {
-			return 0, nil, nil, &unsent{fmt.Errorf("restexec: apply auth: %w", err)}
-		}
+	if err := c.leave(req); err != nil {
+		return 0, nil, nil, err
 	}
 
 	resp, err := c.roundTrip(req)

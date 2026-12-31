@@ -27,6 +27,7 @@ import (
 	"github.com/ubiquex/ubx-provider-dynamic/internal/config"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/discoverydoc"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/dynserver"
+	"github.com/ubiquex/ubx-provider-dynamic/internal/hosts"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/mixedserver"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/openapi"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/resourcemap"
@@ -771,7 +772,19 @@ func run() error {
 // client -- not an error; that member only fails for real once
 // something actually tries to execute against it without real
 // credentials, the correct, later failure point.
-func buildMemberClient(m *snapshot.MemberSnapshot) (*restexec.Client, error) {
+//
+// It sends only to the hosts that the manifest declares, and to one that a setting
+// names.
+func buildMemberClient(snap *snapshot.Snapshot, name string) (*restexec.Client, error) {
+	m := snap.Members[name]
+	var declared []string
+	if snap.Needs != nil {
+		declared = snap.Needs.TalksTo
+	}
+	may, err := hosts.Allow(declared)
+	if err != nil {
+		return nil, err
+	}
 	authenticator, err := auth.Build(m.Auth.Type, m.Auth.Params)
 	if err != nil {
 		return nil, fmt.Errorf("build authenticator: %w", err)
@@ -781,7 +794,7 @@ func buildMemberClient(m *snapshot.MemberSnapshot) (*restexec.Client, error) {
 		return nil, fmt.Errorf("resolve retry policy: %w", err)
 	}
 	client := restexec.NewClient(m.BaseURL, authenticator)
-	client.Retry = retryPolicy
+	client.Retry, client.Hosts = retryPolicy, may
 	return client, nil
 }
 
@@ -915,7 +928,7 @@ func buildOpenAPIServer(name string, snap *snapshot.Snapshot, chosen *settings.C
 		memberName := resourceMemberOf[typeName]
 		client, ok := clientCache[memberName]
 		if !ok {
-			client, err = buildMemberClient(snap.Members[memberName])
+			client, err = buildMemberClient(snap, memberName)
 			if err != nil {
 				return nil, nil, nil, fmt.Errorf("member %q: %w", memberName, err)
 			}
@@ -961,7 +974,7 @@ func buildCloudFormationServer(name string, snap *snapshot.Snapshot, chosen *set
 		return nil, nil, fmt.Errorf("no resources -- nothing to serve")
 	}
 	cfnMemberNames := snap.MemberNamesByMode(snapshot.ModeResource)
-	cfnClient, err := buildMemberClient(snap.Members[cfnMemberNames[0]])
+	cfnClient, err := buildMemberClient(snap, cfnMemberNames[0])
 	if err != nil {
 		return nil, nil, fmt.Errorf("member %q: %w", cfnMemberNames[0], err)
 	}
@@ -1008,7 +1021,7 @@ func buildSmithyServer(name string, snap *snapshot.Snapshot, chosen *settings.Ch
 		}
 		resourceMemberNames := snap.MemberNamesByMode(snapshot.ModeResource)
 		resourceMember := snap.Members[resourceMemberNames[0]]
-		smithyClient, err := buildMemberClient(resourceMember)
+		smithyClient, err := buildMemberClient(snap, resourceMemberNames[0])
 		if err != nil {
 			return nil, nil, nil, fmt.Errorf("member %q: %w", resourceMemberNames[0], err)
 		}

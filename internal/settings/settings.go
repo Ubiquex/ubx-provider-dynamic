@@ -145,6 +145,18 @@ func (v Values) Fill(template string) (string, error) {
 	})
 }
 
+// Named are the addresses that a stack names whole, like the one of a cluster. The
+// provider can send there, though its manifest can't declare them.
+func (v Values) Named() []string {
+	var out []string
+	for _, part := range providers[v.provider].parts {
+		if part.whole && v.said[part.from] != "" {
+			out = append(out, part.is(v))
+		}
+	}
+	return out
+}
+
 // replace gives each {part} of a text what f says for it.
 func replace(text string, f func(part string) (string, error)) (string, error) {
 	var out strings.Builder

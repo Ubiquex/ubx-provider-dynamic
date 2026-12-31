@@ -72,7 +72,7 @@ func TestSigV4SignsForTheRegionOfTheStack(t *testing.T) {
 			}
 		}
 		req, _ := http.NewRequest(http.MethodPost, "https://example.invalid/", nil)
-		if err := built.(restexec.Placed).For(v).Apply(req); err != nil {
+		if err := built.(restexec.Placed).For(v, nil).Apply(req); err != nil {
 			t.Fatal(err)
 		}
 		if got := req.Header.Get("Authorization"); !strings.Contains(got, "/"+want+"/cloudcontrolapi/aws4_request") {

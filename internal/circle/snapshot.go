@@ -71,8 +71,8 @@ var (
 // login, and starts the binary on the copy with the settings that are Said.
 //
 // The members of a published snapshot say where the API is and which login it
-// takes (base_url and auth). Nothing else of the copy differs. TestPlace goes to
-// the addresses as they are.
+// takes (base_url and auth), and its manifest which hosts that can be (talks_to).
+// Nothing else of the copy differs. TestPlace goes to the addresses as they are.
 func Open(binary, dir string) (*Snapshot, error) {
 	s := &Snapshot{apis: map[string]*standin.Standin{}, defs: map[string][]definition{}}
 	var err error
@@ -138,6 +138,11 @@ func (s *Snapshot) copy(dir string) error {
 	}
 	for _, name := range []string{"manifest.json", "identity.json"} {
 		if raw, err := os.ReadFile(filepath.Join(dir, name)); err == nil {
+			if name == "manifest.json" {
+				if raw, err = declare(raw, "localhost"); err != nil {
+					return err
+				}
+			}
 			if err := os.WriteFile(filepath.Join(s.dir, name), raw, 0o644); err != nil {
 				return err
 			}
@@ -166,6 +171,19 @@ func (s *Snapshot) copy(dir string) error {
 		}
 	}
 	return nil
+}
+
+// declare is a manifest that has these hosts in its talks_to, and no others.
+func declare(manifest []byte, hosts ...string) ([]byte, error) {
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(manifest, &m); err != nil {
+		return nil, err
+	}
+	var err error
+	if m["needs"], err = json.Marshal(snapshot.Needs{TalksTo: hosts}); err != nil {
+		return nil, err
+	}
+	return json.Marshal(m)
 }
 
 // define asks the provider's own code which operations each type is made of,

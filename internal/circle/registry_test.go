@@ -28,7 +28,7 @@ func TestRegistry(t *testing.T) {
 		zw.Close()
 	}))
 	defer srv.Close()
-	member, _, level, err := snapshot.GenerateCloudFormationMember("aws", srv.URL, snapshot.ModeResource, config.Provider{}, nil)
+	member, _, level, err := snapshot.GenerateCloudFormationMember("aws", srv.URL, snapshot.ModeResource, config.Provider{BaseURL: "https://cloudcontrolapi.us-east-1.amazonaws.com"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -30,6 +30,8 @@ type part struct {
 	// can has everything that it can be, for what the manifest declares. If a
 	// setting names a host, that is what it is without the setting.
 	can []string
+	// whole is that the setting names a whole address.
+	whole bool
 }
 
 // The settings, as ADR 0025 has them.
@@ -67,7 +69,7 @@ var providers = map[string]provider{
 			{Name: "server", Stays: true, read: githubServer,
 				Description: "The address of a GitHub Enterprise, such as github.example.com or example.ghe.com. It is what the address of its pages begins with. Without it that is github.com."},
 		},
-		parts: map[string]part{"server": {from: "server", is: githubAPI, can: []string{"https://api.github.com"}}},
+		parts: map[string]part{"server": {from: "server", whole: true, is: githubAPI, can: []string{"https://api.github.com"}}},
 	},
 	"kubernetes": {
 		settings: []Setting{
@@ -76,7 +78,7 @@ var providers = map[string]provider{
 			{Name: "namespace", read: like(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`, "small letters, digits and hyphens, and at most 63 of them"),
 				Description: "The namespace where new resources are made that say none. `kubectl get namespaces` lists the ones of the cluster."},
 		},
-		parts: map[string]part{"server": {from: "server", is: func(v Values) string { return v.Get("server") }}},
+		parts: map[string]part{"server": {from: "server", whole: true, is: func(v Values) string { return v.Get("server") }}},
 	},
 	"datadog": {
 		settings: []Setting{

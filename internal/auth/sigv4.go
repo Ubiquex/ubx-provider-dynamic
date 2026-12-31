@@ -14,9 +14,11 @@ import (
 
 	awssdk "github.com/aws/aws-sdk-go-v2/aws"
 	sigv4 "github.com/aws/aws-sdk-go-v2/aws/signer/v4"
+	awshttp "github.com/aws/aws-sdk-go-v2/aws/transport/http"
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
 	awscreds "github.com/aws/aws-sdk-go-v2/credentials"
 
+	"github.com/ubiquex/ubx-provider-dynamic/internal/hosts"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/restexec"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/settings"
 )
@@ -103,6 +105,7 @@ type sigV4Params struct {
 type sigV4Auth struct {
 	params sigV4Params
 	login  *awsLogin
+	hosts  *hosts.Allowed
 	signer *sigv4.Signer
 }
 
@@ -114,10 +117,10 @@ type awsLogin struct {
 	creds awssdk.CredentialsProvider
 }
 
-func (l *awsLogin) get(ctx context.Context, p sigV4Params) (awssdk.Credentials, error) {
+func (l *awsLogin) get(ctx context.Context, p sigV4Params, may *hosts.Allowed) (awssdk.Credentials, error) {
 	l.mu.Lock()
 	if l.creds == nil {
-		creds, err := resolveCredentialsProvider(p)
+		creds, err := resolveCredentialsProvider(p, may)
 		if err != nil {
 			l.mu.Unlock()
 			return awssdk.Credentials{}, err
@@ -152,7 +155,7 @@ func buildSigV4(params map[string]any) (restexec.Authenticator, error) {
 // chain for p.CredentialSource, wrapped in aws.CredentialsCache so a real
 // IMDS/STS round-trip only happens once (and is refreshed automatically as
 // it nears real expiry), not on every single Apply call.
-func resolveCredentialsProvider(p sigV4Params) (awssdk.CredentialsProvider, error) {
+func resolveCredentialsProvider(p sigV4Params, may *hosts.Allowed) (awssdk.CredentialsProvider, error) {
 	switch p.CredentialSource {
 	case "", "env":
 		akid, ok1 := os.LookupEnv("AWS_ACCESS_KEY_ID")
@@ -163,7 +166,7 @@ func resolveCredentialsProvider(p sigV4Params) (awssdk.CredentialsProvider, erro
 		token := os.Getenv("AWS_SESSION_TOKEN")
 		return awssdk.NewCredentialsCache(awscreds.NewStaticCredentialsProvider(akid, secret, token)), nil
 	case "profile":
-		opts := []func(*awsconfig.LoadOptions) error{awsconfig.WithRegion(p.Region)}
+		opts := []func(*awsconfig.LoadOptions) error{awsconfig.WithRegion(p.Region), awsconfig.WithHTTPClient(awsClient(may))}
 		if p.Profile != "" {
 			opts = append(opts, awsconfig.WithSharedConfigProfile(p.Profile))
 		}
@@ -178,7 +181,7 @@ func resolveCredentialsProvider(p sigV4Params) (awssdk.CredentialsProvider, erro
 		// explicit profile/static override here, since "instance_role"
 		// means "use whatever ambient role this process is already
 		// running as," the AWS provider binary's own real default posture.
-		cfg, err := awsconfig.LoadDefaultConfig(context.Background(), awsconfig.WithRegion(p.Region))
+		cfg, err := awsconfig.LoadDefaultConfig(context.Background(), awsconfig.WithRegion(p.Region), awsconfig.WithHTTPClient(awsClient(may)))
 		if err != nil {
 			return nil, fmt.Errorf("credential_source=instance_role: load AWS config: %w", err)
 		}
@@ -196,7 +199,7 @@ func resolveCredentialsProvider(p sigV4Params) (awssdk.CredentialsProvider, erro
 // does not hand-roll canonicalization.
 func (a *sigV4Auth) Apply(req *http.Request) error {
 	ctx := req.Context()
-	creds, err := a.login.get(ctx, a.params)
+	creds, err := a.login.get(ctx, a.params, a.hosts)
 	if err != nil {
 		return fmt.Errorf("aws_sigv4: retrieve credentials: %w", err)
 	}
@@ -217,14 +220,26 @@ func (a *sigV4Auth) Apply(req *http.Request) error {
 }
 
 // For signs for the region of a stack. The one in the params is only for a spec.
-func (a *sigV4Auth) For(v settings.Values) restexec.Authenticator {
-	region := v.Get("region")
-	if region == "" {
-		return a
-	}
+func (a *sigV4Auth) For(v settings.Values, may *hosts.Allowed) restexec.Authenticator {
 	out := *a
-	out.params.Region = region
+	out.hosts = may
+	if region := v.Get("region"); region != "" {
+		out.params.Region = region
+	}
 	return &out
+}
+
+// awsMachine are the addresses at which a machine or a container of AWS finds its
+// own login: https://docs.aws.amazon.com/sdkref/latest/guide/feature-imds-credentials.html
+// and .../feature-container-credentials.html. They are in the machine, as
+// localhost is, and so no manifest declares them.
+var awsMachine = []string{"169.254.169.254", "fd00:ec2::254", "169.254.170.2", "169.254.170.23", "fd00:ec2::23", "localhost", "127.0.0.1", "::1"}
+
+// awsClient is what the SDK of AWS asks for a login with. A profile can name other
+// addresses for its services (endpoint_url), and that isn't a way to send a login
+// to a host that nobody declared.
+func awsClient(may *hosts.Allowed) awsconfig.HTTPClient {
+	return awshttp.NewBuildableClient().WithTransportOptions(func(t *http.Transport) { may.Guard(t, awsMachine...) })
 }
 
 // hashBody computes the real, hex-encoded SHA-256 the signer needs,
