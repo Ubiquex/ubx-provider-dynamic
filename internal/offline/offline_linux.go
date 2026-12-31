@@ -19,7 +19,7 @@ func again() (int, bool) {
 	cmd.Env = append(os.Environ(), inside+"=1")
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 	cmd.SysProcAttr = &syscall.SysProcAttr{
-		Cloneflags:  syscall.CLONE_NEWUSER | syscall.CLONE_NEWNET,
+		Cloneflags:  syscall.CLONE_NEWUSER | syscall.CLONE_NEWNET | syscall.CLONE_NEWNS,
 		UidMappings: []syscall.SysProcIDMap{{ContainerID: 0, HostID: os.Getuid(), Size: 1}},
 		GidMappings: []syscall.SysProcIDMap{{ContainerID: 0, HostID: os.Getgid(), Size: 1}},
 		Pdeathsig:   syscall.SIGKILL,
@@ -50,10 +50,38 @@ func begin() error {
 			return fmt.Errorf("ip %s: %w: %s", strings.Join(args, " "), err, out)
 		}
 	}
+	if err := ownNames(); err != nil {
+		return fmt.Errorf("a file for the names: %w", err)
+	}
 	if err := watch(); err != nil {
 		return fmt.Errorf("watch the network: %w", err)
 	}
 	return serve()
+}
+
+// ownNames is that every program in here asks answerNames, and nobody else. The
+// resolv.conf of a machine can have a domain that is tried behind each name, and
+// its nsswitch.conf can say to ask a daemon through a socket, which is outside. Only
+// this process and what it starts see these files.
+func ownNames() error {
+	if err := syscall.Mount("", "/", "", syscall.MS_REC|syscall.MS_PRIVATE, ""); err != nil {
+		return err
+	}
+	for at, text := range map[string]string{"/etc/resolv.conf": "nameserver 127.0.0.1\n", "/etc/nsswitch.conf": "hosts: files dns\n"} {
+		if _, err := os.Stat(at); errors.Is(err, os.ErrNotExist) {
+			continue // the same is meant then
+		}
+		f, err := os.CreateTemp("", "names-")
+		if err != nil {
+			return err
+		}
+		defer os.Remove(f.Name())
+		_, err = f.WriteString(text)
+		if err := errors.Join(err, f.Chmod(0o644), f.Close(), syscall.Mount(f.Name(), at, "", syscall.MS_BIND, "")); err != nil {
+			return fmt.Errorf("%s: %w", at, err)
+		}
+	}
+	return nil
 }
 
 var (
