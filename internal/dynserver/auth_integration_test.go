@@ -10,6 +10,7 @@ import (
 
 	"github.com/ubiquex/ubx-provider-dynamic/internal/auth"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/config"
+	"github.com/ubiquex/ubx-provider-dynamic/internal/offline"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/restexec"
 )
 
@@ -32,6 +33,7 @@ func requireHeaderMiddleware(next http.Handler, headerName, wantValue string) ht
 // server that genuinely rejects unauthenticated requests -- not each
 // layer tested in isolation.
 func TestServer_AuthenticatedReadResource_RealAuthFlow(t *testing.T) {
+	offline.Need(t)
 	api := newFakeAPI()
 	api.repos["widgets"] = map[string]any{"id": float64(1), "name": "widgets", "private": true}
 	ts := httptest.NewServer(requireHeaderMiddleware(api.handler(), "Authorization", "Bearer real-secret-token"))
@@ -73,6 +75,7 @@ func TestServer_AuthenticatedReadResource_RealAuthFlow(t *testing.T) {
 }
 
 func TestServer_UnauthenticatedReadResource_RealRejection(t *testing.T) {
+	offline.Need(t)
 	api := newFakeAPI()
 	api.repos["widgets"] = map[string]any{"id": float64(1), "name": "widgets", "private": true}
 	ts := httptest.NewServer(requireHeaderMiddleware(api.handler(), "Authorization", "Bearer real-secret-token"))

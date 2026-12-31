@@ -120,7 +120,7 @@ func TestGuard(t *testing.T) {
 	other := at("other", "")
 	api := at("api", other.URL)
 	tr := &http.Transport{}
-	list(t, nil, api.URL).Guard(tr, "own.example.com")
+	list(t, nil, api.URL).Guard(tr, func(host string) bool { return host == "own.example.com" })
 	client := &http.Client{Transport: tr}
 	for range 2 { // the second one has a connection already
 		if _, err := client.Get(api.URL); !errors.Is(err, ErrNotDeclared) {

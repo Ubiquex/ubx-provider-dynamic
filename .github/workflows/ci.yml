@@ -42,6 +42,12 @@ jobs:
       - name: Fetch the snapshots
         run: scripts/fetch-schemas.sh "$RUNNER_TEMP/schemas"
 
+      # The tests with a login run in a network of their own, where every address is
+      # this machine (internal/offline). Ubuntu lets only root make one, unless this
+      # is off. Without it those tests fail in CI instead of being skipped.
+      - name: Let the tests have a network of their own
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
       - name: go test
         env:
           UBX_SCHEMAS: ${{ runner.temp }}/schemas

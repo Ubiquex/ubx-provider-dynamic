@@ -39,13 +39,15 @@ import (
 // its requests have to go.
 type placement struct {
 	typeName, member string
-	// env are the variables of its login, all of them made up.
-	env map[string]string
+	// env are the variables of its login, all of them made up. {dir} is a folder with
+	// files.
+	env   map[string]string
+	files map[string]string
 	// at is where the thing is, with a value of the setting that it is made in: a
 	// host and a part of the path. login is what a request has as its login there.
 	at func(value string) (host, path string)
 	// login is a header of each request, with a part of what is in it.
-	login func(value string) (header, has string)
+	login func(value, host string) (header, has string)
 	needs snapshot.Needs
 	// asks are the hosts that give a login, and others the ones in talks_to that
 	// this run has no reason to go to.
@@ -58,65 +60,96 @@ type placement struct {
 	elsewhere map[string]map[string]string
 }
 
+const aTenant = "11111111-1111-1111-1111-111111111111"
+
 var awsLogins = []string{"*.signin.amazonaws-eusc.eu", "*.signin.amazonaws-us-gov.com", "*.signin.amazonaws.cn", "*.signin.aws.amazon.com"}
 
-func bearer(token string) func(string) (string, string) {
-	return func(string) (string, string) { return "Authorization", "Bearer " + token }
+func bearer(token string) func(string, string) (string, string) {
+	return func(string, string) (string, string) { return "Authorization", "Bearer " + token }
 }
 
 var places = map[string]placement{
 	"kubernetes": {
 		typeName: "kubernetes_core_config_map", member: "kubernetes",
-		at:        func(v string) (string, string) { return "kubernetes.example.invalid", "/namespaces/" + v + "/" },
-		needs:     snapshot.Needs{Environment: []string{}, TalksTo: []string{}, Stays: []string{"server"}},
+		env: map[string]string{"KUBECONFIG": "{dir}/kubeconfig"},
+		files: map[string]string{"kubeconfig": `{contexts: [{name: a, context: {cluster: a, user: a}}, {name: b, context: {cluster: b, user: b}}],
+			clusters: [{name: a, cluster: {server: "https://kubernetes.example.invalid"}}, {name: b, cluster: {server: "https://10.0.0.1:6443"}}],
+			users: [{name: a, user: {token: made-up-a}}, {name: b, user: {token: made-up-b}}]}`},
+		at: func(v string) (string, string) { return "kubernetes.example.invalid", "/namespaces/" + v + "/" },
+		login: func(_, host string) (string, string) {
+			return "Authorization", map[string]string{"kubernetes.example.invalid": "Bearer made-up-a", "10.0.0.1:6443": "Bearer made-up-b"}[host]
+		},
+		unread:    []string{"KUBERNETES_SERVICE_HOST", "KUBERNETES_SERVICE_PORT"}, // in a cluster
+		needs:     snapshot.Needs{Environment: []string{"KUBECONFIG", "KUBERNETES_SERVICE_HOST", "KUBERNETES_SERVICE_PORT"}, TalksTo: []string{}, Stays: []string{"server"}},
 		elsewhere: map[string]map[string]string{"10.0.0.1:6443": {"server": "https://10.0.0.1:6443"}},
 	},
 	"github": {
 		typeName: "github_actions_variable", member: "github",
-		env:       map[string]string{"GITHUB_TOKEN": "made-up-token"},
-		at:        func(v string) (string, string) { return "api.github.com", "/repos/" + v + "/" },
-		login:     bearer("made-up-token"),
-		needs:     snapshot.Needs{Environment: []string{"GITHUB_TOKEN"}, TalksTo: []string{"api.github.com"}, Stays: []string{"server"}},
+		env: map[string]string{"GITHUB_TOKEN": "made-up-token", "GITHUB_ENTERPRISE_TOKEN": "made-up-of-a-company"},
+		at:  func(v string) (string, string) { return "api.github.com", "/repos/" + v + "/" },
+		login: func(_, host string) (string, string) {
+			if host == "github.example.com" {
+				return "Authorization", "Bearer made-up-of-a-company"
+			}
+			return "Authorization", "Bearer made-up-token"
+		},
+		unread:    []string{"GH_CONFIG_DIR"}, // gh reads it
+		needs:     snapshot.Needs{Environment: []string{"GH_TOKEN", "GITHUB_TOKEN", "GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN", "GH_CONFIG_DIR"}, TalksTo: []string{"api.github.com"}, Stays: []string{"server"}},
 		elsewhere: map[string]map[string]string{"github.example.com": {"server": "github.example.com"}, "api.example.ghe.com": {"server": "example.ghe.com"}},
 	},
 	"datadog": {
 		typeName: "datadog_monitor", member: "datadog",
 		env:   map[string]string{"DATADOG_API_KEY": "made-up-key", "DATADOG_APP_KEY": "another-made-up-key"},
 		at:    func(string) (string, string) { return "api.datadoghq.com", "/api/v1/monitor" },
-		login: func(string) (string, string) { return "DD-API-KEY", "made-up-key" },
-		needs: snapshot.Needs{Environment: []string{"DATADOG_API_KEY", "DATADOG_APP_KEY"}, Stays: []string{"site"},
+		login: func(_, _ string) (string, string) { return "DD-API-KEY", "made-up-key" },
+		needs: snapshot.Needs{Environment: []string{"DD_API_KEY", "DATADOG_API_KEY", "DD_APP_KEY", "DATADOG_APP_KEY"}, Stays: []string{"site"},
 			TalksTo: []string{"api.ap1.datadoghq.com", "api.ap2.datadoghq.com", "api.datadoghq.com", "api.datadoghq.eu", "api.ddog-gov.com", "api.uk1.datadoghq.com", "api.us2.ddog-gov.com", "api.us3.datadoghq.com", "api.us5.datadoghq.com"}},
 		others:    []string{"api.ap1.datadoghq.com", "api.ap2.datadoghq.com", "api.ddog-gov.com", "api.uk1.datadoghq.com", "api.us2.ddog-gov.com", "api.us3.datadoghq.com"},
 		elsewhere: map[string]map[string]string{"api.us5.datadoghq.com": {"site": "us5.datadoghq.com"}, "api.datadoghq.eu": {"site": "datadoghq.eu"}},
 	},
 	"digitalocean": {
 		typeName: "digitalocean_vpc", member: "digitalocean",
+		env:   map[string]string{"DIGITALOCEAN_ACCESS_TOKEN": "made-up"},
+		login: bearer("made-up"),
 		at:    func(string) (string, string) { return "api.digitalocean.com", "/v2/vpcs" },
-		needs: snapshot.Needs{Environment: []string{}, TalksTo: []string{"api.digitalocean.com"}, Stays: []string{"team_uuid"}},
+		needs: snapshot.Needs{Environment: []string{"DIGITALOCEAN_TOKEN", "DIGITALOCEAN_ACCESS_TOKEN"}, TalksTo: []string{"api.digitalocean.com"}, Stays: []string{"team_uuid"}},
 	},
 	"cloudflare": {
 		typeName: "cloudflare_queue", member: "cloudflare",
+		env:   map[string]string{"CLOUDFLARE_API_TOKEN": "made-up"},
+		login: bearer("made-up"),
 		at:    func(v string) (string, string) { return "api.cloudflare.com", "/client/v4/accounts/" + v + "/" },
-		needs: snapshot.Needs{Environment: []string{}, TalksTo: []string{"api.cloudflare.com"}, Stays: []string{}},
+		needs: snapshot.Needs{Environment: []string{"CLOUDFLARE_API_TOKEN"}, TalksTo: []string{"api.cloudflare.com"}, Stays: []string{}},
 	},
 	"google": {
 		typeName: "google_pubsub_topic", member: "google_pubsub",
-		at:    func(v string) (string, string) { return "pubsub.googleapis.com", "/projects/" + v + "/" },
-		needs: snapshot.Needs{Environment: []string{}, TalksTo: []string{"*.googleapis.com"}, Stays: []string{}},
+		// The login of a person. X-Goog-User-Project is the project of the settings, and
+		// went looks at the token.
+		env:    map[string]string{"CLOUDSDK_CONFIG": "{dir}"},
+		files:  map[string]string{"application_default_credentials.json": `{"type": "authorized_user", "client_id": "made-up", "client_secret": "made-up", "refresh_token": "made-up"}`},
+		at:     func(v string) (string, string) { return "pubsub.googleapis.com", "/projects/" + v + "/" },
+		login:  bearer("made-up-by-the-login"),
+		needs:  snapshot.Needs{Environment: []string{"GOOGLE_APPLICATION_CREDENTIALS", "CLOUDSDK_CONFIG"}, TalksTo: []string{"*.actions.githubusercontent.com", "*.googleapis.com"}, Stays: []string{}},
+		asks:   []string{"oauth2.googleapis.com"},
+		others: []string{"*.actions.githubusercontent.com"},
 	},
 	"azure": {
 		typeName: "azure_compute_availability_set", member: "azure",
-		env:   map[string]string{"AZURE_CLIENT_ID": "made-up", "AZURE_CLIENT_SECRET": "made-up-secret"},
+		env:   map[string]string{"AZURE_TENANT_ID": aTenant, "AZURE_CLIENT_ID": "made-up", "AZURE_CLIENT_SECRET": "made-up-secret"},
 		at:    func(v string) (string, string) { return "management.azure.com", "/subscriptions/" + v + "/" },
 		login: bearer("made-up-by-the-login"),
-		needs: snapshot.Needs{Environment: []string{"AZURE_CLIENT_ID", "AZURE_CLIENT_SECRET"}, TalksTo: []string{"login.microsoftonline.com", "management.azure.com"}, Stays: []string{"tenant_id"}},
-		asks:  []string{"login.microsoftonline.com"},
+		// Of a machine of Azure, and of az.
+		unread: []string{"AZURE_CLIENT_CERTIFICATE_PASSWORD", "IDENTITY_ENDPOINT", "IDENTITY_HEADER", "IMDS_ENDPOINT", "MSI_ENDPOINT", "AZURE_CONFIG_DIR"},
+		needs: snapshot.Needs{Environment: []string{"AZURE_TENANT_ID", "AZURE_CLIENT_ID", "AZURE_CLIENT_SECRET", "AZURE_CLIENT_CERTIFICATE_PATH", "AZURE_CLIENT_CERTIFICATE_PASSWORD", "AZURE_FEDERATED_TOKEN_FILE",
+			"IDENTITY_ENDPOINT", "IDENTITY_HEADER", "IMDS_ENDPOINT", "MSI_ENDPOINT", "AZURE_CONFIG_DIR"}, TalksTo: []string{"login.microsoftonline.com", "management.azure.com"}, Stays: []string{"tenant_id"}},
+		asks: []string{"login.microsoftonline.com"},
 	},
 	"aws": {
 		typeName: "aws_sqs_queue", member: "aws",
-		env: map[string]string{"AWS_CONFIG_FILE": "", "AWS_PROFILE": "made-up"}, // the file is made below
-		at:  func(v string) (string, string) { return "cloudcontrolapi." + v + ".amazonaws.com", "/" },
-		login: func(v string) (string, string) {
+		env:   map[string]string{"AWS_CONFIG_FILE": "{dir}/aws-config", "AWS_PROFILE": "made-up"},
+		files: map[string]string{"aws-config": "[profile made-up]\nrole_arn = arn:aws:iam::123456789012:role/made-up\nsource_profile = keys\n[profile keys]\naws_access_key_id = AKIAMADEUP\naws_secret_access_key = made-up\n"},
+		at:    func(v string) (string, string) { return "cloudcontrolapi." + v + ".amazonaws.com", "/" },
+		login: func(v, _ string) (string, string) {
 			return "Authorization", "/" + v + "/cloudcontrolapi/aws4_request"
 		},
 		needs: snapshot.Needs{Stays: []string{"account_id"},
@@ -150,6 +183,7 @@ var given = []string{"PATH", "HOME", "USER", "TMPDIR", "HTTP_PROXY", "http_proxy
 // log, and in the SDK of AWS how often it tries again, which form an address has,
 // and the region, which a setting says here.
 var unneeded = []string{"PLUGIN_", "TF_", "GRPC_", "GODEBUG",
+	"MSAL_FORCE_REGION", "AZURE_REGIONAL_AUTHORITY_NAME", // another host for the login of Azure, and only that of the world is declared
 	"AWS_ACCOUNT_ID", "AWS_APP_ID", "AWS_AUTH_SCHEME_PREFERENCE", "AWS_CA_BUNDLE", "AWS_DEFAULTS_MODE", "AWS_DEFAULT_REGION", "AWS_DISABLE_", "AWS_EC2_METADATA_SERVICE_", "AWS_EC2_METADATA_V1_DISABLED",
 	"AWS_ENABLE_ENDPOINT_DISCOVERY", "AWS_ENDPOINT_URL", "AWS_EXECUTION_ENV", "AWS_IGNORE_CONFIGURED_ENDPOINT_URLS", "AWS_LAMBDA_FUNCTION_NAME", "AWS_MAX_ATTEMPTS", "AWS_NEW_RETRIES_", "AWS_REGION", "AWS_REQUEST_",
 	"AWS_RESPONSE_", "AWS_RESTRICT_FILE_PERMISSIONS", "AWS_RETRY_MODE", "AWS_S3_", "AWS_SDK_UA_APP_ID", "AWS_SIGV4", "AWS_USE_", "_X_AMZN_TRACE_ID"}
@@ -245,7 +279,10 @@ func (n *internet) since(had int) []*http.Request {
 func logins(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		switch {
-		case req.URL.Host == "login.microsoftonline.com":
+		case strings.HasSuffix(req.URL.Path, "/.well-known/openid-configuration"):
+			w.Header().Set("Content-Type", "application/json")
+			fmt.Fprintf(w, `{"token_endpoint": "https://login.microsoftonline.com/%[1]s/oauth2/v2.0/token", "authorization_endpoint": "https://login.microsoftonline.com/%[1]s/oauth2/v2.0/authorize", "issuer": "https://login.microsoftonline.com/%[1]s/v2.0"}`, aTenant)
+		case req.URL.Host == "login.microsoftonline.com" || req.URL.Host == "oauth2.googleapis.com":
 			w.Header().Set("Content-Type", "application/json")
 			io.WriteString(w, `{"access_token": "made-up-by-the-login", "token_type": "Bearer", "expires_in": 3600}`)
 		case strings.HasPrefix(req.URL.Host, "sts."):
@@ -333,9 +370,8 @@ func openPlace(t *testing.T, name string) *atPlace {
 		}
 		http.StripPrefix(before, behind).ServeHTTP(w, req)
 	})))
-	if name == "aws" {
-		x.env = map[string]string{"AWS_CONFIG_FILE": filepath.Join(x.dir, "aws-config"), "AWS_PROFILE": "made-up"}
-		if err := os.WriteFile(x.env["AWS_CONFIG_FILE"], []byte("[profile made-up]\nrole_arn = arn:aws:iam::123456789012:role/made-up\nsource_profile = keys\n[profile keys]\naws_access_key_id = AKIAMADEUP\naws_secret_access_key = made-up\n"), 0o600); err != nil {
+	for file, text := range x.files {
+		if err := os.WriteFile(filepath.Join(x.dir, file), []byte(text), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -355,7 +391,7 @@ func (x *atPlace) start(t *testing.T, binary string, said map[string]string) (*r
 		if !slices.Contains(x.needs.Environment, name) {
 			t.Errorf("%s isn't in needs, so ubx doesn't give it", name)
 		}
-		cmd.Env = append(cmd.Env, name+"="+v)
+		cmd.Env = append(cmd.Env, name+"="+strings.ReplaceAll(v, "{dir}", x.dir))
 	}
 	p, err := launch(cmd, said)
 	if err != nil {
@@ -425,7 +461,7 @@ func (x *atPlace) went(t *testing.T, had int, what, value, host string) {
 		if x.login == nil {
 			continue
 		}
-		if header, has := x.login(value); !strings.Contains(req.Header.Get(header), has) {
+		if header, has := x.login(value, req.URL.Host); !strings.Contains(req.Header.Get(header), has) {
 			t.Errorf("%s: %s has %q and not %q", what, header, req.Header.Get(header), has)
 		}
 	}

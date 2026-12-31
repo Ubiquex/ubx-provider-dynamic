@@ -785,7 +785,7 @@ func buildMemberClient(snap *snapshot.Snapshot, name string) (*restexec.Client, 
 	if err != nil {
 		return nil, err
 	}
-	authenticator, err := auth.Build(m.Auth.Type, m.Auth.Params)
+	authenticator, err := logins.of(m.Auth)
 	if err != nil {
 		return nil, fmt.Errorf("build authenticator: %w", err)
 	}
@@ -796,6 +796,31 @@ func buildMemberClient(snap *snapshot.Snapshot, name string) (*restexec.Client, 
 	client := restexec.NewClient(m.BaseURL, authenticator)
 	client.Retry, client.Hosts = retryPolicy, may
 	return client, nil
+}
+
+// logins are the logins of the members of a snapshot. Google has 540 members and one
+// login, and it is asked for once.
+var logins = &shared{}
+
+type shared struct{ made map[string]restexec.Authenticator }
+
+func (s *shared) of(a config.Auth) (restexec.Authenticator, error) {
+	key, err := json.Marshal(a)
+	if err != nil {
+		return nil, err
+	}
+	if one, ok := s.made[string(key)]; ok {
+		return one, nil
+	}
+	one, err := auth.Build(a.Type, a.Params)
+	if err != nil {
+		return nil, err
+	}
+	if s.made == nil {
+		s.made = map[string]restexec.Authenticator{}
+	}
+	s.made[string(key)] = one
+	return one, nil
 }
 
 // runServeSnapshot is snapshotPathEnvVar's own real implementation -- the

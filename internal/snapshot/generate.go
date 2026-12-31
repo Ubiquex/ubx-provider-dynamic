@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -13,6 +14,7 @@ import (
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 
+	"github.com/ubiquex/ubx-provider-dynamic/internal/auth"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/cloudformation"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/config"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/discoverydoc"
@@ -90,15 +92,19 @@ func AssembleGroup(repoName string, prev *Snapshot, members map[string]*MemberSn
 		Exclude:                  exclude,
 		GeneratedByBinaryVersion: BinaryVersion,
 	}
-	// Where an API is depends on the stack, also for a member of a snapshot that
-	// was made before that was so.
+	// Where an API is depends on the stack, and the login of ubx's own providers is
+	// the one that people have. That is so too for a member of a snapshot that was
+	// made before it, and whatever its spec says.
 	moved := false
 	for name, m := range members {
 		at := settings.Address(repoName, m.BaseURL)
 		moved = moved || prev != nil && prev.Members[name] != nil && prev.Members[name].BaseURL != at
-		if at != m.BaseURL {
+		login := config.Auth{}
+		login.Type, login.Params = auth.Own(repoName, m.Auth.Type, m.Auth.Params)
+		same := login.Type == m.Auth.Type && reflect.DeepEqual(login.Params, m.Auth.Params)
+		if at != m.BaseURL || !same {
 			one := *m
-			one.BaseURL = at
+			one.BaseURL, one.Auth = at, login
 			members[name] = &one
 		}
 	}

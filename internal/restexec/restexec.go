@@ -33,6 +33,13 @@ type Authenticator interface {
 	Apply(req *http.Request) error
 }
 
+// Carrier is an Authenticator that knows how a request reaches the API: the
+// certificate of a cluster is in the same file as the login for it. Transport is
+// asked after Apply. nil is that it goes as every other.
+type Carrier interface {
+	Transport() http.RoundTripper
+}
+
 // Client performs real HTTP requests against one provider's own base_url.
 type Client struct {
 	BaseURL       string

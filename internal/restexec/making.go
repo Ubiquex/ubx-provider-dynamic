@@ -82,7 +82,15 @@ func (c *Client) undone(unclear bool, err error) error {
 func (c *Client) roundTrip(req *http.Request) (*http.Response, error) {
 	var connected atomic.Bool
 	trace := &httptrace.ClientTrace{GotConn: func(httptrace.GotConnInfo) { connected.Store(true) }}
-	resp, err := c.HTTPClient.Do(req.WithContext(httptrace.WithClientTrace(req.Context(), trace)))
+	client := c.HTTPClient
+	if a, ok := c.Authenticator.(Carrier); ok {
+		if through := a.Transport(); through != nil {
+			own := *client
+			own.Transport = through
+			client = &own
+		}
+	}
+	resp, err := client.Do(req.WithContext(httptrace.WithClientTrace(req.Context(), trace)))
 	if err != nil && !connected.Load() {
 		return nil, &unsent{err}
 	}

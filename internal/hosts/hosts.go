@@ -17,6 +17,12 @@ import (
 // ErrNotDeclared is for a host that the snapshot of a provider doesn't declare.
 var ErrNotDeclared = errors.New("a host that this provider doesn't declare")
 
+// Refused is the error of Check. Nothing was sent to that address.
+type Refused struct{ why error }
+
+func (r *Refused) Error() string { return r.why.Error() + ". Nothing was sent there" }
+func (r *Refused) Unwrap() error { return r.why }
+
 // Allowed are the hosts that a provider may send to: those in the talks_to of
 // its manifest, and those that a setting names. nil is for a program that has no
 // manifest, because it was given its address and its login itself. It may send to
@@ -63,10 +69,10 @@ func (a *Allowed) Check(u *url.URL) error {
 	host := strings.ToLower(u.Hostname())
 	local := Local(host)
 	if u.Scheme != "https" && !(u.Scheme == "http" && local) {
-		return fmt.Errorf("%s://%s: a request leaves only with https. Nothing was sent there", u.Scheme, u.Host)
+		return &Refused{fmt.Errorf("%s://%s: a request leaves only with https", u.Scheme, u.Host)}
 	}
 	if u.User != nil {
-		return fmt.Errorf("the address of %s has a login in it. Nothing was sent there", u.Host)
+		return &Refused{fmt.Errorf("the address of %s has a login in it", u.Host)}
 	}
 	if a == nil {
 		return nil
@@ -85,7 +91,7 @@ func (a *Allowed) Check(u *url.URL) error {
 	}) {
 		return nil
 	}
-	return fmt.Errorf("%s is %w. Nothing was sent there. It sends to %s", u.Host, ErrNotDeclared, a)
+	return &Refused{fmt.Errorf("%s is %w, and it declares %s", u.Host, ErrNotDeclared, a)}
 }
 
 // String is the list for a person.
@@ -103,16 +109,18 @@ func (a *Allowed) String() string {
 }
 
 // Guard makes a transport refuse what Check refuses, for the clients of others that
-// get a login. own are hosts that count as this machine.
-func (a *Allowed) Guard(t *http.Transport, own ...string) {
+// get a login. own is that a host is an address inside this machine, which nobody
+// declares. That isn't asked through a proxy either: there it is another machine.
+func (a *Allowed) Guard(t *http.Transport, own func(host string) bool) {
 	// A transport asks for a proxy before it connects, and an error ends the
 	// request. It goes on without asking only where it is connected already.
 	proxy := t.Proxy
 	t.Proxy = func(req *http.Request) (*url.URL, error) {
-		if !slices.Contains(own, req.URL.Hostname()) {
-			if err := a.Check(req.URL); err != nil {
-				return nil, err
-			}
+		if own(req.URL.Hostname()) {
+			return nil, nil
+		}
+		if err := a.Check(req.URL); err != nil {
+			return nil, err
 		}
 		if proxy == nil {
 			return nil, nil
