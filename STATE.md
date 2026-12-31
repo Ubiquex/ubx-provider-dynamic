@@ -5,13 +5,9 @@
 
 ## In flight
 
-UBI-403, branch `roozbeh/ubi-google-sends-requests`, the first of two parts:
-Google goes the way of the other providers. Its types are created, read and
-deleted, and their names are written down and stay. The second part is the
-changes: `updateMask`, `etag` and `fingerprint`, and the 86 things that only have
-an `update`. Until then a change of a thing of Google is refused with nothing
-sent. The rules are in `README.md`. How many types work, of those that are
-offered:
+UBI-403, branch `roozbeh/ubi-google-sends-changes`, the second of two parts: a
+change of a thing of Google is sent. The rules are in `README.md`. How many types
+work, of those that are offered:
 
 | | finish the circle | work without a change | stop | offered |
 | -- | -- | -- | -- | -- |
@@ -22,13 +18,27 @@ offered:
 | Azure v2.1.0 | 1,013 | 36 | 0 | 1,049 |
 | Kubernetes v3.0.3 | 92 | 0 | 0 | 92 |
 | AWS v4.0.0 | 1,540 | 188 | 0 | 1,728 |
-| Google v3.0.0 | 0 | 315 | 1,289 (the change) | 1,604 |
+| Google v3.0.0 | 1,285 | 319 | 0 | 1,604 |
 
 With everything set they get as far, but for two types of Azure, one of AWS and
 one of Cloudflare.
 
 Known and open in Google: the key of a service account is only in the answer to
-its create, and a later read doesn't have it.
+its create, and a later read doesn't have it. 77 types have something that only a
+method of its own changes, like the labels of many things in Compute and the number
+of nodes of a node pool. A change of that is refused with nothing sent.
+
+Only a real run can prove three rules of Google (UBI-404). 29 types have a PATCH that
+doesn't say how it reads its body, and a Cloud Run job is one of them. 58 more are in
+the older JSON APIs (Compute, Storage, DNS, Deployment Manager). They get a JSON merge
+patch like their neighbours, and their own text doesn't say that it is one. And 36 methods
+say in a sentence which fields they change, or which they don't, and those are written
+down by hand (`onlyThese` and `notThese` in `changes.go`).
+
+**A value at the top that is taken out doesn't reach the other providers.** The engine
+sends an unknown value for it, and they keep what is there. If it is the only change,
+it is refused with nothing sent. If there is another one beside it, the change is
+recorded as shipped, and the next scan shows the difference.
 
 The two of Cloudflare contradict themselves in the spec:
 `cloudflare_firewall_ua_rule` about `ua`, and `cloudflare_workflow_instance`

@@ -589,6 +589,9 @@ the object has nothing like that, `region` stays empty.
 
 ### What a change sends
 
+This is about every provider but Google and AWS. Google has a part of its own
+below.
+
 For a type with an OpenAPI spec, a change goes to the operation that can say all
 of it. A PATCH has only what is different. In Azure and in Kubernetes it is a
 JSON merge patch, and a null in it takes something out. A PUT has the whole. In
@@ -677,9 +680,45 @@ providers have. What OpenAPI has no word for is in an extension at the operation
   "Input only." (`marks.go`). Words in the middle of a text don't count.
 - A number of 64 bits is a text, as it is in the JSON.
 
-**The provider doesn't send a change to Google yet.** A change of a type that the
-API can change is refused with nothing sent, and a plan of it doesn't say that the
-thing has to be made again. In `testdata/google.txt` these types stop at `not_yet`.
+### What a change of Google sends
+
+`changes.go` reads from a document how an API wants to hear a change, and
+`internal/dynserver/sends.go` sends it. A PATCH is the first choice, and an
+`update` comes after it.
+
+- **With a mask** a request has the paths of what differs, and only that in its
+  body. What is taken out is in the mask and not in the body. A path doesn't go
+  into a list or a map.
+- **A PATCH without a mask, and its text says that it is a merge patch,** or the
+  API is one of the older JSON ones: a JSON merge patch, and a null takes something
+  out.
+- **A PATCH without a mask, and nothing says how it is read:** each property at the
+  top that differs, as a whole, and a null for one that is taken out. That is right
+  if the API merges, and also if it puts one property in place of the other. It is
+  wrong if the API puts the body in place of the whole thing.
+- **An `update`, and a PATCH that says that it overwrites:** all that is there, with
+  the change in it. What the schema doesn't know stays in it.
+- **A cluster and a node pool of GKE** take one change in a request. They go one
+  after the other, each to its end. If one fails, the error says what was done, what
+  failed and what wasn't sent.
+
+There is a read right before each request. If something that the change touches is
+another value there than the one `ubx` knows, nothing is sent. If something else
+differs, that is no reason to stop, and it stays as it is. The `etag`, the
+`fingerprint` or the `metageneration` comes from that read, so an API that knows one
+refuses the change if somebody was faster.
+
+Some methods say in their text that they change only certain fields. What isn't
+among them is fixed at creation. What has a method of its own (`setLabels`,
+`setSize`) and isn't in the ordinary change is refused with the name of the method,
+and nothing is sent.
+
+Compute gets `mostDisruptiveAllowedAction=REFRESH`. So it refuses a change of a
+machine that takes a restart, because nobody approved one.
+
+The engine removes the key of a value that is taken out, and the provider hears of
+an unknown value for it. For Google that means taken out (`takenOut` in
+`sends.go`). For the other providers it means that the value stays.
 
 ### What isn't offered
 

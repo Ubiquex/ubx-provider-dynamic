@@ -170,7 +170,7 @@ func (x operations) creates(read op, noun string) (create *op, refused string, w
 // said is the create of a document of Google, which has it where it belongs: a
 // POST to the collection, or a PUT to the thing itself.
 func (x operations) said(path string) *op {
-	is := func(o op) bool { return !discoverydoc.OwnOf(o.sub).Changes }
+	is := func(o op) bool { return discoverydoc.OwnOf(o.sub).Change == nil }
 	for _, o := range x.puts[place(path)] {
 		if o.path == path && is(o) {
 			return &o

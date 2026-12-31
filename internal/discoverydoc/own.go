@@ -48,17 +48,17 @@ type Own struct {
 	Gives string
 	At    []string
 
-	// Changes is that the operation changes a thing. A PUT can also be the one that
-	// makes it, and then it isn't a change.
-	Changes bool
+	// Change is how the operation changes a thing, or nil if it doesn't. A PUT can
+	// also be the one that makes it.
+	Change *Change
 
 	// Secret is what only the answer to a create has beside the thing, and nobody can
 	// ask for later: the secret of an HMAC key.
 	Secret string
 
-	// Later, at the read of a thing, is that the API can change it and the document
-	// here has no operation for that yet.
-	Later bool
+	// Apart, at the read of a thing, has the attributes that the API changes with a
+	// method of its own, which the provider doesn't send, and the name of that.
+	Apart map[string]string
 
 	// Work is what the answer says of work that goes on, or nil if the answer is
 	// the thing itself.
@@ -79,6 +79,15 @@ type Work struct {
 	Paths []string
 	// Named is the property with the name.
 	Named string
+}
+
+// Is is whether an operation is from a Discovery document.
+func Is(op *openapi3.Operation) bool {
+	if op == nil {
+		return false
+	}
+	_, ok := op.Extensions[extension].(*Own)
+	return ok
 }
 
 // OwnOf is what Google has of its own in an operation. It is never nil.

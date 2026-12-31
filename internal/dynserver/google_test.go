@@ -230,29 +230,3 @@ func TestWhatAGoogleCreateSends(t *testing.T) {
 		}
 	}
 }
-
-// The API can change a service, and this provider can't send that yet. A plan
-// that says "replace" would delete it to give it a description.
-func TestAChangeThatIsntSentYetReplacesNothing(t *testing.T) {
-	x := newGoogle(t, run)
-	x.script(nil)
-	next := x.with(googles[0].thing, object{"description": "b"})
-	res, err := x.s.PlanResourceChange(t.Context(), x.plans(googles[0].thing, next))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(res.RequiresReplace) > 0 || len(res.Diagnostics) == 0 || !strings.Contains(res.Diagnostics[0].Detail, "The API can change a google_run_service") {
-		t.Errorf("the plan says %+v and replaces %v", res.Diagnostics, res.RequiresReplace)
-	}
-	if _, refused := x.apply(googles[0].thing, next); !strings.Contains(refused, "Nothing was sent") {
-		t.Errorf("got %q", refused)
-	}
-	if len(x.got) > 0 {
-		t.Errorf("the API got %v", x.got)
-	}
-	// The document of the disks here has no way to change one, so there it is right.
-	x = newGoogle(t, compute)
-	if got := x.replaces(googles[1].thing, x.with(googles[1].thing, object{"size_gb": "20"})); got != "size_gb" {
-		t.Errorf("the plan replaces a disk for %q", got)
-	}
-}

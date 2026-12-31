@@ -218,22 +218,21 @@ func (s *Spec) settable(v any) bool {
 	return len(props) == 0
 }
 
-// Changes are what can be changed on the thing that was read last, one at a
-// time: the properties that the API takes in a change and shows in an answer,
-// without the ones that say which thing it is. A PATCH and a PUT count both,
-// and it is for the provider to use the one that takes the property. The
-// reason is Path if the API has no way to change the thing, and Missing if
-// there is nothing that it both takes and shows.
-//
-// They are in a fixed order, so that a run can be repeated: first the single
-// values, then what is in the input already, then what is less deep, then by
-// name.
-func (s *Standin) Changes(read string, in Input) ([]Change, Reason) {
+// changing is what Changes has to know about the thing at a path.
+type changing struct {
+	bodies  []any // of the operations that change it
+	marks   []any // the schemas that can say of a property that only a create sets it
+	created any
+	get     *operation
+	who     identity
+	beside  map[string][]string
+	id      []string        // where an answer has the ID
+	where   map[string]bool // what is in the address too
+}
+
+func (s *Standin) changing(read string) (*changing, Reason) {
 	if s.spec.bare {
-		if len(s.spec.resourceAt(read).change) == 0 {
-			return nil, Path
-		}
-		return nil, Later
+		return s.changingGoogle(read)
 	}
 	item := s.spec.route(read)
 	var bodies, marks []any
@@ -270,6 +269,26 @@ func (s *Standin) Changes(read string, in Input) ([]Change, Reason) {
 	for _, name := range item.names() {
 		where[Letters(name)] = true
 	}
+	return &changing{bodies, marks, created, get, who, beside, id, where}, ""
+}
+
+// Changes are what can be changed on the thing that was read last, one at a
+// time: the properties that the API takes in a change and shows in an answer,
+// without the ones that say which thing it is. A PATCH and a PUT count both,
+// and it is for the provider to use the one that takes the property. The
+// reason is Path if the API has no way to change the thing, and Missing if
+// there is nothing that it both takes and shows.
+//
+// They are in a fixed order, so that a run can be repeated: first the single
+// values, then what is in the input already, then what is less deep, then by
+// name.
+func (s *Standin) Changes(read string, in Input) ([]Change, Reason) {
+	from, reason := s.changing(read)
+	if reason != "" {
+		return nil, reason
+	}
+	bodies, marks, created, get, where := from.bodies, from.marks, from.created, from.get, from.where
+	who, beside, id := from.who, from.beside, from.id
 	type candidate struct {
 		change Change
 		sent   bool
@@ -291,6 +310,9 @@ func (s *Standin) Changes(read string, in Input) ([]Change, Reason) {
 			}
 			if s.nullIsUnset && len(at) == 1 && (name == "apiVersion" || name == "kind") {
 				continue // Kubernetes: they say what the object is
+			}
+			if s.spec.bare && isTag(name) {
+				continue // it says which state a thing has
 			}
 			if s.spec.fold && (name == "provisioningState" || strings.EqualFold(name, "etag")) {
 				continue // the API sets them, whatever a spec says

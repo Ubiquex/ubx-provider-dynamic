@@ -115,3 +115,22 @@ again to get a label. So the read says that there is a way to change the thing.
 
 Three types aren't offered because the answer to the create has a secret beside
 the thing, and no read has it: `ubx` would have lost it without a word.
+
+## UBI-403, second part (2026-12-31): Google's changes
+
+A document says a lot about a change, and in sentences: whether a PATCH merges,
+which fields it takes, and that a cluster takes one at a time. What has fixed words
+is a rule. What has none is a table with the sentence beside it.
+
+29 types have a PATCH that says nothing. Sending only what differs inside an object
+would lose the rest of the object if the API replaces it, and sending the whole thing
+would name fields that the API refuses. So a property at the top goes as a whole. That
+is right in two of the three ways an API can read it.
+
+The read before a change was there for the `etag` at first. It also keeps what
+somebody else did in the same object, and it finds out that what the change is about
+isn't what the approver saw.
+
+The circle takes values out with a null, and the engine doesn't: it removes the key,
+and the provider gets an unknown. The circle was at 100 of 100 while a Cloud Run
+service kept a description that was approved to go. Only the real engine showed that.

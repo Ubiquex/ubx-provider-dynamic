@@ -34,6 +34,11 @@ func (d *Document) OpenAPI() (*openapi3.T, error) {
 	for name, raw := range d.Schemas {
 		x.fill(x.schemas[name].Value, raw)
 	}
+	for name, s := range x.schemas { // the one for a thing itself, apart from the one inside others (noName)
+		of := *s.Value
+		of.Properties = maps.Clone(of.Properties)
+		x.schemas[name] = of.NewRef()
+	}
 	x.out = &openapi3.T{
 		OpenAPI:    "3.0.3",
 		Info:       &openapi3.Info{Title: d.Name, Version: d.Revision},
@@ -122,8 +127,16 @@ func (x *translation) fill(s *openapi3.Schema, raw *rawSchema) {
 	case "object":
 		s.Type = &openapi3.Types{"object"}
 		for name, p := range raw.Properties {
-			s.WithPropertyRef(name, x.schema(p))
-			if m := marksOf(p.Description); m.required && !m.output && !p.ReadOnly {
+			one := x.schema(p)
+			tag := isTag(name) && p.Type == "string"
+			if tag { // nobody has to write what the last read says
+				one.Value.Extensions = nil
+				if !one.Value.ReadOnly {
+					one.Value.ReadOnly, one.Value.Extensions = true, map[string]any{tagged: true}
+				}
+			}
+			s.WithPropertyRef(name, one)
+			if m := marksOf(p.Description); m.required && !m.output && !p.ReadOnly && !tag {
 				s.Required = append(s.Required, name)
 			}
 		}
@@ -147,6 +160,9 @@ func (x *translation) fill(s *openapi3.Schema, raw *rawSchema) {
 
 // noName makes the name of a thing one that only the API sets. It is the whole
 // path, and the user writes each part of that once.
+//
+// Where the same schema is inside another thing the name stays the user's: an
+// intent has contexts in it, and only their names say which ones.
 func (x *translation) noName(schema string) {
 	s := x.schemas[schema].Value
 	if p := s.Properties["name"]; p != nil && p.Value != nil {
@@ -154,7 +170,7 @@ func (x *translation) noName(schema string) {
 		is.ReadOnly, is.Extensions = true, nil
 		s.Properties["name"] = is.NewRef()
 	}
-	s.Required = slices.DeleteFunc(s.Required, func(n string) bool { return n == "name" })
+	s.Required = slices.DeleteFunc(slices.Clone(s.Required), func(n string) bool { return n == "name" })
 }
 
 func (x *translation) walk(at string, resources map[string]*rawResource) error {
@@ -199,11 +215,6 @@ func (x *translation) thing(name string, methods map[string]*rawMethod) error {
 		return fmt.Errorf("two methods read %s", path)
 	}
 	item.Get = x.operation(get, "GET", path)
-	for name, m := range methods {
-		if name == "patch" || name == "update" || m != nil && strings.HasPrefix(name, "Update") {
-			OwnOf(item.Get).Later = true
-		}
-	}
 	if m := methods["delete"]; m != nil {
 		item.Delete = x.operation(m, "DELETE", path)
 	}
@@ -215,12 +226,11 @@ func (x *translation) thing(name string, methods map[string]*rawMethod) error {
 		if m != get {
 			own = OwnOf(item.Delete)
 		}
-		for _, q := range slices.Sorted(maps.Keys(m.Parameters)) {
-			if p := m.Parameters[q]; p != nil && p.Location == "query" && own.Query[q] == "" && finds[q] && writable(x.doc.Schemas[get.Response.Ref], q) {
-				own.If = append(own.If, q)
-			}
-		}
+		own.ifKnown(m, x.doc.Schemas[get.Response.Ref])
 	}
+
+	refer := ""
+	defer func() { x.change(item, methods, path, params[len(params)-1], refer) }()
 
 	create, _ := firstMethod(methods, "create", "insert")
 	method, where := "POST", path[:strings.LastIndex(path, "/")]
@@ -244,6 +254,7 @@ func (x *translation) thing(name string, methods map[string]*rawMethod) error {
 	own := OwnOf(op)
 	x.body(op, own, create, get, params[len(params)-1])
 	x.gives(own, create, get, params[len(params)-1])
+	refer = own.Refer
 	if m := create.Response; m != nil && own.Work == nil && m.Ref != get.Response.Ref {
 		own.Secret = x.secret(m.Ref, get.Response.Ref, 2)
 	}
@@ -295,6 +306,12 @@ func usual(methods map[string]*rawMethod) map[string]*rawMethod {
 			if low := strings.ToLower(verb); strings.HasPrefix(name, verb) && out[low] == nil {
 				out[low] = methods[name]
 			}
+		}
+		if strings.HasPrefix(name, "partialUpdate") && out["patch"] == nil {
+			out["patch"] = methods[name]
+		}
+		if strings.HasPrefix(name, "Update") && out["patch"] == nil && out["update"] == nil {
+			out["update"] = methods[name]
 		}
 	}
 	if get := out["get"]; get != nil && out["delete"] == nil {
