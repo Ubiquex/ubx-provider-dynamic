@@ -25,19 +25,25 @@ func Address(path string) string {
 
 // Version is the version of the API that is in a path, or "".
 func Version(path string) string {
+	is := version
+	if hosted(path) {
+		is = googleVersion
+	}
 	for s := range strings.SplitSeq(path, "/") {
-		if version.MatchString(s) {
+		if is.MatchString(s) {
 			return s
 		}
 	}
 	return ""
 }
 
-// Family is what the names of all types of a provider begin with. Azure's specs
-// come in many parts, and each has a longer name of its own.
+// Family is what the names of all types of a provider begin with. The specs
+// of Azure and Google come in many parts, and each has a longer name of its own.
 func Family(provider string) string {
-	if strings.HasPrefix(provider, "azure_") {
-		return "azure"
+	for _, all := range []string{"azure", "google"} {
+		if strings.HasPrefix(provider, all+"_") {
+			return all
+		}
 	}
 	return provider
 }
@@ -48,6 +54,9 @@ func Family(provider string) string {
 // version, and both. Nothing in them is from the name of a schema.
 func Names(provider, address string) []string {
 	provider = Family(provider)
+	if hosted(address) {
+		return googleNames(address)
+	}
 	if provider == "azure" {
 		if names := official(address); names != nil {
 			return names

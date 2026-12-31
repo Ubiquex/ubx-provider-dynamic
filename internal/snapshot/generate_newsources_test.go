@@ -280,7 +280,8 @@ const widgetDiscoveryDocV1 = `{
     "widgets": {
       "methods": {
         "get":    {"httpMethod": "GET",  "flatPath": "v1/widgets/{widgetsId}", "response": {"$ref": "Widget"}},
-        "create": {"httpMethod": "POST", "flatPath": "v1/widgets",             "request": {"$ref": "Widget"}, "response": {"$ref": "Widget"}}
+        "create": {"httpMethod": "POST", "flatPath": "v1/widgets",             "request": {"$ref": "Widget"}, "response": {"$ref": "Widget"}},
+        "delete": {"httpMethod": "DELETE", "flatPath": "v1/widgets/{widgetsId}"}
       }
     },
     "widgetSummaries": {
@@ -307,7 +308,8 @@ const widgetDiscoveryDocV2AddsField = `{
     "widgets": {
       "methods": {
         "get":    {"httpMethod": "GET",  "flatPath": "v1/widgets/{widgetsId}", "response": {"$ref": "Widget"}},
-        "create": {"httpMethod": "POST", "flatPath": "v1/widgets",             "request": {"$ref": "Widget"}, "response": {"$ref": "Widget"}}
+        "create": {"httpMethod": "POST", "flatPath": "v1/widgets",             "request": {"$ref": "Widget"}, "response": {"$ref": "Widget"}},
+        "delete": {"httpMethod": "DELETE", "flatPath": "v1/widgets/{widgetsId}"}
       }
     },
     "widgetSummaries": {
@@ -331,12 +333,12 @@ func TestGenerateDiscoveryDocMember_FirstEverMember_RealMinorLevel(t *testing.T)
 		t.Errorf("SchemaSource = %q, want %q", member.SchemaSource, SchemaSourceDiscoveryDoc)
 	}
 
-	built, _, err := LoadDiscoveryDocMember("widget", member)
+	built, _, err := LoadOpenAPIMember("widget", member)
 	if err != nil {
-		t.Fatalf("LoadDiscoveryDocMember: %v", err)
+		t.Fatalf("LoadOpenAPIMember: %v", err)
 	}
 	if len(built) == 0 {
-		t.Fatal("LoadDiscoveryDocMember reconstructed zero resources from a real, CRUD-shaped document")
+		t.Fatal("LoadOpenAPIMember reconstructed zero resources from a real, CRUD-shaped document")
 	}
 }
 
@@ -369,9 +371,9 @@ func TestGenerateDiscoveryDocMember_DataSourceMode_RealDataSources(t *testing.T)
 		t.Fatal("zero translated data-source schemas -- the real, unclaimed list method should have been a real candidate")
 	}
 
-	resources, dataSources, err := LoadDiscoveryDocMember("widget_ds", member)
+	resources, dataSources, err := LoadOpenAPIMember("widget_ds", member)
 	if err != nil {
-		t.Fatalf("LoadDiscoveryDocMember: %v", err)
+		t.Fatalf("LoadOpenAPIMember: %v", err)
 	}
 	if len(resources) != 0 {
 		t.Errorf("a data-source-mode member reloaded %d RESOURCES, want zero", len(resources))

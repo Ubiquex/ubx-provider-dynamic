@@ -12,39 +12,18 @@ import (
 	"github.com/ubiquex/ubx-provider-dynamic/internal/typename"
 )
 
-// DataSourceCandidate is one real, unclaimed "get"-only node -- this
-// package's own real analog of smithy.DataSourceCandidate (that
-// package's own doc comment): a real read node Discover already finds
-// and, until this file existed, only ever recorded as a discarded Note
-// ("no matching create... read-only, modeled as a data source concern,
-// not a resource" -- Discover's own doc comment, unchanged). Namespace
-// is the identical service string (uschema.ToSnakeCase(doc.Name)[+
-// versionQualifier]) TypeName's own real construction already folds in
-// via typename.Combine, carried separately here for the same real
-// reason smithy.DataSourceCandidate.Namespace is: ir.ServiceAndLocalNameForType
-// (ubiquex, sdk/codegen/ir) reads it as RealNamespace to split a wire
-// type into (service, local) for the generated aws.data.<service>.<Local>
-// import-path shape.
+// DataSourceCandidate is a node of the document that can be read and not created.
+// Namespace is the API in its type name, which the engine needs to split a name
+// into a service and the rest.
 type DataSourceCandidate struct {
 	TypeName   string
 	Namespace  string
 	ReadMethod *rawMethod
 }
 
-// DiscoverDataSources walks doc's own real resources tree exactly like
-// Discover does (the identical sortedKeys/recursive-walk shape, kept
-// deliberately separate rather than a shared internal walker: Discover's
-// own real per-node logic -- update/delete detection, resource
-// assembly -- has nothing a data-source candidate needs, and a single
-// walker parameterized to serve both would obscure more than it'd
-// reuse), but collects a "get"-without-create node as a real candidate
-// instead of discarding it as a Note. seenTypeNames is scoped to data
-// sources only -- a data source MAY legitimately claim the same
-// TypeName a resource elsewhere in this same document already claimed
-// (hashicorp/aws's own real "aws_instance" is both a resource and a
-// data source; ir.ResourceType.IsDataSource, not the wire type string,
-// is what keeps the two apart downstream) -- only two data-source
-// candidates colliding with EACH OTHER is a real problem worth a Note.
+// DiscoverDataSources finds the nodes of the document that have a get and no
+// create. A data source can have the name of a resource, and two data sources with
+// the same name are worth a note.
 func DiscoverDataSources(doc *Document, providerName string, versionQualifier string) ([]DataSourceCandidate, []Note, error) {
 	var candidates []DataSourceCandidate
 	var notes []Note
@@ -113,14 +92,8 @@ type BuiltDataSource struct {
 	Schema *tfprotov6.Schema
 }
 
-// BuildDataSources translates every DiscoverDataSources candidate into a
-// real, servable *tfprotov6.Schema -- mirrors Build's own real create/
-// read merge shape (uschema.MergeResourceAttributes, unchanged, the
-// identical function Build already calls): a candidate's own real query
-// Parameters become Required/Optional attributes (the real lookup
-// arguments a caller sets -- a "get" method's own real parameters, never
-// a request body, since a real REST GET carries none), its Response
-// becomes Computed attributes (the real values the operation returns).
+// BuildDataSources makes the schemas of the data sources. The parameters of the
+// get are what a user writes, and the rest is from the answer.
 func BuildDataSources(doc *Document, providerName string, versionQualifier string) (map[string]*BuiltDataSource, []Note, error) {
 	candidates, notes, err := DiscoverDataSources(doc, providerName, versionQualifier)
 	if err != nil {

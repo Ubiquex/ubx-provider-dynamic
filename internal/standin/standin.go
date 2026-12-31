@@ -41,6 +41,8 @@ const (
 	// Wrapper is never a reason to refuse, and neither is NoAnswer. They are
 	// here because a stand-in can forgive them.
 	Wrapper Reason = "wrapper"
+	// Later isn't one either: the API can change the thing, and ubx can't yet.
+	Later Reason = "not_yet"
 )
 
 // Exchange is one request and what became of it.
@@ -75,6 +77,12 @@ type Standin struct {
 	homes  map[*route]bool
 	seen   any      // the last answer to a GET
 	place  []string // where in it the thing is
+
+	// google has the things of an API of Google by address, ops its operations,
+	// and asked its requests by their requestId.
+	google map[string]*oneOfGoogle
+	ops    []*working
+	asked  map[string]*before
 
 	nullIsUnset bool
 	merging     bool // the request on its way is a merge patch
@@ -153,6 +161,7 @@ func (s *Standin) Reset() {
 	defer s.mu.Unlock()
 	s.things, s.homes = map[string]*thing{}, map[*route]bool{}
 	s.log, s.made, s.works, s.seen, s.place = nil, nil, nil, nil, nil
+	s.google, s.ops, s.asked = map[string]*oneOfGoogle{}, nil, map[string]*before{}
 	s.losing, s.makes = false, 0
 }
 
@@ -196,7 +205,11 @@ func (s *Standin) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		e.Path += "?" + req.URL.RawQuery
 	}
 	had := s.makes
-	answer := s.serve(w.Header(), req, raw, &e)
+	serve := s.serve
+	if s.spec.bare {
+		serve = s.serveGoogle
+	}
+	answer := serve(w.Header(), req, raw, &e)
 	if e.Reason != "" && answer == nil {
 		answer = map[string]any{"message": e.Text}
 	}

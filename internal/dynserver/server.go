@@ -284,7 +284,7 @@ func (s *Server) ReadResource(ctx context.Context, req *tfprotov6.ReadResourceRe
 		return &tfprotov6.ReadResourceResponse{Diagnostics: diagError("decode current state", err.Error())}, nil
 	}
 
-	params, err := extractStringAttrs(current, rt.PathParams, rt.PathParamAttr)
+	params, err := rt.whereIs(current)
 	if err != nil {
 		return &tfprotov6.ReadResourceResponse{Diagnostics: diagError("read resource", err.Error())}, nil
 	}
@@ -388,6 +388,9 @@ func (s *Server) PlanResourceChange(_ context.Context, req *tfprotov6.PlanResour
 	if err != nil {
 		return &tfprotov6.PlanResourceChangeResponse{Diagnostics: diagError("plan resource", err.Error())}, nil
 	}
+	if len(fixed) > 0 && rt.changesLater() {
+		return &tfprotov6.PlanResourceChangeResponse{Diagnostics: diagError("can't be changed yet", rt.later())}, nil
+	}
 	return &tfprotov6.PlanResourceChangeResponse{
 		PlannedState:    req.ProposedNewState,
 		PlannedPrivate:  plannedPrivateMarker,
@@ -442,6 +445,9 @@ func (s *Server) applyCreate(ctx context.Context, rt *ResourceType, req *tfproto
 		}
 	}
 	body, err := w.body(planned, resolveAttrNames(rt.CreatePathParams, rt.CreatePathParamAttr))
+	if err == nil {
+		body, err = rt.around(w.op, body, params)
+	}
 	if err != nil {
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("encode create request body", err.Error())}, nil
 	}
@@ -464,11 +470,17 @@ func (s *Server) applyCreate(ctx context.Context, rt *ResourceType, req *tfproto
 	}
 	doCtx, cancel := withOperationTimeout(ctx, rt.Timeouts.Create)
 	// A PUT to an address that the user chooses makes the same thing again.
-	again := rt.CreateMethod == http.MethodPut && rt.given == nil
+	// So does one with an ID of its own, which is the same in every attempt.
+	path, once := sameRequest(w.op, path)
+	again := once || rt.CreateMethod == http.MethodPut && rt.given == nil
 	if !again {
 		client = client.Making()
 	}
-	status, respBody, respHeader, err := client.Send(doCtx, rt.call(w.op, restexec.Call{Method: w.method, Path: path, Type: w.media, Header: rt.fresh(), Body: body}))
+	call := restexec.Call{Method: w.method, Path: path, Type: w.media, Header: rt.fresh()}
+	if body != nil {
+		call.Body = body
+	}
+	status, respBody, respHeader, err := client.Send(doCtx, rt.call(w.op, call))
 	cancel()
 	if err != nil {
 		diags, ambiguous := classifyRESTError("create resource", err)
@@ -498,7 +510,7 @@ func (s *Server) applyCreate(ctx context.Context, rt *ResourceType, req *tfproto
 	if err != nil {
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("decode planned state", err.Error())}, nil
 	}
-	final, diags, err := s.after(ctx, rt, answer{w.op, status, respBody, respHeader}, "create", planned, sent)
+	final, diags, err := s.after(ctx, rt, answer{w.op, status, respBody, respHeader, params}, "create", planned, sent)
 	if err != nil {
 		return nil, err
 	}
@@ -532,6 +544,9 @@ func (s *Server) applyUpdate(ctx context.Context, rt *ResourceType, req *tfproto
 	if err != nil {
 		return refuse("update resource", err.Error())
 	}
+	if len(fixed) > 0 && rt.changesLater() {
+		return refuse("can't be changed yet", rt.later())
+	}
 	if len(fixed) > 0 {
 		return refuse("fixed at creation", rt.fixed(fixed, prior, planned))
 	}
@@ -559,7 +574,7 @@ func (s *Server) applyUpdate(ctx context.Context, rt *ResourceType, req *tfproto
 	}
 
 	// The thing is where it was, whatever the plan says about its name.
-	params, err := extractStringAttrs(prior, rt.PathParams, rt.PathParamAttr)
+	params, err := rt.whereIs(prior)
 	if err != nil {
 		return refuse("update resource", err.Error())
 	}
@@ -586,7 +601,7 @@ func (s *Server) applyUpdate(ctx context.Context, rt *ResourceType, req *tfproto
 		return refuse("update resource", meanwhile(header, err))
 	}
 
-	a := answer{w.op, status, respBody, respHeader}
+	a := answer{w.op, status, respBody, respHeader, params}
 	final, diags, err := s.after(ctx, rt, a, "update", planned, c.is)
 	if err != nil {
 		return nil, err
@@ -629,7 +644,7 @@ func (s *Server) applyDestroy(ctx context.Context, rt *ResourceType, req *tfprot
 	if err != nil {
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("decode prior state", err.Error())}, nil
 	}
-	params, err := extractStringAttrs(prior, rt.PathParams, rt.PathParamAttr)
+	params, err := rt.whereIs(prior)
 	if err != nil {
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("destroy resource", err.Error())}, nil
 	}
@@ -637,6 +652,7 @@ func (s *Server) applyDestroy(ctx context.Context, rt *ResourceType, req *tfprot
 	if err != nil {
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("build delete request", err.Error())}, nil
 	}
+	path, _ = sameRequest(rt.DeleteOperation, path)
 
 	client, err := rt.requireClient()
 	if err != nil {
@@ -684,7 +700,7 @@ func (s *Server) applyDestroy(ctx context.Context, rt *ResourceType, req *tfprot
 	if err != nil {
 		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("destroy resource", err.Error())}, nil
 	}
-	diags, err := s.gone(ctx, rt, answer{rt.DeleteOperation, status, respBody, respHeader}, at, prior)
+	diags, err := s.gone(ctx, rt, answer{rt.DeleteOperation, status, respBody, respHeader, params}, at, prior)
 	if err != nil {
 		return nil, err
 	}

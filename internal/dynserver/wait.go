@@ -14,6 +14,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 
+	"github.com/ubiquex/ubx-provider-dynamic/internal/discoverydoc"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/names"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/resourcemap"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/restexec"
@@ -26,6 +27,8 @@ type answer struct {
 	status int
 	body   any
 	header http.Header
+	// params are the values for the path that it was sent to.
+	params map[string]string
 }
 
 // goesOn says whether the work can still go on after the answer. Azure marks an
@@ -33,6 +36,9 @@ type answer struct {
 // that "the request has been accepted for processing, but the processing has not
 // been completed" (RFC 9110, 15.3.3).
 func (a answer) goesOn() bool {
+	if a.work() != nil {
+		return true
+	}
 	marked, _ := a.op.Extensions["x-ms-long-running-operation"].(bool)
 	where, _ := a.follow()
 	return marked || a.status == http.StatusAccepted || where != ""
@@ -47,6 +53,9 @@ func (a answer) goesOn() bool {
 // Other APIs name the thing itself in the Location of a 201, so it counts only
 // with a mark or a 202.
 func (a answer) follow() (address string, status bool) {
+	if a.work() != nil {
+		return a.workAt(), true
+	}
 	for _, name := range []string{"Azure-AsyncOperation", "Operation-Location"} {
 		if v := a.header.Get(name); v != "" {
 			return v, true
@@ -75,7 +84,7 @@ func (s *Server) after(ctx context.Context, rt *ResourceType, a answer, verb str
 	creates := verb == "create"
 	var id string
 	if rt.given != nil {
-		if id = rt.given.from(rt, a.body); id == "" && creates && !a.goesOn() {
+		if id = rt.idIn(a); id == "" && creates && !a.goesOn() {
 			return v, nil, rt.lostID(a)
 		}
 		if id != "" {
@@ -130,6 +139,9 @@ func (e errUnsaid) Unwrap() error { return e.why }
 // asking. known is that it said so. If it isn't, the thing itself has to say it.
 // result is the answer that the write has at its end, if there is one.
 func (s *Server) ended(ctx context.Context, rt *ResourceType, a answer) (known bool, result any, err error) {
+	if a.work() != nil {
+		return s.worked(ctx, rt, a)
+	}
 	address, status := a.follow()
 	if address == "" {
 		return false, nil, nil
@@ -208,6 +220,9 @@ func (rt *ResourceType) ask(ctx context.Context, op *openapi3.Operation, call re
 // it can't be without one. An operation that takes a list gets a list of one.
 func (rt *ResourceType) call(op *openapi3.Operation, call restexec.Call) restexec.Call {
 	call.Worked = rt.places[op].worked
+	if own := discoverydoc.OwnOf(op); own.Method != "" {
+		call.Method = own.Method
+	}
 	if op != nil && rt.Needs[op].empty && call.Body == nil {
 		call.Body, call.Type = map[string]any{}, mediaOf(op)
 	}
@@ -241,7 +256,7 @@ func (s *Server) there(ctx context.Context, rt *ResourceType, a answer, creates 
 	if err != nil {
 		return fail(err)
 	}
-	if rt.given != nil && creates && rt.given.from(rt, a.body) == "" {
+	if rt.given != nil && creates && rt.idIn(a) == "" {
 		if where := a.header.Get("Location"); result == nil && known && where != "" {
 			// Azure can have a status at one address and the answer at another.
 			_, result, _, _ = rt.ask(ctx, nil, restexec.Call{Method: "GET", Address: where})
@@ -253,7 +268,7 @@ func (s *Server) there(ctx context.Context, rt *ResourceType, a answer, creates 
 			return fail(err)
 		}
 	}
-	params, err := extractStringAttrs(at, rt.PathParams, rt.PathParamAttr)
+	params, err := rt.whereIs(at)
 	if err != nil {
 		return fail(err)
 	}

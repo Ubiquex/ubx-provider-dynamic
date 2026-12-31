@@ -168,12 +168,11 @@ func Build(doc *openapi3.T, providerName string, cfg config.Provider) (map[strin
 			signals = uschema.MergeSignalMaps(signals, uschema.CollectSignals(respSchema))
 		}
 
-		if item := doc.Paths.Find(res.ReadPath); item != nil {
-			for _, op := range []*openapi3.Operation{item.Patch, item.Put} {
-				if body := resourcemap.RequestBodySchema(op); rt.usable(op) {
-					changes := slices.DeleteFunc(tr.BuildTopLevel(body, res.TypeName+".change"), func(a *tfprotov6.SchemaAttribute) bool { return renames(a.Name, res.PathParams) })
-					createAttrs = uschema.AddChanges(createAttrs, changes, readAttrs)
-				}
+		patch, put := rt.changes(doc)
+		for _, op := range []*openapi3.Operation{patch, put} {
+			if body := resourcemap.RequestBodySchema(op); rt.usable(op) {
+				changes := slices.DeleteFunc(tr.BuildTopLevel(body, res.TypeName+".change"), func(a *tfprotov6.SchemaAttribute) bool { return renames(a.Name, res.PathParams) })
+				createAttrs = uschema.AddChanges(createAttrs, changes, readAttrs)
 			}
 		}
 		merged := tr.Merge(createAttrs, readAttrs)

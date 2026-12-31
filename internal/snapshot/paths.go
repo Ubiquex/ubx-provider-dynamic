@@ -5,17 +5,22 @@ import (
 	"fmt"
 	"runtime"
 	"slices"
+	"strings"
 	"sync"
 
+	"github.com/ubiquex/ubx-provider-dynamic/internal/discoverydoc"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/dynserver"
-	"github.com/ubiquex/ubx-provider-dynamic/internal/openapi"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/resourcemap"
 	uschema "github.com/ubiquex/ubx-provider-dynamic/internal/schema"
+	"github.com/ubiquex/ubx-provider-dynamic/internal/typename"
 )
 
 // Path is a path of a specification, and what became of it.
 type Path struct {
 	Member, Path string
+
+	// Address is what the name is from. See typename.Address.
+	Address string
 
 	// Deletes is that the path can be read and deleted.
 	Deletes bool
@@ -63,7 +68,7 @@ func Paths(snap *Snapshot) ([]Path, error) {
 			has[p.Type] = i
 			continue
 		}
-		if !sameAddress(all[j].Path, p.Path) || all[j].version == p.version {
+		if !strings.EqualFold(all[j].Address, p.Address) || all[j].version == p.version {
 			return nil, fmt.Errorf("%w: %q is the name of %s in %s and of %s in %s", ErrDuplicateWireType, p.Type, all[j].Path, all[j].Member, p.Path, p.Member)
 		}
 		older := i
@@ -77,10 +82,10 @@ func Paths(snap *Snapshot) ([]Path, error) {
 
 // pathsOf is Paths for one member.
 func pathsOf(name string, member *MemberSnapshot) ([]Path, error) {
-	if member.SchemaSource != SchemaSourceOpenAPI || member.Mode != ModeResource {
+	if !member.SchemaSource.translated() || member.Mode != ModeResource {
 		return nil, nil
 	}
-	doc, err := openapi.Parse(member.RawSpec, nil)
+	doc, err := member.document()
 	if err != nil {
 		return nil, fmt.Errorf("member %q: %w", name, err)
 	}
@@ -92,11 +97,11 @@ func pathsOf(name string, member *MemberSnapshot) ([]Path, error) {
 	}
 	var out []Path
 	for _, res := range all {
-		out = append(out, Path{Member: name, Path: res.ReadPath, Deletes: res.DeleteOperation != nil, Type: res.TypeName, Why: dynserver.NotOffered(doc, res), Names: res.Names, version: res.APIVersion})
+		out = append(out, Path{Member: name, Path: res.ReadPath, Address: res.Address, Deletes: res.DeleteOperation != nil, Type: res.TypeName, Why: dynserver.NotOffered(doc, res), Names: res.Names, version: res.APIVersion})
 	}
 	for _, n := range notes {
 		if item := doc.Paths.Find(n.Path); n.NoType && item != nil && item.Delete != nil {
-			out = append(out, Path{Member: name, Path: n.Path, Deletes: true, Why: n.Detail})
+			out = append(out, Path{Member: name, Path: n.Path, Address: typename.Address(discoverydoc.At(doc) + n.Path), Deletes: true, Why: n.Detail})
 		}
 	}
 	slices.SortFunc(out, func(a, b Path) int { return cmp.Compare(a.Path, b.Path) })

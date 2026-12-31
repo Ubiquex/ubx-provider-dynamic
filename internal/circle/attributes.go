@@ -65,34 +65,30 @@ func (s *Snapshot) Tally() (Tally, error) {
 	var wg sync.WaitGroup
 	var failed error
 	slots := make(chan struct{}, 4)
-	for _, defs := range []map[string][]definition{s.defs, s.google} {
-		for member, types := range defs {
-			wg.Go(func() {
-				slots <- struct{}{}
-				defer func() { <-slots }()
-				one := Tally{Lost: map[string]int{}, Types: map[string]int{}, Example: map[string]string{}}
-				var err error
-				for _, d := range types {
-					var spec counted = s.apis[member]
-					if s.aws != nil {
-						spec = s.aws.Type(d.readAt)
-					} else if s.google != nil {
-						spec = s.docs[member]
-					}
-					var p standin.Property
-					if p, err = spec.Properties(d.method, d.createPath, d.readAt); err != nil {
-						err = fmt.Errorf("%s: %w", d.name, err)
-						break
-					}
-					sch := s.p.schemas[d.name]
-					one.add(d.name, spec, p, nil, place{typ: sch.object, in: sch.attributes})
+	for member, types := range s.defs {
+		wg.Go(func() {
+			slots <- struct{}{}
+			defer func() { <-slots }()
+			one := Tally{Lost: map[string]int{}, Types: map[string]int{}, Example: map[string]string{}}
+			var err error
+			for _, d := range types {
+				var spec counted = s.apis[member]
+				if s.aws != nil {
+					spec = s.aws.Type(d.readAt)
 				}
-				mu.Lock()
-				defer mu.Unlock()
-				failed = cmp.Or(failed, err)
-				all.join(one)
-			})
-		}
+				var p standin.Property
+				if p, err = spec.Properties(d.method, d.createPath, d.readAt); err != nil {
+					err = fmt.Errorf("%s: %w", d.name, err)
+					break
+				}
+				sch := s.p.schemas[d.name]
+				one.add(d.name, spec, p, nil, place{typ: sch.object, in: sch.attributes})
+			}
+			mu.Lock()
+			defer mu.Unlock()
+			failed = cmp.Or(failed, err)
+			all.join(one)
+		})
 	}
 	wg.Wait()
 	return all, failed

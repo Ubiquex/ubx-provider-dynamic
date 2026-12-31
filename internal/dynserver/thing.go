@@ -9,6 +9,7 @@ import (
 
 	"github.com/getkin/kin-openapi/openapi3"
 
+	"github.com/ubiquex/ubx-provider-dynamic/internal/discoverydoc"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/resourcemap"
 	uschema "github.com/ubiquex/ubx-provider-dynamic/internal/schema"
 )
@@ -147,6 +148,9 @@ func (rt *ResourceType) unwrap(doc *openapi3.T) *openapi3.Schema {
 	look := func(op *openapi3.Operation, takes *openapi3.Schema) *openapi3.Schema {
 		_, answer := resourcemap.ResponseSchema(op)
 		p := place{in: wrapper(answer, takes)}
+		if discoverydoc.At(doc) != "" && propertiesOf(answer)["errorCode"] == nil {
+			p.in = nil // Google answers with the thing, or with an operation. Only the portals of Apigee have more
+		}
 		if saysWhetherItWorked(answer) {
 			p.worked = "success"
 		}
@@ -161,9 +165,8 @@ func (rt *ResourceType) unwrap(doc *openapi3.T) *openapi3.Schema {
 	}
 	shown := look(rt.ReadOperation, resourcemap.RequestBodySchema(rt.CreateOperation))
 	writes := []*openapi3.Operation{rt.CreateOperation}
-	if item := doc.Paths.Find(rt.ReadPath); item != nil {
-		writes = append(writes, item.Patch, item.Put)
-	}
+	patch, put := rt.changes(doc)
+	writes = append(writes, patch, put)
 	for _, op := range writes {
 		if op == nil {
 			continue

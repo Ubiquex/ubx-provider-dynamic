@@ -1,7 +1,6 @@
 package standin
 
 import (
-	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
@@ -53,25 +52,24 @@ func (s *Standin) Properties(method, create, read string) (Property, error) {
 
 func (s *Spec) properties(method, create, read string) (Property, error) {
 	out := Property{Kind: "object", Way: Own}
+	if s.bare {
+		r := s.resourceAt(read)
+		if r == nil {
+			return out, fmt.Errorf("the document has nothing that is created and read at %s", read)
+		}
+		out.schemas = []source{{r.takes, false}, {r.get.answer, false}}
+		return out, nil
+	}
 	from, item := s.route(create), s.route(read)
-	if from == nil || from.ops[method] == nil || item == nil || item.read() == nil {
+	if from == nil || from.ops[method] == nil || item == nil || item.ops["GET"] == nil {
 		return out, fmt.Errorf("the spec has no %s %s that is read at %s", method, create, read)
 	}
 	body := s.bodyOf(from.ops[method])
-	out.schemas = []source{{body, false}, {s.thingIn(item.read(), s.place(item.read().answer, body)), false}}
+	out.schemas = []source{{body, false}, {s.thingIn(item.ops["GET"], s.place(item.ops["GET"].answer, body)), false}}
 	for _, change := range []string{"PATCH", "PUT"} {
 		out.schemas = append(out.schemas, source{s.bodyOf(item.ops[change]), true})
 	}
 	return out, nil
-}
-
-// read is the operation that shows a thing. One API of Google has a POST for it,
-// at a path that has nothing else.
-func (r *route) read() *operation {
-	if len(r.ops) == 1 && r.ops["POST"] != nil && strings.HasSuffix(r.template, ":get") {
-		return r.ops["POST"]
-	}
-	return r.ops["GET"]
 }
 
 // Properties are those of the one schema that a type of CloudFormation has.
@@ -305,43 +303,6 @@ func (s *Spec) addKinds(v any, out map[string]bool, depth int) {
 			s.addKinds(b, out, depth+1)
 		}
 	}
-}
-
-// ReadDiscovery reads the raw_spec of a member for an API of Google, a Discovery
-// Document. It has the same schemas in other places:
-// https://developers.google.com/discovery/v1/reference/apis
-func ReadDiscovery(raw []byte) (*Spec, error) {
-	var doc map[string]any
-	if err := json.Unmarshal(raw, &doc); err != nil {
-		return nil, fmt.Errorf("read spec: %w", err)
-	}
-	doc = asMap(filled(doc))
-	s := &Spec{bare: true, shapes: map[string]*shape{}, doc: map[string]any{"components": map[string]any{"schemas": pointed(doc["schemas"])}}}
-	var walk func(node any)
-	walk = func(node any) {
-		for _, r := range asMap(node) {
-			for _, m := range asMap(asMap(r)["methods"]) {
-				m := asMap(m)
-				path := text(m["flatPath"])
-				if path == "" {
-					path = text(m["path"])
-				}
-				at := s.route(path)
-				if at == nil {
-					at = &route{template: path, parts: split(path), ops: map[string]*operation{}}
-					s.routes = append(s.routes, at)
-				}
-				o := &operation{method: text(m["httpMethod"]), route: at, bodies: map[string]any{}, answer: pointed(m["response"])}
-				if m["request"] != nil {
-					o.bodies["application/json"] = pointed(m["request"])
-				}
-				at.ops[o.method] = o
-			}
-			walk(asMap(r)["resources"])
-		}
-	}
-	walk(doc["resources"])
-	return s, nil
 }
 
 // schemas is where an OpenAPI document has them.

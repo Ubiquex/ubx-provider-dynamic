@@ -21,10 +21,14 @@ func serverState() object {
 	return object{"thing": "a", "location": "x", "size": "s", "properties": object{"login": "l", "password": "made-up-1", "restore_from": "r", "key": "made-up-2", "version": "1"}}
 }
 
+func (x *api) plans(prior, planned object) *tfprotov6.PlanResourceChangeRequest {
+	return &tfprotov6.PlanResourceChangeRequest{TypeName: x.rt.TypeName, PriorState: x.value(prior), ProposedNewState: x.value(planned)}
+}
+
 // replaces is what a plan says can't change without a destroy and a create.
 func (x *api) replaces(prior, planned object) string {
 	x.t.Helper()
-	res, err := x.s.PlanResourceChange(context.Background(), &tfprotov6.PlanResourceChangeRequest{TypeName: x.rt.TypeName, PriorState: x.value(prior), ProposedNewState: x.value(planned)})
+	res, err := x.s.PlanResourceChange(context.Background(), x.plans(prior, planned))
 	if err != nil {
 		x.t.Fatal(err)
 	}

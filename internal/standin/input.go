@@ -20,6 +20,8 @@ type Input struct {
 	// At is where the answer to the create has it, if the API gives it, and where
 	// the body has it, if that names the thing.
 	At []string
+	// Again is that a second request can say that it is the first one again.
+	Again bool
 	// Made is false if the create doesn't make what is read there.
 	Made bool
 }
@@ -37,6 +39,9 @@ func (s *Standin) Fullest(method, create, read string) (Input, error) {
 }
 
 func (s *Standin) input(method, create, read string, e extent) (Input, error) {
+	if s.spec.bare {
+		return s.googleInput(read, e)
+	}
 	from, item := s.spec.route(create), s.spec.route(read)
 	if from == nil || from.ops[method] == nil || item == nil || item.ops["GET"] == nil {
 		return Input{}, fmt.Errorf("the spec has no %s %s that is read at %s", method, create, read)
@@ -224,6 +229,12 @@ func (s *Spec) settable(v any) bool {
 // values, then what is in the input already, then what is less deep, then by
 // name.
 func (s *Standin) Changes(read string, in Input) ([]Change, Reason) {
+	if s.spec.bare {
+		if len(s.spec.resourceAt(read).change) == 0 {
+			return nil, Path
+		}
+		return nil, Later
+	}
 	item := s.spec.route(read)
 	var bodies, marks []any
 	for _, method := range []string{"PATCH", "PUT"} {

@@ -484,168 +484,6 @@ func run() error {
 		})
 	}
 
-	// discoverydoc: the third real schema-source format, GCP's own
-	// Discovery Documents (that package's own doc comment has the full
-	// real research). Schema-layer only, the identical real precedent
-	// this binary's own Kubernetes checkpoint set (discover + translate,
-	// prove it live via GetProviderSchema; real REST wire execution --
-	// Configure/Create/Read/Update/Delete against a real GCP endpoint --
-	// is separate, deliberately not attempted here, the same staging
-	// Smithy's own real Phase 1 -> Phase 4 already used). dynserver.Server
-	// is reused UNCHANGED for GetProviderSchema (confirmed by direct
-	// inspection: that RPC reads ONLY ResourceType.Schema, nothing else);
-	// every OTHER real RPC on this Server would need Client/ObjectType/
-	// PathParamAttr this branch never populates -- a real, honest gap for
-	// the future execution checkpoint, not exercised by this binary's own
-	// real schema-fetch/--dump-signals usage today.
-	if cfg.SchemaSource == config.SchemaSourceDiscoveryDoc {
-		ddoc, err := discoverydoc.Load(cfg.SchemaURL)
-		if err != nil {
-			return fmt.Errorf("load discovery document: %w", err)
-		}
-
-		// UBI-186's own real "later step" for discoverydoc -- see
-		// discoverydoc.BuildDataSources' own doc comment. Mirrors the
-		// Smithy data-source branch above: schema-only, no real wire
-		// execution needed at all, returns before any of that gets
-		// built.
-		if cfg.DataSources {
-			// wireName, not bare name -- real, live-found bug this
-			// session: the resource branch below uses bare name because
-			// every existing real [dynamic_providers.google_<api>]
-			// entry's own table key already IS its real, correct
-			// provider identity (no separate data-source-mode sibling
-			// entry existed to need a distinct key from). A
-			// data-source-mode entry needs a TOML key DISTINCT from its
-			// own resource-mode sibling (TOML tables require unique
-			// keys) -- using that distinct key as providerName directly
-			// leaks it into the wire type's own second token
-			// (ir.ServiceAndLocalNameForType's own mechanical fallback
-			// split reads tokens[1] as "service" positionally, with no
-			// awareness of what the token actually means), corrupting
-			// every data source's own derived service/local split. Real,
-			// live-verified against accesscontextmanager: a
-			// "google_data_accesscontextmanager" table key produced
-			// wire type "google_data_accesscontextmanager_operation",
-			// mis-splitting as service="data" instead of the real,
-			// intended "accesscontextmanager". wireName lets the config
-			// set wire_name = "google_accesscontextmanager" (the real,
-			// correct identity, matching the resource sibling's own
-			// table key exactly) independently of whatever distinct key
-			// TOML uniqueness requires.
-			builtDS, dsNotes, err := discoverydoc.BuildDataSources(ddoc, wireName, cfg.VersionQualifier)
-			if err != nil {
-				return fmt.Errorf("build discovery-doc data source schemas: %w", err)
-			}
-			for _, n := range dsNotes {
-				fmt.Fprintf(os.Stderr, "ubx-provider-dynamic: [discoverydoc] %s: %s\n", n.Path, n.Detail)
-			}
-			if len(builtDS) == 0 {
-				// Real, expected outcome for plenty of small real APIs
-				// (every GET already claimed by a resource) -- see the
-				// Smithy branch's own identical, real, live-found
-				// finding above; not an error.
-				fmt.Fprintf(os.Stderr, "ubx-provider-dynamic: [discoverydoc] no real, unclaimed GET operations discovered in %s -- serving zero data sources, not an error\n", cfg.SchemaURL)
-			} else {
-				fmt.Fprintf(os.Stderr, "ubx-provider-dynamic: [discoverydoc] discovered %d data source(s) from %s\n", len(builtDS), cfg.SchemaURL)
-			}
-
-			if *dumpSignalsFlag {
-				fmt.Fprintln(os.Stderr, "ubx-provider-dynamic: --dump-signals: not yet implemented for schema_source = \"discovery_docs\" data sources -- emitting an empty, real result, not an error")
-				return json.NewEncoder(os.Stdout).Encode(map[string]map[string]*uschema.FieldSignal{})
-			}
-			if *dumpNamespacesFlag {
-				// Identical real reason the resource branch below
-				// returns empty here: every discoverydoc-sourced wire
-				// type (data source or resource alike) already carries
-				// its own real service identity directly in the wire
-				// type itself (typename.Combine) -- nothing for this
-				// override to add.
-				return json.NewEncoder(os.Stdout).Encode(map[string]string{})
-			}
-
-			dsResources := make(map[string]*dynserver.ResourceType, len(builtDS))
-			for typeName, ds := range builtDS {
-				dsResources[typeName] = &dynserver.ResourceType{Schema: ds.Schema}
-			}
-			server := &dynserver.Server{ProviderName: name, DataSources: dsResources}
-			return tf6server.Serve("registry.terraform.io/ubiquex/"+name, func() tfprotov6.ProviderServer {
-				return server
-			})
-		}
-
-		built, notes, err := discoverydoc.Build(ddoc, name, cfg.VersionQualifier)
-		if err != nil {
-			return fmt.Errorf("build resource schemas: %w", err)
-		}
-		for _, n := range notes {
-			fmt.Fprintf(os.Stderr, "ubx-provider-dynamic: [discoverydoc] %s: %s\n", n.Path, n.Detail)
-		}
-		if len(built) == 0 {
-			return fmt.Errorf("no CRUD-shaped resources discovered in %s -- nothing to serve", cfg.SchemaURL)
-		}
-
-		// UBI-182's own real collapse -- see the Smithy branch's own
-		// identical comment above for the full real reasoning. wireName,
-		// not bare name -- matches the data-sources-only branch's own
-		// real, documented reason above (a data-source-mode build needs
-		// the SHARED identity, which this entry's own wireName already
-		// is now that no distinct sibling table exists to force a
-		// different TOML key).
-		builtDS, dsNotes, err := discoverydoc.BuildDataSources(ddoc, wireName, cfg.VersionQualifier)
-		if err != nil {
-			return fmt.Errorf("build discovery-doc data source schemas: %w", err)
-		}
-		for _, n := range dsNotes {
-			fmt.Fprintf(os.Stderr, "ubx-provider-dynamic: [discoverydoc] %s: %s\n", n.Path, n.Detail)
-		}
-		if len(builtDS) == 0 {
-			fmt.Fprintf(os.Stderr, "ubx-provider-dynamic: [discoverydoc] no real, unclaimed GET operations discovered in %s -- serving zero data sources, not an error\n", cfg.SchemaURL)
-		} else {
-			fmt.Fprintf(os.Stderr, "ubx-provider-dynamic: [discoverydoc] discovered %d data source(s) from %s\n", len(builtDS), cfg.SchemaURL)
-		}
-
-		if *dumpSignalsFlag {
-			// Resource signals only -- data-source signal collection was
-			// never implemented for discoverydoc either (the now-removed,
-			// data-sources-only branch's own identical stub above), so
-			// there is nothing real to fold in from builtDS.
-			out := make(map[string]map[string]*uschema.FieldSignal, len(built))
-			for typeName, br := range built {
-				out[typeName] = br.Signals
-			}
-			return json.NewEncoder(os.Stdout).Encode(out)
-		}
-
-		if *dumpNamespacesFlag {
-			// UBI-98: real, checked, confirmed live this session -- every
-			// Discovery-Doc-sourced wire type already carries its own real
-			// service identity directly in the wire type itself (each
-			// [dynamic_providers.google_<api>] entry's own name feeds
-			// typename.Combine), so sdk/codegen/ir's own mechanical split
-			// already recovers it correctly (zero true mismatches across
-			// all 1,543 real Google wire types, verified live). Nothing
-			// for this override to add here -- a real, honest empty
-			// result, not a guess dressed up as one -- true for a
-			// data-source-mode wire type too (typename.Combine is the
-			// identical real construction on both sides).
-			return json.NewEncoder(os.Stdout).Encode(map[string]string{})
-		}
-
-		resources := make(map[string]*dynserver.ResourceType, len(built))
-		for typeName, br := range built {
-			resources[typeName] = &dynserver.ResourceType{Schema: br.Schema}
-		}
-		dataSources := make(map[string]*dynserver.ResourceType, len(builtDS))
-		for typeName, ds := range builtDS {
-			dataSources[typeName] = &dynserver.ResourceType{Schema: ds.Schema}
-		}
-		server := &dynserver.Server{ProviderName: name, Resources: resources, DataSources: dataSources}
-		return tf6server.Serve("registry.terraform.io/ubiquex/"+name, func() tfprotov6.ProviderServer {
-			return server
-		})
-	}
-
 	// cloudformation: AWS's real, published CloudFormation resource-
 	// provider schema registry (internal/cloudformation's own doc comment
 	// has the full real research) -- real, full execution, not
@@ -715,13 +553,29 @@ func run() error {
 	}
 
 	var doc *openapi3.T
-	if cfg.RedoclyBundle {
+	dataSources := func() (map[string]*resourcemap.BuiltDataSource, []resourcemap.Note, error) {
+		return resourcemap.BuildDataSources(doc, wireName, dynserver.InAnswers(doc))
+	}
+	if cfg.SchemaSource == config.SchemaSourceDiscoveryDoc {
+		var google *discoverydoc.Document
+		if google, err = discoverydoc.Load(cfg.SchemaURL); err == nil {
+			doc, err = google.OpenAPI()
+		}
+		dataSources = func() (map[string]*resourcemap.BuiltDataSource, []resourcemap.Note, error) {
+			built, _, err := discoverydoc.BuildDataSources(google, wireName, cfg.VersionQualifier)
+			out := make(map[string]*resourcemap.BuiltDataSource, len(built))
+			for typeName, ds := range built {
+				out[typeName] = &resourcemap.BuiltDataSource{Schema: ds.Schema}
+			}
+			return out, nil, err
+		}
+	} else if cfg.RedoclyBundle {
 		doc, err = openapi.LoadWithRedoclyBundle(cfg.SchemaURL, cfg.Name)
 	} else {
 		doc, err = openapi.Load(cfg.SchemaURL)
 	}
 	if err != nil {
-		return fmt.Errorf("load OpenAPI spec: %w", err)
+		return fmt.Errorf("load the spec: %w", err)
 	}
 
 	// UBI-186's own real "later step" for the openapi source (Kubernetes/
@@ -733,7 +587,7 @@ func run() error {
 	// just below -- see the discoverydoc branch's own doc comment for
 	// the real, live-found bug using bare name here would reproduce.
 	if cfg.DataSources {
-		builtDS, dsNotes, err := resourcemap.BuildDataSources(doc, wireName, dynserver.InAnswers(doc))
+		builtDS, dsNotes, err := dataSources()
 		if err != nil {
 			return fmt.Errorf("build data source schemas: %w", err)
 		}
@@ -777,7 +631,7 @@ func run() error {
 
 	// UBI-182's own real collapse -- see the Smithy branch's own
 	// identical comment above for the full real reasoning.
-	builtDS, dsNotes, err := resourcemap.BuildDataSources(doc, wireName, dynserver.InAnswers(doc))
+	builtDS, dsNotes, err := dataSources()
 	if err != nil {
 		return fmt.Errorf("build data source schemas: %w", err)
 	}
@@ -1020,10 +874,8 @@ func runServeSnapshot(name, snapPath string) error {
 // merge them across real sources without re-deriving anything.
 func buildServerForSource(name string, snap *snapshot.Snapshot, src snapshot.SchemaSource) (server tfprotov6.ProviderServer, resourceSchemas, dataSourceSchemas map[string]*tfprotov6.Schema, err error) {
 	switch src {
-	case snapshot.SchemaSourceOpenAPI:
+	case snapshot.SchemaSourceOpenAPI, snapshot.SchemaSourceDiscoveryDoc:
 		return buildOpenAPIServer(name, snap)
-	case snapshot.SchemaSourceDiscoveryDoc:
-		return buildDiscoveryDocServer(name, snap)
 	case snapshot.SchemaSourceCloudFormation:
 		server, resourceSchemas, err := buildCloudFormationServer(name, snap)
 		return server, resourceSchemas, nil, err
@@ -1072,35 +924,6 @@ func buildOpenAPIServer(name string, snap *snapshot.Snapshot) (tfprotov6.Provide
 	for typeName, ds := range dataSources {
 		dataSourceSchemas[typeName] = ds.Schema
 	}
-	return server, resourceSchemas, dataSourceSchemas, nil
-}
-
-// buildDiscoveryDocServer builds a real dynserver.Server for a
-// discoverydoc-sourced (sub)snapshot -- schema-layer only, matching
-// run()'s own real discoverydoc live-fetch branch exactly (real REST
-// wire execution against a live GCP endpoint is a separate,
-// deliberately-unattempted future checkpoint).
-func buildDiscoveryDocServer(name string, snap *snapshot.Snapshot) (tfprotov6.ProviderServer, map[string]*tfprotov6.Schema, map[string]*tfprotov6.Schema, error) {
-	resources, dataSources, err := snapshot.MergeDiscoveryDocGroup(snap)
-	if err != nil {
-		return nil, nil, nil, err
-	}
-	if len(resources) == 0 && len(dataSources) == 0 {
-		return nil, nil, nil, fmt.Errorf("no resources or data sources -- nothing to serve")
-	}
-	built := make(map[string]*dynserver.ResourceType, len(resources))
-	resourceSchemas := make(map[string]*tfprotov6.Schema, len(resources))
-	for typeName, br := range resources {
-		built[typeName] = &dynserver.ResourceType{Schema: br.Schema}
-		resourceSchemas[typeName] = br.Schema
-	}
-	out := make(map[string]*dynserver.ResourceType, len(dataSources))
-	dataSourceSchemas := make(map[string]*tfprotov6.Schema, len(dataSources))
-	for typeName, ds := range dataSources {
-		out[typeName] = &dynserver.ResourceType{Schema: ds.Schema}
-		dataSourceSchemas[typeName] = ds.Schema
-	}
-	server := &dynserver.Server{ProviderName: name, Resources: built, DataSources: out}
 	return server, resourceSchemas, dataSourceSchemas, nil
 }
 
@@ -1294,7 +1117,7 @@ func runDumpSignalsFromSnapshot(name, snapPath string) error {
 		return fmt.Errorf("snapshot %s: %w", snapPath, err)
 	}
 
-	if src == snapshot.SchemaSourceOpenAPI {
+	if src == snapshot.SchemaSourceOpenAPI || src == snapshot.SchemaSourceDiscoveryDoc {
 		resources, _, _, err := snapshot.MergeOpenAPIGroup(snap)
 		if err != nil {
 			return fmt.Errorf("merge group %q in snapshot %s: %w", name, snapPath, err)
@@ -1302,18 +1125,6 @@ func runDumpSignalsFromSnapshot(name, snapPath string) error {
 		out := make(map[string]map[string]*uschema.FieldSignal, len(resources))
 		for typeName, rt := range resources {
 			out[typeName] = rt.Signals
-		}
-		return json.NewEncoder(os.Stdout).Encode(out)
-	}
-
-	if src == snapshot.SchemaSourceDiscoveryDoc {
-		resources, _, err := snapshot.MergeDiscoveryDocGroup(snap)
-		if err != nil {
-			return fmt.Errorf("merge group %q in snapshot %s: %w", name, snapPath, err)
-		}
-		out := make(map[string]map[string]*uschema.FieldSignal, len(resources))
-		for typeName, br := range resources {
-			out[typeName] = br.Signals
 		}
 		return json.NewEncoder(os.Stdout).Encode(out)
 	}
