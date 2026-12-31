@@ -22,6 +22,7 @@ import (
 	"strings"
 
 	"github.com/ubiquex/ubx-provider-dynamic/internal/hosts"
+	"github.com/ubiquex/ubx-provider-dynamic/internal/secret"
 )
 
 // Authenticator is Phase 2's own real seam, stubbed here per Phase 1's
@@ -31,6 +32,19 @@ import (
 // implementation, config.Auth.Type always empty) means unauthenticated.
 type Authenticator interface {
 	Apply(req *http.Request) error
+}
+
+// Carrier is an Authenticator that knows how a request reaches the API: the
+// certificate of a cluster is in the same file as the login for it. Transport is
+// asked after Apply. nil is that it goes as every other.
+type Carrier interface {
+	Transport() http.RoundTripper
+}
+
+// Renewer is an Authenticator whose login can end before its time. Renew gets the
+// request that the API refused, and reports whether there is another login now.
+type Renewer interface {
+	Renew(req *http.Request, no *APIError) bool
 }
 
 // Client performs real HTTP requests against one provider's own base_url.
@@ -170,10 +184,25 @@ func (c *Client) leave(req *http.Request) error {
 	}
 	if c.Authenticator != nil {
 		if err := c.Authenticator.Apply(req); err != nil {
-			return &unsent{fmt.Errorf("restexec: apply auth: %w", err)}
+			later, _ := err.(interface{ Later() bool })
+			return &unsent{&NoLogin{why: err, Later: later != nil && later.Later()}}
 		}
 	}
 	return nil
+}
+
+// Ready looks for the login that a request needs, and sends nothing. A change asks
+// for it before it does anything else: what fails here is surely a change that
+// nothing was sent for.
+func (c *Client) Ready(ctx context.Context) error {
+	if c.Authenticator == nil {
+		return nil
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.BaseURL, nil)
+	if err != nil {
+		return fmt.Errorf("restexec: the address of the API: %w", err)
+	}
+	return c.leave(req)
 }
 
 // stay refuses a redirect to another host. Go leaves the Authorization header
@@ -237,7 +266,7 @@ func (c *Client) once(ctx context.Context, call Call) (statusCode int, decoded a
 	}
 
 	if resp.StatusCode >= 400 {
-		return resp.StatusCode, nil, resp.Header, &APIError{StatusCode: resp.StatusCode, Method: method, Path: path, Body: string(raw), Header: resp.Header}
+		return resp.StatusCode, nil, resp.Header, c.refused(req, &APIError{StatusCode: resp.StatusCode, Method: method, Path: path, Body: string(raw), Header: resp.Header})
 	}
 
 	if len(strings.TrimSpace(string(raw))) == 0 {
@@ -269,6 +298,16 @@ type APIError struct {
 	Unclear bool
 	// Refused is that the API said no with a status that says yes.
 	Refused bool
+	// renewed is that it said no to the login, and there is another one now.
+	renewed bool
+}
+
+// refused is an answer that says no to a request.
+func (c *Client) refused(req *http.Request, no *APIError) *APIError {
+	if a, ok := c.Authenticator.(Renewer); ok {
+		no.renewed = a.Renew(req, no)
+	}
+	return no
 }
 
 func (e *APIError) Error() string {
@@ -277,7 +316,7 @@ func (e *APIError) Error() string {
 
 // Text is what the API said.
 func (e *APIError) Text() string {
-	body := e.Body
+	body := secret.Hide(e.Body) // before the cut, which could leave half of a login
 	// An API says here what is wrong. The Status of a Kubernetes API names
 	// every field, and the reason comes last.
 	const max = 16 << 10

@@ -73,10 +73,8 @@ func azureMembers(list *specs.List, left []specs.Left, prev *snapshot.Snapshot) 
 
 	usual := config.Provider{SchemaSource: config.SchemaSourceOpenAPI}
 	for _, m := range prev.Members {
-		if m.Auth.Type == "" {
-			usual.BaseURL, usual.Retry, usual.Timeouts = m.BaseURL, m.Retry, m.Timeouts
-			break
-		}
+		usual.BaseURL, usual.Auth, usual.Retry, usual.Timeouts = m.BaseURL, m.Auth, m.Retry, m.Timeouts
+		break // all of Azure is at one address
 	}
 	var mu sync.Mutex
 	members, levels := map[string]*snapshot.MemberSnapshot{}, map[string]snapshot.ChangeLevel{}

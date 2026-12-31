@@ -44,7 +44,8 @@ var terminalStatusCodes = map[int]bool{
 // via ReadResource rather than trusting a guess.
 //
 // A request that makes something and surely did nothing (Undone) is one too,
-// whatever its status.
+// whatever its status. So is one that there is no login for, if waiting doesn't
+// help and no attempt before it left.
 //
 // Defaulting to "not terminal" whenever uncertain is deliberate -- the
 // identical asymmetry UBI-44's own "lying destroy" finding established in
@@ -57,6 +58,10 @@ func IsTerminal(err error) bool {
 	var undone *Undone
 	if errors.As(err, &undone) {
 		return true
+	}
+	var nobody *NoLogin
+	if errors.As(err, &nobody) {
+		return !nobody.Later && !nobody.Unclear
 	}
 	var apiErr *APIError
 	if !errors.As(err, &apiErr) {

@@ -745,7 +745,8 @@ func TestAssembleGroup_AddressesHaveTheSettings(t *testing.T) {
 	for provider, tt := range map[string]struct{ was, is, version string }{
 		"kubernetes": {"https://kubernetes.example.invalid", "{server}", "2.0.1"},
 		"aws":        {"https://cloudcontrolapi.us-east-1.amazonaws.com", "https://cloudcontrolapi.{region}.{domain}", "2.0.1"},
-		"cloudflare": {"https://api.cloudflare.com/client/v4", "https://api.cloudflare.com/client/v4", "2.0.0"},
+		"cloudflare": {"https://api.cloudflare.com/client/v4", "https://api.cloudflare.com/client/v4", "2.0.1"}, // its login has a kind now
+		"somebody":   {"https://api.example.com", "https://api.example.com", "2.0.0"},
 	} {
 		members := map[string]*MemberSnapshot{"m": {SchemaSource: SchemaSourceSmithy, Mode: ModeDataSource, BaseURL: tt.was}}
 		needs, err := needsOf(provider, map[string]*MemberSnapshot{"m": {BaseURL: tt.is}})

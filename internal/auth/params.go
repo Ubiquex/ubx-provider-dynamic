@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+
+	"github.com/ubiquex/ubx-provider-dynamic/internal/secret"
 )
 
 // paramsAs decodes params (config.Auth.Params, TOML's own generic
@@ -39,5 +41,6 @@ func envValue(name string) (string, error) {
 	if !ok || v == "" {
 		return "", fmt.Errorf("environment variable %s is not set (or empty)", name)
 	}
+	secret.Know(v)
 	return v, nil
 }

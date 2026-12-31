@@ -5,18 +5,20 @@
 
 ## In flight
 
-UBI-399, first part, branch `roozbeh/ubi-provider-settings`. Each provider takes the
-settings of ADR 0025. The address of its API comes from them, and what they stand for
-can be left out of a resource. Every type of AWS has `aws_region`. The manifest has
-`needs`, and a provider sends only to the hosts in it. The second part is the login: on
-the first need, for Google, Kubernetes, Cloudflare, DigitalOcean and all of Azure, and
-compared with `account_id`, `tenant_id` and `team_uuid`.
+UBI-399, second part, branch `roozbeh/ubi-provider-login`. Each provider takes its login
+from where its own tools have it, when the first request needs it. It is renewed in a
+long wait, compared with `account_id`, `tenant_id` and `team_uuid`, sent only to its own
+cloud, and nothing of it is in an error or a log. `README.md`, "Where the login comes
+from", has the rules. The first part (settings, `needs`) is merged, and so is the
+engine's side (UBI-402).
 
-**A release of this needs UBI-402 first.** The engine refuses settings for ubx's own
-providers today, and without them every provider but Datadog and DigitalOcean gives an
-error that names the missing one. With that check taken out in a copy of the engine, a
-label of GitHub, a queue of AWS and a topic of Google were made, read and changed after
-another default, and deleted.
+**No real login has been used with any of this.** Every way is tested with a stand-in, in
+a network without a way out. The accounts are needed to see the real ones.
+
+**A cluster of EKS needs a profile.** `aws eks get-token` in a kubeconfig gets the
+variables of the provider and no others, and `ubx` gives the keys in `AWS_ACCESS_KEY_ID`
+only to the provider of AWS. So keys that are only in variables, as in many CI jobs,
+don't reach it.
 
 **The engine forgets a namespace that was left out when the thing is changed.** Inside
 an object it takes what a change leaves out as taken away, also if the provider has

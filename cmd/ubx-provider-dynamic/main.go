@@ -33,6 +33,7 @@ import (
 	"github.com/ubiquex/ubx-provider-dynamic/internal/resourcemap"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/restexec"
 	uschema "github.com/ubiquex/ubx-provider-dynamic/internal/schema"
+	"github.com/ubiquex/ubx-provider-dynamic/internal/secret"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/settings"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/smithy"
 	smithyserver "github.com/ubiquex/ubx-provider-dynamic/internal/smithy/server"
@@ -211,7 +212,7 @@ var versionFlag = flag.Bool("version", false, "print this build's own real, rele
 
 func main() {
 	if err := run(); err != nil {
-		fmt.Fprintln(os.Stderr, "ubx-provider-dynamic:", err)
+		fmt.Fprintln(os.Stderr, "ubx-provider-dynamic:", secret.Hide(err.Error()))
 		os.Exit(1)
 	}
 }
@@ -367,7 +368,7 @@ func run() error {
 				Model:        smithyDoc,
 			}
 			return tf6server.Serve("registry.terraform.io/ubiquex/"+name, func() tfprotov6.ProviderServer {
-				return server
+				return secret.Serve(server)
 			})
 		}
 
@@ -487,7 +488,7 @@ func run() error {
 			Wire:         wireClient,
 		}
 		return tf6server.Serve("registry.terraform.io/ubiquex/"+name, func() tfprotov6.ProviderServer {
-			return server
+			return secret.Serve(server)
 		})
 	}
 
@@ -556,7 +557,7 @@ func run() error {
 		server := cfnserver.New(name, built, &ccapi.Client{Rest: restClient})
 		server.Settings = settings.New(name)
 		return tf6server.Serve("registry.terraform.io/ubiquex/"+name, func() tfprotov6.ProviderServer {
-			return server
+			return secret.Serve(server)
 		})
 	}
 
@@ -622,7 +623,7 @@ func run() error {
 		}
 		server := &dynserver.Server{ProviderName: name, DataSources: dsResources, Settings: settings.New(name)}
 		return tf6server.Serve("registry.terraform.io/ubiquex/"+name, func() tfprotov6.ProviderServer {
-			return server
+			return secret.Serve(server)
 		})
 	}
 
@@ -758,7 +759,7 @@ func run() error {
 	}
 
 	return tf6server.Serve("registry.terraform.io/ubiquex/"+name, func() tfprotov6.ProviderServer {
-		return server
+		return secret.Serve(server)
 	})
 }
 
@@ -785,7 +786,7 @@ func buildMemberClient(snap *snapshot.Snapshot, name string) (*restexec.Client, 
 	if err != nil {
 		return nil, err
 	}
-	authenticator, err := auth.Build(m.Auth.Type, m.Auth.Params)
+	authenticator, err := logins.of(m.Auth)
 	if err != nil {
 		return nil, fmt.Errorf("build authenticator: %w", err)
 	}
@@ -796,6 +797,33 @@ func buildMemberClient(snap *snapshot.Snapshot, name string) (*restexec.Client, 
 	client := restexec.NewClient(m.BaseURL, authenticator)
 	client.Retry, client.Hosts = retryPolicy, may
 	return client, nil
+}
+
+// logins are the logins of the members of a snapshot. Google has 540 members and one
+// login, and it is asked for once.
+var logins = &shared{}
+
+type shared struct {
+	made map[string]restexec.Authenticator
+}
+
+func (s *shared) of(a config.Auth) (restexec.Authenticator, error) {
+	key, err := json.Marshal(a)
+	if err != nil {
+		return nil, err
+	}
+	if one, ok := s.made[string(key)]; ok {
+		return one, nil
+	}
+	one, err := auth.Build(a.Type, a.Params)
+	if err != nil {
+		return nil, err
+	}
+	if s.made == nil {
+		s.made = map[string]restexec.Authenticator{}
+	}
+	s.made[string(key)] = one
+	return one, nil
 }
 
 // runServeSnapshot is snapshotPathEnvVar's own real implementation -- the
@@ -869,7 +897,7 @@ func runServeSnapshot(name, snapPath string) error {
 		fmt.Fprintf(os.Stderr, "ubx-provider-dynamic: serving %q (%s) from real group snapshot %s (version %s, schema_format %d), zero network at schema resolution time\n",
 			name, src, snapPath, snap.Version, snap.SchemaFormat)
 		return tf6server.Serve("registry.terraform.io/ubiquex/"+name, func() tfprotov6.ProviderServer {
-			return server
+			return secret.Serve(server)
 		})
 	}
 	if !errors.Is(err, snapshot.ErrMixedSchemaSourceGroup) {
@@ -884,7 +912,7 @@ func runServeSnapshot(name, snapPath string) error {
 	fmt.Fprintf(os.Stderr, "ubx-provider-dynamic: serving %q (mixed: %v) from real group snapshot %s (version %s, schema_format %d), zero network at schema resolution time\n",
 		name, sources, snapPath, snap.Version, snap.SchemaFormat)
 	return tf6server.Serve("registry.terraform.io/ubiquex/"+name, func() tfprotov6.ProviderServer {
-		return server
+		return secret.Serve(server)
 	})
 }
 

@@ -12,6 +12,7 @@ import (
 
 	"github.com/ubiquex/ubx-provider-dynamic/internal/hosts"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/restexec"
+	"github.com/ubiquex/ubx-provider-dynamic/internal/secret"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/settings"
 )
 
@@ -76,6 +77,7 @@ type oauth2ClientCredentialsParams struct {
 // the TIMING of that one real build moved, not its own real semantics.
 type oauth2ClientCredentialsAuth struct {
 	params oauth2ClientCredentialsParams
+	v      settings.Values
 	hosts  *hosts.Allowed
 	login  *oauth2Login // the same for every For
 }
@@ -87,8 +89,8 @@ type oauth2Login struct {
 }
 
 // For asks for a token only at a host that the provider may send to.
-func (a *oauth2ClientCredentialsAuth) For(_ settings.Values, may *hosts.Allowed) restexec.Authenticator {
-	return &oauth2ClientCredentialsAuth{params: a.params, hosts: may, login: a.login}
+func (a *oauth2ClientCredentialsAuth) For(v settings.Values, may *hosts.Allowed) restexec.Authenticator {
+	return &oauth2ClientCredentialsAuth{params: a.params, v: v, hosts: may, login: a.login}
 }
 
 func buildOAuth2ClientCredentials(params map[string]any) (restexec.Authenticator, error) {
@@ -109,11 +111,22 @@ func buildOAuth2ClientCredentials(params map[string]any) (restexec.Authenticator
 }
 
 func (a *oauth2ClientCredentialsAuth) Apply(req *http.Request) error {
+	secrets := []string{a.params.ClientIDEnv, a.params.ClientSecretEnv}
+	for _, name := range secrets { // the token is as good as the secret
+		if err := belongs(name, a.v, req.URL); err != nil {
+			return err
+		}
+	}
 	l := a.login
 	l.once.Do(func() {
 		at, err := url.Parse(a.params.TokenURL)
 		if err == nil {
 			err = a.hosts.Check(at)
+		}
+		for _, name := range secrets {
+			if err == nil {
+				err = belongs(name, a.v, at)
+			}
 		}
 		if err != nil {
 			l.initErr = fmt.Errorf("oauth2_client_credentials: token_url: %w", err)
@@ -136,7 +149,15 @@ func (a *oauth2ClientCredentialsAuth) Apply(req *http.Request) error {
 			Scopes:       a.params.Scopes,
 		}
 		// The secret is in the request, so it goes nowhere else.
-		client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+		only := at.Hostname()
+		if hosts.Local(only) {
+			only = "localhost"
+		}
+		client, err := asks(a.hosts, only)
+		if err != nil {
+			l.initErr = err
+			return
+		}
 		l.source = cfg.TokenSource(context.WithValue(context.Background(), oauth2.HTTPClient, client))
 	})
 	if l.initErr != nil {
@@ -145,8 +166,10 @@ func (a *oauth2ClientCredentialsAuth) Apply(req *http.Request) error {
 
 	tok, err := l.source.Token()
 	if err != nil {
-		return fmt.Errorf("oauth2_client_credentials: fetch token: %w", err)
+		p := says(err)
+		return p.with("oauth2_client_credentials: fetch token: %s")
 	}
+	secret.Know(tok.AccessToken)
 	tok.SetAuthHeader(req)
 	return nil
 }

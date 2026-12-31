@@ -88,6 +88,16 @@ func (s *Server) api() (*wireexec.Client, error) {
 	return &out, err
 }
 
+// change is api for a request that makes, changes or deletes something. The login
+// for it is there then, or nothing was sent.
+func (s *Server) change(ctx context.Context) (*wireexec.Client, error) {
+	api, err := s.api()
+	if err == nil {
+		err = api.Rest.Ready(ctx)
+	}
+	return api, err
+}
+
 func diagError(summary, detail string) []*tfprotov6.Diagnostic {
 	return []*tfprotov6.Diagnostic{{Severity: tfprotov6.DiagnosticSeverityError, Summary: summary, Detail: detail}}
 }
@@ -327,7 +337,7 @@ func (s *Server) applyCreate(ctx context.Context, rt *smithy.BuiltResource, req 
 		return unsent.Refuse("create resource", err.Error())
 	}
 
-	api, err := s.api()
+	api, err := s.change(ctx)
 	if err != nil {
 		return unsent.Refuse("create resource", err.Error())
 	}
@@ -371,7 +381,7 @@ func (s *Server) applyUpdate(ctx context.Context, rt *smithy.BuiltResource, req 
 		return unsent.Refuse("update resource", err.Error())
 	}
 
-	api, err := s.api()
+	api, err := s.change(ctx)
 	if err != nil {
 		return unsent.Refuse("update resource", err.Error())
 	}
@@ -429,7 +439,7 @@ func (s *Server) applyDestroy(ctx context.Context, rt *smithy.BuiltResource, req
 		return unsent.Refuse("destroy resource", err.Error())
 	}
 
-	api, err := s.api()
+	api, err := s.change(ctx)
 	if err != nil {
 		return unsent.Refuse("destroy resource", err.Error())
 	}

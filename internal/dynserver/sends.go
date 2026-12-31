@@ -115,7 +115,7 @@ func (s *Server) google(ctx context.Context, rt *ResourceType, c *change, w *wri
 	if err != nil {
 		return refuse(err.Error())
 	}
-	client, err := rt.requireClient()
+	client, err := rt.change(ctx)
 	if err != nil {
 		return refuse(err.Error())
 	}

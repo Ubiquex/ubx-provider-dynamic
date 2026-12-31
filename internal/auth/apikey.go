@@ -4,7 +4,9 @@ import (
 	"fmt"
 	"net/http"
 
+	"github.com/ubiquex/ubx-provider-dynamic/internal/hosts"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/restexec"
+	"github.com/ubiquex/ubx-provider-dynamic/internal/settings"
 )
 
 // api_key_header covers every real API-key-as-a-header scheme this ticket
@@ -49,6 +51,11 @@ type apiKeyHeaderEntry struct {
 
 type apiKeyHeaderAuth struct {
 	headers []apiKeyHeaderEntry
+	v       settings.Values
+}
+
+func (a *apiKeyHeaderAuth) For(v settings.Values, _ *hosts.Allowed) restexec.Authenticator {
+	return &apiKeyHeaderAuth{a.headers, v}
 }
 
 func buildAPIKeyHeader(params map[string]any) (restexec.Authenticator, error) {
@@ -76,6 +83,9 @@ func buildAPIKeyHeader(params map[string]any) (restexec.Authenticator, error) {
 // this provider process to be restarted.
 func (a *apiKeyHeaderAuth) Apply(req *http.Request) error {
 	for _, h := range a.headers {
+		if err := belongs(h.ValueEnv, a.v, req.URL); err != nil {
+			return err
+		}
 		v, err := envValue(h.ValueEnv)
 		if err != nil {
 			return fmt.Errorf("api_key_header: header %q: %w", h.Name, err)

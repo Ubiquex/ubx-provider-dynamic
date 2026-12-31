@@ -19,7 +19,7 @@ func TestBuildSigV4_RequiresExplicitEnvCredentialsWhenSourceIsEnv(t *testing.T) 
 	if err != nil {
 		t.Fatalf("a login is looked for with the first request, and not before: %v", err)
 	}
-	req, _ := http.NewRequest(http.MethodGet, "https://example.invalid/", nil)
+	req, _ := http.NewRequest(http.MethodGet, "https://execute-api.us-east-1.amazonaws.com/", nil)
 	if err := a.Apply(req); err == nil || req.Header.Get("Authorization") != "" {
 		t.Fatalf("without a login: %v", err)
 	}
@@ -33,11 +33,11 @@ func TestBuildSigV4_SignsRealRequestWithEnvCredentials(t *testing.T) {
 	if err != nil {
 		t.Fatalf("build: %v", err)
 	}
-	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, "https://example.invalid/", nil)
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, "https://execute-api.us-east-1.amazonaws.com/", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	req.Header.Set("Host", "example.invalid")
+	req.Header.Set("Host", "execute-api.us-east-1.amazonaws.com")
 	if err := a.Apply(req); err != nil {
 		t.Fatalf("Apply: %v", err)
 	}
@@ -71,7 +71,7 @@ func TestSigV4SignsForTheRegionOfTheStack(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		req, _ := http.NewRequest(http.MethodPost, "https://example.invalid/", nil)
+		req, _ := http.NewRequest(http.MethodPost, "https://cloudcontrolapi.us-east-1.amazonaws.com/", nil)
 		if err := built.(restexec.Placed).For(v, nil).Apply(req); err != nil {
 			t.Fatal(err)
 		}

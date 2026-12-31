@@ -154,6 +154,15 @@ func project(s string) (string, error) {
 // Here it can't, because the keys would go to whoever has the one with the typo.
 var sites = []string{"datadoghq.com", "us3.datadoghq.com", "us5.datadoghq.com", "ap1.datadoghq.com", "ap2.datadoghq.com", "uk1.datadoghq.com", "datadoghq.eu", "ddog-gov.com", "us2.ddog-gov.com"}
 
+// DatadogAPIs are the hosts of the API of Datadog, one for each site.
+func DatadogAPIs() []string {
+	var out []string
+	for _, s := range sites {
+		out = append(out, "api."+s)
+	}
+	return out
+}
+
 func site(s string) (string, error) {
 	if !slices.Contains(sites, s) {
 		return "", fmt.Errorf("%q: it has to be one of %s", s, strings.Join(sites, ", "))

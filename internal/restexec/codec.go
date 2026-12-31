@@ -73,7 +73,7 @@ func (c *Client) doOnceWithCodec(ctx context.Context, build RequestBuilder, deco
 	}
 
 	if resp.StatusCode >= 400 {
-		return resp.StatusCode, nil, resp.Header, &APIError{StatusCode: resp.StatusCode, Method: req.Method, Path: req.URL.Path, Body: string(raw), Header: resp.Header}
+		return resp.StatusCode, nil, resp.Header, c.refused(req, &APIError{StatusCode: resp.StatusCode, Method: req.Method, Path: req.URL.Path, Body: string(raw), Header: resp.Header})
 	}
 
 	decoded, err = decode(resp.StatusCode, raw, resp.Header)

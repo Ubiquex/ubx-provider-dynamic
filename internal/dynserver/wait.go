@@ -149,8 +149,11 @@ func (s *Server) ended(ctx context.Context, rt *ResourceType, a answer) (known b
 	err = s.until(ctx, a.header, func() (bool, http.Header, error) {
 		code, body, header, err := rt.ask(ctx, nil, restexec.Call{Method: "GET", Address: address})
 		var refused *restexec.APIError
+		var nobody *restexec.NoLogin
 		switch {
 		case err == nil:
+		case errors.As(err, &nobody) && restexec.IsTerminal(err):
+			return false, nil, err // without a login nobody can look
 		case errors.As(err, &refused) && restexec.IsTerminal(err):
 			// What comes from a Location is the answer to the write itself, and
 			// it can be an error. A login that can't see operations, or has run

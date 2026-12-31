@@ -4,11 +4,14 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"os"
+	"regexp"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -17,9 +20,12 @@ import (
 	awshttp "github.com/aws/aws-sdk-go-v2/aws/transport/http"
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
 	awscreds "github.com/aws/aws-sdk-go-v2/credentials"
+	"github.com/aws/smithy-go"
+	"github.com/aws/smithy-go/logging"
 
 	"github.com/ubiquex/ubx-provider-dynamic/internal/hosts"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/restexec"
+	"github.com/ubiquex/ubx-provider-dynamic/internal/secret"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/settings"
 )
 
@@ -50,7 +56,25 @@ func init() {
 		}
 		return n, nil
 	})
+	// aws is the login of ubx's own provider for AWS: from where the SDK and the CLI
+	// of AWS have it, in the order that they have. The region is the one of the stack.
+	Register("aws", func(params map[string]any) (restexec.Authenticator, error) {
+		p := sigV4Params{CredentialSource: "chain"}
+		p.Service, _ = params["service"].(string)
+		if p.Service == "" {
+			return nil, errors.New("a login of AWS needs the service that it is for")
+		}
+		return &sigV4Auth{params: p, login: new(awsLogin), signer: sigv4.NewSigner()}, nil
+	}, func(map[string]any) (Needs, error) {
+		return Needs{Environment: slices.Clone(awsEnvironment), Hosts: slices.Clone(awsLogins)}, nil
+	})
 }
+
+const awsDo = "Run `aws sso login` or `aws login`, or set AWS_PROFILE, or AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY. `aws sts get-caller-identity` shows whether the login works"
+
+// ofAWS are the hosts of AWS. A signature is for the one host that it was made for,
+// so it can be any of them.
+var ofAWS = regexp.MustCompile(`(?i)^[a-z0-9.-]+\.(amazonaws\.com|amazonaws\.com\.cn|amazonaws\.eu)$`)
 
 // awsEnvironment are the variables with which the SDK of AWS finds a login. It reads
 // more, and they aren't for that: how often it tries again, and other addresses for
@@ -105,6 +129,7 @@ type sigV4Params struct {
 type sigV4Auth struct {
 	params sigV4Params
 	login  *awsLogin
+	v      settings.Values
 	hosts  *hosts.Allowed
 	signer *sigv4.Signer
 }
@@ -114,22 +139,84 @@ type sigV4Auth struct {
 // the stack's region, and China has others than the rest.
 type awsLogin struct {
 	mu    sync.Mutex
-	creds awssdk.CredentialsProvider
+	creds awssdk.Credentials
+	got   time.Time
 }
 
-func (l *awsLogin) get(ctx context.Context, p sigV4Params, may *hosts.Allowed) (awssdk.Credentials, error) {
+func (l *awsLogin) get(ctx context.Context, p sigV4Params, v settings.Values, may *hosts.Allowed) (awssdk.Credentials, error) {
 	l.mu.Lock()
-	if l.creds == nil {
-		creds, err := resolveCredentialsProvider(p, may)
-		if err != nil {
-			l.mu.Unlock()
-			return awssdk.Credentials{}, err
-		}
-		l.creds = creds
+	defer l.mu.Unlock()
+	if l.creds.HasKeys() && (!l.creds.CanExpire || time.Now().Before(renews(l.got, l.creds.Expires))) {
+		return l.creds, nil
 	}
-	creds := l.creds
-	l.mu.Unlock()
-	return creds.Retrieve(ctx)
+	creds, err := findAWS(ctx, p, v, may)
+	if err != nil && l.creds.HasKeys() && time.Now().Before(l.creds.Expires) {
+		return l.creds, nil // as in login.get
+	}
+	if err == nil {
+		l.creds, l.got = creds, time.Now()
+	}
+	return creds, err
+}
+
+// findAWS reads the variables and the files again each time, so that a login which
+// somebody has renewed there counts. It is for the account of the settings.
+func findAWS(ctx context.Context, p sigV4Params, v settings.Values, may *hosts.Allowed) (awssdk.Credentials, error) {
+	from, err := resolveCredentialsProvider(p, may)
+	if err != nil {
+		return awssdk.Credentials{}, err
+	}
+	knowVariables(awsEnvironment)
+	var creds awssdk.Credentials
+	inSilence(func() { creds, err = from.Retrieve(ctx) })
+	secret.Know(creds.AccessKeyID, creds.SecretAccessKey, creds.SessionToken)
+	if err == nil {
+		err = awsAccount(ctx, v, may, creds)
+	}
+	if err != nil {
+		return awssdk.Credentials{}, err
+	}
+	return creds, nil
+}
+
+var silence sync.Mutex
+
+// inSilence is for the program that a profile can name (credential_process). The SDK
+// gives it the stderr of the provider, which is a log, and nobody knows what such a
+// program writes there. It has no way to say another one.
+func inSilence(f func()) {
+	silence.Lock()
+	defer silence.Unlock()
+	nowhere, err := os.OpenFile(os.DevNull, os.O_WRONLY, 0)
+	if err == nil {
+		defer nowhere.Close()
+		defer func(was *os.File) { os.Stderr = was }(os.Stderr)
+		os.Stderr = nowhere
+	}
+	f()
+}
+
+// Renew is as in login. AWS says it with a code: ExpiredTokenException, or
+// ExpiredToken in its older APIs.
+func (a *sigV4Auth) Renew(req *http.Request, no *restexec.APIError) bool {
+	if !strings.Contains(no.Body, "ExpiredToken") {
+		return false
+	}
+	is := func(c awssdk.Credentials) bool {
+		return strings.Contains(req.Header.Get("Authorization"), "Credential="+c.AccessKeyID+"/") && req.Header.Get("X-Amz-Security-Token") == c.SessionToken
+	}
+	l := a.login
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.creds.HasKeys() && !is(l.creds) {
+		return true
+	}
+	creds, err := findAWS(req.Context(), a.params, a.v, a.hosts)
+	if err != nil || is(creds) {
+		return false
+	}
+	l.creds, l.got = creds, time.Now()
+	return true
 }
 
 func buildSigV4(params map[string]any) (restexec.Authenticator, error) {
@@ -152,38 +239,36 @@ func buildSigV4(params map[string]any) (restexec.Authenticator, error) {
 }
 
 // resolveCredentialsProvider builds the real, standard AWS credentials
-// chain for p.CredentialSource, wrapped in aws.CredentialsCache so a real
-// IMDS/STS round-trip only happens once (and is refreshed automatically as
-// it nears real expiry), not on every single Apply call.
+// chain for p.CredentialSource. awsLogin keeps what it gives.
 func resolveCredentialsProvider(p sigV4Params, may *hosts.Allowed) (awssdk.CredentialsProvider, error) {
 	switch p.CredentialSource {
 	case "", "env":
 		akid, ok1 := os.LookupEnv("AWS_ACCESS_KEY_ID")
 		secret, ok2 := os.LookupEnv("AWS_SECRET_ACCESS_KEY")
 		if !ok1 || akid == "" || !ok2 || secret == "" {
-			return nil, fmt.Errorf("credential_source=env requires AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY to be set (or empty)")
+			return nil, unset("AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY")
 		}
 		token := os.Getenv("AWS_SESSION_TOKEN")
 		return awssdk.NewCredentialsCache(awscreds.NewStaticCredentialsProvider(akid, secret, token)), nil
 	case "profile":
-		opts := []func(*awsconfig.LoadOptions) error{awsconfig.WithRegion(p.Region), awsconfig.WithHTTPClient(awsClient(may))}
+		opts := []func(*awsconfig.LoadOptions) error{awsconfig.WithRegion(p.Region), awsconfig.WithHTTPClient(awsClient(may)), awsconfig.WithLogger(logging.Nop{})}
 		if p.Profile != "" {
 			opts = append(opts, awsconfig.WithSharedConfigProfile(p.Profile))
 		}
 		cfg, err := awsconfig.LoadDefaultConfig(context.Background(), opts...)
 		if err != nil {
-			return nil, fmt.Errorf("credential_source=profile: load AWS config: %w", err)
+			return nil, fmt.Errorf("load AWS config: %w", err)
 		}
 		return cfg.Credentials, nil
-	case "instance_role":
+	case "instance_role", "chain":
 		// The real, standard default chain (env -> shared config -> real
 		// EC2/ECS/Lambda IMDS/container-credentials) -- deliberately no
 		// explicit profile/static override here, since "instance_role"
 		// means "use whatever ambient role this process is already
 		// running as," the AWS provider binary's own real default posture.
-		cfg, err := awsconfig.LoadDefaultConfig(context.Background(), awsconfig.WithRegion(p.Region), awsconfig.WithHTTPClient(awsClient(may)))
+		cfg, err := awsconfig.LoadDefaultConfig(context.Background(), awsconfig.WithRegion(p.Region), awsconfig.WithHTTPClient(awsClient(may)), awsconfig.WithLogger(logging.Nop{}))
 		if err != nil {
-			return nil, fmt.Errorf("credential_source=instance_role: load AWS config: %w", err)
+			return nil, fmt.Errorf("load AWS config: %w", err)
 		}
 		return cfg.Credentials, nil
 	default:
@@ -198,10 +283,13 @@ func resolveCredentialsProvider(p sigV4Params, may *hosts.Allowed) (awssdk.Crede
 // aws-sdk-go-v2/aws/signer/v4's own real, standard Signer -- this package
 // does not hand-roll canonicalization.
 func (a *sigV4Auth) Apply(req *http.Request) error {
+	if req.URL.Scheme != "https" || hosts.Port(req.URL) != "443" || !ofAWS.MatchString(req.URL.Hostname()) {
+		return problemf("the login of AWS is only sent to AWS, and this request is for %s", req.URL.Host)
+	}
 	ctx := req.Context()
-	creds, err := a.login.get(ctx, a.params, a.hosts)
+	creds, err := a.login.get(ctx, a.params, a.v, a.hosts)
 	if err != nil {
-		return fmt.Errorf("aws_sigv4: retrieve credentials: %w", err)
+		return awsSays(err)
 	}
 
 	payloadHash, err := hashBody(req)
@@ -222,24 +310,54 @@ func (a *sigV4Auth) Apply(req *http.Request) error {
 // For signs for the region of a stack. The one in the params is only for a spec.
 func (a *sigV4Auth) For(v settings.Values, may *hosts.Allowed) restexec.Authenticator {
 	out := *a
-	out.hosts = may
+	out.v, out.hosts = v, may
 	if region := v.Get("region"); region != "" {
 		out.params.Region = region
 	}
 	return &out
 }
 
-// awsMachine are the addresses at which a machine or a container of AWS finds its
-// own login: https://docs.aws.amazon.com/sdkref/latest/guide/feature-imds-credentials.html
-// and .../feature-container-credentials.html. They are in the machine, as
-// localhost is, and so no manifest declares them.
-var awsMachine = []string{"169.254.169.254", "fd00:ec2::254", "169.254.170.2", "169.254.170.23", "fd00:ec2::23", "localhost", "127.0.0.1", "::1"}
-
 // awsClient is what the SDK of AWS asks for a login with. A profile can name other
 // addresses for its services (endpoint_url), and that isn't a way to send a login
 // to a host that nobody declared.
 func awsClient(may *hosts.Allowed) awsconfig.HTTPClient {
-	return awshttp.NewBuildableClient().WithTransportOptions(func(t *http.Transport) { may.Guard(t, awsMachine...) })
+	return awshttp.NewBuildableClient().WithTransportOptions(func(t *http.Transport) { may.Guard(t, machine) })
+}
+
+// awsSays is why there is no login for AWS. The SDK has a text for each place that it
+// looked at, with what was in the file or in the answer. Only the code of an error is
+// shown, such as ExpiredToken or InvalidGrantException.
+func awsSays(err error) error {
+	why := "there is none in the variables, in a profile or in this machine"
+	later := false
+	var there *hosts.Refused
+	var no smithy.APIError
+	var answer *awshttp.ResponseError
+	var p *problem
+	var profile awsconfig.SharedConfigProfileNotExistError
+	switch {
+	case errors.As(err, &there):
+		why = there.Error()
+	case errors.As(err, &p) && p.whole:
+		return p
+	case errors.As(err, &p):
+		why, later = p.text, p.later
+	case errors.As(err, &no) && word(no.ErrorCode()):
+		why = "AWS says " + no.ErrorCode()
+		later = no.ErrorFault() == smithy.FaultServer
+	case errors.As(err, &answer) && answer.HTTPResponse() != nil && answer.HTTPResponse().Request != nil && !machine(answer.HTTPResponse().Request.URL.Hostname()):
+		p := refused(answer.HTTPResponse().Request.URL.Host, answer.HTTPStatusCode(), "")
+		why, later = p.text, p.later
+	case errors.As(err, &profile):
+		why = "there is no profile " + profile.Profile
+	default:
+		// Most machines have nothing at 169.254.169.254, and that says nothing. One that
+		// takes a connection there has something.
+		if text, l := saysHTTP(err); text != "" && (!strings.Contains(text, "169.254.169.254") || strings.HasPrefix(text, "the connection ended")) {
+			why, later = text, l
+		}
+	}
+	return &problem{text: fmt.Sprintf("no login for AWS: %s. %s", why, awsDo), later: later}
 }
 
 // hashBody computes the real, hex-encoded SHA-256 the signer needs,

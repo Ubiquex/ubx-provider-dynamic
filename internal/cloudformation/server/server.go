@@ -356,7 +356,7 @@ func (s *Server) applyCreate(ctx context.Context, rt *cloudformation.BuiltResour
 		return unsent.Refuse("create resource", err.Error())
 	}
 
-	api, err := s.api(region)
+	api, err := s.change(ctx, region)
 	if err != nil {
 		return unsent.Refuse("create resource", err.Error())
 	}
@@ -433,7 +433,7 @@ func (s *Server) applyUpdate(ctx context.Context, rt *cloudformation.BuiltResour
 	if err != nil {
 		return unsent.Refuse("update resource", err.Error())
 	}
-	api, err := s.api(region)
+	api, err := s.change(ctx, region)
 	if err != nil {
 		return unsent.Refuse("update resource", err.Error())
 	}
@@ -480,7 +480,7 @@ func (s *Server) applyDestroy(ctx context.Context, rt *cloudformation.BuiltResou
 	if err != nil {
 		return unsent.Refuse("destroy resource", err.Error())
 	}
-	api, err := s.api(region)
+	api, err := s.change(ctx, region)
 	if err != nil {
 		return unsent.Refuse("destroy resource", err.Error())
 	}
@@ -554,7 +554,8 @@ func (s *Server) finalizeAfterWrite(ctx context.Context, api *ccapi.Client, rt *
 		return tftypes.Value{}, nil, ambiguous
 	}
 	if diags != nil {
-		return tftypes.Value{}, diags, nil
+		// The change is made, so this isn't its failure.
+		return tftypes.Value{}, nil, fmt.Errorf("AWS did the change, and what is there now can't be read: %s: %s", diags[0].Summary, diags[0].Detail)
 	}
 	if newVal == nil {
 		return tftypes.Value{}, diagError("resource operation completed", "the resource could not be found by a real read afterward"), nil
