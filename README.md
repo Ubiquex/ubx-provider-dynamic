@@ -32,7 +32,9 @@ anything imports.
 - `internal/names/`: the names that an API has, and what of a type is
   read-only, fixed at creation or never shown. AWS and the OpenAPI
   providers share it
-- `internal/auth/`: pluggable authentication
+- `internal/auth/`: the logins (see "Where the login comes from")
+- `internal/secret/`: keeps every part of a login out of errors and logs
+- `internal/offline/`: the closed network that every test with a login runs in
 - `internal/restexec/`, `internal/wire/`: real HTTP execution and
   wire-format glue a Dynamic Provider needs that a real, hand-written
   provider never does
@@ -107,12 +109,10 @@ see `config.Provider.TargetPrefix`'s own doc comment.
    Real implementations: `api_key_header` (one or more header/env pairs —
    covers GitHub's single `Authorization: Bearer` and Datadog's real
    two-header `DD-API-KEY`/`DD-APPLICATION-KEY` scheme with no
-   service-specific code) and `oauth2_client_credentials` (RFC 6749 §4.4,
-   built on `golang.org/x/oauth2/clientcredentials`). `aws_sigv4` is
-   registered with its real config shape (`region`/`service`/
-   `credential_source`) but `Apply` refuses until Phase 4 — see
-   `internal/auth/sigv4.go`'s own doc comment for why the existing
-   `Authenticator` interface already needs no change to support it.
+   service-specific code), `oauth2_client_credentials` (RFC 6749 §4.4,
+   built on `golang.org/x/oauth2/clientcredentials`) and `aws_sigv4`. These
+   are for `.ubx/config`. ubx's own providers have a kind of their own each
+   (see "Where the login comes from").
    Credentials are always an env var *reference* (`value_env`,
    `client_secret_env`, ...), never a literal value in config.
 6. **Execution semantics** (`internal/restexec`, `internal/dynserver`) —
@@ -365,8 +365,18 @@ real findings from the first live run.
 go test ./...
 ```
 
-stays hermetic (no network) by default. Live validation against real,
-published OpenAPI specs is gated separately:
+stays hermetic (no network) by default. A test with a login runs in a network of its own
+(`internal/offline`), in which every address is this machine. A stand-in is behind the
+names that a test gives it, and the test fails if something tries any other. It takes a
+Linux where a user can make a namespace. Elsewhere those tests are skipped, and in CI they
+fail then. On Ubuntu 24.04 this allows it:
+
+```
+sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+```
+
+No test uses a real login, also not a live one. Live validation against real, published
+OpenAPI specs is gated separately:
 
 ```
 UBX_LIVE_VALIDATION=1 go test ./internal/dynserver/... -run TestLive -v
@@ -560,7 +570,7 @@ for one that a stack has to have:
 
 `ConfigureProvider` refuses a value that can't be one, like a region that isn't
 written like one. `account_id` of AWS, `tenant_id` and `team_uuid` are only looked at
-there. The part of UBI-399 about logins compares them with the login.
+there, and compared with the login before the first request.
 
 **Where the API is** comes from them. A snapshot has the address as a template:
 `https://cloudcontrolapi.{region}.{domain}`, `https://api.{site}` or `{server}`. The
@@ -601,9 +611,10 @@ A request leaves only to a host in `talks_to` or to one that a setting names, su
 the server of a cluster, and only with `https`. For `localhost` it can be `http`, if
 `talks_to` has it, which only tests have. `internal/hosts` decides that before the
 login is put on the request. A redirect, and an address in an answer, can only be on
-the same host. The libraries that ask for a login get the same list. The SDK of AWS
-can also ask at the addresses inside a machine or a container of AWS
-(`169.254.169.254` and four like it), which aren't hosts that somebody else can have.
+the same host. The libraries that ask for a login get the same list. They can also ask
+at the addresses inside a machine or a container of a cloud, such as `169.254.169.254`:
+all of `169.254.0.0/16`, and `fd00:ec2::/32` of AWS. Those aren't hosts that somebody
+else can have, so nobody declares them.
 
 A snapshot without `needs` sends nowhere else than where a setting says. It has to be
 made again.
@@ -612,6 +623,70 @@ made again.
 made-up logins, behind a proxy that is every host. It compares `needs` with the
 variables that the program reads and the hosts that it sends to, and a second process
 with other settings reads, changes and deletes what the first one has made.
+
+### Where the login comes from
+
+Each provider of ubx has a kind of login that is named like it, and takes it from where
+the tools of that provider have it. The first one that is there counts:
+
+| | in this order |
+| -- | -- |
+| AWS | the chain of its SDK: variables, a profile (keys, a role, single sign-on, a program), a federation, the role of a container or a machine |
+| Azure | the variables of an application (a secret, a certificate, a file with a token), the identity of a machine, `az` |
+| Google | the file in `GOOGLE_APPLICATION_CREDENTIALS`, the file that `gcloud auth application-default login` writes, the metadata server. The file can have a key, the login of a person or a federation |
+| GitHub | `GH_TOKEN`, `GITHUB_TOKEN`, `gh auth token`. For a GitHub Enterprise Server `GH_ENTERPRISE_TOKEN`, `GITHUB_ENTERPRISE_TOKEN`, `gh auth token --hostname` |
+| Kubernetes | the context in the kubeconfig whose cluster is at `server`, and in a cluster its service account |
+| Cloudflare | `CLOUDFLARE_API_TOKEN` |
+| Datadog | `DD_API_KEY` and `DD_APP_KEY`, or the names with `DATADOG_` |
+| DigitalOcean | `DIGITALOCEAN_TOKEN`, `DIGITALOCEAN_ACCESS_TOKEN` |
+
+**It is looked for when the first request needs it.** A provider starts, gives its
+schema and answers a plan without one. If there is none, the error says what
+to do, and a change has the mark for "nothing was sent".
+
+**It is renewed** four minutes before it ends, or after three quarters of its time if
+that is short. If who gives it is away for a moment, the old one is used to its end. If
+the API doesn't take one any more before that, a new one is looked for, and if there is
+another one the request goes out once more.
+
+**The account is compared** each time that a login is found, if a setting names one. AWS
+is asked `sts:GetCallerIdentity` in the region of the stack, which every login may ask. A
+token of Azure has its tenant in it. DigitalOcean is asked `/v2/account`, for which a
+token with scopes needs `account:read`. With another account nothing is read and nothing
+is changed, and the error names both. `az` can have logins for more tenants, and is asked
+for the one of the stack if it gives another one.
+
+**It goes only to its own cloud**, whatever a snapshot says: a token of Azure to
+`management.azure.com`, one of Google to an API of Google (`pubsub.googleapis.com`, or
+`pubsub.europe-west1.rep.googleapis.com`, and not `x.storage.googleapis.com`, which is
+the bucket of whoever has `x`), one of GitHub to `api.github.com`, and one for a GitHub
+Enterprise or a cluster to the server of the settings. The variables of these logins
+don't go anywhere else with `api_key_header` or `oauth2_client_credentials` either.
+
+**A program that gives a login**, such as `az`, `gh` or the one in a kubeconfig, has the
+variables of the provider and no others, and those that the kubeconfig names. So
+`aws eks get-token` finds a profile, and doesn't find keys that are only in
+`AWS_ACCESS_KEY_ID`: `ubx` gives those only to the provider of AWS. A file of Google that
+names a program is refused.
+
+**The certificate of a cluster** is checked against the `certificate-authority` of the
+kubeconfig, or the one of the service account. `insecure-skip-tls-verify` doesn't count,
+because the login would go to whoever answers. kind, minikube, k3d and Docker Desktop
+write their certificate into the kubeconfig. If a cluster is reached by a name that isn't
+in its certificate, `tls-server-name` in the kubeconfig says the one that is.
+
+**Nothing of a login is in what a provider says.** The texts of `internal/auth` have only
+the code of an error, and never the text of an answer. An API can say a request back, so
+`internal/secret` knows each part of a login that was found and takes it out of all
+errors, warnings and the log. A state stays as the API gives it.
+
+The library of Azure and the one of Google make the program 7.8 % larger, with the code
+around them (25.2 MB, stripped). client-go alone would have been 16 %, so the kubeconfig
+is read in `internal/auth/kubernetes.go`. What isn't supported there is refused, and not
+skipped.
+
+A login of the hosted service comes later. It is another way to find one, and all of the
+above stays.
 
 ### Which operation creates a type
 

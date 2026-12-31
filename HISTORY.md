@@ -195,3 +195,36 @@ The first version of a test for the login of AWS named another address for STS i
 profile. The SDK doesn't read it there, and one request with made-up keys went to the
 real STS, which refused it. Every test that has a login now uses addresses that can't
 exist, or first looks whether its proxy is used.
+
+## UBI-399, second part (2026-12-31): the login
+
+A snapshot said where a login is and where it goes, by the name of a variable and of a
+header. Whoever makes a snapshot could have sent the login of a cloud to a host of their
+own. So the kind of login decides both now, and a snapshot only names the kind. The
+generic kinds stay for `.ubx/config` and for others, and refuse the variables of a cloud
+anywhere else.
+
+The ticket has `GITHUB_TOKEN` before `GH_TOKEN`. `gh` has them the other way round, and a
+person who has set both sees what `gh` does, so it is that order.
+
+A token for github.com went to the server that the setting `server` names. The setting is
+in a program that an agent writes, and a plan already reads there, before anybody has
+approved something. It is like `gh` now, which has other variables for another server.
+
+A login is missing for good, or for a moment. The first version took an answer of Entra
+with a 503 for the first of these and ended a wait of an hour. A test with a stand-in that
+is away for two seconds found it.
+
+A request that the API refuses because of the login has done nothing. That is why it can
+go out again after a renewal, also a create, which otherwise never goes out twice.
+
+All that is remembered as secret is taken out of errors before a long one is cut. The
+other way round half of a token can be left at the end, and nothing finds it there.
+
+A profile of AWS can name a program, and the SDK gives it the stderr of the provider.
+What it wrote there came out in the log. The test with a secret in each place found that,
+once it had such a profile.
+
+The tests of the first part used addresses that can't exist, or looked first whether the
+proxy is used. That depends on somebody thinking of it. In a network where every address
+is this machine nothing can leave, and what tries is seen and fails the test.
