@@ -82,7 +82,7 @@ var github = &own{
 		}
 		token, err := run(ctx, "`gh auth token --hostname "+host+"`", nil, "gh", "auth", "token", "--hostname", host)
 		if err != nil {
-			return nil, problemf("%s aren't set, and %s", strings.Join(names, " and "), says(err).text)
+			return nil, says(err).with("%s aren't set, and %s", strings.Join(names, " and "))
 		}
 		return bearer(strings.TrimSpace(string(token)), time.Time{}), nil
 	},

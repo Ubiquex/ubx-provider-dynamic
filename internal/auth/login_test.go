@@ -77,6 +77,14 @@ func (w *world) env(all map[string]string) {
 	}
 }
 
+// anID is one that no other test has. The library keeps the token of a machine's
+// identity for as long as the program runs.
+func (w *world) anID() string {
+	id := fmt.Sprint(time.Now().UnixNano())
+	w.Setenv("AZURE_CLIENT_ID", id)
+	return id
+}
+
 // program is one in the PATH.
 func (w *world) program(name, script string) { w.file("bin/"+name, "#!/bin/sh\n"+script) }
 
@@ -241,19 +249,18 @@ var ways = map[string]way{
 		w.gives(entra, "from-a-federation", "client_assertion=made-up-token-of-the-cluster")
 	}},
 	"azure: managed identity": {provider: "azure", at: arm, asked: 1, has: "Bearer from-the-machine", prepare: func(w *world) {
-		w.Setenv("AZURE_CLIENT_ID", "1") // the library keeps the token of an identity as long as the program runs
-		w.gives(imds, "from-the-machine", "client_id=1", "/metadata/identity/oauth2/token", "Metadata: true", "management.azure.com")
+		w.gives(imds, "from-the-machine", "client_id="+w.anID(), "/metadata/identity/oauth2/token", "Metadata: true", "management.azure.com")
 	}},
 	"azure: a managed identity of App Service": {provider: "azure", at: arm, asked: 1, has: "Bearer from-the-app", prepare: func(w *world) {
-		w.env(map[string]string{"IDENTITY_ENDPOINT": "http://169.254.131.2/msi/token", "IDENTITY_HEADER": "made-up-header", "AZURE_CLIENT_ID": "2"})
-		w.gives("http://169.254.131.2", "from-the-app", "client_id=2", "X-Identity-Header: made-up-header")
+		w.env(map[string]string{"IDENTITY_ENDPOINT": "http://169.254.131.2/msi/token", "IDENTITY_HEADER": "made-up-header"})
+		w.gives("http://169.254.131.2", "from-the-app", "client_id="+w.anID(), "X-Identity-Header: made-up-header")
 	}},
 	"azure: az": {provider: "azure", at: arm, has: "Bearer from-az", prepare: func(w *world) {
 		w.nowhere()
 		w.program("az", cli("from-az"))
 	}},
 	"azure: az in a machine without an identity": {provider: "azure", at: arm, asked: 1, has: "Bearer from-az", prepare: func(w *world) {
-		w.Setenv("AZURE_CLIENT_ID", "3")
+		w.anID()
 		w.answers(imds, func(*http.Request, string) (int, string) {
 			return 400, `{"error": "invalid_request", "error_description": "Identity not found"}`
 		})

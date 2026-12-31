@@ -60,7 +60,13 @@ func (c *Client) send(ctx context.Context, what string, once func() (int, any, h
 				return 0, nil, nil, c.undone(unclear, fmt.Errorf("restexec: %s%w", what, ctx.Err()))
 			}
 		}
-		if status, decoded, header, err = once(); err == nil {
+		status, decoded, header, err = once()
+		// An API that doesn't take the login has done nothing. With a new one the
+		// request goes out once more, also if it makes something.
+		if no := new(APIError); errors.As(err, &no) && no.renewed {
+			status, decoded, header, err = once()
+		}
+		if err == nil {
 			return status, decoded, header, nil
 		}
 		// No status is a failure of the network, which can be gone in a moment.

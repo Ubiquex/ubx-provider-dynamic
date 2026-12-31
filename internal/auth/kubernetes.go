@@ -370,7 +370,7 @@ func (e *kubeExec) run(ctx context.Context, server *url.URL, cluster *kubeCluste
 	}
 	raw, err := run(ctx, "the program "+e.Command+" in the kubeconfig", more, command, e.Args...)
 	if err != nil {
-		return fail(problemf("%s. It has only the variables that this provider has, and those in the kubeconfig", says(err).text))
+		return fail(says(err).with("%s. It has only the variables that this provider has, and those in the kubeconfig"))
 	}
 	var says struct {
 		Status struct {

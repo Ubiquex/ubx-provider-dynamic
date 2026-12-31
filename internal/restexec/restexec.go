@@ -40,6 +40,12 @@ type Carrier interface {
 	Transport() http.RoundTripper
 }
 
+// Renewer is an Authenticator whose login can end before its time. Renew gets the
+// request that the API refused, and reports whether there is another login now.
+type Renewer interface {
+	Renew(req *http.Request, no *APIError) bool
+}
+
 // Client performs real HTTP requests against one provider's own base_url.
 type Client struct {
 	BaseURL       string
@@ -259,7 +265,7 @@ func (c *Client) once(ctx context.Context, call Call) (statusCode int, decoded a
 	}
 
 	if resp.StatusCode >= 400 {
-		return resp.StatusCode, nil, resp.Header, &APIError{StatusCode: resp.StatusCode, Method: method, Path: path, Body: string(raw), Header: resp.Header}
+		return resp.StatusCode, nil, resp.Header, c.refused(req, &APIError{StatusCode: resp.StatusCode, Method: method, Path: path, Body: string(raw), Header: resp.Header})
 	}
 
 	if len(strings.TrimSpace(string(raw))) == 0 {
@@ -291,6 +297,16 @@ type APIError struct {
 	Unclear bool
 	// Refused is that the API said no with a status that says yes.
 	Refused bool
+	// renewed is that it said no to the login, and there is another one now.
+	renewed bool
+}
+
+// refused is an answer that says no to a request.
+func (c *Client) refused(req *http.Request, no *APIError) *APIError {
+	if a, ok := c.Authenticator.(Renewer); ok {
+		no.renewed = a.Renew(req, no)
+	}
+	return no
 }
 
 func (e *APIError) Error() string {

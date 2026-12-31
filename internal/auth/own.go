@@ -59,6 +59,15 @@ func bearer(token string, until time.Time) *pass {
 type kept struct {
 	mu   sync.Mutex
 	pass *pass
+	got  time.Time // when it was found
+}
+
+// renews is from when on a login that was found then and runs out at until is
+// looked for again: a few minutes before, so that there is time if who gives it is
+// away for a moment. Azure, Google Cloud and AWS give a new one from five minutes
+// before the end. A login that is short has a quarter of its time.
+func renews(got, until time.Time) time.Time {
+	return until.Add(-min(4*time.Minute, until.Sub(got)/4))
 }
 
 // login is one of the kinds for a stack.
@@ -128,18 +137,53 @@ func (l *login) get(ctx context.Context) (*pass, error) {
 	k := l.kept
 	k.mu.Lock() // one looks for it, and the others wait
 	defer k.mu.Unlock()
-	if k.pass != nil && (k.pass.until.IsZero() || time.Now().Before(k.pass.until)) {
+	if k.pass != nil && (k.pass.until.IsZero() || time.Now().Before(renews(k.got, k.pass.until))) {
 		return k.pass, nil
 	}
 	p, err := l.find(ctx, l)
+	if err != nil && k.pass != nil && time.Now().Before(k.pass.until) {
+		return k.pass, nil // it is still good, and there are some minutes left to ask again
+	}
 	if err != nil {
 		return nil, l.says(err)
 	}
+	k.put(p)
+	return p, nil
+}
+
+func (k *kept) put(p *pass) {
 	if k.pass != nil && k.pass.by == p.by {
 		p.through = k.pass.through
 	}
-	k.pass = p
-	return p, nil
+	k.pass, k.got = p, time.Now()
+}
+
+// Renew is for a login that the API doesn't take any more, before its time: somebody
+// has ended it, or the clocks differ. It reports whether there is another one now.
+func (l *login) Renew(req *http.Request, no *restexec.APIError) bool {
+	if no.StatusCode != http.StatusUnauthorized {
+		return false
+	}
+	other := func(p *pass) bool {
+		for name := range p.header {
+			if !slices.Equal(p.header[name], req.Header[name]) {
+				return true
+			}
+		}
+		return false
+	}
+	k := l.kept
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	if k.pass != nil && other(k.pass) {
+		return true // another request has renewed it already
+	}
+	p, err := l.find(req.Context(), l)
+	if err != nil || !other(p) {
+		return false
+	}
+	k.put(p)
+	return true
 }
 
 // Transport is how a request goes out, if the login knows better than the rest of
@@ -172,6 +216,11 @@ func (p *problem) Later() bool   { return p.later }
 
 func problemf(format string, args ...any) *problem {
 	return &problem{text: fmt.Sprintf(format, args...)}
+}
+
+// with is a problem in a longer text, with %s where its own is.
+func (p *problem) with(format string, before ...any) *problem {
+	return &problem{fmt.Sprintf(format, append(before, p.text)...), p.later}
 }
 
 // firstOf is the first of these variables that is set.

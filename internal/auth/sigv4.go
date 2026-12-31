@@ -137,22 +137,57 @@ type sigV4Auth struct {
 // the stack's region, and China has others than the rest.
 type awsLogin struct {
 	mu    sync.Mutex
-	creds awssdk.CredentialsProvider
+	creds awssdk.Credentials
+	got   time.Time
 }
 
 func (l *awsLogin) get(ctx context.Context, p sigV4Params, may *hosts.Allowed) (awssdk.Credentials, error) {
 	l.mu.Lock()
-	if l.creds == nil {
-		creds, err := resolveCredentialsProvider(p, may)
-		if err != nil {
-			l.mu.Unlock()
-			return awssdk.Credentials{}, err
-		}
-		l.creds = creds
+	defer l.mu.Unlock()
+	if l.creds.HasKeys() && (!l.creds.CanExpire || time.Now().Before(renews(l.got, l.creds.Expires))) {
+		return l.creds, nil
 	}
-	creds := l.creds
-	l.mu.Unlock()
-	return creds.Retrieve(ctx)
+	creds, err := findAWS(ctx, p, may)
+	if err != nil && l.creds.HasKeys() && time.Now().Before(l.creds.Expires) {
+		return l.creds, nil // as in login.get
+	}
+	if err == nil {
+		l.creds, l.got = creds, time.Now()
+	}
+	return creds, err
+}
+
+// findAWS reads the variables and the files again each time, so that a login which
+// somebody has renewed there counts.
+func findAWS(ctx context.Context, p sigV4Params, may *hosts.Allowed) (awssdk.Credentials, error) {
+	from, err := resolveCredentialsProvider(p, may)
+	if err != nil {
+		return awssdk.Credentials{}, err
+	}
+	return from.Retrieve(ctx)
+}
+
+// Renew is as in login. AWS says it with a code: ExpiredTokenException, or
+// ExpiredToken in its older APIs.
+func (a *sigV4Auth) Renew(req *http.Request, no *restexec.APIError) bool {
+	if !strings.Contains(no.Body, "ExpiredToken") {
+		return false
+	}
+	is := func(c awssdk.Credentials) bool {
+		return strings.Contains(req.Header.Get("Authorization"), "Credential="+c.AccessKeyID+"/") && req.Header.Get("X-Amz-Security-Token") == c.SessionToken
+	}
+	l := a.login
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.creds.HasKeys() && !is(l.creds) {
+		return true
+	}
+	creds, err := findAWS(req.Context(), a.params, a.hosts)
+	if err != nil || is(creds) {
+		return false
+	}
+	l.creds, l.got = creds, time.Now()
+	return true
 }
 
 func buildSigV4(params map[string]any) (restexec.Authenticator, error) {
@@ -175,9 +210,7 @@ func buildSigV4(params map[string]any) (restexec.Authenticator, error) {
 }
 
 // resolveCredentialsProvider builds the real, standard AWS credentials
-// chain for p.CredentialSource, wrapped in aws.CredentialsCache so a real
-// IMDS/STS round-trip only happens once (and is refreshed automatically as
-// it nears real expiry), not on every single Apply call.
+// chain for p.CredentialSource. awsLogin keeps what it gives.
 func resolveCredentialsProvider(p sigV4Params, may *hosts.Allowed) (awssdk.CredentialsProvider, error) {
 	switch p.CredentialSource {
 	case "", "env":

@@ -90,7 +90,8 @@ func findAzure(ctx context.Context, l *login) (*pass, error) {
 		}
 		made, err := azidentity.NewManagedIdentityCredential(options)
 		p, err := azureToken(ctx, "the identity of this machine", made, err)
-		if err == nil || name != "" {
+		var no *problem
+		if err == nil || name != "" || errors.As(err, &no) && no.later {
 			return p, err
 		}
 	}
@@ -102,7 +103,7 @@ func findAzure(ctx context.Context, l *login) (*pass, error) {
 func azureCLI(ctx context.Context) (*pass, error) {
 	raw, err := run(ctx, "`az account get-access-token`", nil, "az", "account", "get-access-token", "--output", "json", "--resource", "https://management.azure.com/")
 	if err != nil {
-		return nil, problemf("there is nothing in the variables, this machine has no identity, and %s", says(err).text)
+		return nil, says(err).with("there is nothing in the variables, this machine has no identity, and %s")
 	}
 	var token struct {
 		Is    string `json:"accessToken"`
@@ -138,9 +139,10 @@ func azureToken(ctx context.Context, from string, source azcore.TokenCredential,
 		return nil, &problem{text, later}
 	}
 	var no *azidentity.AuthenticationFailedError
-	why := ""
+	why, later := "", false
 	if errors.As(err, &no) && no.RawResponse != nil {
-		why = " " + refused("Microsoft Entra", no.RawResponse.StatusCode, "").text
+		p := refused("Microsoft Entra", no.RawResponse.StatusCode, "")
+		why, later = " "+p.text, p.later
 	}
 	if code := aadsts.FindString(err.Error()); code != "" {
 		why += ". The code of the error is " + code
@@ -148,7 +150,7 @@ func azureToken(ctx context.Context, from string, source azcore.TokenCredential,
 	if why == "" {
 		why = " there is no login in it"
 	}
-	return nil, problemf("with %s:%s", from, why)
+	return nil, &problem{"with " + from + ":" + why, later}
 }
 
 // answers is that something is at an address in the machine. Outside of a cloud
