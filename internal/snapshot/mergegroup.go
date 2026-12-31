@@ -252,10 +252,11 @@ func MergeOpenAPIGroup(snap *Snapshot) (resources map[string]*dynserver.Resource
 		return nil, nil, nil, fmt.Errorf("group %q is %q, not openapi", snap.Provider, src)
 	}
 
+	members := loadMembers(snap)
 	resources = map[string]*dynserver.ResourceType{}
 	resourcePlacedBy := map[string]string{}
 	for _, name := range snap.MemberNamesByMode(ModeResource) {
-		built, _, err := LoadOpenAPIMember(name, snap.Members[name])
+		built, err := members[name].resources, members[name].err
 		if err != nil {
 			return nil, nil, nil, fmt.Errorf("member %q: %w", name, err)
 		}
@@ -280,7 +281,7 @@ func MergeOpenAPIGroup(snap *Snapshot) (resources map[string]*dynserver.Resource
 	dataSources = map[string]*resourcemap.BuiltDataSource{}
 	dataSourcePlacedBy := map[string]string{}
 	for _, name := range snap.MemberNamesByMode(ModeDataSource) {
-		_, built, err := LoadOpenAPIMember(name, snap.Members[name])
+		built, err := members[name].dataSources, members[name].err
 		if err != nil {
 			return nil, nil, nil, fmt.Errorf("member %q: %w", name, err)
 		}
@@ -359,8 +360,11 @@ func MergeSmithyGroup(snap *Snapshot) (resources map[string]*smithy.BuiltResourc
 
 	dataSources = map[string]*smithy.BuiltDataSource{}
 	dataSourcePlacedBy := map[string]string{}
-	for _, name := range snap.MemberNamesByMode(ModeDataSource) {
-		_, built, err := LoadSmithyMember(name, snap.Members[name])
+	names := snap.MemberNamesByMode(ModeDataSource)
+	members, errs := make([]map[string]*smithy.BuiltDataSource, len(names)), make([]error, len(names))
+	each(len(names), func(i int) { _, members[i], errs[i] = LoadSmithyMember(names[i], snap.Members[names[i]]) })
+	for i, name := range names {
+		built, err := members[i], errs[i]
 		if err != nil {
 			return nil, nil, nil, fmt.Errorf("member %q: %w", name, err)
 		}
