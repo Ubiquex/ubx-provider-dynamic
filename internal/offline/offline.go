@@ -62,6 +62,9 @@ func Need(t *testing.T) {
 	}
 }
 
+// programs have or give a login of this machine. A test that wants one makes its own.
+var programs = []string{"az", "gh", "gcloud", "aws", "kubectl", "kubelogin", "gke-gcloud-auth-plugin", "aws-iam-authenticator", "doctl"}
+
 // why there is no such network.
 var why error
 

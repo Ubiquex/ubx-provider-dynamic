@@ -7,6 +7,7 @@ import (
 	"net"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -53,6 +54,9 @@ func begin() error {
 	if err := ownNames(); err != nil {
 		return fmt.Errorf("a file for the names: %w", err)
 	}
+	if err := hide(); err != nil {
+		return fmt.Errorf("hide the programs with a login: %w", err)
+	}
 	if err := watch(); err != nil {
 		return fmt.Errorf("watch the network: %w", err)
 	}
@@ -79,6 +83,23 @@ func ownNames() error {
 		_, err = f.WriteString(text)
 		if err := errors.Join(err, f.Chmod(0o644), f.Close(), syscall.Mount(f.Name(), at, "", syscall.MS_BIND, "")); err != nil {
 			return fmt.Errorf("%s: %w", at, err)
+		}
+	}
+	return nil
+}
+
+// hide is that programs aren't in the PATH in here, wherever a test sets it to. In
+// their place is something that can't be started, for this process and its children.
+func hide() error {
+	for _, dir := range append(filepath.SplitList(os.Getenv("PATH")), "/usr/local/bin", "/usr/bin", "/bin") {
+		for _, name := range programs {
+			at, err := exec.LookPath(filepath.Join(dir, name))
+			if err != nil {
+				continue
+			}
+			if err := syscall.Mount("/dev/null", at, "", syscall.MS_BIND, ""); err != nil {
+				return fmt.Errorf("%s: %w", at, err)
+			}
 		}
 	}
 	return nil
@@ -133,9 +154,12 @@ func watch() error {
 	go func() {
 		buf := make([]byte, 1<<16)
 		for {
-			n, _, err := syscall.Recvfrom(fd, buf, 0)
+			n, from, err := syscall.Recvfrom(fd, buf, 0)
 			if err != nil {
 				continue
+			}
+			if at, ok := from.(*syscall.SockaddrLinklayer); ok && at.Pkttype == syscall.PACKET_OUTGOING {
+				continue // it comes in again
 			}
 			if n < 14+20 || binary.BigEndian.Uint16(buf[12:]) != 0x0800 { // IPv4, and this network has no other
 				continue

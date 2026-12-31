@@ -367,7 +367,8 @@ go test ./...
 
 stays hermetic (no network) by default. A test with a login runs in a network of its own
 (`internal/offline`), in which every address is this machine. A stand-in is behind the
-names that a test gives it, and the test fails if something tries any other. It takes a
+names that a test gives it, and the test fails if something tries any other. The programs
+of this machine that have a login, such as `az`, can't be started there. It takes a
 Linux where a user can make a namespace. Elsewhere those tests are skipped, and in CI they
 fail then. On Ubuntu 24.04 this allows it:
 

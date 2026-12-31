@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"os/exec"
 	"slices"
 	"testing"
 	"time"
@@ -65,8 +66,10 @@ func TestTried(t *testing.T) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
+	time.Sleep(100 * time.Millisecond) // the watcher and the server can both have seen it
+	got = append(got, Tried()...)
 	slices.Sort(got)
-	got = slices.Compact(got) // the watcher and the server can both have seen it
+	got = slices.Compact(got)
 	slices.Sort(want)
 	if !slices.Equal(got, want) {
 		t.Errorf("it saw %q, and it was to see %q", got, want)
@@ -78,6 +81,11 @@ func TestNoLoginOfThisMachine(t *testing.T) {
 	for _, name := range []string{"AWS_PROFILE", "GH_TOKEN", "GITHUB_TOKEN", "KUBECONFIG", "GOOGLE_APPLICATION_CREDENTIALS", "HTTPS_PROXY"} {
 		if v, ok := os.LookupEnv(name); ok {
 			t.Errorf("%s is set, with %d characters", name, len(v))
+		}
+	}
+	for _, name := range programs {
+		if at, err := exec.LookPath(name); err == nil {
+			t.Errorf("%s of this machine is there, at %s", name, at)
 		}
 	}
 	home, err := os.UserHomeDir()
