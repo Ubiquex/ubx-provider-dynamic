@@ -97,6 +97,12 @@ const mostBytes = 256 << 20 // as tf6server and ubx have it
 func start(binary, name, snapshot string, said map[string]string) (*provider, error) {
 	cmd := exec.Command(binary)
 	cmd.Env = append(os.Environ(), "UBX_DYNAMIC_PROVIDER_NAME="+name, "UBX_SNAPSHOT_PATH="+snapshot)
+	return launch(cmd, said)
+}
+
+// launch starts a provider with the environment that cmd has and no other, and
+// gives it the settings of a stack.
+func launch(cmd *exec.Cmd, said map[string]string) (*provider, error) {
 	client := plugin.NewClient(&plugin.ClientConfig{
 		HandshakeConfig: plugin.HandshakeConfig{
 			ProtocolVersion:  6,
@@ -106,6 +112,7 @@ func start(binary, name, snapshot string, said map[string]string) (*provider, er
 		VersionedPlugins: map[int]plugin.PluginSet{6: {"provider": connOnly{}}},
 		AllowedProtocols: []plugin.Protocol{plugin.ProtocolGRPC},
 		Cmd:              cmd,
+		SkipHostEnv:      true,
 		Logger:           hclog.NewNullLogger(),
 		StartTimeout:     startTimeout,
 		GRPCDialOptions:  []grpc.DialOption{grpc.WithDefaultCallOptions(grpc.MaxCallRecvMsgSize(mostBytes), grpc.MaxCallSendMsgSize(mostBytes))},
