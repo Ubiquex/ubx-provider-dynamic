@@ -159,3 +159,20 @@ now.
 The new snapshot of Azure has half again as many types as the published one, and starts
 in three quarters of the time with half the memory. The published one has whole specs,
 and the new one only the paths of the list and what they need.
+
+## UBI-406, second part (2026-12-31): nothing was sent
+
+Every refusal before a request is marked by hand, where it is returned, with one
+function. A tracker that sees whether a request left would need fewer lines, and it
+would mark by default. What is forgotten by hand has no mark, and that is the safe side.
+The circle finds it anyway, because it counts the requests.
+
+`ubx` tries a create again when the API says that something isn't there and what the
+new thing depends on was made in the same change. It knows that by words in the error,
+and a mark ends it before that. Only one read before a create can say such words: the
+one that looks whether something is there already. So a refusal with those words has
+no mark.
+
+The specs were read twice because a snapshot has a member for the resources and one for
+the data sources, with the same text in both. Reading them once saved so much memory
+that four at a time take hardly more than one did.
