@@ -8,6 +8,8 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"slices"
+	"sync"
 	"time"
 
 	awssdk "github.com/aws/aws-sdk-go-v2/aws"
@@ -16,6 +18,7 @@ import (
 	awscreds "github.com/aws/aws-sdk-go-v2/credentials"
 
 	"github.com/ubiquex/ubx-provider-dynamic/internal/restexec"
+	"github.com/ubiquex/ubx-provider-dynamic/internal/settings"
 )
 
 // aws_sigv4 is UBI-158 Phase 4 Checkpoint 2's own real signer, completing
@@ -69,8 +72,31 @@ type sigV4Params struct {
 
 type sigV4Auth struct {
 	params sigV4Params
-	creds  awssdk.CredentialsProvider
+	login  *awsLogin
 	signer *sigv4.Signer
+}
+
+// awsLogin is the login itself, which is the same for every region. It is looked
+// for with the first request, because AWS gives one for a role at an address of
+// the stack's region, and China has others than the rest.
+type awsLogin struct {
+	mu    sync.Mutex
+	creds awssdk.CredentialsProvider
+}
+
+func (l *awsLogin) get(ctx context.Context, p sigV4Params) (awssdk.Credentials, error) {
+	l.mu.Lock()
+	if l.creds == nil {
+		creds, err := resolveCredentialsProvider(p)
+		if err != nil {
+			l.mu.Unlock()
+			return awssdk.Credentials{}, err
+		}
+		l.creds = creds
+	}
+	creds := l.creds
+	l.mu.Unlock()
+	return creds.Retrieve(ctx)
 }
 
 func buildSigV4(params map[string]any) (restexec.Authenticator, error) {
@@ -85,12 +111,11 @@ func buildSigV4(params map[string]any) (restexec.Authenticator, error) {
 		return nil, fmt.Errorf("aws_sigv4: service is required")
 	}
 
-	creds, err := resolveCredentialsProvider(p)
-	if err != nil {
-		return nil, fmt.Errorf("aws_sigv4: %w", err)
+	if !slices.Contains([]string{"", "env", "profile", "instance_role"}, p.CredentialSource) {
+		return nil, fmt.Errorf("aws_sigv4: unrecognized credential_source %q (want one of: env, profile, instance_role)", p.CredentialSource)
 	}
 
-	return &sigV4Auth{params: p, creds: creds, signer: sigv4.NewSigner()}, nil
+	return &sigV4Auth{params: p, login: new(awsLogin), signer: sigv4.NewSigner()}, nil
 }
 
 // resolveCredentialsProvider builds the real, standard AWS credentials
@@ -141,7 +166,7 @@ func resolveCredentialsProvider(p sigV4Params) (awssdk.CredentialsProvider, erro
 // does not hand-roll canonicalization.
 func (a *sigV4Auth) Apply(req *http.Request) error {
 	ctx := req.Context()
-	creds, err := a.creds.Retrieve(ctx)
+	creds, err := a.login.get(ctx, a.params)
 	if err != nil {
 		return fmt.Errorf("aws_sigv4: retrieve credentials: %w", err)
 	}
@@ -159,6 +184,17 @@ func (a *sigV4Auth) Apply(req *http.Request) error {
 		return fmt.Errorf("aws_sigv4: sign request: %w", err)
 	}
 	return nil
+}
+
+// For signs for the region of a stack. The one in the params is only for a spec.
+func (a *sigV4Auth) For(v settings.Values) restexec.Authenticator {
+	region := v.Get("region")
+	if region == "" {
+		return a
+	}
+	out := *a
+	out.params.Region = region
+	return &out
 }
 
 // hashBody computes the real, hex-encoded SHA-256 the signer needs,

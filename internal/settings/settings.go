@@ -167,17 +167,24 @@ func replace(text string, f func(part string) (string, error)) (string, error) {
 }
 
 // Chosen has the values that a running provider was given. Its servers and their
-// types share one.
-type Chosen struct{ values atomic.Pointer[Values] }
+// types share one, and nil is one that nobody can give any.
+type Chosen struct {
+	provider string
+	values   atomic.Pointer[Values]
+}
+
+// New is for a provider that wasn't given any yet.
+func New(provider string) *Chosen { return &Chosen{provider: provider} }
 
 // Values are the ones of the last ConfigureProvider, or none.
 func (c *Chosen) Values() Values {
-	if c != nil {
-		if v := c.values.Load(); v != nil {
-			return *v
-		}
+	if c == nil {
+		return Values{}
 	}
-	return Values{}
+	if v := c.values.Load(); v != nil {
+		return *v
+	}
+	return Values{provider: c.provider}
 }
 
 // Configure is the answer to a ConfigureProvider.

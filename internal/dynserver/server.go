@@ -104,7 +104,7 @@ func (rt *ResourceType) requireClient() (*restexec.Client, error) {
 	if rt.Client == nil {
 		return nil, fmt.Errorf("resource type %q has no real, resolvable execution config -- real wire execution against it was never configured (see config.Provider.Auth/BaseURL for the real member this type came from)", rt.TypeName)
 	}
-	return rt.Client, nil
+	return rt.Client.For(rt.Settings.Values())
 }
 
 func diagError(summary, detail string) []*tfprotov6.Diagnostic {

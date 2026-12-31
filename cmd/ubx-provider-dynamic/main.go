@@ -361,7 +361,7 @@ func run() error {
 
 			server := &smithyserver.Server{
 				ProviderName: name,
-				Settings:     new(settings.Chosen),
+				Settings:     settings.New(name),
 				DataSources:  builtDS,
 				Model:        smithyDoc,
 			}
@@ -479,7 +479,7 @@ func run() error {
 		}
 		server := &smithyserver.Server{
 			ProviderName: name,
-			Settings:     new(settings.Chosen),
+			Settings:     settings.New(name),
 			Resources:    built,
 			DataSources:  builtDS,
 			Model:        smithyDoc,
@@ -553,7 +553,7 @@ func run() error {
 		restClient.Retry = retryPolicy
 
 		server := cfnserver.New(name, built, &ccapi.Client{Rest: restClient})
-		server.Settings = new(settings.Chosen)
+		server.Settings = settings.New(name)
 		return tf6server.Serve("registry.terraform.io/ubiquex/"+name, func() tfprotov6.ProviderServer {
 			return server
 		})
@@ -619,7 +619,7 @@ func run() error {
 		for typeName, ds := range builtDS {
 			dsResources[typeName] = &dynserver.ResourceType{Schema: ds.Schema}
 		}
-		server := &dynserver.Server{ProviderName: name, DataSources: dsResources, Settings: new(settings.Chosen)}
+		server := &dynserver.Server{ProviderName: name, DataSources: dsResources, Settings: settings.New(name)}
 		return tf6server.Serve("registry.terraform.io/ubiquex/"+name, func() tfprotov6.ProviderServer {
 			return server
 		})
@@ -744,13 +744,14 @@ func run() error {
 	// serves exactly ONE [dynamic_providers.<name>] entry, so every
 	// real resource type here genuinely does share this one client,
 	// unlike a pinned GROUP's own real members, which may not.
+	chosen := settings.New(name)
 	for _, rt := range resources {
-		rt.Client = client
+		rt.Client, rt.Settings = client, chosen
 	}
 
 	server := &dynserver.Server{
 		ProviderName: name,
-		Settings:     new(settings.Chosen),
+		Settings:     chosen,
 		Resources:    resources,
 		DataSources:  dataSourcesToResourceTypes(builtDS),
 	}
@@ -848,7 +849,7 @@ func runServeSnapshot(name, snapPath string) error {
 	// resource/data-source type.
 	src, err := snap.GroupSchemaSource()
 	if err == nil {
-		server, _, _, err := buildServerForSource(name, snap, src, new(settings.Chosen))
+		server, _, _, err := buildServerForSource(name, snap, src, settings.New(name))
 		if err != nil {
 			return fmt.Errorf("build server for group %q in snapshot %s: %w", name, snapPath, err)
 		}
@@ -920,7 +921,7 @@ func buildOpenAPIServer(name string, snap *snapshot.Snapshot, chosen *settings.C
 			}
 			clientCache[memberName] = client
 		}
-		rt.Client = client
+		rt.Client, rt.Settings = client, chosen
 	}
 	server := &dynserver.Server{ProviderName: name, Resources: resources, DataSources: dataSourcesToResourceTypes(dataSources), Settings: chosen}
 	server.NotOffered = func(typeName string) string { return snapshot.WhyNotOffered(snap, typeName) }
@@ -1041,7 +1042,7 @@ func buildSmithyServer(name string, snap *snapshot.Snapshot, chosen *settings.Ch
 // different sub-server than the one whose schema was actually placed
 // for it.
 func buildMixedSourceServer(name string, snap *snapshot.Snapshot) (tfprotov6.ProviderServer, error) {
-	chosen := new(settings.Chosen)
+	chosen := settings.New(name)
 	resourceSchemas := map[string]*tfprotov6.Schema{}
 	resourcePlacedBy := map[string]string{}
 	dataSourceSchemas := map[string]*tfprotov6.Schema{}

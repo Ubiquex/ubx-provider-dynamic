@@ -18,6 +18,7 @@ import (
 	"github.com/ubiquex/ubx-provider-dynamic/internal/resourcemap"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/restexec"
 	uschema "github.com/ubiquex/ubx-provider-dynamic/internal/schema"
+	"github.com/ubiquex/ubx-provider-dynamic/internal/settings"
 )
 
 // ResourceType is one fully-built, ready-to-serve resource: its discovered
@@ -54,6 +55,8 @@ type ResourceType struct {
 	// point of use, if a real caller ever reaches one of those with Client
 	// nil -- the correct failure point, not schema-serve time.
 	Client *restexec.Client
+	// Settings has what the stack says. It is the one of the server.
+	Settings *settings.Chosen
 
 	// Names has the API's own name for each attribute, at every depth.
 	Names names.Tree

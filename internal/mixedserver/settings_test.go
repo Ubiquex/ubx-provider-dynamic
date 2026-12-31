@@ -19,7 +19,7 @@ import (
 func TestEveryServerTakesSettings(t *testing.T) {
 	chosen := map[string]*settings.Chosen{}
 	of := func(name string) *settings.Chosen {
-		chosen[name] = new(settings.Chosen)
+		chosen[name] = settings.New("aws")
 		return chosen[name]
 	}
 	cfn := cfnserver.New("aws", nil, nil)
