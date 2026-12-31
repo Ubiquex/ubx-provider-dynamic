@@ -235,9 +235,9 @@ var ways = map[string]way{
 		w.env(map[string]string{"AZURE_TENANT_ID": tenant, "AZURE_CLIENT_ID": "made-up-id", "AZURE_CLIENT_SECRET": "made-up-secret"})
 		w.gives(entra, "from-a-secret", "/"+tenant+"/oauth2/v2.0/token", "made-up-secret", "https://management.azure.com/.default")
 	}},
-	"azure: the tenant of the settings": {provider: "azure", at: arm, asked: 2, said: map[string]string{"tenant_id": tenant}, has: "Bearer from-a-secret", prepare: func(w *world) {
+	"azure: the tenant of the settings": {provider: "azure", at: arm, asked: 2, said: map[string]string{"tenant_id": tenant}, has: "Bearer " + tokenOf(tenant), prepare: func(w *world) {
 		w.env(map[string]string{"AZURE_CLIENT_ID": "made-up-id", "AZURE_CLIENT_SECRET": "made-up-secret"})
-		w.gives(entra, "from-a-secret", "/"+tenant+"/oauth2/v2.0/token")
+		w.gives(entra, tokenOf(tenant), "/"+tenant+"/oauth2/v2.0/token")
 	}},
 	"azure: a certificate": {provider: "azure", at: arm, asked: 2, has: "Bearer from-a-certificate", prepare: func(w *world) {
 		cert, key := aKey(w.T)

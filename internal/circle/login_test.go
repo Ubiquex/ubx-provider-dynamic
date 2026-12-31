@@ -1,8 +1,14 @@
 package circle
 
 import (
+	"bytes"
+	"encoding/base64"
 	"errors"
+	"fmt"
+	"io"
+	"maps"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -98,4 +104,69 @@ func TestPlaceOfSomebodyElse(t *testing.T) {
 			})
 		}
 	})
+}
+
+// The login is for another account than the one that the settings name. Nothing is
+// read or changed: beside the login itself, nobody got a request but who says whose
+// it is.
+func TestPlaceOfAnotherAccount(t *testing.T) {
+	binary := placed(t)
+	const mine, theirs = "22222222-2222-2222-2222-222222222222", "33333333-3333-3333-3333-333333333333"
+	for name, c := range map[string]struct {
+		setting, mine, theirs string
+		asks                  []string
+	}{
+		"aws":          {"account_id", "111111111111", "222222222222", []string{"sts.eu-central-1.amazonaws.com/"}},
+		"azure":        {"tenant_id", mine, theirs, []string{"login.microsoftonline.com/" + aTenant + "/v2.0/.well-known/openid-configuration", "login.microsoftonline.com/" + aTenant + "/oauth2/v2.0/token"}},
+		"digitalocean": {"team_uuid", mine, theirs, []string{"api.digitalocean.com/v2/account"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			x := openPlace(t, name)
+			inner := x.net.answer
+			x.net.answer = http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+				raw, _ := io.ReadAll(req.Body)
+				req.Body = io.NopCloser(bytes.NewReader(raw))
+				switch {
+				case strings.Contains(string(raw), "GetCallerIdentity"):
+					fmt.Fprintf(w, `<GetCallerIdentityResponse><GetCallerIdentityResult><Account>%s</Account></GetCallerIdentityResult></GetCallerIdentityResponse>`, c.theirs)
+				case strings.HasSuffix(req.URL.Path, "/oauth2/v2.0/token"):
+					w.Header().Set("Content-Type", "application/json")
+					fmt.Fprintf(w, `{"access_token": "a.%s.b", "token_type": "Bearer", "expires_in": 3600}`, base64.RawURLEncoding.EncodeToString([]byte(`{"tid": "`+c.theirs+`"}`)))
+				case req.URL.Path == "/v2/account":
+					fmt.Fprintf(w, `{"account": {"team": {"uuid": %q}}}`, c.theirs)
+				default:
+					inner.ServeHTTP(w, req)
+				}
+			})
+			said := maps.Clone(Said[name])
+			if said == nil {
+				said = map[string]string{}
+			}
+			said[c.setting] = c.mine
+			r, stop := x.start(t, binary, said)
+			defer stop()
+			_, err := r.create(false)
+			says := new(refusal)
+			if !errors.As(err, &says) || !says.unsent || !strings.Contains(says.text, c.mine) || !strings.Contains(says.text, c.theirs) || !strings.Contains(says.text, "No request was sent with it") {
+				t.Errorf("a create says %v", err)
+			}
+			written, _ := r.write(r.in)
+			state, err := planned(r.schema, written)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := r.p.read(r.ctx, x.typeName, state); err == nil {
+				t.Error("it reads there")
+			}
+			if len(x.net.since(0)) == 0 {
+				t.Error("nobody was asked whose login it is")
+			}
+			for _, req := range x.net.since(0) {
+				if at := req.URL.Host + req.URL.Path; !slices.Contains(c.asks, at) {
+					t.Errorf("%s got %s", at, req.Method)
+				}
+			}
+		})
+	}
 }

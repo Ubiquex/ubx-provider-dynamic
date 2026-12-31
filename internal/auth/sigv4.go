@@ -128,6 +128,7 @@ type sigV4Params struct {
 type sigV4Auth struct {
 	params sigV4Params
 	login  *awsLogin
+	v      settings.Values
 	hosts  *hosts.Allowed
 	signer *sigv4.Signer
 }
@@ -141,13 +142,13 @@ type awsLogin struct {
 	got   time.Time
 }
 
-func (l *awsLogin) get(ctx context.Context, p sigV4Params, may *hosts.Allowed) (awssdk.Credentials, error) {
+func (l *awsLogin) get(ctx context.Context, p sigV4Params, v settings.Values, may *hosts.Allowed) (awssdk.Credentials, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if l.creds.HasKeys() && (!l.creds.CanExpire || time.Now().Before(renews(l.got, l.creds.Expires))) {
 		return l.creds, nil
 	}
-	creds, err := findAWS(ctx, p, may)
+	creds, err := findAWS(ctx, p, v, may)
 	if err != nil && l.creds.HasKeys() && time.Now().Before(l.creds.Expires) {
 		return l.creds, nil // as in login.get
 	}
@@ -158,13 +159,20 @@ func (l *awsLogin) get(ctx context.Context, p sigV4Params, may *hosts.Allowed) (
 }
 
 // findAWS reads the variables and the files again each time, so that a login which
-// somebody has renewed there counts.
-func findAWS(ctx context.Context, p sigV4Params, may *hosts.Allowed) (awssdk.Credentials, error) {
+// somebody has renewed there counts. It is for the account of the settings.
+func findAWS(ctx context.Context, p sigV4Params, v settings.Values, may *hosts.Allowed) (awssdk.Credentials, error) {
 	from, err := resolveCredentialsProvider(p, may)
 	if err != nil {
 		return awssdk.Credentials{}, err
 	}
-	return from.Retrieve(ctx)
+	creds, err := from.Retrieve(ctx)
+	if err == nil {
+		err = awsAccount(ctx, v, may, creds)
+	}
+	if err != nil {
+		return awssdk.Credentials{}, err
+	}
+	return creds, nil
 }
 
 // Renew is as in login. AWS says it with a code: ExpiredTokenException, or
@@ -182,7 +190,7 @@ func (a *sigV4Auth) Renew(req *http.Request, no *restexec.APIError) bool {
 	if l.creds.HasKeys() && !is(l.creds) {
 		return true
 	}
-	creds, err := findAWS(req.Context(), a.params, a.hosts)
+	creds, err := findAWS(req.Context(), a.params, a.v, a.hosts)
 	if err != nil || is(creds) {
 		return false
 	}
@@ -258,7 +266,7 @@ func (a *sigV4Auth) Apply(req *http.Request) error {
 		return problemf("the login of AWS is only sent to AWS, and this request is for %s", req.URL.Host)
 	}
 	ctx := req.Context()
-	creds, err := a.login.get(ctx, a.params, a.hosts)
+	creds, err := a.login.get(ctx, a.params, a.v, a.hosts)
 	if err != nil {
 		return awsSays(err)
 	}
@@ -281,7 +289,7 @@ func (a *sigV4Auth) Apply(req *http.Request) error {
 // For signs for the region of a stack. The one in the params is only for a spec.
 func (a *sigV4Auth) For(v settings.Values, may *hosts.Allowed) restexec.Authenticator {
 	out := *a
-	out.hosts = may
+	out.v, out.hosts = v, may
 	if region := v.Get("region"); region != "" {
 		out.params.Region = region
 	}
@@ -309,6 +317,8 @@ func awsSays(err error) error {
 	switch {
 	case errors.As(err, &there):
 		why = there.Error()
+	case errors.As(err, &p) && p.whole:
+		return p
 	case errors.As(err, &p):
 		why, later = p.text, p.later
 	case errors.As(err, &no) && word(no.ErrorCode()):
@@ -324,7 +334,7 @@ func awsSays(err error) error {
 			why, later = text, l
 		}
 	}
-	return &problem{fmt.Sprintf("no login for AWS: %s. %s", why, awsDo), later}
+	return &problem{text: fmt.Sprintf("no login for AWS: %s. %s", why, awsDo), later: later}
 }
 
 // hashBody computes the real, hex-encoded SHA-256 the signer needs,

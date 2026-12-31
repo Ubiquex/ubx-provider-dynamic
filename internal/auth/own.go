@@ -36,6 +36,8 @@ type own struct {
 	to   string
 	// find is the login, from the first place that has one.
 	find func(context.Context, *login) (*pass, error)
+	// account compares the login with the settings, if it isn't nil. See account.go.
+	account func(context.Context, *login, *pass) error
 }
 
 // pass is a login that was found, as a request has it.
@@ -140,7 +142,7 @@ func (l *login) get(ctx context.Context) (*pass, error) {
 	if k.pass != nil && (k.pass.until.IsZero() || time.Now().Before(renews(k.got, k.pass.until))) {
 		return k.pass, nil
 	}
-	p, err := l.find(ctx, l)
+	p, err := l.fresh(ctx)
 	if err != nil && k.pass != nil && time.Now().Before(k.pass.until) {
 		return k.pass, nil // it is still good, and there are some minutes left to ask again
 	}
@@ -148,6 +150,18 @@ func (l *login) get(ctx context.Context) (*pass, error) {
 		return nil, l.says(err)
 	}
 	k.put(p)
+	return p, nil
+}
+
+// fresh is a login that was looked for now, for the account of the settings.
+func (l *login) fresh(ctx context.Context) (*pass, error) {
+	p, err := l.find(ctx, l)
+	if err == nil && l.account != nil {
+		err = l.account(ctx, l, p)
+	}
+	if err != nil {
+		return nil, err
+	}
 	return p, nil
 }
 
@@ -178,7 +192,7 @@ func (l *login) Renew(req *http.Request, no *restexec.APIError) bool {
 	if k.pass != nil && other(k.pass) {
 		return true // another request has renewed it already
 	}
-	p, err := l.find(req.Context(), l)
+	p, err := l.fresh(req.Context())
 	if err != nil || !other(p) {
 		return false
 	}
@@ -200,15 +214,18 @@ func (l *login) Transport() http.RoundTripper {
 // says is why there is no login, with what a person can do.
 func (l *login) says(err error) error {
 	p := says(err)
-	return &problem{fmt.Sprintf("no login for %s: %s. %s", l.is, p.text, l.do), p.later}
+	if p.whole {
+		return p
+	}
+	return &problem{text: fmt.Sprintf("no login for %s: %s. %s", l.is, p.text, l.do), later: p.later}
 }
 
 // problem is why there is no login. Its text is made in this package, and never has
 // something from an answer or a file in it: that can have the login in it. later is
-// that the same can work in a moment.
+// that the same can work in a moment, and whole that the text needs nothing more.
 type problem struct {
-	text  string
-	later bool
+	text         string
+	later, whole bool
 }
 
 func (p *problem) Error() string { return p.text }
@@ -220,7 +237,7 @@ func problemf(format string, args ...any) *problem {
 
 // with is a problem in a longer text, with %s where its own is.
 func (p *problem) with(format string, before ...any) *problem {
-	return &problem{fmt.Sprintf(format, append(before, p.text)...), p.later}
+	return &problem{text: fmt.Sprintf(format, append(before, p.text)...), later: p.later}
 }
 
 // firstOf is the first of these variables that is set.
@@ -281,7 +298,7 @@ func says(err error) *problem {
 		return p
 	}
 	if text, later := saysHTTP(err); text != "" {
-		return &problem{text, later}
+		return &problem{text: text, later: later}
 	}
 	return &problem{text: "it can't be used, for a reason that isn't shown because the login could be in it"}
 }

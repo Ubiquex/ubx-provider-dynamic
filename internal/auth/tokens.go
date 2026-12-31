@@ -25,7 +25,7 @@ var digitalocean = &own{
 	is: "DigitalOcean", do: "Set DIGITALOCEAN_TOKEN. The control panel of DigitalOcean makes one under API",
 	needs: Needs{Environment: []string{"DIGITALOCEAN_TOKEN", "DIGITALOCEAN_ACCESS_TOKEN"}},
 	goes:  at("api.digitalocean.com"), to: "api.digitalocean.com",
-	find: fromVariable("DIGITALOCEAN_TOKEN", "DIGITALOCEAN_ACCESS_TOKEN"),
+	find: fromVariable("DIGITALOCEAN_TOKEN", "DIGITALOCEAN_ACCESS_TOKEN"), account: digitalOceanTeam,
 }
 
 func fromVariable(names ...string) func(context.Context, *login) (*pass, error) {

@@ -84,7 +84,7 @@ func refused(who string, status int, code string) *problem {
 	if word(code) {
 		text += " and " + code
 	}
-	return &problem{text, status >= 500 || status == http.StatusTooManyRequests}
+	return &problem{text: text, later: status >= 500 || status == http.StatusTooManyRequests}
 }
 
 // word is that a code in an answer is one, and not something that has a login in it.
@@ -136,7 +136,7 @@ func run(ctx context.Context, what string, more []string, name string, args ...s
 	case errors.Is(err, exec.ErrNotFound) || errors.Is(err, os.ErrNotExist):
 		return nil, problemf("there is no program %s", name)
 	case ctx.Err() != nil:
-		return nil, &problem{fmt.Sprintf("%s didn't end within a minute", what), true}
+		return nil, &problem{text: fmt.Sprintf("%s didn't end within a minute", what), later: true}
 	case errors.As(err, &exit):
 		return nil, problemf("%s ended with %d. Run it yourself to see why", what, exit.ExitCode())
 	case err != nil:

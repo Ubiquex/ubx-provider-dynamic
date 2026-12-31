@@ -7,6 +7,7 @@ import (
 	"net"
 	"os"
 	"regexp"
+	"strings"
 	"time"
 
 	"github.com/Azure/azure-sdk-for-go/sdk/azcore"
@@ -30,7 +31,7 @@ var azure = &own{
 		Hosts: []string{azureGives},
 	},
 	goes: at("management.azure.com"), to: "management.azure.com",
-	find: findAzure,
+	find: findAzure, account: azureTenant,
 }
 
 const (
@@ -96,12 +97,21 @@ func findAzure(ctx context.Context, l *login) (*pass, error) {
 		}
 	}
 
-	return azureCLI(ctx)
+	p, err := azureCLI(ctx)
+	if want := l.v.Get("tenant_id"); err == nil && want != "" && !strings.EqualFold(tenantOf(strings.TrimPrefix(p.header.Get("Authorization"), "Bearer ")), want) {
+		// az can have a login for more tenants, and the one it uses is another. It isn't
+		// asked for the tenant at once, because some of its logins don't take that.
+		if there, err := azureCLI(ctx, "--tenant", want); err == nil {
+			return there, nil
+		}
+	}
+	return p, err
 }
 
 // azureCLI is the login that `az login` made. az renews it.
-func azureCLI(ctx context.Context) (*pass, error) {
-	raw, err := run(ctx, "`az account get-access-token`", nil, "az", "account", "get-access-token", "--output", "json", "--resource", "https://management.azure.com/")
+func azureCLI(ctx context.Context, more ...string) (*pass, error) {
+	args := append([]string{"account", "get-access-token", "--output", "json", "--resource", "https://management.azure.com/"}, more...)
+	raw, err := run(ctx, "`az account get-access-token`", nil, "az", args...)
 	if err != nil {
 		return nil, says(err).with("there is nothing in the variables, this machine has no identity, and %s")
 	}
@@ -136,7 +146,7 @@ func azureToken(ctx context.Context, from string, source azcore.TokenCredential,
 		return bearer(token.Token, token.ExpiresOn), nil
 	}
 	if text, later := saysHTTP(err); text != "" {
-		return nil, &problem{text, later}
+		return nil, &problem{text: text, later: later}
 	}
 	var no *azidentity.AuthenticationFailedError
 	why, later := "", false
@@ -150,7 +160,7 @@ func azureToken(ctx context.Context, from string, source azcore.TokenCredential,
 	if why == "" {
 		why = " there is no login in it"
 	}
-	return nil, &problem{"with " + from + ":" + why, later}
+	return nil, &problem{text: "with " + from + ":" + why, later: later}
 }
 
 // answers is that something is at an address in the machine. Outside of a cloud

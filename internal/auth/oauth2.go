@@ -166,7 +166,7 @@ func (a *oauth2ClientCredentialsAuth) Apply(req *http.Request) error {
 	tok, err := l.source.Token()
 	if err != nil {
 		p := says(err)
-		return &problem{"oauth2_client_credentials: fetch token: " + p.text, p.later}
+		return p.with("oauth2_client_credentials: fetch token: %s")
 	}
 	tok.SetAuthHeader(req)
 	return nil
