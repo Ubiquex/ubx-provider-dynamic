@@ -940,19 +940,28 @@ func (s *Standin) fixed(t *thing, was, is, sent map[string]any) []string {
 		}
 		marks = append(marks, s.spec.thingIn(get, place), s.spec.bodyOf(t.home.ops["PATCH"]), s.spec.bodyOf(t.home.ops["PUT"]))
 	}
-	var walk func(was, is, sent map[string]any, schema any, at []string) []string
-	walk = func(was, is, sent map[string]any, schema any, at []string) []string {
-		props := s.spec.allProps(schema)
-		for _, name := range sortedKeys(props) {
+	// marks go down together with the values. A type with a hundred kinds takes
+	// too long if each property is looked up from the top.
+	var walk func(was, is, sent map[string]any, marks []any, at []string) []string
+	walk = func(was, is, sent map[string]any, marks []any, at []string) []string {
+		props := make([]map[string]any, len(marks))
+		for i, schema := range marks {
+			props[i] = s.spec.allProps(schema)
+		}
+		for _, name := range sortedKeys(props[0]) {
 			here := append(slices.Clone(at), name)
 			a, b := was[name], is[name]
-			if !s.spec.onlyCreated(here, marks) {
+			below := make([]any, len(marks))
+			for i := range marks {
+				below[i] = props[i][name]
+			}
+			if !s.spec.onlyCreated(nil, below) {
 				if y, ok := b.(map[string]any); ok && len(here) < deepest {
 					y = maps.Clone(y)
 					is[name] = y
 					x, _ := a.(map[string]any)
 					z, _ := sent[name].(map[string]any)
-					if deeper := walk(x, y, z, props[name], here); deeper != nil {
+					if deeper := walk(x, y, z, below, here); deeper != nil {
 						return deeper
 					}
 				}
@@ -973,7 +982,7 @@ func (s *Standin) fixed(t *thing, was, is, sent map[string]any) []string {
 		}
 		return nil
 	}
-	return walk(was, is, sent, t.create, nil)
+	return walk(was, is, sent, marks, nil)
 }
 
 // leaveOut takes what was taken out of an answer, which has everything that
