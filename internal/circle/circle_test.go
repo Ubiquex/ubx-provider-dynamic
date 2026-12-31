@@ -104,7 +104,7 @@ func TestCircle(t *testing.T) {
 				t.Error(err)
 			}
 			n := s.p.refused
-			t.Logf("%d changes were refused with nothing sent and %d by the API", n[0], n[1])
+			t.Logf("%d changes were refused with nothing sent, %d by the API, and %d can be tried again", n[0], n[1], n[2])
 			if n[0] < len(s.p.schemas) || n[1] < len(s.p.schemas) {
 				t.Error("that is less than one of each for a type")
 			}

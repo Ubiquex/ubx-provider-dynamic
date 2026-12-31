@@ -62,8 +62,9 @@ type provider struct {
 	log    func(typeName string) []standin.Exchange
 	mu     sync.Mutex
 	broken []string
-	// refused is how many changes were refused with nothing sent, and by the API.
-	refused [2]int
+	// refused is how many changes were refused with nothing sent, by the API, and
+	// before the API was asked for a change because of what it is in.
+	refused [3]int
 }
 
 // refusal is an answer with an error in it. An error without an answer is another
@@ -318,6 +319,8 @@ func (p *provider) send(ctx context.Context, typeName string, req *dynamicpb.Mes
 		switch {
 		case says.unsent:
 			p.refused[0]++
+		case strings.Contains(says.text, notThere):
+			p.refused[2]++
 		default:
 			p.refused[1]++
 		}
@@ -346,8 +349,10 @@ func saysOfSent(err error, sent []standin.Exchange) string {
 		return "" // it went well, or nobody knows how it went
 	case says.unsent && write != nil:
 		return fmt.Sprintf("it says that nothing was sent, and the API got %s. %s", write, says)
-	case !says.unsent && write == nil:
+	case !says.unsent && write == nil && !strings.Contains(says.text, notThere):
 		return "it doesn't say that nothing was sent, and the API got nothing that changes something. " + says.text
+	case says.unsent && strings.Contains(says.text, notThere):
+		return "ubx doesn't try it again, and what it is in can be there in a moment. " + says.text
 	}
 	return ""
 }

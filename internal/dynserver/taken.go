@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/getkin/kin-openapi/openapi3"
@@ -76,6 +77,22 @@ func (rt *ResourceType) free(ctx context.Context, planned tftypes.Value) error {
 		return fmt.Errorf("the read that says whether it is there already failed. Nothing was sent. %w", err)
 	}
 	return errors.New(rt.exists(path))
+}
+
+// notThereYet is that the API answered the read before a create with something
+// else than a 404, and says in it that something isn't there. That can be what
+// the new thing is in, made a moment ago in the same change and not to be seen
+// yet. ubx tries such a create again, by these words in its error, and only if it
+// has no mark for "nothing was sent" (looksNotFound in core/executor/ship.go).
+func notThereYet(err error) bool {
+	var refused *restexec.APIError
+	if !errors.As(err, &refused) {
+		return false
+	}
+	text := strings.ToLower(refused.Text())
+	return slices.ContainsFunc([]string{"not found", "does not exist", "doesn't exist", "no such", "cannot be found", "could not be found"}, func(words string) bool {
+		return strings.Contains(text, words)
+	})
 }
 
 // exists is the answer to a create of something that is there.

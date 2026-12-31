@@ -480,6 +480,9 @@ func (s *Server) applyCreate(ctx context.Context, rt *ResourceType, req *tfproto
 		return unsent.Refuse("create resource", err.Error())
 	}
 	if err := rt.free(ctx, planned); err != nil {
+		if notThereYet(err) {
+			return unmarked("create resource", err.Error()), nil
+		}
 		return unsent.Refuse("create resource", err.Error())
 	}
 	doCtx, cancel := withOperationTimeout(ctx, rt.Timeouts.Create)

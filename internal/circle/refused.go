@@ -12,7 +12,10 @@ import (
 // (provider.send). What is here makes more of them end with an error, each in
 // another place. How they end isn't looked at.
 
-const denied = "the login has no right to do this"
+const (
+	denied   = "the login has no right to do this"
+	notThere = "what it is in does not exist"
+)
 
 // refusedCreates are creates that don't get far. Afterwards the API is as it was.
 func (r *round) refusedCreates(plan tftypes.Value) {
@@ -25,8 +28,10 @@ func (r *round) refusedCreates(plan tftypes.Value) {
 	r.p.apply(r.ctx, r.def.name, null, tftypes.NewValue(r.schema.object, none)) // nothing is set
 	r.p.apply(r.ctx, r.def.name, null, plan)
 	if r.def.method == "PUT" { // it reads first
-		r.api.Deny(standin.Deny{Reads: true, Writes: true, Text: denied})
-		r.p.apply(r.ctx, r.def.name, null, plan)
+		for _, text := range []string{denied, notThere} {
+			r.api.Deny(standin.Deny{Reads: true, Writes: true, Text: text})
+			r.p.apply(r.ctx, r.def.name, null, plan)
+		}
 	}
 	r.api.Reset()
 }

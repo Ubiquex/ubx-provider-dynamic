@@ -10,6 +10,7 @@ func TestACreateNeverTakesOverWhatIsThere(t *testing.T) {
 	spec := one(thing(`"size": {"type": "integer"}`), "", thing(`"size": {"type": "integer"}`))
 	fresh := strings.Replace(spec, `"put": {`, `"put": {"parameters": [{"name": "If-None-Match", "in": "header", "schema": {"type": "string"}}], `, 1)
 	is, isnt, made := says{200, nil, `{"size": 9}`}, says{404, nil, `{}`}, says{200, nil, `{"size": 1}`}
+	const box = `{"error": {"message": "The box 'b' could not be found."}}`
 	for _, c := range []struct {
 		does, spec string
 		look, put  says
@@ -22,6 +23,8 @@ func TestACreateNeverTakesOverWhatIsThere(t *testing.T) {
 		{"somebody's thing is there", spec, is, made, 0, "there is a test_thing at /things/a already", "", true},
 		{"it comes after the read", fresh, isnt, says{412, nil, `{}`}, 1, "there is a test_thing at /things/a already", "*", false},
 		{"the login can't read", spec, says{403, nil, `{}`}, made, 0, "Nothing was sent", "", true},
+		{"what it is in can't be seen yet, so ubx tries again", spec, says{403, nil, box}, made, 0, "could not be found", "", false},
+		{"the same from the PUT", spec, isnt, says{400, nil, box}, 1, "could not be found", "", false},
 		{"the API is away", spec, says{503, nil, `{}`}, made, 0, "Nothing was sent", "", true},
 	} {
 		x := newAPI(t, c.spec)

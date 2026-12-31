@@ -697,6 +697,11 @@ API. Reads may have been made. Every other error has no mark, also when the API
 refused the request, because a mark that is wrong could make two of something, and
 one that is missing only costs a look.
 
+There is one refusal with nothing sent that has no mark either. A create with a PUT
+reads first, and the API can answer that what the new thing is in doesn't exist. If
+that was made a moment ago in the same change, `ubx` tries the create again, and it
+does that only without the mark.
+
 The circle compares the answer to every change of every type with the requests that
 the stand-in got.
 
