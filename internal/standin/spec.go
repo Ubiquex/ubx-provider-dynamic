@@ -327,6 +327,9 @@ func (s *Spec) matches(r *route, template, parts []string, values map[string]str
 		if !strings.HasPrefix(part, before) || !strings.HasSuffix(part, after) {
 			return false
 		}
+		if name, ok := whole(strings.TrimSuffix(t, after)); ok { // {secretsId}:addVersion
+			values[name] = unescape(strings.TrimSuffix(part, after))
+		}
 	case t != part && !(s.fold && strings.EqualFold(t, part)):
 		return false
 	}
@@ -334,9 +337,17 @@ func (s *Spec) matches(r *route, template, parts []string, values map[string]str
 }
 
 func fixedFirst(a, b []string) bool {
+	free := func(part string) int { // {id}:enable goes before {id}
+		if _, all := whole(part); all {
+			return 2
+		} else if strings.Contains(part, "{") {
+			return 1
+		}
+		return 0
+	}
 	for i := range min(len(a), len(b)) {
-		if x, y := strings.Contains(a[i], "{"), strings.Contains(b[i], "{"); x != y {
-			return y
+		if x, y := free(a[i]), free(b[i]); x != y {
+			return x < y
 		}
 	}
 	return len(a) > len(b)

@@ -161,7 +161,9 @@ func buildParamAttrs(get *rawMethod, typeName string, tr *uschema.Translator) []
 	s := openapi3.NewObjectSchema()
 	for _, name := range names {
 		p := get.Parameters[name]
-		s.WithPropertyRef(name, openapi3.NewSchemaRef("", paramPrimitiveSchema(p.Type)))
+		one := paramPrimitiveSchema(p.Type)
+		one.Description, one.Pattern = p.Description, p.Pattern
+		s.WithPropertyRef(name, one.NewRef())
 		if p.Required {
 			s.Required = append(s.Required, name)
 		}

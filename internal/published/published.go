@@ -19,8 +19,21 @@ import (
 var list string
 
 // Snapshot is one line of snapshots.txt.
+//
+// Made is for a snapshot that isn't published yet: the tests use the one that is
+// made from the list in internal/specs, and Made is its Digest. The published one
+// at Version is what it is made after. When the new one is published it has the
+// same digest, and then Version and Commit are the new ones and Made goes away.
 type Snapshot struct {
-	Name, Version, Commit string
+	Name, Version, Commit, Made string
+}
+
+// String is how the files with results call it.
+func (s Snapshot) String() string {
+	if s.Made != "" {
+		return s.Name + " after " + s.Version
+	}
+	return s.Name + " " + s.Version
 }
 
 // All are the snapshots of snapshots.txt.
@@ -28,7 +41,8 @@ func All() []Snapshot {
 	var out []Snapshot
 	for line := range strings.Lines(list) {
 		f := strings.Fields(line)
-		out = append(out, Snapshot{f[0], f[1], f[2]})
+		f = append(f, "")
+		out = append(out, Snapshot{f[0], f[1], f[2], f[3]})
 	}
 	return out
 }
@@ -57,7 +71,14 @@ func Dir(t testing.TB, name string) string {
 		if got := strings.TrimSpace(string(head)); got != s.Commit {
 			t.Fatalf("%s is at %s, and snapshots.txt has %s, %s: call scripts/fetch-schemas.sh again", dir, got, s.Version, s.Commit)
 		}
-		return dir
+		if s.Made == "" {
+			return dir
+		}
+		made := dir + "-made"
+		if got, err := Digest(made); err != nil || got != s.Made {
+			t.Fatalf("%s has the digest %q, and snapshots.txt has %q (%v): remove it and call scripts/fetch-schemas.sh again. If the list or the code that makes it has changed, write the new digest down", made, got, s.Made, err)
+		}
+		return made
 	}
 	t.Fatalf("snapshots.txt has no %s", name)
 	return ""

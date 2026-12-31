@@ -1,9 +1,11 @@
-# google v3.0.0: 2176 paths can be read and deleted. 1604 have a type that is offered, and these 572 don't.
+# google after v3.0.0: 2242 paths can be read and deleted. 1659 have a type that is offered, and these 583 don't.
 # path, member, the name of the type if it has one, and why. go test ./internal/circle -run Paths -update writes this file.
 /androidenterprise/v1/enterprises/{enterprise_id}/users/{user_id}/devices/{device_id}/installs/{install_id}	google_androidenterprise		nothing in the spec creates it
 /androidenterprise/v1/enterprises/{enterprise_id}/users/{user_id}/devices/{device_id}/managedConfigurationsForDevice/{managed_configuration_for_device_id}	google_androidenterprise		nothing in the spec creates it
 /androidenterprise/v1/enterprises/{enterprise_id}/users/{user_id}/entitlements/{entitlement_id}	google_androidenterprise		nothing in the spec creates it
 /androidenterprise/v1/enterprises/{enterprise_id}/users/{user_id}/managedConfigurationsForUser/{managed_configuration_for_user_id}	google_androidenterprise		nothing in the spec creates it
+/dns/v1/projects/{project}/locations/{location}/operations/{operation_id}	google_dns		nothing in the spec creates it
+/dns/v1beta2/projects/{project}/locations/{location}/operations/{operation_id}	google_dns_v1beta2		nothing in the spec creates it
 /locations/global/operations/{operation}	google		nothing in the spec creates it
 /locations/global/operations/{operation}	google_compute_alpha		nothing in the spec creates it
 /locations/global/operations/{operation}	google_compute_beta		nothing in the spec creates it
@@ -33,6 +35,7 @@
 /v1/apps/{app_id}/services/{service_id}	google_appengine		nothing in the spec creates it
 /v1/apps/{app_id}/services/{service_id}/versions/{version_id}/instances/{instance_id}	google_appengine		nothing in the spec creates it
 /v1/customJobs/{custom_job_id}/operations/{operation_id}	google_aiplatform		nothing in the spec creates it
+/v1/customers/{customer_id}/chromeBrowsers/{chrome_browser_id}	google_chromemanagement		nothing in the spec creates it
 /v1/customers/{customer_id}/profiles/{profile_id}	google_chromemanagement		nothing in the spec creates it
 /v1/dataLabelingJobs/{data_labeling_job_id}/operations/{operation_id}	google_aiplatform		nothing in the spec creates it
 /v1/datasets/{dataset_id}	google_aiplatform		it is google_vertex_ai_dataset, and ubx uses its other address
@@ -78,6 +81,8 @@
 /v1/operations/{operation_id}	google_accesscontextmanager		nothing in the spec creates it
 /v1/operations/{operation_id}	google_aiplatform		nothing in the spec creates it
 /v1/operations/{operation_id}	google_cloudchannel		nothing in the spec creates it
+/v1/operations/{operation_id}	google_servicenetworking		nothing in the spec creates it
+/v1/operations/{operation_id}	google_serviceusage		nothing in the spec creates it
 /v1/operations/{operation_id}	google_vision		nothing in the spec creates it
 /v1/organizations/{organization}/analytics/datastores/{datastore_id}	google_apigee	google_apigee_analytics_datastore	the API gives it an ID when it is created, and the spec doesn't say where the answer has it
 /v1/organizations/{organization}/apiproducts/{api_product_id}/attributes/{attribute_id}	google_apigee		nothing in the spec creates it
@@ -186,7 +191,6 @@
 /v1/projects/{project}/locations/{location}/operations/{operation_id}	google_composer		nothing in the spec creates it
 /v1/projects/{project}/locations/{location}/operations/{operation_id}	google_config		nothing in the spec creates it
 /v1/projects/{project}/locations/{location}/operations/{operation_id}	google_connectors		nothing in the spec creates it
-/v1/projects/{project}/locations/{location}/operations/{operation_id}	google_datacatalog		nothing in the spec creates it
 /v1/projects/{project}/locations/{location}/operations/{operation_id}	google_dataform		nothing in the spec creates it
 /v1/projects/{project}/locations/{location}/operations/{operation_id}	google_datafusion		nothing in the spec creates it
 /v1/projects/{project}/locations/{location}/operations/{operation_id}	google_datalineage		nothing in the spec creates it
@@ -243,6 +247,7 @@
 /v1/projects/{project}/locations/{location}/reasoningEngines/{reasoning_engine_id}/sandboxEnvironmentTemplates/{sandbox_environment_template_id}/operations/{operation_id}	google_aiplatform		nothing in the spec creates it
 /v1/projects/{project}/locations/{location}/reasoningEngines/{reasoning_engine_id}/sandboxEnvironments/{sandbox_environment_id}/operations/{operation_id}	google_aiplatform		nothing in the spec creates it
 /v1/projects/{project}/locations/{location}/reasoningEngines/{reasoning_engine_id}/sessions/{session_id}/operations/{operation_id}	google_aiplatform		nothing in the spec creates it
+/v1/projects/{project}/locations/{location}/registrations/{registration_id}	google_domains		nothing in the spec creates it
 /v1/projects/{project}/locations/{location}/repositories/{repository_id}/files/{file_id}	google_artifactregistry		nothing in the spec creates it
 /v1/projects/{project}/locations/{location}/repositories/{repository_id}/packages/{package_id}	google_artifactregistry		nothing in the spec creates it
 /v1/projects/{project}/locations/{location}/repositories/{repository_id}/packages/{package_id}/versions/{version_id}	google_artifactregistry		nothing in the spec creates it
@@ -350,6 +355,7 @@
 /v1beta/projects/{project}/locations/{location}/services/{service_id}/migrationExecutions/{migration_execution_id}	google_metastore_v1beta		nothing in the spec creates it
 /v1beta1/agents/{agent_id}/operations/{operation_id}	google_aiplatform_v1beta1		nothing in the spec creates it
 /v1beta1/apps/{app_id}/operations/{operation_id}	google_aiplatform_v1beta1		nothing in the spec creates it
+/v1beta1/collaborativeProjects/{collaborative_project_id}/operations/{operation_id}	google_aiplatform_v1beta1		nothing in the spec creates it
 /v1beta1/customJobs/{custom_job_id}/operations/{operation_id}	google_aiplatform_v1beta1		nothing in the spec creates it
 /v1beta1/dataLabelingJobs/{data_labeling_job_id}/operations/{operation_id}	google_aiplatform_v1beta1		nothing in the spec creates it
 /v1beta1/datasets/{dataset_id}	google_aiplatform_v1beta1		it is google_vertex_ai_v1beta1_dataset, and ubx uses its other address
@@ -367,7 +373,6 @@
 /v1beta1/evaluationMetrics/{evaluation_metric_id}/operations/{operation_id}	google_aiplatform_v1beta1		nothing in the spec creates it
 /v1beta1/evaluationRuns/{evaluation_run_id}/operations/{operation_id}	google_aiplatform_v1beta1		nothing in the spec creates it
 /v1beta1/evaluationSets/{evaluation_set_id}/operations/{operation_id}	google_aiplatform_v1beta1		nothing in the spec creates it
-/v1beta1/evaluationTasks/{evaluation_task_id}/operations/{operation_id}	google_aiplatform_v1beta1		nothing in the spec creates it
 /v1beta1/exampleStores/{example_store_id}/operations/{operation_id}	google_aiplatform_v1beta1		nothing in the spec creates it
 /v1beta1/extensionControllers/{extension_controller_id}/operations/{operation_id}	google_aiplatform_v1beta1		nothing in the spec creates it
 /v1beta1/extensions/{extension_id}/operations/{operation_id}	google_aiplatform_v1beta1		nothing in the spec creates it
@@ -392,6 +397,7 @@
 /v1beta1/metadataStores/{metadata_store_id}/operations/{operation_id}	google_aiplatform_v1beta1		nothing in the spec creates it
 /v1beta1/migratableResources/{migratable_resource_id}/operations/{operation_id}	google_aiplatform_v1beta1		nothing in the spec creates it
 /v1beta1/modelDeploymentMonitoringJobs/{model_deployment_monitoring_job_id}/operations/{operation_id}	google_aiplatform_v1beta1		nothing in the spec creates it
+/v1beta1/modelDevelopmentSessions/{model_development_session_id}/operations/{operation_id}	google_aiplatform_v1beta1		nothing in the spec creates it
 /v1beta1/modelMonitors/{model_monitor_id}/operations/{operation_id}	google_aiplatform_v1beta1		nothing in the spec creates it
 /v1beta1/models/{model_id}/evaluations/{evaluation_id}/operations/{operation_id}	google_aiplatform_v1beta1		nothing in the spec creates it
 /v1beta1/models/{model_id}/operations/{operation_id}	google_aiplatform_v1beta1		nothing in the spec creates it
@@ -415,6 +421,7 @@
 /v1beta1/projects/{project}/locations/{location}/backupCollections/{backup_collection_id}/backups/{backup_id}	google_redis_v1beta1		nothing in the spec creates it
 /v1beta1/projects/{project}/locations/{location}/clusters/{cluster_id}/tokenAuthUsers/{token_auth_user_id}	google_redis_v1beta1		nothing in the spec creates it
 /v1beta1/projects/{project}/locations/{location}/clusters/{cluster_id}/tokenAuthUsers/{token_auth_user_id}/authTokens/{auth_token_id}	google_redis_v1beta1		nothing in the spec creates it
+/v1beta1/projects/{project}/locations/{location}/collaborativeProjects/{collaborative_project_id}/operations/{operation_id}	google_aiplatform_v1beta1		nothing in the spec creates it
 /v1beta1/projects/{project}/locations/{location}/customJobs/{custom_job_id}/operations/{operation_id}	google_aiplatform_v1beta1		nothing in the spec creates it
 /v1beta1/projects/{project}/locations/{location}/dataLabelingJobs/{data_labeling_job_id}/operations/{operation_id}	google_aiplatform_v1beta1		nothing in the spec creates it
 /v1beta1/projects/{project}/locations/{location}/datasets/{dataset_id}/annotationSpecs/{annotation_spec_id}/operations/{operation_id}	google_aiplatform_v1beta1		nothing in the spec creates it
@@ -430,7 +437,6 @@
 /v1beta1/projects/{project}/locations/{location}/evaluationMetrics/{evaluation_metric_id}/operations/{operation_id}	google_aiplatform_v1beta1		nothing in the spec creates it
 /v1beta1/projects/{project}/locations/{location}/evaluationRuns/{evaluation_run_id}/operations/{operation_id}	google_aiplatform_v1beta1		nothing in the spec creates it
 /v1beta1/projects/{project}/locations/{location}/evaluationSets/{evaluation_set_id}/operations/{operation_id}	google_aiplatform_v1beta1		nothing in the spec creates it
-/v1beta1/projects/{project}/locations/{location}/evaluationTasks/{evaluation_task_id}/operations/{operation_id}	google_aiplatform_v1beta1		nothing in the spec creates it
 /v1beta1/projects/{project}/locations/{location}/exampleStores/{example_store_id}/operations/{operation_id}	google_aiplatform_v1beta1		nothing in the spec creates it
 /v1beta1/projects/{project}/locations/{location}/extensionControllers/{extension_controller_id}/operations/{operation_id}	google_aiplatform_v1beta1		nothing in the spec creates it
 /v1beta1/projects/{project}/locations/{location}/extensions/{extension_id}	google_aiplatform_v1beta1		nothing in the spec creates it
@@ -454,6 +460,7 @@
 /v1beta1/projects/{project}/locations/{location}/metadataStores/{metadata_store_id}/operations/{operation_id}	google_aiplatform_v1beta1		nothing in the spec creates it
 /v1beta1/projects/{project}/locations/{location}/migratableResources/{migratable_resource_id}/operations/{operation_id}	google_aiplatform_v1beta1		nothing in the spec creates it
 /v1beta1/projects/{project}/locations/{location}/modelDeploymentMonitoringJobs/{model_deployment_monitoring_job_id}/operations/{operation_id}	google_aiplatform_v1beta1		nothing in the spec creates it
+/v1beta1/projects/{project}/locations/{location}/modelDevelopmentSessions/{model_development_session_id}/operations/{operation_id}	google_aiplatform_v1beta1		nothing in the spec creates it
 /v1beta1/projects/{project}/locations/{location}/modelMonitors/{model_monitor_id}/operations/{operation_id}	google_aiplatform_v1beta1		nothing in the spec creates it
 /v1beta1/projects/{project}/locations/{location}/models/{model_id}	google_aiplatform_v1beta1		nothing in the spec creates it
 /v1beta1/projects/{project}/locations/{location}/models/{model_id}/evaluations/{evaluation_id}/operations/{operation_id}	google_aiplatform_v1beta1		nothing in the spec creates it
@@ -497,9 +504,9 @@
 /v1beta1/projects/{project}/locations/{location}/repositories/{repository_id}/packages/{package_id}/versions/{version_id}	google_artifactregistry_v1beta1		nothing in the spec creates it
 /v1beta1/projects/{project}/locations/{location}/schedules/{schedule_id}/operations/{operation_id}	google_aiplatform_v1beta1		nothing in the spec creates it
 /v1beta1/projects/{project}/locations/{location}/semanticGovernancePolicies/{semantic_governance_policy_id}/operations/{operation_id}	google_aiplatform_v1beta1		nothing in the spec creates it
+/v1beta1/projects/{project}/locations/{location}/semanticGovernancePolicySets/{semantic_governance_policy_set_id}/operations/{operation_id}	google_aiplatform_v1beta1		nothing in the spec creates it
 /v1beta1/projects/{project}/locations/{location}/servingProfiles/{serving_profile_id}/operations/{operation_id}	google_aiplatform_v1beta1		nothing in the spec creates it
 /v1beta1/projects/{project}/locations/{location}/skills/{skill_id}/operations/{operation_id}	google_aiplatform_v1beta1		nothing in the spec creates it
-/v1beta1/projects/{project}/locations/{location}/solvers/{solver_id}/operations/{operation_id}	google_aiplatform_v1beta1		nothing in the spec creates it
 /v1beta1/projects/{project}/locations/{location}/specialistPools/{specialist_pool_id}/operations/{operation_id}	google_aiplatform_v1beta1		nothing in the spec creates it
 /v1beta1/projects/{project}/locations/{location}/studies/{study_id}/operations/{operation_id}	google_aiplatform_v1beta1		nothing in the spec creates it
 /v1beta1/projects/{project}/locations/{location}/studies/{study_id}/trials/{trial_id}/operations/{operation_id}	google_aiplatform_v1beta1		nothing in the spec creates it
@@ -510,6 +517,7 @@
 /v1beta1/projects/{project}/locations/{location}/tensorboards/{tensorboard_id}/operations/{operation_id}	google_aiplatform_v1beta1		nothing in the spec creates it
 /v1beta1/projects/{project}/locations/{location}/trainingPipelines/{training_pipeline_id}/operations/{operation_id}	google_aiplatform_v1beta1		nothing in the spec creates it
 /v1beta1/projects/{project}/locations/{location}/tuningJobs/{tuning_job_id}/operations/{operation_id}	google_aiplatform_v1beta1		nothing in the spec creates it
+/v1beta1/projects/{project}/sites/{site_id}/domains/{domain_id}	google_firebasehosting	google_firebase_hosting_v1beta1_site_domain	the API gives it an ID when it is created, and the spec doesn't say where the answer has it
 /v1beta1/ragCorpora/{rag_corpus_id}/operations/{operation_id}	google_aiplatform_v1beta1		nothing in the spec creates it
 /v1beta1/ragCorpora/{rag_corpus_id}/ragFiles/{rag_file_id}/operations/{operation_id}	google_aiplatform_v1beta1		nothing in the spec creates it
 /v1beta1/ragEngineConfig/operations/{operation_id}	google_aiplatform_v1beta1		nothing in the spec creates it
@@ -530,9 +538,12 @@
 /v1beta1/reasoningEngines/{reasoning_engine_id}/sessions/{session_id}/operations/{operation_id}	google_aiplatform_v1beta1		nothing in the spec creates it
 /v1beta1/schedules/{schedule_id}/operations/{operation_id}	google_aiplatform_v1beta1		nothing in the spec creates it
 /v1beta1/semanticGovernancePolicies/{semantic_governance_policy_id}/operations/{operation_id}	google_aiplatform_v1beta1		nothing in the spec creates it
+/v1beta1/semanticGovernancePolicySets/{semantic_governance_policy_set_id}/operations/{operation_id}	google_aiplatform_v1beta1		nothing in the spec creates it
 /v1beta1/servingProfiles/{serving_profile_id}/operations/{operation_id}	google_aiplatform_v1beta1		nothing in the spec creates it
+/v1beta1/sites/{site_id}/channels/{channel_id}	google_firebasehosting		it is google_firebase_hosting_v1beta1_site_channel, and ubx uses its other address
+/v1beta1/sites/{site_id}/domains/{domain_id}	google_firebasehosting		it is google_firebase_hosting_v1beta1_site_domain, and ubx uses its other address
+/v1beta1/sites/{site_id}/versions/{version_id}	google_firebasehosting		it is google_firebase_hosting_v1beta1_site_version, and ubx uses its other address
 /v1beta1/skills/{skill_id}/operations/{operation_id}	google_aiplatform_v1beta1		nothing in the spec creates it
-/v1beta1/solvers/{solver_id}/operations/{operation_id}	google_aiplatform_v1beta1		nothing in the spec creates it
 /v1beta1/specialistPools/{specialist_pool_id}/operations/{operation_id}	google_aiplatform_v1beta1		nothing in the spec creates it
 /v1beta1/studies/{study_id}/operations/{operation_id}	google_aiplatform_v1beta1		nothing in the spec creates it
 /v1beta1/studies/{study_id}/trials/{trial_id}/operations/{operation_id}	google_aiplatform_v1beta1		nothing in the spec creates it

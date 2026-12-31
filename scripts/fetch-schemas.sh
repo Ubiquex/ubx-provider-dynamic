@@ -6,16 +6,22 @@
 #   UBX_SCHEMAS=<dir> go test ./internal/standin ./internal/circle
 #
 # A tag can be moved, so the commit counts. The repositories are public.
+#
+# A line with a digest behind the commit is a snapshot that isn't published yet.
+# It is made here from the list in internal/specs, after the published one.
 set -euo pipefail
 
 dir=${1:?"usage: $0 <dir>"}
-list=$(cd "$(dirname "$0")/.." && pwd)/internal/published/snapshots.txt
+repo=$(cd "$(dirname "$0")/.." && pwd)
+list=$repo/internal/published/snapshots.txt
 mkdir -p "$dir"
+dir=$(cd "$dir" && pwd)
 
 fetch() {
-  local name=$1 version=$2 commit=$3 to=$dir/$1
+  local name=$1 version=$2 commit=$3 made=$4 to=$dir/$1
   if [ "$(git -C "$to" rev-parse HEAD 2>/dev/null)" = "$commit" ]; then
     echo "$name $version is there"
+    make "$name" "$made"
     return
   fi
   if [ -e "$to" ]; then
@@ -31,11 +37,30 @@ fetch() {
     return 1
   fi
   echo "$name $version"
+  make "$name" "$made"
+}
+
+make() {
+  local name=$1 made=$2 to=$dir/$1-made
+  if [ -z "$made" ]; then
+    return
+  fi
+  if [ ! -e "$to" ]; then
+    (cd "$repo" && go run ./cmd/ubx-provider-dynamic --generate-snapshot-group "$to" --group-repo-name "$name" \
+      --group-list internal/specs --prev-snapshot "$dir/$name" --allow-dev-binary) || return 1
+  fi
+  local got
+  got=$(cd "$repo" && go run ./cmd/spec-list digest "$to")
+  if [ "$got" != "$made" ]; then
+    echo "$to has the digest $got, and snapshots.txt has $made. If the list or the code that makes it has changed, write the new one down. If not, remove $to and try again." >&2
+    return 1
+  fi
+  echo "$name made from the list"
 }
 
 jobs=()
-while read -r name version commit; do
-  fetch "$name" "$version" "$commit" &
+while read -r name version commit made; do
+  fetch "$name" "$version" "$commit" "$made" &
   jobs+=($!)
 done <"$list"
 failed=0

@@ -2,6 +2,7 @@ package discoverydoc
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -36,6 +37,23 @@ func marksOf(description string) marks {
 		}
 		description = description[at[1]:]
 	}
+}
+
+// marks are the ones of a property. Some documents, compute among them, have an
+// annotation with the methods that need it, and nothing in the description.
+//
+// Only the methods that make something count. What else is required in a change
+// is what the thing has already. The method doesn't always belong to the thing:
+// the name of a FutureReservation is required for compute.instances.insert.
+func (s *rawSchema) marks() marks {
+	m := marksOf(s.Description)
+	if s.Annotations != nil && slices.ContainsFunc(s.Annotations.Required, func(id string) bool {
+		verb := id[strings.LastIndex(id, ".")+1:]
+		return verb == "insert" || strings.HasPrefix(verb, "create")
+	}) {
+		m.required = true
+	}
+	return m
 }
 
 // mutability is x-ms-mutability for the marks, or nil if there is nothing to say.

@@ -271,7 +271,26 @@ func isList(p *openapi3.SchemaRef) bool {
 // join is a schema for what any of these are. Objects become one with the
 // properties of all of them, and lists one with the elements of all of them.
 func join(refs openapi3.SchemaRefs) *openapi3.SchemaRef {
+	// One of them can have a mark beside its reference, as the secretSource of a
+	// managed certificate in Azure, which only the API sets. A user can still set
+	// it in the others, so the one with the fewest marks counts.
+	marks := func(p *openapi3.SchemaRef) int {
+		switch {
+		case ReadOnly(p):
+			return 2
+		case Fixed(p) || Hidden(p):
+			return 1
+		}
+		return 0
+	}
 	of := different(refs)
+	for i := range of {
+		for _, p := range refs {
+			if p.Value == of[i].Value && marks(p) < marks(of[i]) {
+				of[i] = p
+			}
+		}
+	}
 	if len(of) == 0 {
 		return refs[0]
 	}

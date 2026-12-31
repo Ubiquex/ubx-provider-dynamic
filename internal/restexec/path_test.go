@@ -25,3 +25,14 @@ func TestBuildPath(t *testing.T) {
 		}
 	}
 }
+
+// Google writes a method that isn't one of HTTP behind the thing.
+func TestBuildPathWithAVerb(t *testing.T) {
+	got, err := BuildPath("/v1/projects/{project}/secrets/{secret_id}:addVersion", map[string]string{"project": "p", "secret_id": "a:b/c"})
+	if want := "/v1/projects/p/secrets/a:b%2Fc:addVersion"; got != want || err != nil {
+		t.Errorf("got %q, want %q (%v)", got, want, err)
+	}
+	if got, err := BuildPath("/v1/secrets/{secret_id}:addVersion", nil); err == nil {
+		t.Errorf("without the secret it is %q", got)
+	}
+}

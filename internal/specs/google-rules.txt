@@ -1,0 +1,80 @@
+# Which documents of Google the provider is made from, beside the ones that it is made from already. No document
+# says of itself whether it is infrastructure, so a person does, here: an API, or one version of it, a reason
+# (Reasons in list.go), and why. "keep" uses it. An API with nothing to make, read and delete needs no line. One
+# that nobody has looked at is "new" in google-left-out.txt.
+
+# used
+cloudbuild.v1	keep	triggers, worker pools and the connections to GitHub Enterprise and Bitbucket Server are only here, and v2 has the repositories
+domains.v1	keep	the domains of a project
+firebasehosting.v1beta1	keep	sites, channels and domains. v1 has only operations
+firebasestorage.v1beta	keep	which buckets of a project belong to Firebase. There is no newer version
+integrations.v1	keep	the logins, certificates and Salesforce instances of Application Integration, which goes with the connectors
+monitoring.v1	keep	dashboards are only here, and v3 has the alerts
+servicenetworking.v1	keep	the private connections of a network to the services of Google
+serviceusage.v1	keep	which APIs are enabled for a project
+
+# another version is used, and lacks something
+compute.preview	only-there	a third version for previews, beside alpha and beta, which are used and have nearly all of it
+connectors.v2	data	the rows of the systems that a connector is for. v1 has the connectors
+dialogflow.v2	only-there	v3 is used, and v2beta1 for the older kind of agent. Models and datasets for conversations are only here
+notebooks.v1	only-there	v2 has the instances. Environments, executions and schedules are only here
+run.v1	only-there	the same services and jobs as in v2, at the addresses of Knative. Only domain mappings are nowhere else
+
+serviceusage.v1beta1	other-version	the same service at the address with a folder or an organization, for which none can be enabled
+
+# not infrastructure
+admin	workspace	users, groups and devices of a company in Google Workspace
+adexchangebuyer2	ads	auctions
+adsense	ads	reports for publishers
+adsenseplatform	ads	sites of publishers
+agenciesandbrands	ads	deals of agencies
+analyticsadmin	ads	properties of Google Analytics
+androidpublisher	shop	apps in Google Play
+authorizedbuyersmarketplace	ads	deals for advertising
+blogger	workspace	posts and pages of a blog
+calendar	workspace	events
+chat	workspace	messages and spaces
+classroom	workspace	courses
+cloudsearch	workspace	search in the data of Google Workspace
+cloudtrace.v2beta1	preview	a sink for traces, which no newer version has
+colaboratory.v1beta	preview	machines of Colab
+curationpartners	ads	audiences
+datamanager	ads	audiences
+deepreview	data	documents that are reviewed
+devicerun.v1alpha	preview	sessions on phones for tests
+dfareporting	ads	campaigns
+displayvideo	ads	campaigns
+doubleclickbidmanager	ads	reports
+drive	workspace	files
+drivelabels	workspace	labels of files
+factchecktools	shop	claims on pages
+fcm	data	who gets a message
+firebaseml.v1beta2	preview	models for phones, and no newer version has them
+fitness	data	what people do for their health
+gamesConfiguration	shop	games in Google Play
+gmail	workspace	mail
+gmailpostmastertools	workspace	how mail arrives
+jobs	data	jobs that companies offer
+keep	workspace	notes
+licensing	workspace	licenses of people for Google Workspace
+manufacturers	shop	products
+marketingplatformadmin	ads	who has access to advertising
+meet	workspace	meetings
+merchantapi	shop	products and offers
+mybusinessbusinessinformation	shop	businesses on the map
+mybusinessplaceactions	shop	links of businesses on the map
+people	workspace	contacts
+prod_tt_sasportal	other-version	"SAS Portal API (Testing)", and sasportal itself is used
+realtimebidding	ads	auctions
+recommendationengine	replaced	"we now highly recommend new customers to use Retail API"
+reseller	workspace	subscriptions to Google Workspace
+retail	data	the products of a shop for its search
+runtimeconfig.v1beta1	preview	variables for programs, which no newer version has
+script	workspace	scripts in documents
+searchconsole	shop	sites in Google Search
+streetviewpublish	shop	photos on the map
+tagmanager	ads	tags on pages
+tasks	workspace	lists of tasks
+vault	workspace	what a company keeps of its mail and files
+workspaceevents	workspace	events of Google Workspace
+youtubereporting	shop	reports about videos

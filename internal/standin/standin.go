@@ -665,8 +665,10 @@ func (s *Standin) answer(o *operation, t *thing, e *Exchange) any {
 		s.state(in, schema, t)
 		if t.home != nil && t.home.guarded() {
 			for _, m := range []map[string]any{in, asMap(in["properties"])} {
-				if m["etag"] != nil {
-					m["etag"] = t.etag()
+				for _, name := range []string{"etag", "eTag"} {
+					if m[name] != nil {
+						m[name] = t.etag()
+					}
 				}
 			}
 		}
@@ -994,10 +996,8 @@ func (s *Standin) fixedIn(marks []any, seen, was, is, sent map[string]any) []str
 				a = valueAt(seen, here)
 			}
 			null, told := sent[name]
-			x, _ := json.Marshal(a)
-			y, _ := json.Marshal(b)
 			switch {
-			case b != nil && string(x) != string(y), a != nil && told && null == nil:
+			case b != nil && !as(b, a, valueAt(seen, here)), a != nil && told && null == nil:
 				return here
 			case was[name] != nil && b == nil:
 				is[name] = a
@@ -1006,6 +1006,51 @@ func (s *Standin) fixedIn(marks []any, seen, was, is, sent map[string]any) []str
 		return nil
 	}
 	return walk(was, is, sent, marks, nil)
+}
+
+// as says that a value which can't be changed is sent as it is: everything in it
+// is what the create had, or what an answer shows. A client that read a thing
+// and sends it back changes nothing, though the create didn't have what the API
+// set by itself, and though the client leaves out what only the API can set.
+func as(sent, had, seen any) bool {
+	switch sent := sent.(type) {
+	case map[string]any:
+		had, _ := had.(map[string]any)
+		seen, _ := seen.(map[string]any)
+		if had == nil && seen == nil {
+			return false
+		}
+		for name, v := range sent {
+			if !as(v, had[name], seen[name]) {
+				return false
+			}
+		}
+		return true
+	case []any:
+		a, _ := had.([]any)
+		b, _ := seen.([]any)
+		if len(a) != len(sent) && len(b) != len(sent) {
+			return false
+		}
+		at := func(list []any, i int) any {
+			if len(list) != len(sent) {
+				return nil
+			}
+			return list[i]
+		}
+		for i, v := range sent {
+			if !as(v, at(a, i), at(b, i)) {
+				return false
+			}
+		}
+		return true
+	}
+	if had == nil {
+		had = seen
+	}
+	x, _ := json.Marshal(had)
+	y, _ := json.Marshal(sent)
+	return string(x) == string(y)
 }
 
 // leaveOut takes what was taken out of an answer, which has everything that

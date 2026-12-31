@@ -60,6 +60,10 @@ type Own struct {
 	// method of its own, which the provider doesn't send, and the name of that.
 	Apart map[string]string
 
+	// Gone, at the read of a thing, has the properties that say that it is
+	// destroyed, although it can be read: the value, or "" for any.
+	Gone map[string]string
+
 	// Work is what the answer says of work that goes on, or nil if the answer is
 	// the thing itself.
 	Work *Work

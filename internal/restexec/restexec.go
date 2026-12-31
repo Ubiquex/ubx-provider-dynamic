@@ -69,6 +69,11 @@ func NewClient(baseURL string, auth Authenticator) *Client {
 func BuildPath(template string, params map[string]string, whole ...string) (string, error) {
 	segs := strings.Split(template, "/")
 	for i, seg := range segs {
+		// A method of Google that isn't one of HTTP comes behind the thing: {secret_id}:addVersion.
+		seg, verb, own := strings.Cut(seg, "}:")
+		if own {
+			seg, verb = seg+"}", ":"+verb
+		}
 		if strings.HasPrefix(seg, "{") && strings.HasSuffix(seg, "}") {
 			name := strings.TrimSuffix(strings.TrimPrefix(seg, "{"), "}")
 			val, ok := params[name]
@@ -88,7 +93,7 @@ func BuildPath(template string, params map[string]string, whole ...string) (stri
 			if bad {
 				return "", fmt.Errorf("%q can't be the %s in %s. Nothing was sent", val, name, template)
 			}
-			segs[i] = strings.Join(parts, "/")
+			segs[i] = strings.Join(parts, "/") + verb
 		}
 	}
 	return strings.Join(segs, "/"), nil

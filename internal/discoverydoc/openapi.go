@@ -46,7 +46,7 @@ func (d *Document) OpenAPI() (*openapi3.T, error) {
 		Components: &openapi3.Components{Schemas: x.schemas},
 		Extensions: map[string]any{extension: d.at()},
 	}
-	if err := x.walk("", d.Resources); err != nil {
+	if err := x.walk("", d.Resources, nil); err != nil {
 		return nil, fmt.Errorf("the document of %s: %w", d.Name, err)
 	}
 	for name := range x.whole {
@@ -99,7 +99,7 @@ func (x *translation) schema(raw *rawSchema) *openapi3.SchemaRef {
 	}
 	if raw.Ref != "" {
 		out := x.ref(raw.Ref)
-		m := marksOf(raw.Description)
+		m := raw.marks()
 		if out.Ref == "" || !m.output && !raw.ReadOnly && m.mutability() == nil {
 			return out
 		}
@@ -122,7 +122,7 @@ func (x *translation) mark(s *openapi3.Schema, m marks) {
 }
 
 func (x *translation) fill(s *openapi3.Schema, raw *rawSchema) {
-	s.Description, s.Format = raw.Description, raw.Format
+	s.Description, s.Format, s.Pattern, s.Deprecated = raw.Description, raw.Format, raw.Pattern, raw.Deprecated
 	switch raw.Type {
 	case "object":
 		s.Type = &openapi3.Types{"object"}
@@ -136,7 +136,7 @@ func (x *translation) fill(s *openapi3.Schema, raw *rawSchema) {
 				}
 			}
 			s.WithPropertyRef(name, one)
-			if m := marksOf(p.Description); m.required && !m.output && !p.ReadOnly && !tag {
+			if m := p.marks(); m.required && !m.output && !p.ReadOnly && !tag {
 				s.Required = append(s.Required, name)
 			}
 		}
@@ -153,7 +153,7 @@ func (x *translation) fill(s *openapi3.Schema, raw *rawSchema) {
 			s.Enum = append(s.Enum, e)
 		}
 	}
-	m := marksOf(raw.Description)
+	m := raw.marks()
 	s.ReadOnly = raw.ReadOnly || m.output
 	x.mark(s, m)
 }
@@ -173,25 +173,29 @@ func (x *translation) noName(schema string) {
 	s.Required = slices.DeleteFunc(slices.Clone(s.Required), func(n string) bool { return n == "name" })
 }
 
-func (x *translation) walk(at string, resources map[string]*rawResource) error {
+func (x *translation) walk(at string, resources map[string]*rawResource, above map[string]*rawMethod) error {
 	for _, name := range sortedKeys(resources) {
 		r := resources[name]
 		if r == nil {
 			continue
 		}
-		if err := x.thing(name, r.Methods); err != nil {
+		if err := x.thing(name, r.Methods, above); err != nil {
 			return fmt.Errorf("%s%s: %w", at, name, err)
 		}
-		if err := x.walk(at+name+".", r.Resources); err != nil {
+		if err := x.walk(at+name+".", r.Resources, r.Methods); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-// thing puts the methods of one thing into the document.
-func (x *translation) thing(name string, methods map[string]*rawMethod) error {
+// thing puts the methods of one thing into the document. above are the methods
+// of what it is in.
+func (x *translation) thing(name string, methods, above map[string]*rawMethod) error {
 	methods = usual(methods)
+	if x.doc.Name == "serviceusage" {
+		inProjects(methods)
+	}
 	get := methods["get"]
 	if get == nil || get.Response == nil {
 		return nil // nothing at all
@@ -215,6 +219,16 @@ func (x *translation) thing(name string, methods map[string]*rawMethod) error {
 		return fmt.Errorf("two methods read %s", path)
 	}
 	item.Get = x.operation(get, "GET", path)
+	on, off := switched(methods, path)
+	if off != nil {
+		methods["delete"] = off
+		OwnOf(item.Get).Gone = goneIn(x.doc.Schemas[get.Response.Ref], "DISABLED")
+	}
+	if m := methods["destroy"]; methods["delete"] == nil && m != nil && pathOf(m) == path+":destroy" {
+		// A version of a secret stays for ever as a number without a value.
+		methods["delete"] = m
+		OwnOf(item.Get).Gone = goneIn(x.doc.Schemas[get.Response.Ref], "DESTROYED")
+	}
 	if m := methods["delete"]; m != nil {
 		item.Delete = x.operation(m, "DELETE", path)
 	}
@@ -241,19 +255,32 @@ func (x *translation) thing(name string, methods map[string]*rawMethod) error {
 		}
 	}
 	if create == nil {
+		// A secret has an addVersion, and its versions have no create.
+		if add := above["add"+strings.ToUpper(name[:1])+singularize(name[1:])]; add != nil && add.HTTPMethod == "POST" && add.Response != nil && add.Response.Ref == get.Response.Ref && strings.HasPrefix(pathOf(add), path[:strings.LastIndex(where, "/")]+":") {
+			create = add
+		}
+	}
+	if create == nil {
+		create = on
+	}
+	if create == nil {
 		return nil
 	}
 	// A record of a DNS zone is at its name and its type, and is made above both.
 	if at := pathOf(create); create.HTTPMethod == "POST" && at != where && strings.HasPrefix(path, at+"/{") {
 		where = at
 	}
-	if create.HTTPMethod == "PUT" && pathOf(create) == path {
+	if create.HTTPMethod == "PUT" && pathOf(create) == path || create == on {
 		method, where = "PUT", path
 	}
 	op := x.operation(create, method, where)
 	own := OwnOf(op)
 	x.body(op, own, create, get, params[len(params)-1])
+	plain, whole := maps.Clone(x.plain), maps.Clone(x.whole)
 	x.gives(own, create, get, params[len(params)-1])
+	if item.Delete == nil { // there is no type for it, so its name is nobody's matter: a build is made and stays
+		x.plain, x.whole = plain, whole
+	}
 	refer = own.Refer
 	if m := create.Response; m != nil && own.Work == nil && m.Ref != get.Response.Ref {
 		own.Secret = x.secret(m.Ref, get.Response.Ref, 2)
@@ -275,6 +302,54 @@ func (x *translation) thing(name string, methods map[string]*rawMethod) error {
 	}
 	in.Post = op
 	return nil
+}
+
+// switched has the two methods of a thing that nobody makes and that is switched
+// on and off: a service is enabled for a project, and a bucket is added to
+// Firebase. For the user it is there or not, like any other thing.
+func switched(methods map[string]*rawMethod, path string) (on, off *rawMethod) {
+	for _, made := range []string{"create", "insert", "delete", "destroy"} {
+		if methods[made] != nil {
+			return nil, nil
+		}
+	}
+	for _, pair := range [][2]string{{"enable", "disable"}, {"addFirebase", "removeFirebase"}} {
+		on, off = methods[pair[0]], methods[pair[1]]
+		if on != nil && off != nil && pathOf(on) == path+":"+pair[0] && pathOf(off) == path+":"+pair[1] {
+			return on, off
+		}
+	}
+	return nil, nil
+}
+
+// inProjects writes projects/{project} where the paths of Service Usage have two
+// parameters. "The EnableService and DisableService methods currently only support
+// projects", and v1_id is no word for one.
+func inProjects(methods map[string]*rawMethod) {
+	for name, m := range methods {
+		if rest, ok := strings.CutPrefix(m.FlatPath, "v1/{v1Id}/{v1Id1}/"); ok {
+			is := *m
+			is.FlatPath = "v1/projects/{projectsId}/" + rest
+			methods[name] = &is
+		}
+	}
+}
+
+// goneIn says how a thing looks that is gone and can still be read, with the word
+// for its state. If its secret wants a delay, a version has a time when it will be
+// destroyed, and can't be used until then.
+func goneIn(is *rawSchema, word string) map[string]string {
+	out := map[string]string{}
+	if is == nil {
+		return out
+	}
+	if p := is.Properties["state"]; p != nil && slices.Contains(p.Enum, word) {
+		out["state"] = word
+	}
+	if is.Properties["scheduledDestroyTime"] != nil {
+		out["scheduledDestroyTime"] = ""
+	}
+	return out
 }
 
 // secret finds a secret in an answer that has the thing somewhere in it, beside
@@ -331,8 +406,18 @@ func (x *translation) operation(m *rawMethod, method, path string) *openapi3.Ope
 		own.Method, own.Path = m.HTTPMethod, at
 	}
 	op := &openapi3.Operation{OperationID: m.ID, Description: m.Description, Extensions: map[string]any{extension: own}}
+	said := map[string]*rawParam{} // {+name} is the whole path, and says nothing of one part of it
+	for name, p := range m.Parameters {
+		if p != nil && p.Location == "path" && !strings.Contains(p.Pattern, "/") {
+			said[uschema.ToSnakeCase(name)] = p
+		}
+	}
 	for _, name := range paramsOf(path) {
-		op.Parameters = append(op.Parameters, &openapi3.ParameterRef{Value: openapi3.NewPathParameter(name).WithSchema(openapi3.NewStringSchema())})
+		one := openapi3.NewPathParameter(name).WithSchema(openapi3.NewStringSchema())
+		if p := said[name]; p != nil {
+			one.Description, one.Schema.Value.Description, one.Schema.Value.Pattern = p.Description, p.Description, p.Pattern
+		}
+		op.Parameters = append(op.Parameters, &openapi3.ParameterRef{Value: one})
 	}
 	for _, name := range slices.Sorted(maps.Keys(m.Parameters)) {
 		p := m.Parameters[name]
@@ -345,7 +430,7 @@ func (x *translation) operation(m *rawMethod, method, path string) *openapi3.Ope
 		if name == "requestId" {
 			own.RequestID = name
 		}
-		q := openapi3.NewQueryParameter(name).WithSchema(&openapi3.Schema{Type: &openapi3.Types{p.Type}})
+		q := openapi3.NewQueryParameter(name).WithDescription(p.Description).WithSchema(&openapi3.Schema{Type: &openapi3.Types{p.Type}, Description: p.Description, Pattern: p.Pattern})
 		q.Required = p.Required
 		op.Parameters = append(op.Parameters, &openapi3.ParameterRef{Value: q})
 	}
@@ -381,7 +466,7 @@ func alongside(path, other string) string {
 	parts, of := strings.Split(path, "/"), strings.Split(other, "/")
 	for i := range min(len(parts), len(of)) {
 		if strings.HasPrefix(parts[i], "{") && strings.HasPrefix(of[i], "{") {
-			parts[i] = of[i]
+			parts[i] = of[i][:strings.Index(of[i], "}")+1] + parts[i][strings.Index(parts[i], "}")+1:]
 		} else if parts[i] != of[i] {
 			break
 		}
@@ -412,6 +497,9 @@ func (x *translation) work(m *rawMethod) *Work {
 		w := &Work{Done: true, Named: "name"}
 		if w.Version = typename.Version("//" + pathOf(m)); w.Version == "" {
 			return x.asked(w, m) // storage has the version in front of every path
+		}
+		if before, _, ok := strings.Cut(strings.TrimPrefix(pathOf(m), "/"), "/"+w.Version+"/"); ok { // dns/v1/projects
+			defer func() { w.Version = before + "/" + w.Version }()
 		}
 		// The folders of v2 have their operations in v1.
 		var versions []string
@@ -466,7 +554,7 @@ func (x *translation) asked(w *Work, m *rawMethod) *Work {
 
 // body finds the thing in the body of a create, if the body is around it.
 func (x *translation) body(op *openapi3.Operation, own *Own, create, get *rawMethod, param string) {
-	if create.Request == nil || create.Request.Ref == get.Response.Ref {
+	if create.Request == nil || create.Request.Ref == get.Response.Ref || strings.HasSuffix(create.Request.Ref, file) {
 		return
 	}
 	takes := x.doc.Schemas[create.Request.Ref]
@@ -492,6 +580,18 @@ func (x *translation) body(op *openapi3.Operation, own *Own, create, get *rawMet
 		own.ID = ""
 	}
 	if own.In == "" {
+		if create.Response != nil && create.Response.Ref == get.Response.Ref && !x.common(create.Request.Ref, x.doc.Schemas[get.Response.Ref]) {
+			// The answer is the thing, and has nothing of what the request says. So
+			// the API never shows that: the value of a version of a secret.
+			all := *x.schemas[create.Request.Ref].Value
+			all.Properties = maps.Clone(all.Properties)
+			delete(all.Properties, own.ID)
+			for name, p := range all.Properties {
+				all.Properties[name] = (&openapi3.Schema{AllOf: openapi3.SchemaRefs{p}, Description: p.Value.Description, Extensions: map[string]any{"x-ms-mutability": marks{input: true, immutable: true}.mutability()}}).NewRef()
+			}
+			op.RequestBody = body(all.NewRef())
+			return
+		}
 		if own.ID != "" {
 			all := *x.schemas[create.Request.Ref].Value
 			all.Properties = maps.Clone(all.Properties)
@@ -507,7 +607,7 @@ func (x *translation) body(op *openapi3.Operation, own *Own, create, get *rawMet
 	all.Required = slices.Clone(thing.Required)
 	for _, name := range slices.Sorted(maps.Keys(takes.Properties)) {
 		p := takes.Properties[name]
-		m := marksOf(p.Description)
+		m := p.marks()
 		if name == own.In || name == own.ID || all.Properties[name] != nil || inPath(name, paramsOf(pathOf(get))) || choice[name] || strings.HasPrefix(p.Description, "Deprecated") {
 			continue
 		}
@@ -518,6 +618,25 @@ func (x *translation) body(op *openapi3.Operation, own *Own, create, get *rawMet
 		}
 	}
 	op.RequestBody = body(all.NewRef())
+}
+
+// common is that a request and a thing have a property with the same name, or
+// that the thing has the request in it, as an answer of a portal of Apigee has.
+func (x *translation) common(request string, thing *rawSchema) bool {
+	if thing == nil {
+		return true
+	}
+	for name := range x.doc.Schemas[request].Properties {
+		if thing.Properties[name] != nil {
+			return true
+		}
+	}
+	for _, p := range thing.Properties {
+		if p.Ref == request {
+			return true
+		}
+	}
+	return false
 }
 
 // inPath is that a property beside the thing says what the path says already,
@@ -550,7 +669,7 @@ func (x *translation) gives(own *Own, create, get *rawMethod, param string) {
 	whole := func(who string) {
 		// "The name field is ignored" on a create, says https://google.aip.dev/133,
 		// and some descriptions say that it is required all the same.
-		own.Name = own.Name || who == "user" && own.In == "" && name != nil && marksOf(name.Description).required && create.HTTPMethod != "PUT"
+		own.Name = own.Name || who == "user" && own.In == "" && name != nil && name.marks().required && create.HTTPMethod != "PUT" && create.Request != nil && create.Request.Ref == schema
 		own.Gives, x.whole[schema] = who, name != nil
 		if who == "api" {
 			own.At = []string{"name"}
@@ -571,7 +690,7 @@ func (x *translation) gives(own *Own, create, get *rawMethod, param string) {
 		}
 		return
 	}
-	if own.ID != "" || create.HTTPMethod == "PUT" {
+	if own.ID != "" || create.HTTPMethod == "PUT" || strings.HasPrefix(pathOf(create), pathOf(get)+":") {
 		whole("user")
 		return
 	}
@@ -597,7 +716,7 @@ func (x *translation) gives(own *Own, create, get *rawMethod, param string) {
 	if create.Request != nil && own.In == "" {
 		takes = x.doc.Schemas[create.Request.Ref]
 	}
-	text, m := name.Description, marksOf(name.Description)
+	text, m := name.Description, name.marks()
 	who := known[param]
 	switch {
 	case who != "":
@@ -661,7 +780,7 @@ var knownIn = map[string][2]string{
 
 func writable(s *rawSchema, name string) bool {
 	p := s.Properties[name]
-	return p != nil && !p.ReadOnly && !marksOf(p.Description).output && !madeUp.MatchString(p.Description)
+	return p != nil && !p.ReadOnly && !p.marks().output && !madeUp.MatchString(p.Description)
 }
 
 // named is that a thing has a property with the name of the parameter.

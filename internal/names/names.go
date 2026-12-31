@@ -42,6 +42,9 @@ type Name struct {
 	// touch. Each is about this property and what is inside it, and not about
 	// the object that it is in. WriteOnly is what the API never shows again.
 	ReadOnly, CreateOnly, WriteOnly bool
+	// When is what the spec says of a property in a request: create, read and
+	// update, or nothing.
+	When []string
 	// Masked is that an answer can have something in the place of a value that
 	// is never shown, like "****". It is not the value.
 	Masked bool

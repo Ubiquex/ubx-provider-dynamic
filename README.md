@@ -423,6 +423,62 @@ anything is sent. A type that has nothing else stops at `no_change`, or at
 it takes nothing that an answer shows, or wants something that nobody knows. The first line of a result file counts both as types that work without
 a change: a change is refused, and a destroy and a create do the same.
 
+### Which specs a provider is made from
+
+For Azure and Google a program works it out, and `internal/specs` has what it
+found. `<provider>.txt` has the commit of the public repository, every spec that
+is used, and under it each thing with its address, its methods and what a create
+has to have. `<provider>-left-out.txt` has what isn't used, with a reason for
+each. The head of the list counts both.
+
+```
+go run ./cmd/spec-list azure                    # the newest commit
+go run ./cmd/spec-list -commit <sha> azure      # that one again
+```
+
+It reads the tree of the repository and the files it needs, takes about 15
+seconds, and gives the same for the same commit. It prints what a new commit
+changes: a thing that goes away, one that needs more in its create, and one that
+no rule knows yet. The same is in the diff of the list.
+
+**In Azure** each thing comes from the newest stable spec that has its address.
+A service can have parts with versions of their own, as disks and virtual
+machines do, so the newest folder alone isn't the whole. If a newer version of
+the same file doesn't have a thing any more, it is `dropped`. If only a preview
+version has it, it is left out and counted.
+
+**In Google** nothing in a document says whether an API is infrastructure. The
+documents that are used stay, and a person adds others.
+
+What a person has decided is in `<provider>-rules.txt`, a line for each: what is
+shut down and since when, samples, mirrors of other clouds, advertising, and what
+is used all the same. A thing of Google that nobody has looked at is `new`, and a
+test fails until somebody has.
+
+The addresses in a snapshot have the commit in them and not `main`, so one list
+gives one snapshot:
+
+```
+ubx-provider-dynamic --generate-snapshot-group <dir> --group-repo-name azure \
+  --group-list internal/specs --prev-snapshot <the published one>
+```
+
+A line of `internal/published/snapshots.txt` with a digest at its end is a
+snapshot that isn't published yet. `scripts/fetch-schemas.sh` makes it from the
+list and compares the digest, and the tests use it. The digest is over the members
+and `identity.json`, so the published one has to have the same. To publish it:
+
+1. Release this provider.
+2. In the schema repository, let `hash-watch.yml` pass `--group-list` with the
+   `internal/specs` of the release that it builds. Without it the workflow reads
+   whole specs, and not the things of the list.
+3. Run it, and compare `go run ./cmd/spec-list digest <the repository>` with the
+   digest here before the tag.
+4. Write the new version and commit in `snapshots.txt`, take the digest out, and
+   run the circle with `-update`. Only the first line of each result file changes.
+
+A weekly run then changes nothing until this repository has a new list.
+
 ### What a type is called
 
 The name of a type is in every ledger that has a thing of it. So it comes from
@@ -678,7 +734,14 @@ providers have. What OpenAPI has no word for is in an extension at the operation
 - Nothing in a document says that a property is required. The descriptions do, in
   fixed words at the beginning: "Required.", "Output only.", "Immutable.",
   "Input only." (`marks.go`). Words in the middle of a text don't count.
+- Compute doesn't write "Required.", and has a list of methods at a property instead
+  (`annotations.required`). It counts if one of them makes something.
 - A number of 64 bits is a text, as it is in the JSON.
+- Some things aren't made and deleted. A version of a secret is added to its secret
+  and destroyed, and a read then shows `DESTROYED` for ever, which counts as gone. A
+  service is enabled for a project and disabled. A bucket gets Firebase and loses it.
+  If a service is enabled already, a create is refused like any other that would take
+  something over.
 
 ### What a change of Google sends
 
@@ -711,7 +774,8 @@ refuses the change if somebody was faster.
 Some methods say in their text that they change only certain fields. What isn't
 among them is fixed at creation. What has a method of its own (`setLabels`,
 `setSize`) and isn't in the ordinary change is refused with the name of the method,
-and nothing is sent.
+and nothing is sent. Somebody has read those texts (`onlyThese` and `notThese`), and
+`internal/discoverydoc/testdata/read.txt` has them. If Google changes one, a test fails.
 
 Compute gets `mostDisruptiveAllowedAction=REFRESH`. So it refuses a change of a
 machine that takes a restart, because nobody approved one.

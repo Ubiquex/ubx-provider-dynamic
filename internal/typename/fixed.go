@@ -35,7 +35,11 @@ var Reasons = map[string]string{
 	"trap":    "the short name means something else to people who know another provider",
 	"clear":   "the words of the address don't say what it is",
 	Same:      "another address of the type that has this name. It isn't used",
+	Gone:      "the specs that are used don't have it any more. Ledgers have the name, so nothing else gets it",
 }
+
+// Gone is the reason for a type that isn't offered any more.
+const Gone = "gone"
 
 // Same is the reason for an address that has the name of another one.
 const Same = "same"

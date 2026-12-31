@@ -22,7 +22,7 @@ func TestNames(t *testing.T) {
 	overPaths(t, func(t *testing.T, one published.Snapshot, paths []snapshot.Path) {
 		add, gone := compareNames(typename.FixedNames(one.Name), paths)
 		for _, l := range gone {
-			t.Errorf("%s was at %s, and nothing can be read there now. Ledgers have this name. If the thing has another address now, give that one the name in internal/typename/names, and if it is gone, say so in the pull request that takes the line out", l.Name, l.Address)
+			t.Errorf("%s was at %s, and nothing can be read there now. Ledgers have this name. If the thing has another address now, give that one the name in internal/typename/names, and if it is gone, write %s behind the line and say so in the pull request", l.Name, l.Address, typename.Gone)
 		}
 		if *update {
 			if err := addNames(filepath.Join("..", "typename", "names", one.Name+".txt"), add); err != nil {
@@ -56,7 +56,7 @@ func compareNames(f *typename.Fixed, paths []snapshot.Path) (add, gone []typenam
 		add = append(add, l)
 	}
 	for _, l := range f.Lines {
-		if !there[strings.ToLower(l.Address)] {
+		if !there[strings.ToLower(l.Address)] && l.Why != typename.Gone {
 			gone = append(gone, l)
 		}
 	}

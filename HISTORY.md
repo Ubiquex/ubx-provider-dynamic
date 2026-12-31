@@ -134,3 +134,28 @@ isn't what the approver saw.
 The circle takes values out with a null, and the engine doesn't: it removes the key,
 and the provider gets an unknown. The circle was at 100 of 100 while a Cloud Run
 service kept a description that was approved to go. Only the real engine showed that.
+
+## UBI-416 (2026-12-31): all of Azure's services, and a rule for the specs
+
+The 302 specs of Azure were picked by hand, and nobody could see what was missing:
+disks, registries, container groups and vaults were. The rule is by thing and not by
+service, because a service can have parts with versions of their own, and the newest
+folder of Compute doesn't have disks.
+
+The hard part was what isn't there any more. A thing that the newest version of its
+file doesn't have can be moved to another file, renamed, taken back or shut down, and
+the tree looks the same for all four. So the program finds the first two itself, and
+the others need a line that a person writes.
+
+Google's documents came from an address that gives another answer from day to day. Its
+own repository of them has commits, and it doesn't have seven that we had. They stay as
+they were.
+
+A newer document makes a type worse as easily as better. Eleven of Google's stopped with
+the new ones, most by rules of ours that were too wide, and some by a sentence that
+somebody had read and Google had changed since. `testdata/read.txt` has those sentences
+now.
+
+The new snapshot of Azure has half again as many types as the published one, and starts
+in three quarters of the time with half the memory. The published one has whole specs,
+and the new one only the paths of the list and what they need.

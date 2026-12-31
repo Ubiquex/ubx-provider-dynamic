@@ -351,7 +351,7 @@ func (s *Server) readFromAPI(ctx context.Context, rt *ResourceType, params map[s
 	if err != nil {
 		return nil, nil, err
 	}
-	_, body, _, err := client.Send(ctx, rt.call(rt.ReadOperation, restexec.Call{Method: "GET", Path: path}))
+	_, body, _, err := rt.send(ctx, client, rt.ReadOperation, restexec.Call{Method: "GET", Path: path})
 	if err != nil {
 		if restexec.IsNotFound(err) {
 			return nil, nil, nil

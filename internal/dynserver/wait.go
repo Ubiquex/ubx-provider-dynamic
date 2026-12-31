@@ -213,7 +213,23 @@ func (rt *ResourceType) ask(ctx context.Context, op *openapi3.Operation, call re
 	}
 	ctx, cancel := withOperationTimeout(ctx, rt.Timeouts.Read)
 	defer cancel()
-	return client.Send(ctx, rt.call(op, call))
+	return rt.send(ctx, client, op, call)
+}
+
+// send is one request. If it is a read and the answer says that the thing is
+// destroyed, that is the same as finding nothing: a version of a secret of Google
+// can be read for ever, and it has no value any more.
+func (rt *ResourceType) send(ctx context.Context, client *restexec.Client, op *openapi3.Operation, call restexec.Call) (int, any, http.Header, error) {
+	status, body, header, err := client.Send(ctx, rt.call(op, call))
+	if err != nil || op == nil || op != rt.ReadOperation {
+		return status, body, header, err
+	}
+	for name, word := range discoverydoc.OwnOf(op).Gone {
+		if is := text(body, name); is != "" && (word == "" || is == word) {
+			return http.StatusNotFound, nil, header, &restexec.APIError{StatusCode: http.StatusNotFound, Method: call.Method, Path: call.Path, Body: fmt.Sprintf("the API has %s %s for it", name, is)}
+		}
+	}
+	return status, body, header, nil
 }
 
 // call is a request with what the spec says about its answer, and with a body if

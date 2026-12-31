@@ -5,8 +5,10 @@
 
 ## In flight
 
-UBI-403, branch `roozbeh/ubi-google-sends-changes`, the second of two parts: a
-change of a thing of Google is sent. The rules are in `README.md`. How many types
+UBI-416, branch `roozbeh/ubi-azure-has-all-services`: a program works out which
+specs Azure and Google are made from (`cmd/spec-list`, `internal/specs`), and the
+tests use snapshots made from those lists. **They aren't published.** The steps for
+that are in `README.md`, "Which specs a provider is made from". How many types
 work, of those that are offered:
 
 | | finish the circle | work without a change | stop | offered |
@@ -15,20 +17,29 @@ work, of those that are offered:
 | Datadog v3.0.0 | 135 | 17 | 0 | 152 |
 | Cloudflare v1.0.2 | 219 | 51 | 2 | 272 |
 | DigitalOcean v1.0.1 | 32 | 18 | 0 | 50 |
-| Azure v2.1.0 | 1,013 | 36 | 0 | 1,049 |
+| Azure after v2.1.0 | 1,559 | 109 | 7 | 1,675 |
 | Kubernetes v3.0.3 | 92 | 0 | 0 | 92 |
 | AWS v4.0.0 | 1,540 | 188 | 0 | 1,728 |
-| Google v3.0.0 | 1,285 | 319 | 0 | 1,604 |
+| Google after v3.0.0 | 1,335 | 324 | 0 | 1,659 |
 
-With everything set they get as far, but for two types of Azure, one of AWS and
-one of Cloudflare.
+With everything set they get as far, but for a few: Azure has 16 that stop then, and
+one more of AWS and of Cloudflare does.
+
+Azure takes 29 s and 1.3 GB until it is ready, and Google 12 s and 0.8 GB. Most of it
+is reading the specs, one member after the other, and each spec twice, for the
+resources and for the data sources. Four at a time would make it 12 s and 1.6 GB
+(tried, and not in the code). UBI-413 is the real answer.
+
+Six types of Azure and 22 of Google that were offered are gone, because the service
+is shut down or the API has no way any more to make or delete them. They are marked
+`gone` in `internal/typename/names`.
 
 Known and open in Google: the key of a service account is only in the answer to
 its create, and a later read doesn't have it. 77 types have something that only a
 method of its own changes, like the labels of many things in Compute and the number
 of nodes of a node pool. A change of that is refused with nothing sent.
 
-Only a real run can prove three rules of Google (UBI-404). 29 types have a PATCH that
+Only a real run can prove three rules of Google (UBI-404; counted in v3.0.0). 29 types have a PATCH that
 doesn't say how it reads its body, and a Cloud Run job is one of them. 58 more are in
 the older JSON APIs (Compute, Storage, DNS, Deployment Manager). They get a JSON merge
 patch like their neighbours, and their own text doesn't say that it is one. And 36 methods
