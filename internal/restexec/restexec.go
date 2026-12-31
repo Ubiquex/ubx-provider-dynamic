@@ -22,6 +22,7 @@ import (
 	"strings"
 
 	"github.com/ubiquex/ubx-provider-dynamic/internal/hosts"
+	"github.com/ubiquex/ubx-provider-dynamic/internal/secret"
 )
 
 // Authenticator is Phase 2's own real seam, stubbed here per Phase 1's
@@ -315,7 +316,7 @@ func (e *APIError) Error() string {
 
 // Text is what the API said.
 func (e *APIError) Text() string {
-	body := e.Body
+	body := secret.Hide(e.Body) // before the cut, which could leave half of a login
 	// An API says here what is wrong. The Status of a Kubernetes API names
 	// every field, and the reason comes last.
 	const max = 16 << 10

@@ -17,6 +17,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -24,6 +25,7 @@ import (
 	"github.com/oasdiff/yaml"
 
 	"github.com/ubiquex/ubx-provider-dynamic/internal/hosts"
+	"github.com/ubiquex/ubx-provider-dynamic/internal/secret"
 )
 
 // kubernetes has the login of kubectl for the cluster that a stack names, whatever
@@ -273,6 +275,8 @@ func kubePass(ctx context.Context, server *url.URL, cluster *kubeCluster, user *
 	if token != "" {
 		out.header.Set("Authorization", "Bearer "+token)
 	}
+	secret.Know(token, string(key))
+	knowPassword(cluster.ProxyURL)
 	for name, all := range map[string][]string{"Impersonate-User": {user.As}, "Impersonate-Uid": {user.AsUID}, "Impersonate-Group": user.AsGroups} {
 		for _, v := range all {
 			if v != "" {
@@ -331,6 +335,9 @@ func pemOf(data []byte, file string) ([]byte, error) {
 	return raw, nil
 }
 
+// hasSecret is that a variable has a login in it, by its name.
+var hasSecret = regexp.MustCompile(`(?i)key|token|secret|password`)
+
 // run starts the program that gives a login:
 // https://kubernetes.io/docs/reference/access-authn-authz/authentication/#client-go-credential-plugins
 func (e *kubeExec) run(ctx context.Context, server *url.URL, cluster *kubeCluster) (token string, cert, key []byte, until time.Time, err error) {
@@ -363,6 +370,9 @@ func (e *kubeExec) run(ctx context.Context, server *url.URL, cluster *kubeCluste
 	more := []string{"KUBERNETES_EXEC_INFO=" + string(info)}
 	for _, one := range e.Env {
 		more = append(more, one.Name+"="+one.Value)
+		if hasSecret.MatchString(one.Name) {
+			secret.Know(one.Value)
+		}
 	}
 	command := e.Command
 	if strings.Contains(command, "/") && !filepath.IsAbs(command) {

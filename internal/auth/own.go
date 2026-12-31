@@ -15,6 +15,7 @@ import (
 
 	"github.com/ubiquex/ubx-provider-dynamic/internal/hosts"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/restexec"
+	"github.com/ubiquex/ubx-provider-dynamic/internal/secret"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/settings"
 )
 
@@ -155,7 +156,17 @@ func (l *login) get(ctx context.Context) (*pass, error) {
 
 // fresh is a login that was looked for now, for the account of the settings.
 func (l *login) fresh(ctx context.Context) (*pass, error) {
+	knowVariables()
 	p, err := l.find(ctx, l)
+	if err == nil {
+		for _, name := range []string{"Authorization", "DD-API-KEY", "DD-APPLICATION-KEY"} {
+			token := strings.TrimPrefix(p.header.Get(name), "Bearer ")
+			secret.Know(token)
+			if strings.ContainsFunc(token, func(r rune) bool { return r <= ' ' || r > '~' }) {
+				err = problemf("what was found has a space, a line break or another sign in it that no token has")
+			}
+		}
+	}
 	if err == nil && l.account != nil {
 		err = l.account(ctx, l, p)
 	}
@@ -238,6 +249,32 @@ func problemf(format string, args ...any) *problem {
 // with is a problem in a longer text, with %s where its own is.
 func (p *problem) with(format string, before ...any) *problem {
 	return &problem{text: fmt.Sprintf(format, append(before, p.text)...), later: p.later}
+}
+
+// secrets are the variables with a login, or with a part of one.
+var secrets = []string{
+	"AWS_ACCESS_KEY_ID", "AWS_ACCESS_KEY", "AWS_SECRET_ACCESS_KEY", "AWS_SECRET_KEY", "AWS_SESSION_TOKEN", "AWS_CONTAINER_AUTHORIZATION_TOKEN",
+	"AZURE_CLIENT_SECRET", "AZURE_CLIENT_CERTIFICATE_PASSWORD", "IDENTITY_HEADER",
+	"CLOUDFLARE_API_TOKEN", "DD_API_KEY", "DATADOG_API_KEY", "DD_APP_KEY", "DATADOG_APP_KEY", "DIGITALOCEAN_TOKEN", "DIGITALOCEAN_ACCESS_TOKEN",
+	"GH_TOKEN", "GITHUB_TOKEN", "GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN",
+}
+
+// knowVariables is that nothing says what is in them. A proxy can have a password.
+func knowVariables() {
+	for _, name := range secrets {
+		secret.Know(os.Getenv(name))
+	}
+	for _, name := range []string{"HTTP_PROXY", "http_proxy", "HTTPS_PROXY", "https_proxy", "ALL_PROXY", "all_proxy"} {
+		knowPassword(os.Getenv(name))
+	}
+}
+
+// knowPassword is the one in an address.
+func knowPassword(address string) {
+	if u, err := url.Parse(address); err == nil && u.User != nil {
+		password, _ := u.User.Password()
+		secret.Know(password)
+	}
 }
 
 // firstOf is the first of these variables that is set.

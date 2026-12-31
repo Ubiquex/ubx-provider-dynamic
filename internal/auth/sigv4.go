@@ -25,6 +25,7 @@ import (
 
 	"github.com/ubiquex/ubx-provider-dynamic/internal/hosts"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/restexec"
+	"github.com/ubiquex/ubx-provider-dynamic/internal/secret"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/settings"
 )
 
@@ -165,7 +166,10 @@ func findAWS(ctx context.Context, p sigV4Params, v settings.Values, may *hosts.A
 	if err != nil {
 		return awssdk.Credentials{}, err
 	}
-	creds, err := from.Retrieve(ctx)
+	knowVariables()
+	var creds awssdk.Credentials
+	inSilence(func() { creds, err = from.Retrieve(ctx) })
+	secret.Know(creds.AccessKeyID, creds.SecretAccessKey, creds.SessionToken)
 	if err == nil {
 		err = awsAccount(ctx, v, may, creds)
 	}
@@ -173,6 +177,23 @@ func findAWS(ctx context.Context, p sigV4Params, v settings.Values, may *hosts.A
 		return awssdk.Credentials{}, err
 	}
 	return creds, nil
+}
+
+var silence sync.Mutex
+
+// inSilence is for the program that a profile can name (credential_process). The SDK
+// gives it the stderr of the provider, which is a log, and nobody knows what such a
+// program writes there. It has no way to say another one.
+func inSilence(f func()) {
+	silence.Lock()
+	defer silence.Unlock()
+	nowhere, err := os.OpenFile(os.DevNull, os.O_WRONLY, 0)
+	if err == nil {
+		defer nowhere.Close()
+		defer func(was *os.File) { os.Stderr = was }(os.Stderr)
+		os.Stderr = nowhere
+	}
+	f()
 }
 
 // Renew is as in login. AWS says it with a code: ExpiredTokenException, or

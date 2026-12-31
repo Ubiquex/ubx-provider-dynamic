@@ -14,6 +14,8 @@ import (
 	"github.com/Azure/azure-sdk-for-go/sdk/azcore/cloud"
 	"github.com/Azure/azure-sdk-for-go/sdk/azcore/policy"
 	"github.com/Azure/azure-sdk-for-go/sdk/azidentity"
+
+	"github.com/ubiquex/ubx-provider-dynamic/internal/secret"
 )
 
 // azure has the places of DefaultAzureCredential, without the ones of an editor:
@@ -52,21 +54,22 @@ func findAzure(ctx context.Context, l *login) (*pass, error) {
 		tenant = l.v.Get("tenant_id")
 	}
 
-	secret, certificate, federated := os.Getenv("AZURE_CLIENT_SECRET"), os.Getenv("AZURE_CLIENT_CERTIFICATE_PATH"), os.Getenv("AZURE_FEDERATED_TOKEN_FILE")
-	if secret != "" || certificate != "" || federated != "" {
+	password, certificate, federated := os.Getenv("AZURE_CLIENT_SECRET"), os.Getenv("AZURE_CLIENT_CERTIFICATE_PATH"), os.Getenv("AZURE_FEDERATED_TOKEN_FILE")
+	if password != "" || certificate != "" || federated != "" {
 		if id == "" || tenant == "" {
 			return nil, problemf("there is a secret, a certificate or a file with a token in the variables, and AZURE_CLIENT_ID and AZURE_TENANT_ID have to be set with it")
 		}
 	}
 	switch {
-	case secret != "":
-		made, err := azidentity.NewClientSecretCredential(tenant, id, secret, &azidentity.ClientSecretCredentialOptions{ClientOptions: how, DisableInstanceDiscovery: true})
+	case password != "":
+		made, err := azidentity.NewClientSecretCredential(tenant, id, password, &azidentity.ClientSecretCredentialOptions{ClientOptions: how, DisableInstanceDiscovery: true})
 		return azureToken(ctx, "the secret in AZURE_CLIENT_SECRET", made, err)
 	case certificate != "":
 		raw, err := os.ReadFile(certificate)
 		if err != nil {
 			return nil, problemf("AZURE_CLIENT_CERTIFICATE_PATH names %s, and that can't be read", certificate)
 		}
+		secret.Know(string(raw))
 		certs, key, err := azidentity.ParseCertificates(raw, []byte(os.Getenv("AZURE_CLIENT_CERTIFICATE_PASSWORD")))
 		if err != nil {
 			return nil, problemf("%s isn't a certificate with its key, or AZURE_CLIENT_CERTIFICATE_PASSWORD isn't its password", certificate)
@@ -76,6 +79,9 @@ func findAzure(ctx context.Context, l *login) (*pass, error) {
 	case federated != "":
 		if _, err := os.Stat(federated); err != nil {
 			return nil, problemf("AZURE_FEDERATED_TOKEN_FILE names %s, and that can't be read", federated)
+		}
+		if raw, err := os.ReadFile(federated); err == nil {
+			secret.Know(string(raw))
 		}
 		made, err := azidentity.NewWorkloadIdentityCredential(&azidentity.WorkloadIdentityCredentialOptions{ClientOptions: how, ClientID: id, TenantID: tenant, TokenFilePath: federated, DisableInstanceDiscovery: true})
 		return azureToken(ctx, "the token in "+federated, made, err)

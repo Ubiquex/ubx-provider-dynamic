@@ -37,6 +37,8 @@ func TestMain(m *testing.M) { offline.Main(m) }
 type world struct {
 	*testing.T
 	home string
+	fail string // "" or how every stand-in fails, see TestNothingOfALogin
+
 	mu   sync.Mutex
 	got  []*http.Request
 	sent []string // the bodies
@@ -86,7 +88,15 @@ func (w *world) anID() string {
 }
 
 // program is one in the PATH.
-func (w *world) program(name, script string) { w.file("bin/"+name, "#!/bin/sh\n"+script) }
+func (w *world) program(name, script string) {
+	switch w.fail {
+	case "refuses":
+		script = "echo hush-in-an-answer; echo hush-in-an-error >&2; exit 1"
+	case "nonsense":
+		script = "echo hush-in-an-answer; echo '{\"a\": \"hush-in-json'; echo hush-in-an-error >&2"
+	}
+	w.file("bin/"+name, "#!/bin/sh\n"+script)
+}
 
 func (w *world) answers(at string, answer func(req *http.Request, body string) (int, string)) {
 	w.Helper()
@@ -97,6 +107,10 @@ func (w *world) answers(at string, answer func(req *http.Request, body string) (
 		w.mu.Unlock()
 		if strings.HasPrefix(req.URL.Path, "/computeMetadata") {
 			rw.Header().Set("Metadata-Flavor", "Google")
+		}
+		if w.fail != "" {
+			w.echo(rw, req, string(raw))
+			return
 		}
 		status, text := answer(req, string(raw))
 		if strings.HasPrefix(text, "{") {
@@ -228,166 +242,173 @@ func serviceAccountFile(w *world, more string) string {
 	return fmt.Sprintf(`{"type": "service_account", "client_email": "made-up@example.iam.gserviceaccount.com", "private_key_id": "1", "private_key": %s, "token_uri": "https://accounts.google.com/o/oauth2/token"%s}`, raw, more)
 }
 
-const aPerson = `{"type": "authorized_user", "client_id": "made-up-id", "client_secret": "made-up-secret", "refresh_token": "made-up-refresh", "quota_project_id": "of-the-file"}`
+const aPerson = `{"type": "authorized_user", "client_id": "made-up-id", "client_secret": "hush-secret", "refresh_token": "hush-refresh", "quota_project_id": "of-the-file"}`
 
 var ways = map[string]way{
-	"azure: a secret": {provider: "azure", at: arm, asked: 2, has: "Bearer from-a-secret", prepare: func(w *world) {
-		w.env(map[string]string{"AZURE_TENANT_ID": tenant, "AZURE_CLIENT_ID": "made-up-id", "AZURE_CLIENT_SECRET": "made-up-secret"})
-		w.gives(entra, "from-a-secret", "/"+tenant+"/oauth2/v2.0/token", "made-up-secret", "https://management.azure.com/.default")
+	"azure: a secret": {provider: "azure", at: arm, asked: 2, has: "Bearer hush-from-a-secret", prepare: func(w *world) {
+		w.env(map[string]string{"AZURE_TENANT_ID": tenant, "AZURE_CLIENT_ID": "made-up-id", "AZURE_CLIENT_SECRET": "hush-secret"})
+		w.gives(entra, "hush-from-a-secret", "/"+tenant+"/oauth2/v2.0/token", "hush-secret", "https://management.azure.com/.default")
 	}},
 	"azure: the tenant of the settings": {provider: "azure", at: arm, asked: 2, said: map[string]string{"tenant_id": tenant}, has: "Bearer " + tokenOf(tenant), prepare: func(w *world) {
-		w.env(map[string]string{"AZURE_CLIENT_ID": "made-up-id", "AZURE_CLIENT_SECRET": "made-up-secret"})
+		w.env(map[string]string{"AZURE_CLIENT_ID": "made-up-id", "AZURE_CLIENT_SECRET": "hush-secret"})
 		w.gives(entra, tokenOf(tenant), "/"+tenant+"/oauth2/v2.0/token")
 	}},
-	"azure: a certificate": {provider: "azure", at: arm, asked: 2, has: "Bearer from-a-certificate", prepare: func(w *world) {
+	"azure: a certificate": {provider: "azure", at: arm, asked: 2, has: "Bearer hush-from-a-certificate", prepare: func(w *world) {
 		cert, key := aKey(w.T)
 		w.env(map[string]string{"AZURE_TENANT_ID": tenant, "AZURE_CLIENT_ID": "made-up-id", "AZURE_CLIENT_CERTIFICATE_PATH": w.file("cert.pem", cert+key)})
-		w.gives(entra, "from-a-certificate", "client_assertion=")
+		w.gives(entra, "hush-from-a-certificate", "client_assertion=")
 	}},
-	"azure: workload identity": {provider: "azure", at: arm, asked: 2, has: "Bearer from-a-federation", prepare: func(w *world) {
-		w.env(map[string]string{"AZURE_TENANT_ID": tenant, "AZURE_CLIENT_ID": "made-up-id", "AZURE_FEDERATED_TOKEN_FILE": w.file("token", "made-up-token-of-the-cluster")})
-		w.gives(entra, "from-a-federation", "client_assertion=made-up-token-of-the-cluster")
+	"azure: workload identity": {provider: "azure", at: arm, asked: 2, has: "Bearer hush-from-a-federation", prepare: func(w *world) {
+		w.env(map[string]string{"AZURE_TENANT_ID": tenant, "AZURE_CLIENT_ID": "made-up-id", "AZURE_FEDERATED_TOKEN_FILE": w.file("token", "hush-token-of-the-cluster")})
+		w.gives(entra, "hush-from-a-federation", "client_assertion=hush-token-of-the-cluster")
 	}},
-	"azure: managed identity": {provider: "azure", at: arm, asked: 1, has: "Bearer from-the-machine", prepare: func(w *world) {
-		w.gives(imds, "from-the-machine", "client_id="+w.anID(), "/metadata/identity/oauth2/token", "Metadata: true", "management.azure.com")
+	"azure: managed identity": {provider: "azure", at: arm, asked: 1, has: "Bearer hush-from-the-machine", prepare: func(w *world) {
+		w.gives(imds, "hush-from-the-machine", "client_id="+w.anID(), "/metadata/identity/oauth2/token", "Metadata: true", "management.azure.com")
 	}},
-	"azure: a managed identity of App Service": {provider: "azure", at: arm, asked: 1, has: "Bearer from-the-app", prepare: func(w *world) {
-		w.env(map[string]string{"IDENTITY_ENDPOINT": "http://169.254.131.2/msi/token", "IDENTITY_HEADER": "made-up-header"})
-		w.gives("http://169.254.131.2", "from-the-app", "client_id="+w.anID(), "X-Identity-Header: made-up-header")
+	"azure: a managed identity of App Service": {provider: "azure", at: arm, asked: 1, has: "Bearer hush-from-the-app", prepare: func(w *world) {
+		w.env(map[string]string{"IDENTITY_ENDPOINT": "http://169.254.131.2/msi/token", "IDENTITY_HEADER": "hush-header"})
+		w.gives("http://169.254.131.2", "hush-from-the-app", "client_id="+w.anID(), "X-Identity-Header: hush-header")
 	}},
-	"azure: az": {provider: "azure", at: arm, has: "Bearer from-az", prepare: func(w *world) {
+	"azure: az": {provider: "azure", at: arm, has: "Bearer hush-from-az", prepare: func(w *world) {
 		w.nowhere()
-		w.program("az", cli("from-az"))
+		w.program("az", cli("hush-from-az"))
 	}},
-	"azure: az in a machine without an identity": {provider: "azure", at: arm, asked: 1, has: "Bearer from-az", prepare: func(w *world) {
+	"azure: az in a machine without an identity": {provider: "azure", at: arm, asked: 1, has: "Bearer hush-from-az", prepare: func(w *world) {
 		w.anID()
 		w.answers(imds, func(*http.Request, string) (int, string) {
 			return 400, `{"error": "invalid_request", "error_description": "Identity not found"}`
 		})
-		w.program("az", cli("from-az"))
+		w.program("az", cli("hush-from-az"))
 	}},
 
-	"google: the key of a service account": {provider: "google", at: pubsub, asked: 1, said: map[string]string{"project": "mine"}, has: "Bearer from-a-key", also: map[string]string{"X-Goog-User-Project": ""}, prepare: func(w *world) {
+	"google: the key of a service account": {provider: "google", at: pubsub, asked: 1, said: map[string]string{"project": "mine"}, has: "Bearer hush-from-a-key", also: map[string]string{"X-Goog-User-Project": ""}, prepare: func(w *world) {
 		w.env(map[string]string{"GOOGLE_APPLICATION_CREDENTIALS": w.file("key.json", serviceAccountFile(w, ""))})
-		w.gives("oauth2.googleapis.com", "from-a-key", "assertion=")
+		w.gives("oauth2.googleapis.com", "hush-from-a-key", "assertion=")
 	}},
-	"google: the file of gcloud": {provider: "google", at: pubsub, asked: 1, said: map[string]string{"project": "mine"}, has: "Bearer from-a-person", also: map[string]string{"X-Goog-User-Project": "mine"}, prepare: func(w *world) {
+	"google: the file of gcloud": {provider: "google", at: pubsub, asked: 1, said: map[string]string{"project": "mine"}, has: "Bearer hush-from-a-person", also: map[string]string{"X-Goog-User-Project": "mine"}, prepare: func(w *world) {
 		w.file(".config/gcloud/application_default_credentials.json", aPerson)
-		w.gives("oauth2.googleapis.com", "from-a-person", "made-up-refresh")
+		w.gives("oauth2.googleapis.com", "hush-from-a-person", "hush-refresh")
 	}},
-	"google: the file of gcloud elsewhere": {provider: "google", at: pubsub, asked: 1, has: "Bearer from-a-person", also: map[string]string{"X-Goog-User-Project": "of-the-file"}, prepare: func(w *world) {
+	"google: the file of gcloud elsewhere": {provider: "google", at: pubsub, asked: 1, has: "Bearer hush-from-a-person", also: map[string]string{"X-Goog-User-Project": "of-the-file"}, prepare: func(w *world) {
 		w.env(map[string]string{"CLOUDSDK_CONFIG": filepath.Dir(w.file("other/application_default_credentials.json", aPerson))})
-		w.gives("oauth2.googleapis.com", "from-a-person", "made-up-refresh")
+		w.gives("oauth2.googleapis.com", "hush-from-a-person", "hush-refresh")
 	}},
-	"google: the metadata server": {provider: "google", at: pubsub, asked: 1, said: map[string]string{"project": "mine"}, has: "Bearer from-the-machine", also: map[string]string{"X-Goog-User-Project": ""}, prepare: func(w *world) {
-		w.gives(imds, "from-the-machine", "/computeMetadata/v1/instance/service-accounts/default/token", "Metadata-Flavor: Google", "cloud-platform")
+	"google: the metadata server": {provider: "google", at: pubsub, asked: 1, said: map[string]string{"project": "mine"}, has: "Bearer hush-from-the-machine", also: map[string]string{"X-Goog-User-Project": ""}, prepare: func(w *world) {
+		w.gives(imds, "hush-from-the-machine", "/computeMetadata/v1/instance/service-accounts/default/token", "Metadata-Flavor: Google", "cloud-platform")
 	}},
-	"google: federation with a file": {provider: "google", at: pubsub, asked: 2, has: "Bearer from-the-account", prepare: func(w *world) {
-		token := w.file("token", "made-up-token-of-a-ci")
+	"google: federation with a file": {provider: "google", at: pubsub, asked: 2, has: "Bearer hush-from-the-account", prepare: func(w *world) {
+		token := w.file("token", "hush-token-of-a-ci")
 		w.env(map[string]string{"GOOGLE_APPLICATION_CREDENTIALS": w.file("federation.json", fmt.Sprintf(`{"type": "external_account", "audience": "//iam.googleapis.com/projects/1/locations/global/workloadIdentityPools/a/providers/b",
 			"subject_token_type": "urn:ietf:params:oauth:token-type:jwt", "token_url": "https://sts.googleapis.com/v1/token", "credential_source": {"file": %q},
 			"service_account_impersonation_url": "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/a@example.iam.gserviceaccount.com:generateAccessToken"}`, token))})
-		w.gives("sts.googleapis.com", "from-sts", "made-up-token-of-a-ci")
+		w.gives("sts.googleapis.com", "hush-from-sts", "hush-token-of-a-ci")
 		w.answers("iamcredentials.googleapis.com", func(req *http.Request, _ string) (int, string) {
-			if req.Header.Get("Authorization") != "Bearer from-sts" {
+			if req.Header.Get("Authorization") != "Bearer hush-from-sts" {
 				w.Errorf("the account is asked for with %q", req.Header.Get("Authorization"))
 			}
-			return 200, fmt.Sprintf(`{"accessToken": "from-the-account", "expireTime": %q}`, time.Now().Add(time.Hour).UTC().Format(time.RFC3339))
+			return 200, fmt.Sprintf(`{"accessToken": "hush-from-the-account", "expireTime": %q}`, time.Now().Add(time.Hour).UTC().Format(time.RFC3339))
 		})
 	}},
-	"google: federation in GitHub Actions": {provider: "google", at: pubsub, asked: 2, has: "Bearer from-sts", prepare: func(w *world) {
+	"google: federation in GitHub Actions": {provider: "google", at: pubsub, asked: 2, has: "Bearer hush-from-sts", prepare: func(w *world) {
 		w.env(map[string]string{"GOOGLE_APPLICATION_CREDENTIALS": w.file("federation.json", `{"type": "external_account", "audience": "//iam.googleapis.com/projects/1/locations/global/workloadIdentityPools/a/providers/b",
 			"subject_token_type": "urn:ietf:params:oauth:token-type:jwt", "token_url": "https://sts.googleapis.com/v1/token",
-			"credential_source": {"url": "https://pipelines.actions.githubusercontent.com/a?audience=b", "headers": {"Authorization": "Bearer made-up-of-the-job"}, "format": {"type": "json", "subject_token_field_name": "value"}}}`)})
+			"credential_source": {"url": "https://pipelines.actions.githubusercontent.com/a?audience=b", "headers": {"Authorization": "Bearer hush-of-the-job"}, "format": {"type": "json", "subject_token_field_name": "value"}}}`)})
 		w.answers("pipelines.actions.githubusercontent.com", func(req *http.Request, _ string) (int, string) {
-			if req.Header.Get("Authorization") != "Bearer made-up-of-the-job" {
+			if req.Header.Get("Authorization") != "Bearer hush-of-the-job" {
 				w.Errorf("GitHub is asked with %q", req.Header.Get("Authorization"))
 			}
-			return 200, `{"value": "made-up-token-of-a-job"}`
+			return 200, `{"value": "hush-token-of-a-job"}`
 		})
-		w.gives("sts.googleapis.com", "from-sts", "made-up-token-of-a-job")
+		w.gives("sts.googleapis.com", "hush-from-sts", "hush-token-of-a-job")
 	}},
 
-	"github: GH_TOKEN": {provider: "github", at: "https://api.github.com/user", has: "Bearer first", prepare: func(w *world) {
-		w.env(map[string]string{"GH_TOKEN": "first", "GITHUB_TOKEN": "second", "GH_ENTERPRISE_TOKEN": "of-another"})
-		w.program("gh", "echo third")
+	"github: GH_TOKEN": {provider: "github", at: "https://api.github.com/user", has: "Bearer hush-first", prepare: func(w *world) {
+		w.env(map[string]string{"GH_TOKEN": "hush-first", "GITHUB_TOKEN": "hush-second", "GH_ENTERPRISE_TOKEN": "hush-of-another"})
+		w.program("gh", "echo hush-third")
 	}},
-	"github: GITHUB_TOKEN": {provider: "github", at: "https://api.github.com/user", has: "Bearer second", prepare: func(w *world) {
-		w.env(map[string]string{"GITHUB_TOKEN": "second", "GITHUB_ENTERPRISE_TOKEN": "of-another"})
-		w.program("gh", "echo third")
+	"github: GITHUB_TOKEN": {provider: "github", at: "https://api.github.com/user", has: "Bearer hush-second", prepare: func(w *world) {
+		w.env(map[string]string{"GITHUB_TOKEN": "hush-second", "GITHUB_ENTERPRISE_TOKEN": "hush-of-another"})
+		w.program("gh", "echo hush-third")
 	}},
-	"github: gh": {provider: "github", at: "https://api.github.com/user", has: "Bearer third", prepare: func(w *world) {
-		w.program("gh", `[ "$*" = "auth token --hostname github.com" ] || exit 1; echo third`)
+	"github: gh": {provider: "github", at: "https://api.github.com/user", has: "Bearer hush-third", prepare: func(w *world) {
+		w.program("gh", `[ "$*" = "auth token --hostname github.com" ] || exit 1; echo hush-third`)
 	}},
-	"github: a company on ghe.com": {provider: "github", at: "https://api.example.ghe.com/user", said: map[string]string{"server": "example.ghe.com"}, has: "Bearer third", prepare: func(w *world) {
-		w.program("gh", `[ "$*" = "auth token --hostname example.ghe.com" ] || exit 1; echo third`)
+	"github: a company on ghe.com": {provider: "github", at: "https://api.example.ghe.com/user", said: map[string]string{"server": "example.ghe.com"}, has: "Bearer hush-third", prepare: func(w *world) {
+		w.program("gh", `[ "$*" = "auth token --hostname example.ghe.com" ] || exit 1; echo hush-third`)
 	}},
-	"github: a server of a company": {provider: "github", at: "https://github.example.com/api/v3/user", said: map[string]string{"server": "github.example.com"}, has: "Bearer theirs", prepare: func(w *world) {
-		w.env(map[string]string{"GITHUB_TOKEN": "of-another", "GH_TOKEN": "of-another", "GITHUB_ENTERPRISE_TOKEN": "theirs"})
+	"github: a server of a company": {provider: "github", at: "https://github.example.com/api/v3/user", said: map[string]string{"server": "github.example.com"}, has: "Bearer hush-theirs", prepare: func(w *world) {
+		w.env(map[string]string{"GITHUB_TOKEN": "hush-of-another", "GH_TOKEN": "hush-of-another", "GITHUB_ENTERPRISE_TOKEN": "hush-theirs"})
 	}},
-	"github: gh for a server of a company": {provider: "github", at: "https://github.example.com/api/v3/user", said: map[string]string{"server": "github.example.com"}, has: "Bearer third", prepare: func(w *world) {
-		w.env(map[string]string{"GITHUB_TOKEN": "of-another"})
-		w.program("gh", `[ "$*" = "auth token --hostname github.example.com" ] || exit 1; echo third`)
-	}},
-
-	"cloudflare": {provider: "cloudflare", at: "https://api.cloudflare.com/client/v4/user", has: "Bearer made-up", prepare: func(w *world) { w.Setenv("CLOUDFLARE_API_TOKEN", "made-up") }},
-	"datadog: DD_": {provider: "datadog", at: "https://api.datadoghq.eu/api/v1/monitor", said: map[string]string{"site": "datadoghq.eu"}, header: "DD-API-KEY", has: "a", also: map[string]string{"DD-APPLICATION-KEY": "b"}, prepare: func(w *world) {
-		w.env(map[string]string{"DD_API_KEY": "a", "DD_APP_KEY": "b", "DATADOG_API_KEY": "c", "DATADOG_APP_KEY": "d"})
-	}},
-	"datadog: DATADOG_": {provider: "datadog", at: "https://api.datadoghq.com/api/v1/monitor", header: "DD-API-KEY", has: "c", also: map[string]string{"DD-APPLICATION-KEY": "d"}, prepare: func(w *world) {
-		w.env(map[string]string{"DATADOG_API_KEY": "c", "DATADOG_APP_KEY": "d"})
-	}},
-	"digitalocean: DIGITALOCEAN_TOKEN": {provider: "digitalocean", at: "https://api.digitalocean.com/v2/vpcs", has: "Bearer a", prepare: func(w *world) {
-		w.env(map[string]string{"DIGITALOCEAN_TOKEN": "a", "DIGITALOCEAN_ACCESS_TOKEN": "b"})
-	}},
-	"digitalocean: DIGITALOCEAN_ACCESS_TOKEN": {provider: "digitalocean", at: "https://api.digitalocean.com/v2/vpcs", has: "Bearer b", prepare: func(w *world) {
-		w.env(map[string]string{"DIGITALOCEAN_ACCESS_TOKEN": "b"})
+	"github: gh for a server of a company": {provider: "github", at: "https://github.example.com/api/v3/user", said: map[string]string{"server": "github.example.com"}, has: "Bearer hush-third", prepare: func(w *world) {
+		w.env(map[string]string{"GITHUB_TOKEN": "hush-of-another"})
+		w.program("gh", `[ "$*" = "auth token --hostname github.example.com" ] || exit 1; echo hush-third`)
 	}},
 
-	"aws: variables": {provider: "aws", at: ccapi, said: inFrankfurt, has: "Credential=AKIAVARIABLE/", also: map[string]string{"X-Amz-Security-Token": "made-up-session"}, prepare: func(w *world) {
-		w.env(map[string]string{"AWS_ACCESS_KEY_ID": "AKIAVARIABLE", "AWS_SECRET_ACCESS_KEY": "made-up", "AWS_SESSION_TOKEN": "made-up-session"})
+	"cloudflare": {provider: "cloudflare", at: "https://api.cloudflare.com/client/v4/user", has: "Bearer hush-hush", prepare: func(w *world) { w.Setenv("CLOUDFLARE_API_TOKEN", "hush-hush") }},
+	"datadog: DD_": {provider: "datadog", at: "https://api.datadoghq.eu/api/v1/monitor", said: map[string]string{"site": "datadoghq.eu"}, header: "DD-API-KEY", has: "hush-key-a", also: map[string]string{"DD-APPLICATION-KEY": "hush-key-b"}, prepare: func(w *world) {
+		w.env(map[string]string{"DD_API_KEY": "hush-key-a", "DD_APP_KEY": "hush-key-b", "DATADOG_API_KEY": "hush-key-c", "DATADOG_APP_KEY": "hush-key-d"})
 	}},
-	"aws: a profile": {provider: "aws", at: ccapi, said: inFrankfurt, has: "Credential=AKIAPROFILE/", prepare: func(w *world) {
-		w.file(".aws/credentials", "[work]\naws_access_key_id = AKIAPROFILE\naws_secret_access_key = made-up\n")
+	"datadog: DATADOG_": {provider: "datadog", at: "https://api.datadoghq.com/api/v1/monitor", header: "DD-API-KEY", has: "hush-key-c", also: map[string]string{"DD-APPLICATION-KEY": "hush-key-d"}, prepare: func(w *world) {
+		w.env(map[string]string{"DATADOG_API_KEY": "hush-key-c", "DATADOG_APP_KEY": "hush-key-d"})
+	}},
+	"digitalocean: DIGITALOCEAN_TOKEN": {provider: "digitalocean", at: "https://api.digitalocean.com/v2/vpcs", has: "Bearer hush-token-a", prepare: func(w *world) {
+		w.env(map[string]string{"DIGITALOCEAN_TOKEN": "hush-token-a", "DIGITALOCEAN_ACCESS_TOKEN": "hush-token-b"})
+	}},
+	"digitalocean: DIGITALOCEAN_ACCESS_TOKEN": {provider: "digitalocean", at: "https://api.digitalocean.com/v2/vpcs", has: "Bearer hush-token-b", prepare: func(w *world) {
+		w.env(map[string]string{"DIGITALOCEAN_ACCESS_TOKEN": "hush-token-b"})
+	}},
+
+	"aws: variables": {provider: "aws", at: ccapi, said: inFrankfurt, has: "Credential=AKIAHUSHVARIABLE/", also: map[string]string{"X-Amz-Security-Token": "hush-session"}, prepare: func(w *world) {
+		w.env(map[string]string{"AWS_ACCESS_KEY_ID": "AKIAHUSHVARIABLE", "AWS_SECRET_ACCESS_KEY": "hush-key", "AWS_SESSION_TOKEN": "hush-session"})
+	}},
+	"aws: a profile": {provider: "aws", at: ccapi, said: inFrankfurt, has: "Credential=AKIAHUSHPROFILE/", prepare: func(w *world) {
+		w.file(".aws/credentials", "[work]\naws_access_key_id = AKIAHUSHPROFILE\naws_secret_access_key = hush-hush\n")
 		w.Setenv("AWS_PROFILE", "work")
 	}},
-	"aws: a role of a profile": {provider: "aws", at: ccapi, said: inFrankfurt, asked: 1, has: "Credential=ASIAROLE/", prepare: func(w *world) {
-		w.file(".aws/config", "[default]\nrole_arn = arn:aws:iam::123456789012:role/made-up\nsource_profile = keys\n[profile keys]\naws_access_key_id = AKIAPROFILE\naws_secret_access_key = made-up\n")
-		w.answers("sts.eu-central-1.amazonaws.com", func(_ *http.Request, body string) (int, string) { return assumed(w, body, "AssumeRole", "ASIAROLE") })
+	"aws: the program of a profile": {provider: "aws", at: ccapi, said: inFrankfurt, has: "Credential=ASIAHUSHPROGRAM/", prepare: func(w *world) {
+		w.file("answer", `{"Version": 1, "AccessKeyId": "ASIAHUSHPROGRAM", "SecretAccessKey": "hush-key", "SessionToken": "hush-token"}`)
+		w.program("a-login", "cat "+filepath.Join(w.home, "answer"))
+		w.file(".aws/config", "[default]\ncredential_process = a-login\n")
 	}},
-	"aws: a federation": {provider: "aws", at: ccapi, said: inFrankfurt, asked: 1, has: "Credential=ASIAWEB/", prepare: func(w *world) {
-		w.env(map[string]string{"AWS_ROLE_ARN": "arn:aws:iam::123456789012:role/made-up", "AWS_WEB_IDENTITY_TOKEN_FILE": w.file("token", "made-up-token-of-the-cluster")})
+	"aws: a role of a profile": {provider: "aws", at: ccapi, said: inFrankfurt, asked: 1, has: "Credential=ASIAHUSHROLE/", prepare: func(w *world) {
+		w.file(".aws/config", "[default]\nrole_arn = arn:aws:iam::123456789012:role/made-up\nsource_profile = keys\n[profile keys]\naws_access_key_id = AKIAHUSHPROFILE\naws_secret_access_key = hush-hush\n")
 		w.answers("sts.eu-central-1.amazonaws.com", func(_ *http.Request, body string) (int, string) {
-			return assumed(w, body, "AssumeRoleWithWebIdentity", "ASIAWEB")
+			return assumed(w, body, "AssumeRole", "ASIAHUSHROLE")
 		})
 	}},
-	"aws: single sign-on": {provider: "aws", at: ccapi, said: inFrankfurt, asked: 1, has: "Credential=ASIASSO/", prepare: func(w *world) {
+	"aws: a federation": {provider: "aws", at: ccapi, said: inFrankfurt, asked: 1, has: "Credential=ASIAHUSHWEB/", prepare: func(w *world) {
+		w.env(map[string]string{"AWS_ROLE_ARN": "arn:aws:iam::123456789012:role/made-up", "AWS_WEB_IDENTITY_TOKEN_FILE": w.file("token", "hush-token-of-the-cluster")})
+		w.answers("sts.eu-central-1.amazonaws.com", func(_ *http.Request, body string) (int, string) {
+			return assumed(w, body, "AssumeRoleWithWebIdentity", "ASIAHUSHWEB")
+		})
+	}},
+	"aws: single sign-on": {provider: "aws", at: ccapi, said: inFrankfurt, asked: 1, has: "Credential=ASIAHUSHSSO/", prepare: func(w *world) {
 		w.file(".aws/config", "[default]\nsso_session = work\nsso_account_id = 123456789012\nsso_role_name = made-up\n[sso-session work]\nsso_region = eu-west-1\nsso_start_url = https://example.awsapps.com/start\n")
 		// The name is the SHA-1 of the name of the session.
-		w.file(".aws/sso/cache/"+sha1Of("work")+".json", fmt.Sprintf(`{"accessToken": "made-up-sso", "expiresAt": %q}`, time.Now().Add(time.Hour).UTC().Format(time.RFC3339)))
+		w.file(".aws/sso/cache/"+sha1Of("work")+".json", fmt.Sprintf(`{"accessToken": "hush-sso-token", "expiresAt": %q}`, time.Now().Add(time.Hour).UTC().Format(time.RFC3339)))
 		w.answers("portal.sso.eu-west-1.amazonaws.com", func(req *http.Request, _ string) (int, string) {
-			if req.Header.Get("X-Amz-Sso_bearer_token") != "made-up-sso" {
+			if req.Header.Get("X-Amz-Sso_bearer_token") != "hush-sso-token" {
 				w.Errorf("SSO is asked with %v", req.Header)
 			}
-			return 200, fmt.Sprintf(`{"roleCredentials": {"accessKeyId": "ASIASSO", "secretAccessKey": "made-up", "sessionToken": "made-up", "expiration": %d}}`, time.Now().Add(time.Hour).UnixMilli())
+			return 200, fmt.Sprintf(`{"roleCredentials": {"accessKeyId": "ASIAHUSHSSO", "secretAccessKey": "hush-key", "sessionToken": "hush-token", "expiration": %d}}`, time.Now().Add(time.Hour).UnixMilli())
 		})
 	}},
-	"aws: the role of the machine": {provider: "aws", at: ccapi, said: inFrankfurt, asked: 4, has: "Credential=ASIAMACHINE/", prepare: func(w *world) {
+	"aws: the role of the machine": {provider: "aws", at: ccapi, said: inFrankfurt, asked: 4, has: "Credential=ASIAHUSHMACHINE/", prepare: func(w *world) {
 		w.answers(imds, func(req *http.Request, _ string) (int, string) {
 			switch path := strings.Trim(req.URL.Path, "/"); path {
 			case "latest/api/token":
-				return 200, "made-up-token"
+				return 200, "hush-token"
 			case "latest/meta-data/iam/security-credentials":
 				return 200, "a-role"
 			case "latest/meta-data/iam/security-credentials/a-role":
-				return 200, credentialsJSON("ASIAMACHINE")
+				return 200, credentialsJSON("ASIAHUSHMACHINE")
 			}
 			return 404, ""
 		})
 	}},
-	"aws: the role of a container": {provider: "aws", at: ccapi, said: inFrankfurt, asked: 1, has: "Credential=ASIACONTAINER/", prepare: func(w *world) {
+	"aws: the role of a container": {provider: "aws", at: ccapi, said: inFrankfurt, asked: 1, has: "Credential=ASIAHUSHCONTAINER/", prepare: func(w *world) {
 		w.Setenv("AWS_CONTAINER_CREDENTIALS_RELATIVE_URI", "/v2/credentials/1")
-		w.answers("http://169.254.170.2", func(*http.Request, string) (int, string) { return 200, credentialsJSON("ASIACONTAINER") })
+		w.answers("http://169.254.170.2", func(*http.Request, string) (int, string) { return 200, credentialsJSON("ASIAHUSHCONTAINER") })
 	}},
 }
 
@@ -396,14 +417,14 @@ const ccapi = "https://cloudcontrolapi.eu-central-1.amazonaws.com/"
 var inFrankfurt = map[string]string{"region": "eu-central-1"}
 
 func credentialsJSON(id string) string {
-	return fmt.Sprintf(`{"Code": "Success", "Type": "AWS-HMAC", "AccessKeyId": %q, "SecretAccessKey": "made-up", "Token": "made-up", "Expiration": %q}`, id, time.Now().Add(time.Hour).UTC().Format(time.RFC3339))
+	return fmt.Sprintf(`{"Code": "Success", "Type": "AWS-HMAC", "AccessKeyId": %q, "SecretAccessKey": "hush-key", "Token": "hush-token", "Expiration": %q}`, id, time.Now().Add(time.Hour).UTC().Format(time.RFC3339))
 }
 
 func assumed(w *world, body, action, id string) (int, string) {
 	if q, _ := url.ParseQuery(body); q.Get("Action") != action {
 		w.Errorf("STS is asked for %s", q.Get("Action"))
 	}
-	return 200, fmt.Sprintf(`<%[1]sResponse xmlns="https://sts.amazonaws.com/doc/2011-06-15/"><%[1]sResult><Credentials><AccessKeyId>%s</AccessKeyId><SecretAccessKey>made-up</SecretAccessKey><SessionToken>made-up</SessionToken><Expiration>%s</Expiration></Credentials></%[1]sResult></%[1]sResponse>`,
+	return 200, fmt.Sprintf(`<%[1]sResponse xmlns="https://sts.amazonaws.com/doc/2011-06-15/"><%[1]sResult><Credentials><AccessKeyId>%s</AccessKeyId><SecretAccessKey>hush-key</SecretAccessKey><SessionToken>hush-token</SessionToken><Expiration>%s</Expiration></Credentials></%[1]sResult></%[1]sResponse>`,
 		action, id, time.Now().Add(time.Hour).UTC().Format(time.RFC3339))
 }
 

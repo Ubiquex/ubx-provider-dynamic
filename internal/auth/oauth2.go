@@ -12,6 +12,7 @@ import (
 
 	"github.com/ubiquex/ubx-provider-dynamic/internal/hosts"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/restexec"
+	"github.com/ubiquex/ubx-provider-dynamic/internal/secret"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/settings"
 )
 
@@ -168,6 +169,7 @@ func (a *oauth2ClientCredentialsAuth) Apply(req *http.Request) error {
 		p := says(err)
 		return p.with("oauth2_client_credentials: fetch token: %s")
 	}
+	secret.Know(tok.AccessToken)
 	tok.SetAuthHeader(req)
 	return nil
 }

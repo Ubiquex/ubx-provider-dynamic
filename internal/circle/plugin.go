@@ -101,8 +101,10 @@ func start(binary, name, snapshot string, said map[string]string) (*provider, er
 }
 
 // launch starts a provider with the environment that cmd has and no other, and
-// gives it the settings of a stack.
+// gives it the settings of a stack. go-plugin wants to have the stderr of cmd itself.
 func launch(cmd *exec.Cmd, said map[string]string) (*provider, error) {
+	stderr := cmd.Stderr
+	cmd.Stderr = nil
 	client := plugin.NewClient(&plugin.ClientConfig{
 		HandshakeConfig: plugin.HandshakeConfig{
 			ProtocolVersion:  6,
@@ -112,6 +114,7 @@ func launch(cmd *exec.Cmd, said map[string]string) (*provider, error) {
 		VersionedPlugins: map[int]plugin.PluginSet{6: {"provider": connOnly{}}},
 		AllowedProtocols: []plugin.Protocol{plugin.ProtocolGRPC},
 		Cmd:              cmd,
+		Stderr:           stderr,
 		SkipHostEnv:      true,
 		Logger:           hclog.NewNullLogger(),
 		StartTimeout:     startTimeout,

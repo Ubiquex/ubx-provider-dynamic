@@ -12,12 +12,14 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strings"
 	"time"
 
 	"golang.org/x/oauth2"
 	googleauth "golang.org/x/oauth2/google"
 
 	"github.com/ubiquex/ubx-provider-dynamic/internal/hosts"
+	"github.com/ubiquex/ubx-provider-dynamic/internal/secret"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/settings"
 )
 
@@ -78,8 +80,19 @@ func googleFile(ctx context.Context, l *login, file string, raw []byte) (*pass, 
 		Universe string `json:"universe_domain"`
 		Quota    string `json:"quota_project_id"`
 		Source   struct {
-			Executable any `json:"executable"`
+			Executable any               `json:"executable"`
+			File       string            `json:"file"`
+			URL        string            `json:"url"`
+			Headers    map[string]string `json:"headers"`
+			Format     struct {
+				Type string `json:"type"`
+			} `json:"format"`
 		} `json:"credential_source"`
+		Key     string `json:"private_key"`
+		Secret  string `json:"client_secret"`
+		Refresh string `json:"refresh_token"`
+		Token   string `json:"token_url"`
+		Account string `json:"service_account_impersonation_url"`
 	}
 	if json.Unmarshal(raw, &says) != nil {
 		return nil, problemf("%s isn't a file with a login of Google", file)
@@ -100,6 +113,25 @@ func googleFile(ctx context.Context, l *login, file string, raw []byte) (*pass, 
 		if json.Unmarshal(raw, &key) == nil {
 			key["token_uri"] = "https://oauth2.googleapis.com/token"
 			raw, _ = json.Marshal(key)
+		}
+	}
+	secret.Know(says.Key, says.Secret, says.Refresh)
+	for name, v := range says.Source.Headers {
+		if strings.EqualFold(name, "Authorization") {
+			secret.Know(v[strings.LastIndex(v, " ")+1:])
+		}
+	}
+	if raw, err := os.ReadFile(says.Source.File); err == nil && says.Source.File != "" && says.Source.Format.Type != "json" {
+		secret.Know(string(raw))
+	}
+	// The client refuses another host anyway. Here the error can say which one.
+	to, err := hosts.Allow(googleGives)
+	if err != nil {
+		return nil, err
+	}
+	for _, address := range []string{says.Token, says.Account, says.Source.URL} {
+		if u, err := url.Parse(address); address != "" && (err != nil || !machine(u.Hostname()) && to.Check(u) != nil) {
+			return nil, problemf("%s has an address that isn't one of Google or of GitHub Actions, and a login isn't sent there", file)
 		}
 	}
 	client, err := asks(l.may, googleGives...)

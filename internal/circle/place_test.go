@@ -305,6 +305,7 @@ type atPlace struct {
 	dir  string // has the snapshot
 	net  *internet
 	read map[string]bool // the variables that a run has read
+	log  io.Writer       // what the provider writes there
 	bare bool            // it starts with nothing in its environment, also no proxy
 }
 
@@ -385,7 +386,7 @@ func (x *atPlace) start(t *testing.T, binary string, said map[string]string) (*r
 	t.Helper()
 	log := filepath.Join(t.TempDir(), "read")
 	cmd := exec.Command(binary, "-test.run=^TestServe$", "-test.testlogfile="+log)
-	cmd.Dir = t.TempDir()
+	cmd.Dir, cmd.Stderr = t.TempDir(), x.log
 	cmd.Env = []string{"UBX_TEST_SERVE=1", "UBX_DYNAMIC_PROVIDER_NAME=" + x.name, "UBX_SNAPSHOT_PATH=" + x.dir,
 		"HOME=" + cmd.Dir, "TMPDIR=" + os.TempDir(), "HTTPS_PROXY=" + x.net.URL, "HTTP_PROXY=" + x.net.URL, "SSL_CERT_FILE=" + filepath.Join(x.dir, "ca.pem")}
 	if x.bare {
