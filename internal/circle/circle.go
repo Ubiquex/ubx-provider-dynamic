@@ -108,7 +108,7 @@ type definition struct {
 	name                       string
 	method, createPath, readAt string
 	// identity are the attributes that ubx finds one with, with a dot before one
-	// that is inside another. identity.json has what is before the dot.
+	// that is inside another, as identity.json has them.
 	identity []string
 }
 

@@ -332,12 +332,12 @@ func (rt *ResourceType) giveID(attrs []*tfprotov6.SchemaAttribute) {
 
 // IdentityAttrs are the attributes that one of this type is found with, for
 // identity.json: what has the parameters of the path that it is read at. ubx
-// looks for them at the top of a state, so for a name in the metadata it is the
-// metadata.
+// takes a dot for "inside an object", and records an object with only that in it,
+// so a thing of Kubernetes is found by metadata.name and metadata.namespace.
 func (rt *ResourceType) IdentityAttrs() []string {
 	var out []string
 	for _, attr := range rt.Address() {
-		if attr, _, _ = strings.Cut(attr, "."); !slices.Contains(out, attr) {
+		if !slices.Contains(out, attr) {
 			out = append(out, attr)
 		}
 	}

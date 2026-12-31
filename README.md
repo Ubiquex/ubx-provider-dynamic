@@ -578,9 +578,10 @@ If the API made a thing and the answer has no ID, that is an error that says so
 and what the answer had. The thing is there, and `ubx` doesn't know it.
 
 `identity.json` of a snapshot has the attributes that the read path is made from,
-for every type with an OpenAPI spec. The engine finds a thing with them. It looks
-for them at the top of a state. So for a name in the metadata the file has
-`metadata`, and somebody who adopts a config map writes
+for every type with an OpenAPI spec. The engine finds a thing with them. A dot is
+for an attribute inside an object: a config map has `metadata.namespace` and
+`metadata.name`. The engine records an object with only those two in it, and
+somebody who adopts a config map writes the same:
 `{"metadata": {"name": "a", "namespace": "b"}}`. A snapshot that was
 generated before this has no such file, or one without these types, so a release
 of this provider needs new snapshots.
