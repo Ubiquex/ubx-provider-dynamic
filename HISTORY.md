@@ -176,3 +176,22 @@ no mark.
 The specs were read twice because a snapshot has a member for the resources and one for
 the data sources, with the same text in both. Reading them once saved so much memory
 that four at a time take hardly more than one did.
+
+## UBI-399, first part (2026-12-31): settings
+
+Where an API is was fixed in each snapshot, so AWS was only us-east-1. The address is a
+template in the snapshot now, and not a rule in the code beside it, so that an approver
+who reads the snapshot sees which part of it a stack can choose.
+
+What a setting stands for could have been filled in on each request. Then a new default
+would have moved everything that exists, without a word in a plan. So it is written into
+the state at the create, like something that the API gives.
+
+A host is allowed by its name in the manifest. The check is before the login, because a
+token that has left can't be taken back. A redirect to another host of the same list is
+refused too: none of the APIs needs it, and `*.googleapis.com` is wide.
+
+The first version of a test for the login of AWS named another address for STS in a
+profile. The SDK doesn't read it there, and one request with made-up keys went to the
+real STS, which refused it. Every test that has a login now uses addresses that can't
+exist, or first looks whether its proxy is used.

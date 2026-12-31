@@ -476,8 +476,8 @@ ubx-provider-dynamic --generate-snapshot-group <dir> --group-repo-name azure \
 
 A line of `internal/published/snapshots.txt` with a digest at its end is a
 snapshot that isn't published yet. `scripts/fetch-schemas.sh` makes it from the
-list and compares the digest, and the tests use it. The digest is over the members
-and `identity.json`, so the published one has to have the same. To publish it:
+list and compares the digest, and the tests use it. The digest is over the members,
+`identity.json` and `needs`, so the published one has to have the same. To publish it:
 
 1. Release this provider.
 2. In the schema repository, let `hash-watch.yml` pass `--group-list` with the
@@ -542,6 +542,77 @@ and there is a `google_compute_global_address`.
 AWS has a rule of its own (above). The names of data sources still come from the
 schema of the answer.
 
+### What a stack says to a provider
+
+Each provider has settings, in `internal/settings/providers.go` (ADR 0025). A `!` is
+for one that a stack has to have:
+
+| | settings |
+| -- | -- |
+| AWS | `region`!, `account_id` |
+| Azure | `subscription_id`!, `tenant_id` |
+| Google | `project`! |
+| Cloudflare | `account_id`! |
+| GitHub | `owner`!, `server` |
+| Kubernetes | `server`!, `namespace` |
+| Datadog | `site` |
+| DigitalOcean | `team_uuid` |
+
+`ConfigureProvider` refuses a value that can't be one, like a region that isn't
+written like one. `account_id` of AWS, `tenant_id` and `team_uuid` are only looked at
+there. The part of UBI-399 about logins compares them with the login.
+
+**Where the API is** comes from them. A snapshot has the address as a template:
+`https://cloudcontrolapi.{region}.{domain}`, `https://api.{site}` or `{server}`. The
+regions of China have the domain `amazonaws.com.cn`, those of the European Sovereign
+Cloud `amazonaws.eu`, and GovCloud the same as the others. The secret regions are
+refused. The API of a GitHub Enterprise is at `/api/v3` of its server, and for one at
+`ghe.com` at `api.` in front.
+
+**What a setting stands for can be left out of a resource**: `project`,
+`subscription_id`, `account_id`, `owner` and `metadata.namespace`. The state has what
+was used, so another setting later changes nothing for what is there. A plan of a
+change of it names it as one that needs a new resource. Which attributes these are is
+in `internal/settings/stands.go`: only the first parameter of a path, by its name and
+what is in front of it. An `account_id` in a body can be another account, and stays as
+it was. A path of Google that begins with a project, a folder or an organization as
+one parameter needs it written, because the setting doesn't say which it is.
+
+Every type of AWS has `aws_region` for this. It isn't called `region`, because five
+types have a `Region` of their own. The request goes there and is signed for it.
+
+### What a provider needs, and where it sends
+
+`manifest.json` says it, and the generation makes it:
+
+```
+"needs": {
+  "environment": ["GITHUB_TOKEN"],
+  "talks_to": ["api.github.com"],
+  "stays": ["server"]
+}
+```
+
+`environment` has the variables that the logins of the members read, `talks_to` the
+hosts of the members and of what gives a login, and `stays` the settings that can't
+change while a stack has a resource of the provider.
+
+A request leaves only to a host in `talks_to` or to one that a setting names, such as
+the server of a cluster, and only with `https`. For `localhost` it can be `http`, if
+`talks_to` has it, which only tests have. `internal/hosts` decides that before the
+login is put on the request. A redirect, and an address in an answer, can only be on
+the same host. The libraries that ask for a login get the same list. The SDK of AWS
+can also ask at the addresses inside a machine or a container of AWS
+(`169.254.169.254` and four like it), which aren't hosts that somebody else can have.
+
+A snapshot without `needs` sends nowhere else than where a setting says. It has to be
+made again.
+
+`TestPlace` in `internal/circle` runs the program with the real addresses and
+made-up logins, behind a proxy that is every host. It compares `needs` with the
+variables that the program reads and the hosts that it sends to, and a second process
+with other settings reads, changes and deletes what the first one has made.
+
 ### Which operation creates a type
 
 The create is a POST to the collection that the thing is in, or a PUT to the path
@@ -563,7 +634,7 @@ with nothing sent.
 
 The last parameter of the path that a thing is read at is computed if the API
 gives it. A user can't set it, and to take over what exists is an adoption. The
-parameters before it, like `owner` or `account_id`, are required.
+parameters before it are required, but for the first one if a setting has it.
 
 A spec has no word for who gives an ID. The rule is in
 `internal/dynserver/given.go`. The stand-in has its own in
@@ -585,7 +656,8 @@ If the API made a thing and the answer has no ID, that is an error that says so
 and what the answer had. The thing is there, and `ubx` doesn't know it.
 
 `identity.json` of a snapshot has the attributes that the read path is made from,
-for every type with an OpenAPI spec. The engine finds a thing with them. A dot is
+for every type with an OpenAPI spec or a Discovery document. For AWS it has the
+identifier of the type and `aws_region`. The engine finds a thing with them. A dot is
 for an attribute inside an object: a config map has `metadata.namespace` and
 `metadata.name`. The engine records an object with only those two in it, and
 somebody who adopts a config map writes the same:

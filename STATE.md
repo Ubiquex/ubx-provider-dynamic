@@ -5,9 +5,24 @@
 
 ## In flight
 
-UBI-406, second part, branch `roozbeh/ubi-nothing-was-sent`. A refusal with nothing
-sent says so, `identity.json` has paths like `metadata.name`, and four specs are read
-at a time, each once. ubx reads the mark and the paths since its #300.
+UBI-399, first part, branch `roozbeh/ubi-provider-settings`. Each provider takes the
+settings of ADR 0025. The address of its API comes from them, and what they stand for
+can be left out of a resource. Every type of AWS has `aws_region`. The manifest has
+`needs`, and a provider sends only to the hosts in it. The second part is the login: on
+the first need, for Google, Kubernetes, Cloudflare, DigitalOcean and all of Azure, and
+compared with `account_id`, `tenant_id` and `team_uuid`.
+
+**A release of this needs UBI-402 first.** The engine refuses settings for ubx's own
+providers today, and without them every provider but Datadog and DigitalOcean gives an
+error that names the missing one. With that check taken out in a copy of the engine, a
+label of GitHub, a queue of AWS and a topic of Google were made, read and changed after
+another default, and deleted.
+
+**The engine forgets a namespace that was left out when the thing is changed.** Inside
+an object it takes what a change leaves out as taken away, also if the provider has
+filled it in. The change is right at the API, and the provider's answer has the
+namespace, but a delete after that is refused as not what was approved. Until the
+engine keeps it, a change has to write `metadata.namespace`.
 
 The specs of Azure and Google come from lists that a program makes (`cmd/spec-list`,
 `internal/specs`), and the tests use snapshots made from them. **They aren't
@@ -57,8 +72,9 @@ The two of Cloudflare contradict themselves in the spec:
 `cloudflare_firewall_ua_rule` about `ua`, and `cloudflare_workflow_instance`
 about `params`.
 
-A release needs new snapshots of every provider with an OpenAPI spec, because the
-engine finds a thing with `identity.json`. The published ones don't have it yet.
+A release needs new snapshots of all eight providers. The published ones have no
+`needs`, so this program sends nothing for them, and no address from the settings. Only
+the one of AWS has an `identity.json`, and it has no `aws_region`.
 They don't have the marks beside a reference in a Swagger 2 document either
 (`readOnly`, `x-ms-mutability`, `x-ms-secret`), and the one of AWS has no
 `writeOnlyProperties` and `handlers`.
