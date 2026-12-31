@@ -215,3 +215,28 @@ func TestSignalsOfEveryProperty(t *testing.T) {
 		t.Errorf("%+v", in)
 	}
 }
+
+// A certificate of Azure is one of several kinds, and only one of them has a
+// secretSource that the API sets. It says so beside its reference.
+func TestAMarkOfOneKindIsNotOneOfAll(t *testing.T) {
+	for name, order := range map[string]string{"first": `{"$ref": "#/components/schemas/Managed"}, {"$ref": "#/components/schemas/Own"}`, "last": `{"$ref": "#/components/schemas/Own"}, {"$ref": "#/components/schemas/Managed"}`} {
+		s := document(t, `{
+		 "Source": {"type": "object", "properties": {"id": {"type": "string"}}},
+		 "Managed": {"type": "object", "properties": {"source": {"$ref": "#/components/schemas/Source", "x-ms-mutability": ["read"]}, "state": {"type": "string", "readOnly": true}}},
+		 "Own": {"type": "object", "properties": {"source": {"$ref": "#/components/schemas/Source"}}},
+		 "Thing": {"type": "object", "properties": {"certificate": {"oneOf": [`+order+`]}}}}`)
+		for _, a := range NewTranslator().BuildTopLevel(s["Thing"].Value, "thing") {
+			if a.NestedType == nil {
+				t.Fatalf("%s: the certificate is a %v", name, a.Type)
+			}
+			for _, in := range a.NestedType.Attributes {
+				if in.Name == "source" && !in.Optional {
+					t.Errorf("%s: nobody can set the source", name)
+				}
+				if in.Name == "state" && in.Optional {
+					t.Errorf("%s: a user can set the state", name)
+				}
+			}
+		}
+	}
+}

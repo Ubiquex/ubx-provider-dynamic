@@ -194,10 +194,14 @@ func complete(takes, all names.Tree) {
 //
 // Fixed at creation is what a mark says so of, and what the create takes and no
 // change does. So a type with nothing to change it is fixed as a whole.
+//
+// The marks of a create and of a change are about one property. The size of an
+// elastic SAN is there for create and read in the one, and for update in the
+// other. That is no value that the API hides, and none that is fixed.
 func settle(all, made names.Tree, updates []names.Tree) {
 	for attr, n := range all {
 		var in []names.Tree
-		sets, changes := false, false
+		sets, changes, secret, when := false, false, false, map[string]bool{}
 		takes := func(from names.Tree) *names.Name {
 			t := from[attr]
 			if t == nil || t.ReadOnly {
@@ -205,6 +209,10 @@ func settle(all, made names.Tree, updates []names.Tree) {
 			}
 			sets = true
 			n.WriteOnly, n.CreateOnly = n.WriteOnly || t.WriteOnly, n.CreateOnly || t.CreateOnly
+			secret = secret || t.WriteOnly && (len(t.When) == 0 || slices.Contains(t.When, "read"))
+			for _, word := range t.When {
+				when[word] = true
+			}
 			return t
 		}
 		var inMade names.Tree
@@ -217,9 +225,9 @@ func settle(all, made names.Tree, updates []names.Tree) {
 			}
 		}
 		n.ReadOnly = !sets
-		n.WriteOnly = n.WriteOnly && sets
+		n.WriteOnly = n.WriteOnly && sets && (secret || !when["read"])
 		n.Masked = n.WriteOnly
-		n.CreateOnly = sets && (n.CreateOnly || !changes)
+		n.CreateOnly = sets && (n.CreateOnly && !when["update"] || !changes)
 		if sets {
 			settle(n.Children, inMade, in)
 		}
@@ -326,7 +334,7 @@ func (rt *ResourceType) namesIn(s *openapi3.Schema) names.Tree { return rt.names
 func (rt *ResourceType) namesOf(s *openapi3.Schema, answer bool) names.Tree {
 	return names.Of(s, rt.ObjectType, answer, func(p *openapi3.SchemaRef, n *names.Name) {
 		n.ReadOnly, n.CreateOnly, n.WriteOnly = uschema.ReadOnly(p), uschema.Fixed(p), uschema.Hidden(p)
-		n.Nullable = p.Value.Nullable
+		n.When, n.Nullable = uschema.Mutability(p), p.Value.Nullable
 		if only := uschema.Said(p.Value).Enum; len(only) == 1 {
 			n.Only, _ = only[0].(string)
 		}
