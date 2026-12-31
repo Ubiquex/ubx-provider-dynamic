@@ -125,6 +125,9 @@ var groupExcludeFlag = flag.String("group-exclude", "", "JSON object of member n
 // left for a human to guess. Omit for a group's first-ever snapshot.
 var prevSnapshotFlag = flag.String("prev-snapshot", "", "DIRECTORY of the prior real GROUP snapshot (manifest.json plus members/) to diff against when deriving the new one's own version (omit for a group's first-ever snapshot)")
 
+// groupListFlag makes the snapshot from a list that cmd/spec-list has written.
+var groupListFlag = flag.String("group-list", "", "DIRECTORY with the lists of cmd/spec-list, to make the group from the one of --group-repo-name instead of --group-members -- needs --prev-snapshot, for the address and the login of the API")
+
 // allowDevBinaryFlag is generateSnapshotGroupFlag's own real safety
 // gate: refuses to write a snapshot whose own GeneratedByBinaryVersion would
 // be the unstamped default "dev" unless explicitly overridden. UBI-229
@@ -1226,7 +1229,9 @@ func runGenerateSnapshotGroup(outPath, repoName, membersCSV, prevPath, excludeJS
 	var members map[string]*snapshot.MemberSnapshot
 	var levels map[string]snapshot.ChangeLevel
 	var err error
-	if membersCSV != "" {
+	if *groupListFlag != "" {
+		members, levels, err = generateGroupMembersFromList(*groupListFlag, repoName, prev)
+	} else if membersCSV != "" {
 		dir, dirErr := os.Getwd()
 		if dirErr != nil {
 			return fmt.Errorf("determine working directory: %w", dirErr)

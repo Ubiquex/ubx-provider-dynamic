@@ -325,7 +325,12 @@ func GenerateOpenAPIMember(name, wireName, schemaURL string, mode Mode, execCfg 
 		return nil, nil, NoChange, fmt.Errorf("%w: %s's own real spec has at least one $ref openapi.Bundle's own named scope boundary doesn't cover (its own doc comment has the real list): %v",
 			ErrExternalRefsUnsupported, schemaURL, err)
 	}
+	return OpenAPIMember(name, wireName, schemaURL, rawSpec, doc, mode, execCfg, prevMember)
+}
 
+// OpenAPIMember is a member made from a document that is there already. rawSpec
+// is doc as the snapshot has it.
+func OpenAPIMember(name, wireName, schemaURL string, rawSpec []byte, doc *openapi3.T, mode Mode, execCfg config.Provider, prevMember *MemberSnapshot) (*MemberSnapshot, map[string]*tfprotov6.Schema, ChangeLevel, error) {
 	newSchemas, err := buildOpenAPISchemasForMode(doc, wireName, mode, execCfg)
 	if err != nil {
 		return nil, nil, NoChange, err
@@ -795,7 +800,12 @@ func GenerateDiscoveryDocMember(name, wireName, schemaURL, versionQualifier stri
 	if err != nil {
 		return nil, nil, NoChange, fmt.Errorf("fetch %s: %w", schemaURL, err)
 	}
+	return DiscoveryDocMember(name, wireName, schemaURL, versionQualifier, doc, mode, execCfg, prevMember)
+}
 
+// DiscoveryDocMember is GenerateDiscoveryDocMember for a document that is there
+// already.
+func DiscoveryDocMember(name, wireName, schemaURL, versionQualifier string, doc *discoverydoc.Document, mode Mode, execCfg config.Provider, prevMember *MemberSnapshot) (*MemberSnapshot, map[string]*tfprotov6.Schema, ChangeLevel, error) {
 	rawSpec, err := json.Marshal(doc)
 	if err != nil {
 		return nil, nil, NoChange, fmt.Errorf("marshal fetched spec: %w", err)

@@ -1,0 +1,40 @@
+# What a person has decided about the specs of Azure, for spec-list: where, a reason of list.go, and why.
+# Where is a folder of Azure's repository, or the beginning of an address behind its last /providers/. A * is one word.
+# "keep" uses a thing that the program would leave out. Whatever has no line here is used by the rule.
+specification/azsadmin	stack-admin	Azure Stack Hub, which its owner runs in a data center of their own
+specification/awsconnector	other-cloud	Azure shows what is in an account of AWS
+specification/gcpconnector	other-cloud	Azure shows what is in a project of Google
+specification/contosowidgetmanager	sample	the example of the guide to TypeSpec
+specification/widget	sample	the example of the guide to TypeSpec
+Microsoft.ProviderHub	publisher	it registers a service with the Resource Manager
+Microsoft.ContainerService/containerServices	shut-down	31 January 2020: https://azure.microsoft.com/pt-pt/updates/azure-container-service-will-retire-on-january-31-2020/
+Microsoft.ContainerService/openShiftManagedClusters	shut-down	30 June 2022, OpenShift 3.11: https://learn.microsoft.com/en-us/lifecycle/end-of-support/end-of-support-2022
+Microsoft.Scheduler	shut-down	15 February 2022: https://learn.microsoft.com/en-us/lifecycle/products/azure-scheduler
+Microsoft.DevSpaces	shut-down	15 May 2021: https://learn.microsoft.com/en-us/lifecycle/products/azure-dev-spaces
+Microsoft.PowerBI/workspaceCollections	shut-down	July 2018: https://learn.microsoft.com/en-us/lifecycle/products/azure-power-bi-workspace-collection
+Microsoft.DataLakeStore	shut-down	29 February 2024: https://learn.microsoft.com/en-us/lifecycle/products/azure-data-lake-storage-gen1
+Microsoft.DataLakeAnalytics	shut-down	29 February 2024: https://learn.microsoft.com/en-us/lifecycle/end-of-support/end-of-support-2024
+Microsoft.Batch/batchAccounts/*/certificates	shut-down	29 February 2024: https://learn.microsoft.com/en-us/azure/batch/batch-certificate-migration-guide
+Microsoft.DataCatalog	shut-down	15 May 2024: https://azure.microsoft.com/de-de/updates/updated-retirement-notice-azure-data-catalog-will-now-be-retired-on-15-may-2024/
+Microsoft.TimeSeriesInsights	shut-down	7 July 2024: https://learn.microsoft.com/en-us/lifecycle/end-of-support/end-of-support-2024
+Microsoft.MachineLearning	shut-down	31 August 2024, the classic Studio: https://azure.microsoft.com/cs-cz/updates/machine-learning-studio-classic-will-retire-on-31-august-2024/
+Microsoft.DBforMySQL/servers	shut-down	16 September 2024, Single Server: https://learn.microsoft.com/pt-br/azure/mysql/migrate/whats-happening-to-mysql-single-server
+Microsoft.DBforPostgreSQL/servers	shut-down	28 March 2025, Single Server: https://learn.microsoft.com/en-us/lifecycle/end-of-support/end-of-support-2025
+Microsoft.DBforMariaDB	shut-down	19 September 2025: https://learn.microsoft.com/en-us/lifecycle/end-of-support/end-of-support-2025
+Microsoft.Maps/accounts/*/creators	shut-down	30 September 2025: https://learn.microsoft.com/en-us/javascript/api/azure-maps-indoor/
+Microsoft.StorageCache/caches	shut-down	30 September 2025, HPC Cache: https://azure.microsoft.com/ja-jp/updates/hpccacheretirement
+Microsoft.AzurePlaywrightService	shut-down	8 March 2026: https://azure.microsoft.com/en-us/updates?id=499860
+Microsoft.Insights/logProfiles	shut-down	15 September 2026: https://learn.microsoft.com/en-us/troubleshoot/azure/azure-monitor/activity-logs/config-export/configure-diagnostic-settings-legacy-log-profiles
+Microsoft.ApiManagement/service/*/properties	replaced	named values: service/*/namedValues
+Microsoft.ApiManagement/service/*/api-version-sets	replaced	the same with another spelling: service/*/apiVersionSets
+Microsoft.HybridNetwork/devices	replaced	by the ones of a publisher, since 2023
+Microsoft.HybridNetwork/vendors	replaced	by publishers, since 2023
+Microsoft.Network/interfaceEndpoints	replaced	privateEndpoints
+Microsoft.Sql/servers/*/disasterRecoveryConfiguration	replaced	failoverGroups
+Microsoft.Web/containerApps	replaced	Microsoft.App/containerApps
+Microsoft.Web/csrs	replaced	certificates. No version after 2015 has it
+Microsoft.Web/managedHostingEnvironments	replaced	hostingEnvironments
+Microsoft.Web/sites/*/instances/*/deployments	replaced	sites/*/deployments. No version after 2015 has it
+Microsoft.Web/sites/*/slots/*/instances/*/deployments	replaced	sites/*/slots/*/deployments. No version after 2015 has it
+Microsoft.NetApp/netAppAccounts/*/capacityPools/*/volumes/*/subvolumes	keep	only the version of October 2026 is without it, and the one before works. It was offered before
+Microsoft.Web/classicMobileServices	replaced	sites. No version after 2015 has it
