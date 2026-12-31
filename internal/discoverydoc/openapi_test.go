@@ -3,6 +3,7 @@ package discoverydoc
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"reflect"
 	"slices"
 	"strings"
@@ -207,6 +208,20 @@ func TestAChangeRestartsNothing(t *testing.T) {
 	doc := things(t, strings.Replace(inThings("Made", `"request": {"$ref": "Made"}, "response": {"$ref": "Made"}`), `"get":`, update+` "get":`, 1))
 	if got := OwnOf(doc.Paths.Value("/v1/projects/{project}/things/{thing_id}").Put).Change.Says; got["mostDisruptiveAllowedAction"] != "REFRESH" {
 		t.Errorf("the change says %v", got)
+	}
+}
+
+// What a method doesn't change by its own text isn't in the request.
+func TestAMethodThatChangesOnlySomeFields(t *testing.T) {
+	const patch = `"patch": {"id": "made.things.patch", "httpMethod": "PATCH", "request": {"$ref": "Path"}, "response": {"$ref": "Path"}},`
+	for name, table := range map[string]map[string][]string{"only": onlyThese, "not": notThese} {
+		table["made.things.patch"] = []string{"size"}
+		doc := things(t, strings.Replace(inThings("Path", `"request": {"$ref": "Path"}, "response": {"$ref": "Path"}`), `"get":`, patch+` "get":`, 1))
+		delete(table, "made.things.patch")
+		takes := doc.Paths.Value("/v1/projects/{project}/things/{thing_id}").Patch.RequestBody.Value.Content.Get("application/json").Schema.Value.Properties
+		if only := name == "only"; (takes["size"] != nil) != only || (takes["secret"] != nil) == only {
+			t.Errorf("%s: a change takes %v", name, slices.Sorted(maps.Keys(takes)))
+		}
 	}
 }
 

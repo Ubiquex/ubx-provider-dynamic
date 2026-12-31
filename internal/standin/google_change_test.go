@@ -25,11 +25,14 @@ var ofChanges = func() string {
 	  "note": {"type": "string"}, "size": {"type": "integer", "description": "Required. The size."}, "state": {"type": "string", "description": "Output only. The state."}, "place": {"type": "string", "description": "Immutable. The place."},
 	  "template": {"$ref": "Template"}, "ports": {"type": "array", "items": {"$ref": "Template"}}, "labels": {"type": "object", "additionalProperties": {"type": "string"}}}},
 	 "Template": {"type": "object", "properties": {"image": {"type": "string"}, "timeoutText": {"type": "string"}}},
+	 "Pool": {"type": "object", "properties": {"nodeVersion": {"type": "string"}, "imageType": {"type": "string"}, "note": {"type": "string"}, "place": {"type": "string"}, "etag": {"type": "string"}}},
 	 "Empty": {"type": "object", "properties": {}}},
 	 "resources": {"projects": {"resources": {` + strings.Join([]string{
 		thing("masks", `"patch": {"httpMethod": "PATCH", `+masked+`, "description": "Updates a job.", `+job),
 		thing("merges", `"patch": {"httpMethod": "PATCH", {}, "description": "This method supports JSON merge patch.", `+job),
 		thing("silents", `"patch": {"httpMethod": "PATCH", {}, "description": "Updates a job.", `+job),
+		thing("onlies", `"patch": {"httpMethod": "PATCH", {}, "description": "Updates a job with JSON merge patch. Only `+"`note`"+` can be updated.", `+job),
+		thing("pools", `"update": {"httpMethod": "PUT", {}, "request": {"$ref": "Pool"}, "response": {"$ref": "Job"}}`),
 		thing("wholes", `"update": {"httpMethod": "PUT", {}, `+job),
 	}, ",") + `}}}}`
 }()
@@ -62,6 +65,10 @@ func TestGoogleIsStrictAboutChanges(t *testing.T) {
 
 		{"a merge", "PATCH", "merges/j", `{"size": 1, "template": {"timeoutText": null}, "labels": {"b": null, "c": "3"}, ETAG}`, 200, "", `"labels":{"a":"1","c":"3"}`},
 		{"a merge that keeps the rest", "PATCH", "merges/j", `{"size": 1, "template": {"image": "n"}, ETAG}`, 200, "", `"template":{"image":"n","timeoutText":"1s"}`},
+		{"what the method changes", "PATCH", "onlies/j", `{"size": 1, "note": "b", ETAG}`, 200, "", `"note":"b"`},
+		{"what the method doesn't change", "PATCH", "onlies/j", `{"size": 1, "labels": {"a": "2"}, ETAG}`, 400, Fixed, ""},
+		{"one change for GKE", "PUT", "pools/j", `{"note": "b", ETAG}`, 200, "", `"note":"b"`},
+		{"two changes for GKE", "PUT", "pools/j", `{"note": "b", "place": "there", ETAG}`, 400, Other, `"note":"a"`},
 		{"a silent one with a null", "PATCH", "silents/j", `{"size": 1, "note": null, ETAG}`, 200, "", `"note":"a"`},
 		{"a silent one takes an object as a whole", "PATCH", "silents/j", `{"size": 1, "labels": {"c": "3"}, ETAG}`, 200, "", `"labels":{"c":"3"}`},
 		{"a whole one that forgets something", "PUT", "wholes/j", `{"size": 1, "place": "here", ETAG}`, 200, "", `{"etag":"\"1\"","name":"projects/p/wholes/j","place":"here","ports"`},
