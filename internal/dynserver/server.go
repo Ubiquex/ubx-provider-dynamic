@@ -388,14 +388,27 @@ func (s *Server) PlanResourceChange(_ context.Context, req *tfprotov6.PlanResour
 	if err != nil {
 		return &tfprotov6.PlanResourceChangeResponse{Diagnostics: diagError("plan resource", err.Error())}, nil
 	}
-	if len(fixed) > 0 && rt.changesLater() {
-		return &tfprotov6.PlanResourceChangeResponse{Diagnostics: diagError("can't be changed yet", rt.later())}, nil
+	if why := rt.apart(attributesIn(fixed)); why != "" {
+		return &tfprotov6.PlanResourceChangeResponse{Diagnostics: diagError("can't be changed yet", why)}, nil
 	}
 	return &tfprotov6.PlanResourceChangeResponse{
 		PlannedState:    req.ProposedNewState,
 		PlannedPrivate:  plannedPrivateMarker,
 		RequiresReplace: fixed,
 	}, nil
+}
+
+// attributesIn has the names in each path.
+func attributesIn(paths []*tftypes.AttributePath) [][]string {
+	out := make([][]string, len(paths))
+	for i, p := range paths {
+		for _, step := range p.Steps() {
+			if name, ok := step.(tftypes.AttributeName); ok {
+				out[i] = append(out[i], string(name))
+			}
+		}
+	}
+	return out
 }
 
 func (s *Server) ApplyResourceChange(ctx context.Context, req *tfprotov6.ApplyResourceChangeRequest) (*tfprotov6.ApplyResourceChangeResponse, error) {
@@ -540,12 +553,15 @@ func (s *Server) applyUpdate(ctx context.Context, rt *ResourceType, req *tfproto
 	if prior, planned, err = rt.fill(prior, planned); err != nil {
 		return refuse("update resource", err.Error())
 	}
+	if planned, err = rt.takenOut(prior, planned); err != nil {
+		return refuse("update resource", err.Error())
+	}
 	fixed, err := names.FixedChanges(prior, planned, rt.Names)
 	if err != nil {
 		return refuse("update resource", err.Error())
 	}
-	if len(fixed) > 0 && rt.changesLater() {
-		return refuse("can't be changed yet", rt.later())
+	if why := rt.apart(fixed); why != "" {
+		return refuse("can't be changed yet", why)
 	}
 	if len(fixed) > 0 {
 		return refuse("fixed at creation", rt.fixed(fixed, prior, planned))
@@ -573,6 +589,39 @@ func (s *Server) applyUpdate(ctx context.Context, rt *ResourceType, req *tfproto
 		return refuse("can't be changed", rt.cannot(cannot))
 	}
 
+	var final tftypes.Value
+	var a answer
+	var diags []*tfprotov6.Diagnostic
+	if w.how() != nil {
+		final, a, diags, err = s.google(ctx, rt, c, w, prior, planned)
+	} else {
+		final, a, diags, err = s.send(ctx, rt, c, w, body, prior, planned)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if diags != nil {
+		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diags}, nil
+	}
+
+	if now, err := names.Object(final); err == nil && !a.unsaid() {
+		if kept := c.kept(now); len(kept) > 0 {
+			return refuse("not taken out", fmt.Sprintf("the API took the request to take out %s of %s and still shows what was there. If the API sets it by itself, write it as it is.", strings.Join(kept, ", "), rt.TypeName))
+		}
+	}
+
+	dv, err := tfprotov6.NewDynamicValue(rt.ObjectType, final)
+	if err != nil {
+		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("encode new state", err.Error())}, nil
+	}
+	return &tfprotov6.ApplyResourceChangeResponse{NewState: &dv}, nil
+}
+
+// send makes a change with one request. final is the state after it.
+func (s *Server) send(ctx context.Context, rt *ResourceType, c *change, w *write, body map[string]any, prior, planned tftypes.Value) (final tftypes.Value, a answer, diags []*tfprotov6.Diagnostic, err error) {
+	refuse := func(summary, detail string) (tftypes.Value, answer, []*tfprotov6.Diagnostic, error) {
+		return final, a, diagError(summary, detail), nil
+	}
 	// The thing is where it was, whatever the plan says about its name.
 	params, err := rt.whereIs(prior)
 	if err != nil {
@@ -596,31 +645,14 @@ func (s *Server) applyUpdate(ctx context.Context, rt *ResourceType, req *tfproto
 	cancel()
 	if err != nil {
 		if _, ambiguous := classifyRESTError("update resource", err); ambiguous != nil {
-			return nil, ambiguous
+			return final, a, nil, ambiguous
 		}
 		return refuse("update resource", meanwhile(header, err))
 	}
 
-	a := answer{w.op, status, respBody, respHeader, params}
-	final, diags, err := s.after(ctx, rt, a, "update", planned, c.is)
-	if err != nil {
-		return nil, err
-	}
-	if diags != nil {
-		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diags}, nil
-	}
-
-	if now, err := names.Object(final); err == nil && !a.unsaid() {
-		if kept := c.kept(now); len(kept) > 0 {
-			return refuse("not taken out", fmt.Sprintf("the API took the request to take out %s of %s and still shows what was there. If the API sets it by itself, write it as it is.", strings.Join(kept, ", "), rt.TypeName))
-		}
-	}
-
-	dv, err := tfprotov6.NewDynamicValue(rt.ObjectType, final)
-	if err != nil {
-		return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: diagError("encode new state", err.Error())}, nil
-	}
-	return &tfprotov6.ApplyResourceChangeResponse{NewState: &dv}, nil
+	a = answer{w.op, status, respBody, respHeader, params}
+	final, diags, err = s.after(ctx, rt, a, "update", planned, c.is)
+	return final, a, diags, err
 }
 
 func (s *Server) applyDestroy(ctx context.Context, rt *ResourceType, req *tfprotov6.ApplyResourceChangeRequest) (*tfprotov6.ApplyResourceChangeResponse, error) {

@@ -337,6 +337,9 @@ func (s *Spec) make(sh *shape, e extent, depth int, in ...*shape) any {
 		out := map[string]any{}
 		for _, name := range sortedKeys(sh.props) {
 			p := s.shape(sh.props[name])
+			if s.bare && e != shown && isTag(name) && p.kind == "string" {
+				continue // only a read can say it
+			}
 			if !e.has(p) && (e != least || !sh.required[name] && !s.needsHidden(p, 0) || p.readOnly) || deep && !sh.required[name] || depth >= deepest*2 {
 				continue
 			}

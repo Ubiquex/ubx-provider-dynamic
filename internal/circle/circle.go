@@ -65,7 +65,6 @@ var Reasons = map[standin.Reason]string{
 	Unadopted:        "a read with nothing but what identifies it doesn't find it, or shows something else",
 	Twice:            "after the answer to a create was lost, there are two things, or the provider says that it knows how it ended",
 	Lost:             "a value that was sent is in the answer of the API and not in the state",
-	standin.Later:    "the API can change it, and ubx doesn't send that yet",
 	NoChange:         "the API has no operation to change it",
 	Apart:            "no single request of the API can say all of the changes, and ubx refuses them with nothing sent",
 	Accepted:         "a change that the API can't make isn't refused",
@@ -316,11 +315,6 @@ func (r *round) run() Result {
 			return r.out
 		}
 		return r.stop(Changing, NoChange, "the API has nothing to change %s with", r.def.readAt)
-	case reason == standin.Later:
-		if stopped := r.unchanged(second, reason); stopped {
-			return r.out
-		}
-		return r.stop(Changing, standin.Later, "ubx has no way to change %s yet", r.def.readAt)
 	case reason == standin.Missing && !r.forgiven[NothingToChange]:
 		if stopped := r.unchanged(second, NothingToChange); stopped {
 			return r.out
@@ -544,9 +538,7 @@ func (r *round) unchanged(state tftypes.Value, reason standin.Reason) (stopped b
 		before := writes(r.api.Log())
 		after, err := r.p.apply(r.ctx, r.def.name, state, next)
 		n := writes(r.api.Log()) - before
-		// Nobody may hear that a thing has to be made again if the API can change it.
-		wrong := reason == standin.Later && err != nil && strings.Contains(err.Error(), "a destroy and a create")
-		if err == nil && n == 0 || reason != NothingToChange && n > 0 || wrong {
+		if err == nil && n == 0 || reason != NothingToChange && n > 0 {
 			r.stop(Changing, Accepted, "a change of %s has the answer %v after %d writes", strings.Join(sent.Path, "."), err, n)
 			return true
 		}

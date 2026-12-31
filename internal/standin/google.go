@@ -110,7 +110,7 @@ func (s *Spec) together(api, collection string, ops map[string]*operation) {
 			r.create = o
 		case verb == "delete" && (called == "delete" || strings.HasPrefix(called, "Delete")) || o.method == "DELETE" && r.delete == nil && verb == "drop":
 			r.delete = o
-		case called == "patch" || called == "update" || strings.HasPrefix(called, "Update"):
+		case called == "patch" || called == "update" || strings.HasPrefix(called, "Update") || strings.HasPrefix(called, "partialUpdate"):
 			r.change = append(r.change, o)
 		}
 	}
@@ -558,6 +558,8 @@ type oneOfGoogle struct {
 	of     *resource
 	values map[string]string
 	work   *working
+	// was is the thing before the change that goes on.
+	was *thing
 }
 
 // working is an operation of Google. It is asked for twice until it has ended.
@@ -642,11 +644,16 @@ func (s *Standin) serveGoogle(header http.Header, req *http.Request, raw []byte,
 				}
 			}
 		}
+		s.merging = slices.Contains(of.change, o) && o.method == "PATCH" && s.spec.maskOf(o).name == "" // see saysNulls for what becomes of one
 		kept, wrong := s.weigh(s.spec.shape(schema), sent, "", 0)
+		s.merging = false
 		if of.giver == ByAPI { // nobody can send what the API will make up
 			wrong = slices.DeleteFunc(wrong, func(c complaint) bool { return c.text == "name is required" })
 		}
 		wrong = slices.DeleteFunc(wrong, func(c complaint) bool { return s.Forgive[c.reason] })
+		if slices.Contains(of.change, o) {
+			wrong = s.partly(o, of, query, asMap(sent), wrong)
+		}
 		if len(wrong) > 0 {
 			var all []string
 			for _, c := range wrong {
@@ -713,14 +720,18 @@ func (s *Standin) serveGoogle(header http.Header, req *http.Request, raw []byte,
 	if t.work != nil && t.work.verb == "create" {
 		return refuse(404, Waiting, "the create goes on, and there is nothing to see yet")
 	}
-	if sent := query.Get("etag"); sent != "" && sent != t.etag() {
+	if sent := query.Get("etag"); (o == of.get || o == of.delete) && sent != "" && sent != t.etag() {
 		return refuse(409, Header, "The etag is %s, and the request has %s", t.etag(), sent)
 	}
 	switch o {
 	case of.get:
-		out := around(t.of.wrap, s.shownGoogle(t))
+		show := *t
+		if t.was != nil {
+			show.thing = t.was
+		}
+		out := around(t.of.wrap, s.shownGoogle(&show))
 		if t.work != nil {
-			e.Reason, e.Text = Waiting, "the "+t.work.verb+" goes on, and the thing is still there"
+			e.Reason, e.Text = Waiting, "the "+t.work.verb+" goes on, and what is there isn't the end of it"
 		}
 		s.seen, s.place, e.Status = out, t.of.wrap, 200
 		return out
@@ -730,7 +741,19 @@ func (s *Standin) serveGoogle(header http.Header, req *http.Request, raw []byte,
 		}
 		return s.remember(id, req, s.answerGoogle(header, o, t, "delete", e))
 	}
-	return refuse(501, Other, "this stand-in can't change a thing of Google yet")
+	if t.work != nil {
+		return refuse(409, Waiting, "another operation on it is in progress")
+	}
+	was := *t.thing
+	if status, reason, text := s.changeGoogle(o, t, query, req.Header.Get("If-Match"), body); reason != "" {
+		return refuse(status, reason, "%s", text)
+	}
+	t.writes++
+	answer := s.answerGoogle(header, o, t, "change", e)
+	if t.work != nil {
+		t.was = &was
+	}
+	return s.remember(id, req, answer)
 }
 
 var isUUID = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
@@ -851,11 +874,7 @@ func (s *Standin) shownGoogle(t *oneOfGoogle) map[string]any {
 			out[at[0]] = json.Number(t.id)
 		}
 	}
-	for _, name := range []string{"etag", "fingerprint"} {
-		if props[name] != nil {
-			out[name] = t.etag()
-		}
-	}
+	s.stamp(out, schema, t.thing, 0)
 	return out
 }
 
@@ -915,7 +934,7 @@ func (s *Standin) endGoogle(w *working) {
 	if w.on.work != w {
 		return
 	}
-	w.on.work = nil
+	w.on.work, w.on.was = nil, nil
 	if w.verb == "delete" {
 		delete(s.google, s.googleKey(w.on.of, w.on.values))
 		delete(s.things, s.googleKey(w.on.of, w.on.values))

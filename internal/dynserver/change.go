@@ -78,10 +78,15 @@ func (c *change) request() (w *write, body map[string]any, cannot []string) {
 	for _, w := range ways {
 		var body map[string]any
 		var not []string
-		if w.method == "PUT" {
+		if w.how() != nil {
+			not = c.says(w)
+		} else if w.method == "PUT" {
 			body, not = c.whole(w)
 		} else {
 			body, not = c.part(w)
+		}
+		if len(not) == 0 && w.how() != nil {
+			return w, nil, nil
 		}
 		if len(not) == 0 {
 			finish(body, w.takes, c.was, c.is)
@@ -212,6 +217,18 @@ func (c *change) merge(w *write, was, is map[string]any, takes, all names.Tree) 
 		case !changed && (!n.Required || w.partial || b == nil):
 		case b == nil:
 			out[n.Real] = nil
+		case changed && w.how() != nil && !w.how().Nulls:
+			// What is in the body can take the place of all that was there, so an object
+			// is in it as a whole.
+			out[n.Real] = names.ToAPI(names.Settable(b, n.Children), n.Children)
+		case changed && w.how() != nil && n.Children[""] != nil: // an API can have the entries of a map as a whole
+			whole, _ := names.ToAPI(names.Settable(b, n.Children), n.Children).(map[string]any)
+			for k := range x {
+				if y[k] == nil {
+					whole[k] = nil
+				}
+			}
+			out[n.Real] = whole
 		case changed && bothMaps && isMap && len(n.Children) > 0:
 			out[n.Real] = c.merge(w, x, y, n.Children, one.Children)
 		case changed && bothMaps && isMap:

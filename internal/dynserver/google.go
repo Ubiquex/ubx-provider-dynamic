@@ -93,18 +93,6 @@ func sameRequest(op *openapi3.Operation, path string) (string, bool) {
 	return fmt.Sprintf("%s%s%s=%x-%x-%x-%x-%x", path, mark, name, b[:4], b[4:6], b[6:8], b[8:10], b[10:]), true
 }
 
-// changesLater is that the API can change a thing and this provider can't send
-// that yet. Nothing is fixed at creation then, and nothing is to be replaced for a
-// change of it: that would delete a database to give it a label.
-func (rt *ResourceType) changesLater() bool {
-	return len(rt.Updates) == 0 && discoverydoc.OwnOf(rt.ReadOperation).Later
-}
-
-func (rt *ResourceType) later() string {
-	return fmt.Sprintf("The API can change a %s, and this version of the provider can't send that. Nothing was sent. "+
-		"To replace it instead, destroy it and create it again, which loses what is in it.", rt.TypeName)
-}
-
 // inBoth is that a create of Google wants a value in its query and the thing has
 // it too, as a folder has its parent. A read shows it then.
 func (rt *ResourceType) inBoth(attr string) bool {

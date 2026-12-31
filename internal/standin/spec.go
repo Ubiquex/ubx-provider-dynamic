@@ -16,6 +16,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"sync"
 	"unicode"
 )
 
@@ -36,6 +37,7 @@ type Spec struct {
 	bare      bool
 	resources map[*route]*resource
 	of        map[*operation]*resource
+	spots     sync.Map // what oneByOne found, by operation
 }
 
 // route is one path of the spec with its operations.

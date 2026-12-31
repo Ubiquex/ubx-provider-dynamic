@@ -41,8 +41,6 @@ const (
 	// Wrapper is never a reason to refuse, and neither is NoAnswer. They are
 	// here because a stand-in can forgive them.
 	Wrapper Reason = "wrapper"
-	// Later isn't one either: the API can change the thing, and ubx can't yet.
-	Later Reason = "not_yet"
 )
 
 // Exchange is one request and what became of it.
@@ -821,9 +819,28 @@ func (s *Standin) lay(over, sent map[string]any, schema any) {
 		plain := *sh
 		plain.readOnly = false
 		if _, wrong := s.check(&plain, v, name, 0); len(wrong) == 0 && v != nil {
-			over[name] = s.spec.known(clone(v), &plain)
+			is := s.spec.known(clone(v), &plain)
+			if m := asMap(is); m != nil && s.spec.bare && sh.values != nil {
+				for _, e := range m {
+					s.sets(asMap(e), sh.values)
+				}
+			}
+			over[name] = is
 		} else if v != nil {
 			s.layIn(over, name, v, p)
+		}
+	}
+}
+
+// sets puts into an element of a map what only the API sets there.
+func (s *Standin) sets(e map[string]any, schema any) {
+	if e == nil {
+		return
+	}
+	made := asMap(s.spec.full(schema))
+	for name, p := range s.spec.allProps(schema) {
+		if s.spec.shape(p).readOnly && e[name] == nil && made[name] != nil {
+			e[name] = made[name]
 		}
 	}
 }
@@ -940,6 +957,12 @@ func (s *Standin) fixed(t *thing, was, is, sent map[string]any) []string {
 		}
 		marks = append(marks, s.spec.thingIn(get, place), s.spec.bodyOf(t.home.ops["PATCH"]), s.spec.bodyOf(t.home.ops["PUT"]))
 	}
+	return s.fixedIn(marks, seen, was, is, sent)
+}
+
+// fixedIn is fixed with the schemas that can say so, the first of which has every
+// property, and with what an answer shows now.
+func (s *Standin) fixedIn(marks []any, seen, was, is, sent map[string]any) []string {
 	// marks go down together with the values. A type with a hundred kinds takes
 	// too long if each property is looked up from the top.
 	var walk func(was, is, sent map[string]any, marks []any, at []string) []string
