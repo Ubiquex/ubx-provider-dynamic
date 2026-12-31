@@ -156,7 +156,7 @@ func (l *login) get(ctx context.Context) (*pass, error) {
 
 // fresh is a login that was looked for now, for the account of the settings.
 func (l *login) fresh(ctx context.Context) (*pass, error) {
-	knowVariables()
+	knowVariables(l.needs.Environment)
 	p, err := l.find(ctx, l)
 	if err == nil {
 		for _, name := range []string{"Authorization", "DD-API-KEY", "DD-APPLICATION-KEY"} {
@@ -259,12 +259,15 @@ var secrets = []string{
 	"GH_TOKEN", "GITHUB_TOKEN", "GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN",
 }
 
-// knowVariables is that nothing says what is in them. A proxy can have a password.
-func knowVariables() {
-	for _, name := range secrets {
-		secret.Know(os.Getenv(name))
+// knowVariables is that nothing says what is in these, as far as they are a secret. No
+// others are read. A proxy can have a password.
+func knowVariables(needs []string) {
+	for _, name := range needs {
+		if slices.Contains(secrets, name) {
+			secret.Know(os.Getenv(name))
+		}
 	}
-	for _, name := range []string{"HTTP_PROXY", "http_proxy", "HTTPS_PROXY", "https_proxy", "ALL_PROXY", "all_proxy"} {
+	for _, name := range []string{"HTTP_PROXY", "http_proxy", "HTTPS_PROXY", "https_proxy"} {
 		knowPassword(os.Getenv(name))
 	}
 }

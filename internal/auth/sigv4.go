@@ -166,7 +166,7 @@ func findAWS(ctx context.Context, p sigV4Params, v settings.Values, may *hosts.A
 	if err != nil {
 		return awssdk.Credentials{}, err
 	}
-	knowVariables()
+	knowVariables(awsEnvironment)
 	var creds awssdk.Credentials
 	inSilence(func() { creds, err = from.Retrieve(ctx) })
 	secret.Know(creds.AccessKeyID, creds.SecretAccessKey, creds.SessionToken)

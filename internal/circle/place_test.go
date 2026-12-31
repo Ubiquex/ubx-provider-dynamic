@@ -139,7 +139,7 @@ var places = map[string]placement{
 		at:    func(v string) (string, string) { return "management.azure.com", "/subscriptions/" + v + "/" },
 		login: bearer("made-up-by-the-login"),
 		// Of a machine of Azure, and of az.
-		unread: []string{"AZURE_CLIENT_CERTIFICATE_PASSWORD", "IDENTITY_ENDPOINT", "IDENTITY_HEADER", "IMDS_ENDPOINT", "MSI_ENDPOINT", "AZURE_CONFIG_DIR"},
+		unread: []string{"IDENTITY_ENDPOINT", "IMDS_ENDPOINT", "MSI_ENDPOINT", "AZURE_CONFIG_DIR"},
 		needs: snapshot.Needs{Environment: []string{"AZURE_TENANT_ID", "AZURE_CLIENT_ID", "AZURE_CLIENT_SECRET", "AZURE_CLIENT_CERTIFICATE_PATH", "AZURE_CLIENT_CERTIFICATE_PASSWORD", "AZURE_FEDERATED_TOKEN_FILE",
 			"IDENTITY_ENDPOINT", "IDENTITY_HEADER", "IMDS_ENDPOINT", "MSI_ENDPOINT", "AZURE_CONFIG_DIR"}, TalksTo: []string{"login.microsoftonline.com", "management.azure.com"}, Stays: []string{"tenant_id"}},
 		asks: []string{"login.microsoftonline.com"},
