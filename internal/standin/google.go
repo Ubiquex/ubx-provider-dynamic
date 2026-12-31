@@ -23,6 +23,10 @@ type resource struct {
 	get    *operation
 	create *operation
 	delete *operation
+	// stays is that it can be read after the delete, and says that it is destroyed.
+	stays bool
+	// off is that the API shows it all the time, and says whether it is enabled.
+	off    bool
 	change []*operation
 
 	giver  Giver
@@ -57,19 +61,31 @@ func ReadDiscovery(raw []byte) (*Spec, error) {
 	}
 	s := &Spec{bare: true, marked: true, shapes: map[string]*shape{}, resources: map[*route]*resource{}, of: map[*operation]*resource{},
 		doc: map[string]any{"components": map[string]any{"schemas": all}}}
-	var walk func(node any)
-	walk = func(node any) {
+	var walk func(node any, above map[string]*operation)
+	walk = func(node any, above map[string]*operation) {
 		for _, name := range sortedKeys(asMap(node)) {
 			r := asMap(asMap(node)[name])
 			ops := map[string]*operation{}
 			for _, called := range sortedKeys(asMap(r["methods"])) {
 				ops[called] = s.method(asMap(asMap(r["methods"])[called]))
 			}
+			// "Creates a new SecretVersion containing secret data and attaches it to an
+			// existing Secret", says the addVersion of a secret.
+			if add := above["addVersion"]; add != nil && name == "versions" {
+				ops["create"] = add
+			}
+			// "Enable a service so that it can be used with a project", and "Links a Google
+			// Cloud Storage bucket to a Firebase project".
+			for on, off := range map[string]string{"enable": "disable", "addFirebase": "removeFirebase"} {
+				if ops[on] != nil && ops[off] != nil && ops["create"] == nil && ops["destroy"] == nil && ops["get"] != nil && ops[on].route.template == ops["get"].route.template+":"+on {
+					ops["create"], ops["delete"] = ops[on], ops[off]
+				}
+			}
 			s.together(text(doc["name"]), name, ops)
-			walk(r["resources"])
+			walk(r["resources"], ops)
 		}
 	}
-	walk(doc["resources"])
+	walk(doc["resources"], nil)
 	return s, nil
 }
 
@@ -78,6 +94,10 @@ func (s *Spec) method(m map[string]any) *operation {
 	path := text(m["flatPath"])
 	if path == "" {
 		path = text(m["path"])
+	}
+	if rest, ok := strings.CutPrefix(path, "v1/{v1Id}/{v1Id1}/services/"); ok {
+		// "The EnableService and DisableService methods currently only support projects."
+		path = "v1/projects/{projectsId}/services/" + rest
 	}
 	at := s.route(path)
 	if at == nil {
@@ -110,6 +130,10 @@ func (s *Spec) together(api, collection string, ops map[string]*operation) {
 			r.create = o
 		case verb == "delete" && (called == "delete" || strings.HasPrefix(called, "Delete")) || o.method == "DELETE" && r.delete == nil && verb == "drop":
 			r.delete = o
+		case called == "destroy" && ops["delete"] == nil:
+			// "Sets the state of the SecretVersion to DESTROYED and irrevocably destroys the
+			// secret data."
+			r.delete, r.stays = o, true
 		case called == "patch" || called == "update" || strings.HasPrefix(called, "Update") || strings.HasPrefix(called, "partialUpdate"):
 			r.change = append(r.change, o)
 		}
@@ -120,6 +144,7 @@ func (s *Spec) together(api, collection string, ops map[string]*operation) {
 	if _, ends := whole(r.item.parts[len(r.item.parts)-1]); !ends || s.resources[r.item] != nil {
 		return
 	}
+	r.off = ops["enable"] != nil && ops["enable"] == r.create
 	s.resources[r.item] = r
 	for _, o := range append([]*operation{r.get, r.create, r.delete}, r.change...) {
 		if o != nil {
@@ -170,6 +195,17 @@ var (
 	saysInput     = regexp.MustCompile(`^(\[?(?i:optional|required|immutable|identifier)[\].:]+ )*\[?(?i:input only)[\].:]`)
 )
 
+// required is that a property can't be missing when something is made. Compute
+// says that in an annotation with the methods that want it.
+func required(p map[string]any) bool {
+	for _, id := range list(asMap(p["annotations"])["required"]) {
+		if words := strings.Split(text(id), "."); strings.HasPrefix(words[len(words)-1], "insert") || strings.HasPrefix(words[len(words)-1], "create") {
+			return true
+		}
+	}
+	return saysRequired.MatchString(strings.TrimSpace(text(p["description"])))
+}
+
 // annotate writes what the descriptions in a schema say in the words that
 // OpenAPI has for it.
 func annotate(v any) {
@@ -204,7 +240,7 @@ func annotate(v any) {
 	var needs []any
 	props := asMap(m["properties"])
 	for _, name := range sortedKeys(props) {
-		if annotate(props[name]); saysRequired.MatchString(strings.TrimSpace(text(asMap(props[name])["description"]))) && asMap(props[name])["readOnly"] != true {
+		if annotate(props[name]); required(asMap(props[name])) && asMap(props[name])["readOnly"] != true {
 			needs = append(needs, name)
 		}
 	}
@@ -277,7 +313,7 @@ func (s *Spec) name(api, collection string, r *resource) {
 		}
 	}
 	switch {
-	case r.create.route == r.item:
+	case r.create.route == r.item || strings.HasPrefix(r.create.route.template, r.item.template+":"):
 		r.giver = ByAddress
 		return
 	case r.giver != "":
@@ -383,7 +419,7 @@ var onTheWay = map[string]bool{"parent": true, "validateOnly": true, "requestId"
 func besideNeeds(props map[string]any) []any {
 	var out []any
 	for _, name := range sortedKeys(props) {
-		if saysRequired.MatchString(strings.TrimSpace(text(asMap(props[name])["description"]))) {
+		if required(asMap(props[name])) {
 			out = append(out, name)
 		}
 	}
@@ -485,8 +521,8 @@ func (s *Standin) googleInput(read string, e extent) (Input, error) {
 		}
 	}
 	in.Body, _ = s.spec.make(s.spec.shape(r.takes), e, 0).(map[string]any)
-	if in.Body == nil {
-		in.Body = map[string]any{}
+	if in.Body == nil || len(s.spec.allProps(r.takes)) == 0 {
+		in.Body = map[string]any{} // {"type": "object"} is an empty message in a document of Google, and not an open one
 	}
 	if r.whole && r.giver != ByBody || r.pathInBody {
 		delete(in.Body, "name") // it is said in the path already
@@ -560,6 +596,8 @@ type oneOfGoogle struct {
 	work   *working
 	// was is the thing before the change that goes on.
 	was *thing
+	// destroyed is that only its number is left.
+	destroyed bool
 }
 
 // working is an operation of Google. It is asked for twice until it has ended.
@@ -714,6 +752,12 @@ func (s *Standin) serveGoogle(header http.Header, req *http.Request, raw []byte,
 	}
 
 	t := s.google[s.googleKey(of, at)]
+	if t == nil && of.off && o == of.get {
+		show := s.shownGoogle(&oneOfGoogle{thing: &thing{id: at[x]}, of: of, values: at})
+		show["state"] = "DISABLED"
+		e.Status = 200
+		return show
+	}
 	if t == nil {
 		return refuse(404, s.whyNone(), "Resource '%s' was not found. %s", s.googleKey(of, at), strings.Join(s.made, " "))
 	}
@@ -738,6 +782,9 @@ func (s *Standin) serveGoogle(header http.Header, req *http.Request, raw []byte,
 	case of.delete:
 		if t.work != nil {
 			return refuse(409, Waiting, "another operation on it is in progress")
+		}
+		if t.destroyed {
+			return refuse(400, Other, "it is destroyed already")
 		}
 		return s.remember(id, req, s.answerGoogle(header, o, t, "delete", e))
 	}
@@ -875,6 +922,15 @@ func (s *Standin) shownGoogle(t *oneOfGoogle) map[string]any {
 		}
 	}
 	s.stamp(out, schema, t.thing, 0)
+	if t.of.off {
+		out["state"] = "ENABLED"
+	}
+	if t.of.stays && t.destroyed {
+		out["state"] = "DESTROYED" // "A version may not leave this state once entered."
+	} else if t.of.stays {
+		delete(out, "destroyTime") // "Only present if state is DESTROYED."
+		delete(out, "scheduledDestroyTime")
+	}
 	return out
 }
 
@@ -890,7 +946,9 @@ func around(place []string, thing map[string]any) map[string]any {
 func (s *Standin) answerGoogle(header http.Header, o *operation, t *oneOfGoogle, verb string, e *Exchange) any {
 	e.Status = 200
 	end := func() {
-		if verb == "delete" {
+		if verb == "delete" && t.of.stays {
+			t.destroyed = true
+		} else if verb == "delete" {
 			delete(s.google, s.googleKey(t.of, t.values))
 			delete(s.things, s.googleKey(t.of, t.values))
 		}
@@ -1004,7 +1062,11 @@ func (s *Standin) operationGoogle(w *working, over bool) any {
 		out := map[string]any{"name": w.name, "metadata": map[string]any{"@type": "type.googleapis.com/google.example.Metadata"}}
 		// "The name should be a resource name ending with operations/{unique_id}",
 		// also where the path doesn't take it as a whole.
-		if at := strings.Split(s.pollAt(w), "/"); len(at) > 2 {
+		at := strings.Split(s.pollAt(w), "/")
+		if len(at) > 3 && at[1] == "dns" { // its paths begin with dns/v1
+			at = at[1:]
+		}
+		if len(at) > 2 {
 			if out["name"] = strings.Join(at[2:], "/"); at[1] == "b" {
 				out["name"] = "projects/_/buckets/" + strings.Join(at[2:], "/")
 			}

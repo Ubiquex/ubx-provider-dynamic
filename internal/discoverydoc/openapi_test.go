@@ -60,6 +60,7 @@ func things(t *testing.T, resources string) *openapi3.T {
 	 "Bare": {"type": "object", "properties": {"metadata": {"$ref": "Made"}, "secret": {"type": "string"}}},
 	 "Deep": {"type": "object", "properties": {"client": {"$ref": "Pair"}}}, "Pair": {"type": "object", "properties": {"certInfo": {"$ref": "Made"}, "certPrivateKey": {"type": "string"}}},
 	 "Plain": {"type": "object", "properties": {"thing": {"$ref": "Made"}, "etag": {"type": "string"}}},
+	 "HttpBody": {"type": "object", "properties": {"contentType": {"type": "string"}, "data": {"type": "string"}}},
 	 "Operation": {"type": "object", "properties": {"name": {"type": "string"}, "done": {"type": "boolean"}}},
 	 "ZonalOperation": {"type": "object", "properties": {"name": {"type": "string"}, "status": {"type": "string"}}}},
 	 "resources": `+resources+`}`), &d); err != nil {
@@ -258,5 +259,103 @@ func TestTwoThingsAtOnePathAreAnError(t *testing.T) {
 	}
 	if _, err := d.OpenAPI(); err == nil || !strings.Contains(err.Error(), "two methods read") {
 		t.Errorf("got %v", err)
+	}
+}
+
+// Compute has no "Required." at the name of a thing. An annotation says which
+// method wants it.
+func TestAnAnnotationSaysWhatIsRequired(t *testing.T) {
+	for _, c := range []struct {
+		property string
+		want     bool
+	}{
+		{`"annotations": {"required": ["compute.disks.insert"]}`, true},
+		{`"annotations": {"required": ["compute.disks.insert", "compute.disks.update"]}, "description": "The name."`, true},
+		{`"annotations": {"required": ["compute.disks.createSnapshot"]}`, true},
+		{`"annotations": {"required": ["compute.disks.setLabels"]}`, false},
+		{`"annotations": {"required": ["compute.disks.insert"]}, "readOnly": true`, false},
+		{`"description": "Required. The name."`, true},
+		{`"description": "The name."`, false},
+	} {
+		var d Document
+		if err := json.Unmarshal([]byte(`{"name": "made", "schemas": {"Disk": {"type": "object", "properties": {"name": {"type": "string", `+c.property+`}}}}}`), &d); err != nil {
+			t.Fatal(err)
+		}
+		doc, err := d.OpenAPI()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := slices.Contains(doc.Components.Schemas["Disk"].Value.Required, "name"); got != c.want {
+			t.Errorf("%s: required is %v", c.property, got)
+		}
+	}
+}
+
+// What the document says beside the types has to come through a snapshot: it is
+// written from Document, so a field that isn't there is lost without a word.
+func TestTheSnapshotKeepsWhatTheDocumentSays(t *testing.T) {
+	const said = `{"name":"made","auth":{"oauth2":{"scopes":{"https://made.googleapis.com/auth/all":{"description":"See all"}}}},
+	 "schemas":{"Thing":{"type":"object","properties":{"name":{"type":"string","pattern":"[a-z]+","default":"a","deprecated":true,"annotations":{"required":["made.things.insert"]}}}}},
+	 "resources":{"things":{"methods":{"get":{"id":"made.things.get","httpMethod":"GET","path":"things/{thing}","deprecated":true,"scopes":["https://made.googleapis.com/auth/all"],
+	  "parameters":{"thing":{"type":"string","location":"path","required":true,"description":"The name of the thing.","pattern":"[a-z]+"},"view":{"type":"string","location":"query","enum":["FULL"],"default":"FULL"}},"response":{"$ref":"Thing"}}}}}}`
+	var d Document
+	if err := json.Unmarshal([]byte(said), &d); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got, want any
+	if json.Unmarshal(raw, &got) != nil || json.Unmarshal([]byte(said), &want) != nil {
+		t.Fatal("no JSON")
+	}
+	for _, path := range missing(want, got, "") {
+		t.Errorf("the snapshot has no %s", path)
+	}
+
+	doc, err := d.OpenAPI()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if name := doc.Components.Schemas["Thing"].Value.Properties["name"].Value; name.Pattern != "[a-z]+" || !name.Deprecated {
+		t.Errorf("the name has the pattern %q, and deprecated is %v", name.Pattern, name.Deprecated)
+	}
+	if p := doc.Paths.Value("/things/{thing}").Get.Parameters[0].Value; p.Description != "The name of the thing." || p.Schema.Value.Pattern != "[a-z]+" {
+		t.Errorf("the parameter says %q %q", p.Description, p.Schema.Value.Pattern)
+	}
+}
+
+// missing are the paths of what want has and got hasn't.
+func missing(want, got any, at string) []string {
+	switch want := want.(type) {
+	case map[string]any:
+		m, _ := got.(map[string]any)
+		var out []string
+		for k, v := range want {
+			out = append(out, missing(v, m[k], at+"/"+k)...)
+		}
+		return out
+	default:
+		if !reflect.DeepEqual(want, got) {
+			return []string{at}
+		}
+	}
+	return nil
+}
+
+// The paths of Cloud DNS begin with dns/v1, and its operations are there too.
+func TestWhereAnOperationIsWhoseVersionIsNotInFront(t *testing.T) {
+	doc := things(t, strings.ReplaceAll(inThings("Made", `"request": {"$ref": "Made"}, "response": {"$ref": "Operation"}`), "v1/", "dns/v1/"))
+	if w := OwnOf(doc.Paths.Value("/dns/v1/projects/{project}/things").Post).Work; w == nil || w.Version != "dns/v1" {
+		t.Errorf("the work is %+v", w)
+	}
+}
+
+// The create of an alias in Apigee takes a file and answers with the alias.
+func TestAFileIsNoJSON(t *testing.T) {
+	doc := things(t, inThings("Made", `"request": {"$ref": "HttpBody"}, "response": {"$ref": "Made"}`))
+	if c := doc.Paths.Value("/v1/projects/{project}/things").Post.RequestBody.Value.Content; c["application/octet-stream"] == nil || len(c) != 1 {
+		t.Errorf("the create takes %v", slices.Collect(maps.Keys(c)))
 	}
 }

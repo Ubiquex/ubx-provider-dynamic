@@ -258,15 +258,18 @@ var merges = regexp.MustCompile(`(?i)json\s+merge\s+patch|patch\s+semantics`)
 // onlyThese are the properties that a change takes, where the description of the
 // method says which ones, by the ID of the method. The schema has all of the thing,
 // so a plan would promise a change that the API refuses, or leaves out without a word.
+//
+// Somebody read them, and Google changes its texts. TestWhatWasReadIsStillThere has
+// the texts, and fails when one of them is another one.
 var onlyThese = map[string][]string{
 	"accesscontextmanager.accessPolicies.authorizedOrgsDescs.patch":         {"orgs"},
 	"androidenterprise.users.update":                                        {"displayName"},
 	"bigqueryreservation.projects.locations.capacityCommitments.patch":      {"plan", "renewalPlan"},
-	"bigqueryreservation.projects.locations.reservations.assignments.patch": {"priority"},
+	"bigqueryreservation.projects.locations.reservations.assignments.patch": {"schedulingPolicy"},
 	"cloudchannel.accounts.channelPartnerLinks.patch":                       {"linkState"},
 	"compute.forwardingRules.patch":                                         {"networkTier"},
 	"compute.globalForwardingRules.patch":                                   {"networkTier"},
-	"compute.images.patch":                                                  {"family", "description", "deprecated"},
+	"compute.images.patch":                                                  {"family", "description", "architecture"},
 	"compute.networks.patch":                                                {"routingConfig"},
 	"compute.regionCommitments.update":                                      {"autoRenew", "plan"},
 	"compute.storagePools.update":                                           {"poolProvisionedCapacityGb", "poolProvisionedIops", "poolProvisionedThroughput"},
@@ -283,7 +286,7 @@ var onlyThese = map[string][]string{
 	"vision.projects.locations.products.patch":                              {"displayName", "description", "productLabels"},
 	"vmwareengine.projects.locations.networkPeerings.patch":                 {"description"},
 	"vmwareengine.projects.locations.networkPolicies.patch":                 {"internetAccess", "externalIp", "edgeServicesCidr"},
-	"vmwareengine.projects.locations.privateClouds.patch":                   {"description"},
+	"vmwareengine.projects.locations.privateClouds.patch":                   {"description", "encryptionConfig"},
 	"vmwareengine.projects.locations.privateClouds.upgrades.patch":          {"schedule"},
 	"vmwareengine.projects.locations.privateConnections.patch":              {"description", "routingMode"},
 	"vmwareengine.projects.locations.vmwareEngineNetworks.patch":            {"description"},

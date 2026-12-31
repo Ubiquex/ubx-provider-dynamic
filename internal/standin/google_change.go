@@ -88,6 +88,19 @@ func (s *Spec) holds(o *operation, r *resource) (name string, of any) {
 // partly takes the complaints away that are none for a change with a mask: an
 // object in it doesn't have to be whole, only what a path is for.
 func (s *Standin) partly(o *operation, of *resource, query url.Values, sent map[string]any, wrong []complaint) []complaint {
+	// An annotation says which method wants a property, and that is the create.
+	wrong = slices.DeleteFunc(wrong, func(c complaint) bool {
+		if c.reason != Missing || !strings.HasSuffix(c.text, " is required") {
+			return false
+		}
+		schema := s.spec.wholeBody(o)
+		for step := range strings.SplitSeq(strings.TrimSuffix(c.text, " is required"), ".") {
+			schema = s.spec.allProps(schema)[step]
+		}
+		p := asMap(schema)
+		ids := list(asMap(p["annotations"])["required"])
+		return len(ids) > 0 && !slices.Contains(ids, o.raw["id"]) && !saysRequired.MatchString(strings.TrimSpace(text(p["description"])))
+	})
 	m := s.spec.maskOf(o)
 	if m.name == "" {
 		return wrong
@@ -169,6 +182,9 @@ func (s *Standin) changeGoogle(o *operation, t *oneOfGoogle, query url.Values, m
 			drop(left, at)
 		}
 		delete(left, "name")
+		for _, name := range inPlus.FindAllStringSubmatch(text(o.raw["path"]), -1) {
+			delete(left, name[1]) // {+resourceName} is in the path, and has its value from there
+		}
 		if rest := said(left, nil); len(rest) > 0 {
 			return 400, Unsent, strings.Join(rest, ", ") + " is in the body and not in " + m.name + ", so nothing becomes of it"
 		}
@@ -465,10 +481,11 @@ func (s *Spec) knows(schema any, path []string) bool {
 }
 
 var (
+	inPlus    = regexp.MustCompile(`\{\+(\w+)\}`)
 	inTicks   = regexp.MustCompile("`([\\w.]+)`")
 	sentences = regexp.MustCompile(`\. `)
 	limits    = regexp.MustCompile(`(?i)^only .* can (be )?(modified|updated|changed)|^only .* (is|are) (allowed|supported) to be updated|^only updates to .* honored|only (supported|update-able) fields|the only (allowable value|field you can)|you can update only|can only patch the`)
-	forbids   = regexp.MustCompile("(?i)^this (method )?cannot be used to|^you can't update|contact's email address cannot|^the name, .* cannot be updated|`token` field cannot be updated")
+	forbids   = regexp.MustCompile("(?i)^this (method )?cannot be used to|^you can't update|contact's email address cannot|^the `?name`?, .* cannot be updated|`token` field cannot be updated")
 )
 
 // place is where a thing has what a request of GKE has a word for.

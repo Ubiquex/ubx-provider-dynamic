@@ -40,23 +40,28 @@ type Document struct {
 	ServicePath      string                  `json:"servicePath"`
 	Schemas          map[string]*rawSchema   `json:"schemas"`
 	Resources        map[string]*rawResource `json:"resources"`
+	// Auth has the scopes that the API knows, and Scopes at a method the ones that
+	// each are enough for it.
+	Auth json.RawMessage `json:"auth,omitempty"`
 }
 
 type rawResource struct {
-	Methods   map[string]*rawMethod   `json:"methods"`
-	Resources map[string]*rawResource `json:"resources"`
+	Methods   map[string]*rawMethod   `json:"methods,omitempty"`
+	Resources map[string]*rawResource `json:"resources,omitempty"`
 }
 
 type rawMethod struct {
 	ID             string               `json:"id"`
 	HTTPMethod     string               `json:"httpMethod"`
 	Path           string               `json:"path"`
-	FlatPath       string               `json:"flatPath"`
-	Description    string               `json:"description"`
-	Parameters     map[string]*rawParam `json:"parameters"`
-	ParameterOrder []string             `json:"parameterOrder"`
-	Request        *rawRef              `json:"request"`
-	Response       *rawRef              `json:"response"`
+	FlatPath       string               `json:"flatPath,omitempty"`
+	Description    string               `json:"description,omitempty"`
+	Parameters     map[string]*rawParam `json:"parameters,omitempty"`
+	ParameterOrder []string             `json:"parameterOrder,omitempty"`
+	Request        *rawRef              `json:"request,omitempty"`
+	Response       *rawRef              `json:"response,omitempty"`
+	Scopes         []string             `json:"scopes,omitempty"`
+	Deprecated     bool                 `json:"deprecated,omitempty"`
 }
 
 // path is where the method is. Two documents, storage and siteverification, have
@@ -64,9 +69,14 @@ type rawMethod struct {
 func (m *rawMethod) path() string { return cmp.Or(m.FlatPath, m.Path) }
 
 type rawParam struct {
-	Type     string `json:"type"`
-	Location string `json:"location"`
-	Required bool   `json:"required"`
+	Type        string   `json:"type"`
+	Location    string   `json:"location"`
+	Required    bool     `json:"required,omitempty"`
+	Description string   `json:"description,omitempty"`
+	Pattern     string   `json:"pattern,omitempty"`
+	Enum        []string `json:"enum,omitempty"`
+	Default     string   `json:"default,omitempty"`
+	Deprecated  bool     `json:"deprecated,omitempty"`
 }
 
 type rawRef struct {
@@ -78,15 +88,25 @@ type rawRef struct {
 // vocabulary Pub/Sub's own live document actually uses (see this
 // package's own doc comment for what was checked, not assumed).
 type rawSchema struct {
-	Type                 string                `json:"type"`
-	Format               string                `json:"format"`
-	Description          string                `json:"description"`
-	Ref                  string                `json:"$ref"`
-	Properties           map[string]*rawSchema `json:"properties"`
-	Items                *rawSchema            `json:"items"`
-	AdditionalProperties *rawSchema            `json:"additionalProperties"`
-	Enum                 []string              `json:"enum"`
-	ReadOnly             bool                  `json:"readOnly"`
+	Type                 string                `json:"type,omitempty"`
+	Format               string                `json:"format,omitempty"`
+	Description          string                `json:"description,omitempty"`
+	Ref                  string                `json:"$ref,omitempty"`
+	Properties           map[string]*rawSchema `json:"properties,omitempty"`
+	Items                *rawSchema            `json:"items,omitempty"`
+	AdditionalProperties *rawSchema            `json:"additionalProperties,omitempty"`
+	Enum                 []string              `json:"enum,omitempty"`
+	ReadOnly             bool                  `json:"readOnly,omitempty"`
+	Pattern              string                `json:"pattern,omitempty"`
+	Default              string                `json:"default,omitempty"`
+	Deprecated           bool                  `json:"deprecated,omitempty"`
+	Annotations          *rawAnnotations       `json:"annotations,omitempty"`
+}
+
+// rawAnnotations are the methods that a property is required for, as in
+// compute.instances.insert.
+type rawAnnotations struct {
+	Required []string `json:"required"`
 }
 
 // Load fetches and parses a real Discovery Document from source (an
