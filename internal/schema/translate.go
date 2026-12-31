@@ -402,7 +402,7 @@ func (t *Translator) buildUnion(branches openapi3.SchemaRefs, kind, path string)
 // Real, confirmed finding, UBI-158 Phase 5 (the conformance gate): NEVER
 // set tftypes.Object's own OptionalAttributes here, even though every
 // non-Required field genuinely could carry one -- confirmed live against
-// GitHub's own real github_full_repository (an object nested inside this
+// GitHub's own real github_repository (an object nested inside this
 // type's own real "license"/"permissions"/"owner"-shaped fields) that
 // terraform-plugin-go's own tftypes.Object.UsableAs panics UNCONDITIONALLY
 // ("Objects with OptionalAttributes cannot be used.") the moment

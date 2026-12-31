@@ -49,7 +49,7 @@ applied `ubiquex`'s own existing, real adversarial conformance harness
 (`conformance/`, UBI-50/UBI-58) against this binary -- the same real,
 falsifiable probe suite (identity-shape, sensitive-echo, destroy-honesty,
 drift-detectability) every hand-written HashiCorp provider is held to, run
-against `github_full_repository` (OpenAPI-sourced) and `aws_sqs_queue`
+against `github_repository` (OpenAPI-sourced) and `aws_sqs_queue`
 (Smithy-sourced), real create/destroy cycles included. That live run
 surfaced and fixed two genuine, structural bugs neither visible from
 schema inspection alone -- a path-parameter/response-attribute name
@@ -94,10 +94,8 @@ see `config.Provider.TargetPrefix`'s own doc comment.
    objects, mixed-type unions, self-referential schemas) is recorded as a
    `Note`, never silently flattened.
 3. **Resource mapping** (`internal/resourcemap`) — OpenAPI paths/operations
-   into CRUD resources, paired by response-schema identity (not path
-   structure — real APIs, GitHub's own included, create a resource at a
-   different path than they read it from). Deterministic
-   `<provider>_<resource>` naming.
+   into CRUD resources. The path that a thing is read at says which thing it
+   is, and gives it its name (see "What a type is called").
 4. **Config layer** (`internal/config`) — reads a stack's own
    `.ubx/config`, a `[dynamic_providers.<name>]` table (`schema_source`,
    `schema_url`, `base_url`, `auth`). See the package doc comment for why
@@ -295,7 +293,7 @@ homepage = "lowercase"
 ```
 
 `<derived_type_name>` is this provider's own `<provider>_<resource>` name
-(e.g. `github_full_repository`) — run discovery once (any command, or the
+(e.g. `github_repository`) — run discovery once (any command, or the
 live validation tests) to see the real, derived names for a given spec.
 
 Smithy (`schema_url` points directly at one real AWS service's own model
@@ -425,6 +423,49 @@ anything is sent. A type that has nothing else stops at `no_change`, or at
 it takes nothing that an answer shows, or wants something that nobody knows. The first line of a result file counts both as types that work without
 a change: a change is refused, and a destroy and a create do the same.
 
+### What a type is called
+
+The name of a type is in every ledger that has a thing of it. So it comes from
+the address of the thing, which an API can't change without breaking everybody,
+and never from the name of a schema in the spec. The rule is in
+`internal/typename/address.go`:
+
+- The fixed words of the path that the thing is read at, in the singular:
+  `/accounts/{account_id}/access/apps/{app_id}` is `cloudflare_access_app`.
+- The version isn't in it, and neither is what only says where the thing is, such
+  as `/repos/{owner}/{repo}` or `/accounts/{account_id}`.
+- In Azure it is the official type after the last `providers/`:
+  `Microsoft.Network/virtualNetworks/subnets` is
+  `azure_network_virtual_network_subnet`.
+- In Kubernetes it is the group and the kind: `kubernetes_apps_deployment`. A
+  version that isn't stable is always in it: `kubernetes_scheduling_v1beta1_workload`.
+- A word that repeats the one before it goes: `azure_storage_account`.
+
+If two addresses would get one name, the longer names say the place
+(`github_organization_ruleset`) or the version (`datadog_v1_downtime`).
+
+`internal/typename/names/<provider>.txt` has the name of every type, its address,
+and a word that says why if the name isn't the shortest one of the rule: `place`,
+`version`, `known` (people know it that way from another provider), `trap` (the
+short name is something else in another provider), `clear` (the address doesn't
+say what it is), or `same` (a second address of the same thing, which isn't
+used). `fixed.go` explains them.
+
+A name that is in the file stays. `TestNames` fails if a spec renames a type or
+has no address for one any more. A type that is new gets the first name that no
+other one has, and `-update` writes it down. It never changes or takes out a
+line, so a person does that by hand. Two types with one name stop the generation.
+
+```
+UBX_SCHEMAS=/tmp/schemas go test ./internal/circle -run Names -update
+```
+
+`internal/circle/testdata/<provider>-paths.txt` counts the paths of a spec that
+can be read and deleted, and has a reason for each one without a type.
+
+AWS has a rule of its own (above). Google has no names of this kind yet, and the
+names of data sources still come from the schema of the answer.
+
 ### Which operation creates a type
 
 The create is a POST to the collection that the thing is in, or a PUT to the path
@@ -514,8 +555,8 @@ If one property is in two places, the rule depends on where:
 
 A property that only a change takes has an attribute too, like `archived` of a
 repository at GitHub. A create that has one is refused with nothing sent, and a
-change after it can set it. A new name for the thing, like `new_name` of a label,
-has none: the thing would be at another address.
+change after it can set it. A second word for the name, like `new_name` of a
+label, has none.
 
 An object, a list of objects and a map of them are nested attributes, and each
 attribute in them says whether the user has to set it, can set it, or only the

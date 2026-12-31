@@ -252,7 +252,7 @@ func renames(attr string, pathParams []string) bool {
 // Real, confirmed finding, UBI-158 Phase 5 (the conformance gate): a path
 // parameter's own name can genuinely COLLIDE with an EXISTING, differently
 // -typed response attribute -- confirmed live against GitHub's own real
-// github_full_repository: the read path is "/repos/{owner}/{repo}", but
+// github_repository: the read path is "/repos/{owner}/{repo}", but
 // the response body ALSO carries its own real "owner" field, a nested
 // OBJECT (login/id/avatar_url/...), not a string. Before this fix, the
 // object attribute silently won -- extractStringAttrs/requestBody then

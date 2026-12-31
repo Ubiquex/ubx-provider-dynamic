@@ -5,29 +5,31 @@
 
 ## In flight
 
-UBI-400, second of two PRs, branch `roozbeh/ubi-ids-and-wrappers-2`: a create
-never makes two, the properties of every branch, collections of open elements,
-what isn't offered, and the second round for every provider that has a client.
-The rules are in `README.md`. How many types work, of those that are offered:
+UBI-411, branch `roozbeh/ubi-names-of-types`: a type is named after its address,
+the names are written down and stay, nothing is hidden behind another type's
+name, and the user writes a name once. The rules are in `README.md`. How many
+types work, of those that are offered:
 
 | | finish the circle | work without a change | stop | offered |
 | -- | -- | -- | -- | -- |
-| GitHub v2.0.0 | 44 | 17 | 0 | 61 |
-| Datadog v3.0.0 | 131 | 18 | 0 | 149 |
-| Cloudflare v1.0.2 | 191 | 43 | 1 | 235 |
-| DigitalOcean v1.0.1 | 31 | 17 | 0 | 48 |
-| Azure v2.1.0 | 933 | 34 | 0 | 967 |
-| Kubernetes | 92 | 0 | 0 | 92 |
-| AWS | 1,540 | 188 | 0 | 1,728 |
+| GitHub v2.0.0 | 56 | 20 | 0 | 76 |
+| Datadog v3.0.0 | 135 | 17 | 0 | 152 |
+| Cloudflare v1.0.2 | 219 | 51 | 2 | 272 |
+| DigitalOcean v1.0.1 | 32 | 18 | 0 | 50 |
+| Azure v2.1.0 | 1,013 | 36 | 0 | 1,049 |
+| Kubernetes v3.0.3 | 92 | 0 | 0 | 92 |
+| AWS v4.0.0 | 1,540 | 188 | 0 | 1,728 |
 
-With everything set they get as far, but for two types of Azure and one of AWS.
-Google has no client yet.
+With everything set they get as far, but for two types of Azure, one of AWS and
+one of Cloudflare. Google has no client yet, and no names from addresses.
 
-The one of Cloudflare is `cloudflare_firewall_firewalluablock_response_single`:
-its spec contradicts itself about `ua`.
+The two of Cloudflare contradict themselves in the spec:
+`cloudflare_firewall_ua_rule` about `ua`, and `cloudflare_workflow_instance`
+about `params`.
 
-A droplet can't be recorded by the engine until UBI-414: its size has a price
-with a fraction.
+`identity.json` can only name attributes at the top of a state, because the
+engine looks nowhere else. So a thing in Kubernetes is found with its whole
+`metadata`. That works, and the engine records more than it needs.
 
 A release needs new snapshots of every provider with an OpenAPI spec, because the
 engine finds a thing with `identity.json`. The published ones don't have it yet.
