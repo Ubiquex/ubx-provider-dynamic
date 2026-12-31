@@ -216,7 +216,7 @@ func table(one published.Snapshot, how string, results []Result) []byte {
 			fixed++
 		}
 	}
-	fmt.Fprintf(&out, "# %s %s%s: %d types, %d finish the circle, and %d more work without a change\n", one.Name, one.Version, how, len(results), finished, fixed)
+	fmt.Fprintf(&out, "# %s%s: %d types, %d finish the circle, and %d more work without a change\n", one, how, len(results), finished, fixed)
 	fmt.Fprintf(&out, "# type, the step it stops at, and why (Reasons in circle.go). go test ./internal/circle -update writes this file.\n")
 	for _, r := range results {
 		fmt.Fprintln(&out, strings.TrimRight(fmt.Sprintf("%s\t%s\t%s", r.Type, r.Step, r.Reason), "\t"))

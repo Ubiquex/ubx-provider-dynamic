@@ -68,6 +68,7 @@ var Reasons = map[standin.Reason]string{
 	NoChange:         "the API has no operation to change it",
 	Apart:            "no single request of the API can say all of the changes, and ubx refuses them with nothing sent",
 	Accepted:         "a change that the API can't make isn't refused",
+	Kept:             "the API takes a request to take a value out and still shows it, and the provider says that nothing happened",
 	NothingToChange:  "the API has an operation to change it, and nothing in it that ubx could change: it takes nothing that it shows, or wants something that nobody knows",
 }
 
@@ -85,6 +86,7 @@ const (
 	Unadopted       standin.Reason = "unadopted"
 	NoChange        standin.Reason = "no_change"
 	NothingToChange standin.Reason = "nothing_to_change"
+	Kept            standin.Reason = "kept"
 	unclear         standin.Reason = "unclear"
 )
 
@@ -192,6 +194,7 @@ func why(err error, a logged) standin.Reason {
 		{"no update operation", NoChange},
 		{"fixed at creation", standin.Fixed},
 		{"no request to change", Apart},
+		{"not taken out", Kept},
 		{"value is null", standin.ID},
 		{"value is not known", standin.ID},
 	} {

@@ -2,12 +2,11 @@ package circle
 
 import (
 	"fmt"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/ubiquex/ubx-provider-dynamic/internal/published"
 	uschema "github.com/ubiquex/ubx-provider-dynamic/internal/schema"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/snapshot"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/standin"
@@ -16,7 +15,9 @@ import (
 // lookedAt are the types where the provider and the stand-in say something else
 // about who gives the ID, or where the answer has it. Somebody has read the
 // spec for each, and says here who is right.
-var lookedAt = map[string]string{}
+var lookedAt = map[string]string{
+	"azure_insights_component_export_configuration": "the stand-in: the create answers with a list of all of them, and nothing says which one is new",
+}
 
 // TestWhoGivesTheID compares the rule of the provider with the one of the
 // stand-in, for every type that is made from an OpenAPI spec or a Discovery
@@ -24,14 +25,10 @@ var lookedAt = map[string]string{}
 // fails until somebody has read the spec. If the user names the thing in the body, that is the only place
 // where the name is written.
 func TestWhoGivesTheID(t *testing.T) {
-	dir := os.Getenv("UBX_SCHEMAS")
-	if dir == "" {
-		t.Skip("UBX_SCHEMAS isn't set. scripts/fetch-schemas.sh fetches them")
-	}
 	for _, provider := range []string{"github", "datadog", "cloudflare", "digitalocean", "azure", "kubernetes", "google"} {
 		t.Run(provider, func(t *testing.T) {
 			t.Parallel()
-			snap, err := snapshot.LoadSplit(filepath.Join(dir, provider))
+			snap, err := snapshot.LoadSplit(published.Dir(t, provider))
 			if err != nil {
 				t.Fatal(err)
 			}

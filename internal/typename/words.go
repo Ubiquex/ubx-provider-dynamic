@@ -106,6 +106,26 @@ var compound = map[string]string{
 	"virtualnetworks":        "virtual_networks",
 	"webtests":               "web_tests",
 	"zerotrust":              "zero_trust",
+	"addsservices":           "adds_services",
+	"authenticationsettings": "authentication_settings",
+	"autoscalesettings":      "autoscale_settings",
+	"discoveryrules":         "discovery_rules",
+	"environmentsettings":    "environment_settings",
+	"exportconfiguration":    "export_configuration",
+	"galleryimages":          "gallery_images",
+	"healthmodels":           "health_models",
+	"hypervcollectors":       "hyperv_collectors",
+	"importcollectors":       "import_collectors",
+	"labaccounts":            "lab_accounts",
+	"servercollectors":       "server_collectors",
+	"groupsv2":               "group_v2",
+	"servicemembers":         "service_members",
+	"signaldefinitions":      "signal_definitions",
+	"sqlcollectors":          "sql_collectors",
+	"vmwarecollectors":       "vmware_collectors",
+	"volumegroups":           "volume_groups",
+	"webappcollectors":       "web_app_collectors",
+	"workbooktemplates":      "workbook_templates",
 }
 
 // cased has the names whose capitals say nothing about where a word begins.
@@ -114,6 +134,7 @@ var cased = strings.NewReplacer(
 	"HDInsight", "Hdinsight", "IoT", "Iot", "SignalR", "Signalr",
 	"ScVmm", "Scvmm", "replicationvCenter", "replicationVcenter",
 	"OpenShift", "Openshift", "openShift", "openshift", "signalR", "signalr", "VCore", "Vcore",
+	"VMwarevSphere", "VmwareVsphere", "VMware", "Vmware", "GitHub", "Github", "SaaS", "Saas", "MongoDB", "Mongodb", "PowerShell", "Powershell",
 	"CSIDriver", "CsiDriver", "CSINode", "CsiNode", "CSIStorage", "CsiStorage",
 )
 
@@ -128,7 +149,7 @@ var asIs = map[string]bool{
 
 // irregular has the words whose singular the endings below get wrong.
 var irregular = map[string]string{
-	"aliases": "alias", "analyses": "analysis", "apis": "api", "caches": "cache", "cnis": "cni", "corpora": "corpus",
+	"aliases": "alias", "analyses": "analysis", "apis": "api", "bookshelves": "bookshelf", "caches": "cache", "cnis": "cni", "corpora": "corpus", "gpus": "gpu",
 }
 
 // one is a word in the singular.

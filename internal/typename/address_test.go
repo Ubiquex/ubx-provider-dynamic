@@ -100,7 +100,7 @@ func TestTheFilesOfNames(t *testing.T) {
 			if _, ok := Reasons[l.Why]; l.Why != "" && !ok {
 				t.Errorf("%s: %q isn't one of the Reasons", l.Name, l.Why)
 			}
-			if l.Why != Same && provider != "kubernetes" && (l.Name != short) != (l.Why != "") {
+			if l.Why != Same && l.Why != Gone && provider != "kubernetes" && (l.Name != short) != (l.Why != "") {
 				t.Errorf("%s at %s: the rule says %s, and the reason is %q", l.Name, l.Address, short, l.Why)
 			}
 			for w := range strings.SplitSeq(l.Name, "_") {

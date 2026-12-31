@@ -96,7 +96,7 @@ func pathTable(one published.Snapshot, paths []snapshot.Path) []byte {
 		}
 	}
 	slices.Sort(lines)
-	return fmt.Appendf(nil, "# %s %s: %d paths can be read and deleted. %d have a type that is offered, and these %d don't.\n"+
+	return fmt.Appendf(nil, "# %s: %d paths can be read and deleted. %d have a type that is offered, and these %d don't.\n"+
 		"# path, member, the name of the type if it has one, and why. go test ./internal/circle -run Paths -update writes this file.\n%s",
-		one.Name, one.Version, all, all-len(lines), len(lines), strings.Join(lines, ""))
+		one, all, all-len(lines), len(lines), strings.Join(lines, ""))
 }
