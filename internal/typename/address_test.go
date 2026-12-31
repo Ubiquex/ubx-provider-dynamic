@@ -99,7 +99,7 @@ func TestTheFilesOfNames(t *testing.T) {
 			if _, ok := Reasons[l.Why]; l.Why != "" && !ok {
 				t.Errorf("%s: %q isn't one of the Reasons", l.Name, l.Why)
 			}
-			if provider != "kubernetes" && (l.Name != short) != (l.Why != "") {
+			if l.Why != Same && provider != "kubernetes" && (l.Name != short) != (l.Why != "") {
 				t.Errorf("%s at %s: the rule says %s, and the reason is %q", l.Name, l.Address, short, l.Why)
 			}
 			for w := range strings.SplitSeq(l.Name, "_") {
@@ -118,6 +118,7 @@ func TestParseFixed(t *testing.T) {
 	for text, want := range map[string]string{
 		"one_a\t/a/{}\none_a\t/b/{}\n": "one_a is the name of /a/{} and of /b/{}",
 		"one_a\t/a/{}\none_b\t/A/{}\n": "/A/{} has two names, one_a and one_b",
+		"one_a\t/a/{}\tsame\n":         "/a/{} is to be the same as one_a, which has no address of its own",
 		"one_a\n":                      "isn't a name, an address and a reason",
 	} {
 		if _, err := ParseFixed(text); err == nil || !strings.Contains(err.Error(), want) {

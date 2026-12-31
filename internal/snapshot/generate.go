@@ -17,7 +17,6 @@ import (
 	"github.com/ubiquex/ubx-provider-dynamic/internal/dynserver"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/openapi"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/resourcemap"
-	uschema "github.com/ubiquex/ubx-provider-dynamic/internal/schema"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/smithy"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/typename"
 )
@@ -436,24 +435,13 @@ func LoadOpenAPIMember(name string, member *MemberSnapshot) (resources map[strin
 // the reason.
 func NotOffered(name string, member *MemberSnapshot) (map[string]string, error) {
 	out := map[string]string{}
-	if member.SchemaSource != SchemaSourceOpenAPI || member.Mode != ModeResource {
-		return out, nil
-	}
-	doc, err := openapi.Parse(member.RawSpec, nil)
-	if err != nil {
-		return nil, fmt.Errorf("member %q: %w", name, err)
-	}
-	uschema.FindKinds(doc)
-	all, _, err := resourcemap.Discover(doc, cmp.Or(member.WireName, name))
-	if err != nil {
-		return nil, fmt.Errorf("member %q: %w", name, err)
-	}
-	for _, res := range all {
-		if why := dynserver.NotOffered(doc, res); why != "" {
-			out[res.TypeName] = why
+	paths, err := pathsOf(name, member)
+	for _, p := range paths {
+		if p.Type != "" && p.Why != "" {
+			out[p.Type] = p.Why
 		}
 	}
-	return out, nil
+	return out, err
 }
 
 // mayHave says whether a type can be from a member of Azure, which has hundreds.

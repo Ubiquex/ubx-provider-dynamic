@@ -489,7 +489,7 @@ func TestFindCreate_InlineEnvelopeFallback_RequiresMatchingNestedRef(t *testing.
 	}
 	found := false
 	for _, n := range notes {
-		if strings.Contains(n.Detail, "no matching create") {
+		if strings.Contains(n.Detail, "nothing in the spec creates it") {
 			found = true
 		}
 	}
@@ -595,7 +595,7 @@ func TestFindCreate_InlineEnvelopeFallback_RequiresPathRelationship(t *testing.T
 	}
 	found := false
 	for _, n := range notes {
-		if strings.Contains(n.Detail, "no matching create") {
+		if strings.Contains(n.Detail, "nothing in the spec creates it") {
 			found = true
 		}
 	}
@@ -628,7 +628,7 @@ func TestFindCreate_InlineEnvelopeFallback_MatchesFullyInlinePathRelatedPair(t *
 		openapi3.WithPath("/accounts/{accountId}/v1/images", &openapi3.PathItem{Post: createOp}),
 	)
 
-	resources, _, err := Discover(doc, "cloudflare")
+	resources, _, err := Discover(doc, "one")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -730,7 +730,7 @@ func TestFindCreate_NestedResourceWithNoCreateOfItsOwnIsSkipped(t *testing.T) {
 	}
 	found := false
 	for _, n := range notes {
-		if strings.Contains(n.Path, "/logs/") && strings.Contains(n.Detail, "no matching create") {
+		if strings.Contains(n.Path, "/logs/") && strings.Contains(n.Detail, "nothing in the spec creates it") {
 			found = true
 		}
 	}

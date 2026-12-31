@@ -1,5 +1,5 @@
 # The names of the types of digitalocean, each with its address, and why it isn't the shortest name of the rule if it isn't (Reasons in fixed.go).
-# A name that is here stays. UBX_SCHEMAS=<dir> go test ./internal/snapshot -run Names -update adds new ones, and changes none.
+# A name that is here stays. UBX_SCHEMAS=<dir> go test ./internal/circle -run Names -update adds new ones, and changes none.
 digitalocean_add_on	/v2/add-ons/saas/{}	clear
 digitalocean_app	/v2/apps/{}
 digitalocean_byoip_prefix	/v2/byoip_prefixes/{}
@@ -42,9 +42,11 @@ digitalocean_project	/v2/projects/{}
 digitalocean_registry	/v2/registries/{}
 digitalocean_reserved_ip	/v2/reserved_ips/{}
 digitalocean_reserved_ipv6	/v2/reserved_ipv6/{}
+digitalocean_spaces_key	/v2/spaces/keys/{}
 digitalocean_ssh_key	/v2/account/keys/{}	known
 digitalocean_tag	/v2/tags/{}
 digitalocean_uptime_check	/v2/uptime/checks/{}
+digitalocean_uptime_check_alert	/v2/uptime/checks/{}/alerts/{}
 digitalocean_vector_database	/v2/vector-databases/{}
 digitalocean_volume	/v2/volumes/{}
 digitalocean_vpc	/v2/vpcs/{}

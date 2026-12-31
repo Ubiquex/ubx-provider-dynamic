@@ -1,4 +1,4 @@
-# digitalocean v1.0.1 with everything that can be set: 48 types, 31 finish the circle, and 17 more work without a change
+# digitalocean v1.0.1 with everything that can be set: 50 types, 32 finish the circle, and 18 more work without a change
 # type, the step it stops at, and why (Reasons in circle.go). go test ./internal/circle -update writes this file.
 digitalocean_add_on	finished
 digitalocean_app	finished
@@ -40,9 +40,11 @@ digitalocean_project	finished
 digitalocean_registry	change	no_change
 digitalocean_reserved_ip	change	no_change
 digitalocean_reserved_ipv6	change	no_change
+digitalocean_spaces_key	change	nothing_to_change
 digitalocean_ssh_key	finished
 digitalocean_tag	change	no_change
 digitalocean_uptime_check	finished
+digitalocean_uptime_check_alert	finished
 digitalocean_vector_database	finished
 digitalocean_volume	change	no_change
 digitalocean_vpc	finished

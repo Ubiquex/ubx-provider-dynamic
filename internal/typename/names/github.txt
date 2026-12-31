@@ -1,16 +1,18 @@
 # The names of the types of github, each with its address, and why it isn't the shortest name of the rule if it isn't (Reasons in fixed.go).
-# A name that is here stays. UBX_SCHEMAS=<dir> go test ./internal/snapshot -run Names -update adds new ones, and changes none.
-github_actions_hosted_runner	/enterprises/{}/actions/hosted-runners/{}
+# A name that is here stays. UBX_SCHEMAS=<dir> go test ./internal/circle -run Names -update adds new ones, and changes none.
+github_actions_hosted_runner	/orgs/{}/actions/hosted-runners/{}
 github_actions_runner_group	/orgs/{}/actions/runner-groups/{}
 github_actions_secret	/repos/{}/{}/actions/secrets/{}
 github_actions_variable	/repos/{}/{}/actions/variables/{}
+github_agents_secret	/repos/{}/{}/agents/secrets/{}
+github_agents_variable	/repos/{}/{}/agents/variables/{}
 github_app_installation	/app/installations/{}
 github_audit_log_stream	/enterprises/{}/audit-log/streams/{}
 github_autolink	/repos/{}/{}/autolinks/{}
 github_billing_budget	/enterprises/{}/settings/billing/budgets/{}
 github_billing_cost_center	/enterprises/{}/settings/billing/cost-centers/{}
 github_campaign	/orgs/{}/campaigns/{}
-github_code_security_configuration	/enterprises/{}/code-security/configurations/{}
+github_code_security_configuration	/orgs/{}/code-security/configurations/{}
 github_codespace	/user/codespaces/{}
 github_codespaces_secret	/repos/{}/{}/codespaces/secrets/{}
 github_commit_comment	/repos/{}/{}/comments/{}	clear
@@ -18,11 +20,15 @@ github_content	/repos/{}/{}/contents/{}
 github_copilot_space	/orgs/{}/copilot-spaces/{}
 github_copilot_space_resource	/orgs/{}/copilot-spaces/{}/resources/{}
 github_custom_repository_role	/orgs/{}/custom-repository-roles/{}
+github_custom_repository_role	/orgs/{}/custom_roles/{}	same
 github_dependabot_alert_dismissal_request	/repos/{}/{}/dismissal-requests/dependabot/{}	clear
 github_dependabot_secret	/repos/{}/{}/dependabot/secrets/{}
 github_deployment	/repos/{}/{}/deployments/{}
+github_enterprise_actions_hosted_runner	/enterprises/{}/actions/hosted-runners/{}	place
 github_enterprise_actions_runner_group	/enterprises/{}/actions/runner-groups/{}	place
+github_enterprise_code_security_configuration	/enterprises/{}/code-security/configurations/{}	place
 github_enterprise_custom_property	/enterprises/{}/properties/schema/{}	place
+github_enterprise_network_configuration	/enterprises/{}/network-configurations/{}	place
 github_enterprise_organization_custom_property	/enterprises/{}/org-properties/schema/{}	trap
 github_enterprise_ruleset	/enterprises/{}/rulesets/{}	place
 github_enterprise_team	/enterprises/{}/teams/{}	place
@@ -31,20 +37,26 @@ github_enterprise_team_organization	/enterprises/{}/teams/{}/organizations/{}	cl
 github_environment	/repos/{}/{}/environments/{}
 github_environment_deployment_branch_policy	/repos/{}/{}/environments/{}/deployment-branch-policies/{}
 github_environment_deployment_protection_rule	/repos/{}/{}/environments/{}/deployment_protection_rules/{}
+github_environment_secret	/repos/{}/{}/environments/{}/secrets/{}
+github_environment_variable	/repos/{}/{}/environments/{}/variables/{}
 github_gist	/gists/{}
 github_gist_comment	/gists/{}/comments/{}
 github_gpg_key	/user/gpg_keys/{}
 github_issue_comment	/repos/{}/{}/issues/comments/{}
 github_label	/repos/{}/{}/labels/{}
 github_milestone	/repos/{}/{}/milestones/{}
-github_network_configuration	/enterprises/{}/network-configurations/{}
+github_network_configuration	/orgs/{}/settings/network-configurations/{}
 github_organization_actions_secret	/orgs/{}/actions/secrets/{}	place
 github_organization_actions_variable	/orgs/{}/actions/variables/{}	place
+github_organization_agents_secret	/orgs/{}/agents/secrets/{}	place
+github_organization_agents_variable	/orgs/{}/agents/variables/{}	place
 github_organization_codespaces_secret	/orgs/{}/codespaces/secrets/{}	place
+github_organization_custom_property	/orgs/{}/properties/schema/{}	known
 github_organization_dependabot_secret	/orgs/{}/dependabot/secrets/{}	place
 github_organization_membership	/orgs/{}/memberships/{}	clear
 github_organization_project_item	/orgs/{}/projectsV2/{}/items/{}	clear
 github_organization_role	/orgs/{}/organization-roles/{}
+github_organization_ruleset	/orgs/{}/rulesets/{}	place
 github_organization_webhook	/orgs/{}/hooks/{}	known
 github_private_registry	/orgs/{}/private-registries/{}
 github_pull_request_review	/repos/{}/{}/pulls/{}/reviews/{}
@@ -53,13 +65,20 @@ github_release	/repos/{}/{}/releases/{}
 github_release_asset	/repos/{}/{}/releases/assets/{}
 github_repository	/repos/{}/{}
 github_repository_deploy_key	/repos/{}/{}/keys/{}	known
+github_repository_ruleset	/repos/{}/{}/rulesets/{}	place
 github_repository_webhook	/repos/{}/{}/hooks/{}	known
 github_scim_enterprise_group	/scim/v2/enterprises/{}/Groups/{}
 github_scim_enterprise_user	/scim/v2/enterprises/{}/Users/{}
 github_scim_organization_user	/scim/v2/organizations/{}/Users/{}
 github_ssh_signing_key	/user/ssh_signing_keys/{}
 github_team	/orgs/{}/teams/{}
+github_team	/teams/{}	same
 github_team_membership	/orgs/{}/teams/{}/memberships/{}
+github_team_membership	/teams/{}/memberships/{}	same
 github_team_repository	/orgs/{}/teams/{}/repos/{}/{}
+github_team_repository	/teams/{}/repos/{}/{}	same
 github_user_codespaces_secret	/user/codespaces/secrets/{}	place
+github_user_copilot_space	/users/{}/copilot-spaces/{}	place
+github_user_copilot_space_resource	/users/{}/copilot-spaces/{}/resources/{}	place
+github_user_project_item	/users/{}/projectsV2/{}/items/{}	clear
 github_user_ssh_key	/user/keys/{}	known

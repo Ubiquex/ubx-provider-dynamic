@@ -157,6 +157,16 @@ func (s *Spec) whereID(answer any, place []string, item *route) []string {
 			}
 		}
 	}
+	// Or it is one deeper: a new DLP dataset of Cloudflare is result.dataset,
+	// beside its version.
+	inside := s.allProps(s.under(answer, place))
+	for _, name := range sortedKeys(inside) {
+		if len(place) > 0 && Letters(name) == strings.Join(words(x)[:len(words(x))-1], "") && len(s.allProps(inside[name])) > 0 {
+			if found := s.search(answer, append(slices.Clone(place), name), meanings(x)); found != nil {
+				return found
+			}
+		}
+	}
 	for _, kind := range s.shape(s.under(answer, place)).branches { // each kind of a thing can have one
 		if found := s.search(kind, nil, append(meanings(x), idWords...)); found != nil && isID(found[len(found)-1]) {
 			return append(slices.Clone(place), found...)

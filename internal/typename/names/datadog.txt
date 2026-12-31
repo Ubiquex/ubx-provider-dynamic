@@ -1,5 +1,5 @@
 # The names of the types of datadog, each with its address, and why it isn't the shortest name of the rule if it isn't (Reasons in fixed.go).
-# A name that is here stays. UBX_SCHEMAS=<dir> go test ./internal/snapshot -run Names -update adds new ones, and changes none.
+# A name that is here stays. UBX_SCHEMAS=<dir> go test ./internal/circle -run Names -update adds new ones, and changes none.
 datadog_action_connection	/api/v2/actions/connections/{}
 datadog_action_execution_policy	/api/v2/actions/execution-policies/{}
 datadog_agentless_scanning_aws_account	/api/v2/agentless_scanning/accounts/aws/{}	clear
@@ -23,6 +23,7 @@ datadog_cost_budget	/api/v2/cost/budget/{}
 datadog_cost_gcp_uc_config	/api/v2/cost/gcp_uc_config/{}
 datadog_csm_threats_agent_rule	/api/v2/remote_config/products/cws/agent_rules/{}	known
 datadog_csm_threats_policy	/api/v2/remote_config/products/cws/policy/{}	known
+datadog_current_user_application_key	/api/v2/current_user/application_keys/{}
 datadog_custom_allocation_rule	/api/v2/cost/arbitrary_rule/{}	known
 datadog_dashboard	/api/v1/dashboard/{}
 datadog_dashboard_list	/api/v1/dashboard/lists/manual/{}	known
@@ -112,6 +113,7 @@ datadog_security_finding_automation_due_date_rule	/api/v2/security/findings/auto
 datadog_security_finding_automation_mute_rule	/api/v2/security/findings/automation/mute_rules/{}
 datadog_security_finding_automation_severity_modifier_rule	/api/v2/security/findings/automation/severity_modifier_rules/{}
 datadog_security_finding_automation_ticket_creation_rule	/api/v2/security/findings/automation/ticket_creation_rules/{}
+datadog_security_monitoring_cloud_workload_security_agent_rule	/api/v2/security_monitoring/cloud_workload_security/agent_rules/{}
 datadog_security_monitoring_critical_asset	/api/v2/security_monitoring/configuration/critical_assets/{}
 datadog_security_monitoring_dataset	/api/v2/security_monitoring/datasets/{}
 datadog_security_monitoring_filter	/api/v2/security_monitoring/configuration/security_filters/{}	known
@@ -119,6 +121,7 @@ datadog_security_monitoring_integration_config	/api/v2/security_monitoring/confi
 datadog_security_monitoring_rule	/api/v2/security_monitoring/rules/{}
 datadog_security_monitoring_suppression	/api/v2/security_monitoring/configuration/suppressions/{}
 datadog_security_signal_notification_rule	/api/v2/security/signals/notification_rules/{}
+datadog_security_vulnerability_notification_rule	/api/v2/security/vulnerabilities/notification_rules/{}
 datadog_service_account_access_token	/api/v2/service_accounts/{}/access_tokens/{}
 datadog_service_account_application_key	/api/v2/service_accounts/{}/application_keys/{}
 datadog_service_definition	/api/v2/services/definitions/{}

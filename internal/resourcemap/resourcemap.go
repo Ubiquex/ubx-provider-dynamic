@@ -27,9 +27,8 @@ type Resource struct {
 	// address, see internal/typename.
 	TypeName string
 
-	// SchemaTypeName is the name that the schema of the answer would give. The
-	// table exclude of a published snapshot has these.
-	SchemaTypeName string
+	// Names is what the rule would call it, the shortest first.
+	Names []string
 
 	// APIVersion is what the document calls its version.
 	APIVersion string
@@ -75,6 +74,9 @@ type Resource struct {
 type Note struct {
 	Path   string
 	Detail string
+
+	// NoType is that the path has no type, and Detail says why.
+	NoType bool
 }
 
 // op is one (method, path, *openapi3.Operation) triple -- the flat form
@@ -112,126 +114,54 @@ func Discover(doc *openapi3.T, providerName string) ([]Resource, []Note, error) 
 	var notes []Note
 	var resources []Resource
 
-	// Phase 1: resolve every real read candidate into a base typeName,
-	// independent of any collision it might turn out to share with a
-	// sibling -- genuine skips (no response schema, no matching create)
-	// are recorded as Notes here and go no further, unchanged from
-	// before this was split into two phases.
-	readCandidates := filterReadCandidates(ops)
+	fixed := typename.FixedNames(providerName)
 	var cands []candidate
-	for _, rc := range readCandidates {
+	for _, rc := range filterReadCandidates(ops) {
+		none := func(why string) { notes = append(notes, Note{Path: rc.path, Detail: why, NoType: true}) }
+		if same := fixed.Same(typename.Address(rc.path)); same != "" {
+			none(fmt.Sprintf("it is %s, and ubx uses its other address", same))
+			continue
+		}
+		if rc.sub.Extensions["x-kubernetes-action"] == "connect" {
+			none("it passes a request on to something else, and makes nothing")
+			continue
+		}
 		refName, respSchema := ResponseSchema(rc.sub)
 		if respSchema == nil {
-			notes = append(notes, Note{Path: rc.path, Detail: "GET has no JSON response schema -- skipped, cannot derive a resource shape"})
+			none("the spec doesn't say what a read answers with")
 			continue
 		}
-
-		service, version, noun, nounNote := deriveNoun(refName, rc.path)
-		if nounNote != "" {
-			notes = append(notes, Note{Path: rc.path, Detail: nounNote})
-		}
-
+		_, _, noun, _ := deriveNoun(refName, rc.path)
 		create, refused, why := by.creates(rc, noun)
 		if create == nil {
-			detail := "no matching create: nothing in the spec makes what is read here, by the rule in create.go -- read-only, a data source and not a resource"
+			// It is a data source.
+			reason := "nothing in the spec creates it"
 			if refused != "" {
-				detail = fmt.Sprintf("%s looks like its create and is excluded by the five-rule filter (%s) -- read-only, a data source and not a resource", refused, why)
+				reason = fmt.Sprintf("nothing in the spec creates it. %s looks as if it did, and doesn't: %s", refused, why)
 			}
-			notes = append(notes, Note{Path: rc.path, Detail: detail})
+			none(reason)
 			continue
 		}
-		baseTypeName := typename.Combine(providerName, service, noun)
-		cands = append(cands, candidate{
-			rc: rc, refName: refName, create: create,
-			service: service, version: version, noun: noun,
-			baseTypeName: baseTypeName,
-		})
+		cands = append(cands, candidate{rc: rc, refName: refName, create: create, delete: findSibling(ops, rc.path, "DELETE")})
 	}
-
-	// Phase 2: within each group of candidates sharing a base typeName,
-	// pick the real winner -- the real, standard Kubernetes API
-	// version-priority order (see versionPriority's own doc comment)
-	// when every member carries a real version token, falling back to
-	// original ReadPath order (the exact pre-existing tie-break) when it
-	// doesn't. The winner keeps the plain, unversioned typeName; every
-	// other member gets a version-qualified fallback name instead of
-	// being dropped, when it has a real version token to qualify with
-	// (UBI-176: 21 real Kubernetes resources -- an alpha/beta/older-
-	// major sibling of an already-claimed stable type -- were silently
-	// lost this way before; see versionPriority's own doc comment for
-	// why "older-major" is real too, not just alpha/beta).
-	byBase := map[string][]int{} // baseTypeName -> indices into cands
-	for i, c := range cands {
-		byBase[c.baseTypeName] = append(byBase[c.baseTypeName], i)
-	}
-
-	finalTypeName := make([]string, len(cands))
-	seenTypeNames := map[string]string{} // TypeName -> ReadPath, for the defensive re-collision check below
-
-	bases := make([]string, 0, len(byBase))
-	for base := range byBase {
-		bases = append(bases, base)
-	}
-	sort.Strings(bases) // deterministic iteration order, output is re-sorted by TypeName below regardless
-
-	for _, base := range bases {
-		idxs := byBase[base]
-		sort.SliceStable(idxs, func(a, b int) bool {
-			ca, cb := cands[idxs[a]], cands[idxs[b]]
-			if ca.version != "" && cb.version != "" {
-				pa, pb := versionPriority(ca.version), versionPriority(cb.version)
-				if pa != pb {
-					return pa.higherThan(pb)
-				}
-			} else if (ca.version != "") != (cb.version != "") {
-				// Mixed real-version/no-version collision in the same
-				// group is not a real shape this package's own real,
-				// live-checked providers ever produce (confirmed:
-				// Kubernetes' own qualified ref names always carry a
-				// version; GitHub's/Datadog's own flat ref names never
-				// do) -- if it ever did, preferring the versioned one is
-				// the safer default (it can be recovered under a
-				// versioned name if it loses; an unversioned candidate
-				// has no such fallback).
-				return ca.version != ""
-			}
-			return idxs[a] < idxs[b] // original ReadPath order, the exact pre-existing tie-break
-		})
-
-		winner := cands[idxs[0]]
-		finalTypeName[idxs[0]] = winner.baseTypeName
-		seenTypeNames[winner.baseTypeName] = winner.rc.path
-
-		for _, i := range idxs[1:] {
-			c := cands[i]
-			if c.version == "" {
-				notes = append(notes, Note{Path: c.rc.path, Detail: fmt.Sprintf("resource type name %q already claimed by %q (same response schema, different path) -- skipped rather than disambiguated", base, winner.rc.path)})
-				continue
-			}
-			versionedTypeName := providerName + "_" + c.version + "_" + c.noun
-			if c.service != "" {
-				versionedTypeName = providerName + "_" + c.service + "_" + c.version + "_" + c.noun
-			}
-			if existingPath, dup := seenTypeNames[versionedTypeName]; dup {
-				notes = append(notes, Note{Path: c.rc.path, Detail: fmt.Sprintf("resource type name %q already claimed by %q (same response schema, different path); version-qualified name %q ALSO already claimed by %q -- skipped rather than disambiguated further", base, winner.rc.path, versionedTypeName, existingPath)})
-				continue
-			}
-			finalTypeName[i] = versionedTypeName
-			seenTypeNames[versionedTypeName] = c.rc.path
+	for _, o := range ops {
+		if o.method == "GET" && !endsInPathParam(o.path) && findSibling(ops, o.path, "DELETE") != nil {
+			notes = append(notes, Note{Path: o.path, NoType: true, Detail: "its address doesn't end with an ID, so it is a whole list, or something that its parent has once"})
 		}
 	}
 
-	names, err := nameAll(ops, cands, finalTypeName, providerName)
+	names, err := nameAll(cands, fixed, providerName)
 	if err != nil {
 		return nil, nil, err
 	}
 	for i, c := range cands {
-		if finalTypeName[i] == "" {
-			continue // lost the collision, already noted above
+		if names[i] == "" {
+			notes = append(notes, Note{Path: c.rc.path, Detail: "the API has no way to delete it, and its name belongs to something else", NoType: true})
+			continue
 		}
 		res := Resource{
 			TypeName:              names[i],
-			SchemaTypeName:        finalTypeName[i],
+			Names:                 namesFor(providerName, c.rc),
 			APIVersion:            apiVersion,
 			ReadPath:              c.rc.path,
 			ReadOperation:         c.rc.sub,
@@ -251,9 +181,8 @@ func Discover(doc *openapi3.T, providerName string) ([]Resource, []Note, error) 
 			notes = append(notes, Note{Path: c.rc.path, Detail: "no PATCH or PUT on this item path -- modeled as create/delete-only, no in-place update"})
 		}
 
-		if d := findSibling(ops, c.rc.path, "DELETE"); d != nil {
-			res.DeleteOperation = d
-		} else {
+		res.DeleteOperation = c.delete
+		if c.delete == nil {
 			notes = append(notes, Note{Path: c.rc.path, Detail: "no DELETE on this item path -- modeled without a real destroy operation"})
 		}
 
@@ -266,28 +195,25 @@ func Discover(doc *openapi3.T, providerName string) ([]Resource, []Note, error) 
 
 // nameAll gives every candidate its name, in the order of the slice. The ones
 // that can be deleted choose first, because the others aren't offered, and of
-// those the newest version of an API.
-func nameAll(ops []op, cands []candidate, kept []string, provider string) ([]string, error) {
-	var order []int
-	deletes := map[int]bool{}
-	for i, c := range cands {
-		if kept[i] != "" {
-			order = append(order, i)
-			deletes[i] = findSibling(ops, c.rc.path, "DELETE") != nil
-		}
+// those the newest version of an API. One that can't be deleted and finds no
+// name has "".
+func nameAll(cands []candidate, fixed *typename.Fixed, provider string) ([]string, error) {
+	order := make([]int, len(cands))
+	for i := range cands {
+		order[i] = i
 	}
 	sort.SliceStable(order, func(a, b int) bool {
-		i, j := order[a], order[b]
-		if deletes[i] != deletes[j] {
-			return deletes[i]
+		ca, cb := cands[order[a]], cands[order[b]]
+		if (ca.delete != nil) != (cb.delete != nil) {
+			return ca.delete != nil
 		}
-		return versionPriority(typename.Version(cands[i].rc.path)).higherThan(versionPriority(typename.Version(cands[j].rc.path)))
+		return versionPriority(typename.Version(ca.rc.path)).higherThan(versionPriority(typename.Version(cb.rc.path)))
 	})
-	fixed, taken := typename.FixedNames(provider), map[string]string{}
+	taken := map[string]string{}
 	out := make([]string, len(cands))
 	for _, i := range order {
 		name, err := fixed.Choose(typename.Address(cands[i].rc.path), namesFor(provider, cands[i].rc), taken)
-		if err != nil {
+		if err != nil && cands[i].delete != nil {
 			return nil, err
 		}
 		out[i] = name
@@ -304,18 +230,12 @@ func namesFor(provider string, o op) []string {
 	return typename.Names(provider, typename.Address(o.path))
 }
 
-// candidate is one real read candidate that cleared Phase 1 (has a
-// response schema and a matching create) -- everything Phase 2 needs to
-// resolve a same-base-typeName collision without re-deriving anything.
-// Its own position in the cands slice (built in the same, already
-// ReadPath-sorted order readCandidates has) IS the original ReadPath
-// order tie-break -- no separate index field needed.
+// candidate is what a GET reads and something creates.
 type candidate struct {
-	rc                     op
-	refName                string
-	create                 *op
-	service, version, noun string
-	baseTypeName           string
+	rc      op
+	refName string
+	create  *op
+	delete  *openapi3.Operation // nil if nothing deletes it
 }
 
 // filterReadCandidates returns every GET operation whose path ends in a

@@ -20,6 +20,7 @@ type Fixed struct {
 	Lines  []Line
 	byName map[string]string // name -> address
 	byAddr map[string]string // address -> name
+	same   map[string]string // address -> the name that another address has
 }
 
 // Line is one line of a file: a name, its address, and why the name isn't the
@@ -33,7 +34,11 @@ var Reasons = map[string]string{
 	"known":   "people know it by this name",
 	"trap":    "the short name means something else to people who know another provider",
 	"clear":   "the words of the address don't say what it is",
+	Same:      "another address of the type that has this name. It isn't used",
 }
+
+// Same is the reason for an address that has the name of another one.
+const Same = "same"
 
 var given sync.Map // family -> func() *Fixed
 
@@ -53,7 +58,7 @@ func FixedNames(provider string) *Fixed {
 // ParseFixed reads the text of a file of names. A name or an address that is
 // there twice is an error.
 func ParseFixed(text string) (*Fixed, error) {
-	f := &Fixed{byName: map[string]string{}, byAddr: map[string]string{}}
+	f := &Fixed{byName: map[string]string{}, byAddr: map[string]string{}, same: map[string]string{}}
 	for line := range strings.Lines(text) {
 		line = strings.TrimSuffix(line, "\n")
 		if line == "" || strings.HasPrefix(line, "#") {
@@ -67,6 +72,11 @@ func ParseFixed(text string) (*Fixed, error) {
 		if len(parts) == 3 {
 			l.Why = parts[2]
 		}
+		f.Lines = append(f.Lines, l)
+		if l.Why == Same {
+			f.same[key(l.Address)] = l.Name
+			continue
+		}
 		if at, twice := f.byName[l.Name]; twice {
 			return nil, fmt.Errorf("%s is the name of %s and of %s", l.Name, at, l.Address)
 		}
@@ -74,7 +84,11 @@ func ParseFixed(text string) (*Fixed, error) {
 			return nil, fmt.Errorf("%s has two names, %s and %s", l.Address, name, l.Name)
 		}
 		f.byName[l.Name], f.byAddr[key(l.Address)] = l.Address, l.Name
-		f.Lines = append(f.Lines, l)
+	}
+	for address, name := range f.same {
+		if f.byName[name] == "" || f.byAddr[address] != "" {
+			return nil, fmt.Errorf("%s is to be the same as %s, which has no address of its own", address, name)
+		}
 	}
 	return f, nil
 }
@@ -85,6 +99,9 @@ func key(address string) string { return strings.ToLower(address) }
 
 // At is the given name of an address, or "".
 func (f *Fixed) At(address string) string { return f.byAddr[key(address)] }
+
+// Same is the name of the type that an address is a second one of, or "".
+func (f *Fixed) Same(address string) string { return f.same[key(address)] }
 
 // Choose is the name for an address: the given one, or the first of names that
 // nothing else has. taken has the names of this document so far, each with its

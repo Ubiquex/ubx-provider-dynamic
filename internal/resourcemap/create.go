@@ -8,13 +8,15 @@ import (
 	"github.com/getkin/kin-openapi/openapi3"
 
 	"github.com/ubiquex/ubx-provider-dynamic/internal/dsfilter"
+	uschema "github.com/ubiquex/ubx-provider-dynamic/internal/schema"
 )
 
 // The rule for which operation creates what is read at a path. A spec has no
 // word for it. The first of these that there is counts, and an operation makes
 // "the thing" if its answer is what the read answers with:
 //
-//  1. a POST to the collection that the path is in, making the thing
+//  1. a POST to the collection that the path is in, making the thing, or making
+//     something with the same properties under another name
 //  2. a POST to one word below the collection, making the thing. Cloudflare has
 //     events/queries/create, and a POST to operations makes many at once where
 //     one to operations/item makes one.
@@ -106,6 +108,18 @@ func (x operations) creates(read op, noun string) (create *op, refused string, w
 		}
 		return sameTopLevelProperties(shown, answer)
 	}
+	alike := func(o op) bool {
+		_, answer := ResponseSchema(o.sub)
+		if !sameTopLevelProperties(shown, answer) {
+			return false
+		}
+		for name, p := range shown.Properties { // a list of them isn't the one
+			if uschema.Said(p.Value).Type.Is("array") != uschema.Said(answer.Properties[name].Value).Type.Is("array") {
+				return false
+			}
+		}
+		return true
+	}
 	any := func(op) bool { return true }
 	says := func(o op) bool {
 		if !dsfilter.MatchesCreateVerb(o.sub.OperationID) {
@@ -131,6 +145,7 @@ func (x operations) creates(read op, noun string) (create *op, refused string, w
 
 	switch {
 	case first(x.posts[collection], thing):
+	case first(x.posts[collection], alike):
 	case first(x.below[collection], thing):
 	case first(x.posts[collection], any):
 	case first(x.posts[self], thing):

@@ -1,5 +1,5 @@
 # The names of the types of kubernetes, each with its address, and why it isn't the shortest name of the rule if it isn't (Reasons in fixed.go).
-# A name that is here stays. UBX_SCHEMAS=<dir> go test ./internal/snapshot -run Names -update adds new ones, and changes none.
+# A name that is here stays. UBX_SCHEMAS=<dir> go test ./internal/circle -run Names -update adds new ones, and changes none.
 kubernetes_admissionregistration_mutating_admission_policy	/apis/admissionregistration.k8s.io/v1/mutatingadmissionpolicies/{}
 kubernetes_admissionregistration_mutating_admission_policy_binding	/apis/admissionregistration.k8s.io/v1/mutatingadmissionpolicybindings/{}
 kubernetes_admissionregistration_mutating_webhook_configuration	/apis/admissionregistration.k8s.io/v1/mutatingwebhookconfigurations/{}
@@ -38,7 +38,6 @@ kubernetes_core_node	/api/v1/nodes/{}
 kubernetes_core_persistent_volume	/api/v1/persistentvolumes/{}
 kubernetes_core_persistent_volume_claim	/api/v1/namespaces/{}/persistentvolumeclaims/{}
 kubernetes_core_pod	/api/v1/namespaces/{}/pods/{}
-kubernetes_core_pod_proxy_options	/api/v1/namespaces/{}/pods/{}/proxy/{}
 kubernetes_core_pod_template	/api/v1/namespaces/{}/podtemplates/{}
 kubernetes_core_replication_controller	/api/v1/namespaces/{}/replicationcontrollers/{}
 kubernetes_core_resource_quota	/api/v1/namespaces/{}/resourcequotas/{}

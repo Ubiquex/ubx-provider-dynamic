@@ -1,4 +1,4 @@
-# datadog v3.0.0: 149 types, 131 finish the circle, and 18 more work without a change
+# datadog v3.0.0: 154 types, 136 finish the circle, and 18 more work without a change
 # type, the step it stops at, and why (Reasons in circle.go). go test ./internal/circle -update writes this file.
 datadog_action_connection	finished
 datadog_action_execution_policy	finished
@@ -8,6 +8,7 @@ datadog_agentless_scanning_gcp_account	finished
 datadog_api_key	finished
 datadog_apm_retention_filter	finished
 datadog_app_builder_app	finished
+datadog_application_key	finished
 datadog_appsec_waf_custom_rule	finished
 datadog_appsec_waf_exclusion_filter	finished
 datadog_appsec_waf_policy	finished
@@ -22,6 +23,7 @@ datadog_cost_budget	change	no_change
 datadog_cost_gcp_uc_config	change	nothing_to_change
 datadog_csm_threats_agent_rule	finished
 datadog_csm_threats_policy	finished
+datadog_current_user_application_key	finished
 datadog_custom_allocation_rule	finished
 datadog_dashboard	finished
 datadog_dashboard_list	finished
@@ -111,6 +113,7 @@ datadog_security_finding_automation_due_date_rule	finished
 datadog_security_finding_automation_mute_rule	finished
 datadog_security_finding_automation_severity_modifier_rule	finished
 datadog_security_finding_automation_ticket_creation_rule	finished
+datadog_security_monitoring_cloud_workload_security_agent_rule	finished
 datadog_security_monitoring_critical_asset	finished
 datadog_security_monitoring_dataset	finished
 datadog_security_monitoring_filter	finished
@@ -118,6 +121,7 @@ datadog_security_monitoring_integration_config	finished
 datadog_security_monitoring_rule	finished
 datadog_security_monitoring_suppression	finished
 datadog_security_signal_notification_rule	finished
+datadog_security_vulnerability_notification_rule	finished
 datadog_service_account_access_token	finished
 datadog_service_account_application_key	finished
 datadog_service_level_objective	finished
@@ -142,6 +146,7 @@ datadog_team	finished
 datadog_team_hierarchy_link	change	no_change
 datadog_team_link	finished
 datadog_team_notification_rule	finished
+datadog_user	finished
 datadog_v1_api_key	finished
 datadog_v1_application_key	change	nothing_to_change
 datadog_v1_downtime	finished

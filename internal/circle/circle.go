@@ -605,6 +605,9 @@ func (r *round) write(in standin.Input) (map[string]any, bool) {
 		if v, ok := in.Path[p]; ok && out[a] == nil {
 			out[a] = v
 		}
+		if p == in.Param && in.Giver == standin.ByAPI && !r.forgiven[standin.ID] {
+			delete(out, a) // the provider leaves the ID to the API, also where a create would take one
+		}
 	}
 	for _, a := range r.schema.attributes {
 		if _, ok := out[a.name]; ok || !a.required {

@@ -1,15 +1,16 @@
 # cloudflare: the properties in the requests and answers of its types, and the attributes for them (Losses in attributes.go).
 # Below the numbers is each type that loses some, how many, and the first of them. go test ./internal/circle -update writes this file.
-properties	6755
-with an attribute	6298
+properties	7984
+with an attribute	7526
 inside an open attribute	284
 doesn't say who sets it	0
 without an attribute: allOf	19
-without an attribute: change	49
+without an attribute: change	50
 without an attribute: value	105
 cloudflare_access_group	61	is_default[].any_valid_service_token
 cloudflare_account_member	40	roles[].description
 cloudflare_addressing_address_map	2	ips[].created_at
+cloudflare_ai_search_namespace_instance	1	new_namespace
 cloudflare_cloudforce_one_request_asset	19	errors
 cloudflare_cloudforce_one_request_priority	2	labels
 cloudflare_dlp_document_fingerprint	1	file

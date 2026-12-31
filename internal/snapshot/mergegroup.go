@@ -262,9 +262,6 @@ func MergeOpenAPIGroup(snap *Snapshot) (resources map[string]*dynserver.Resource
 			return nil, nil, nil, fmt.Errorf("member %q: %w", name, err)
 		}
 		for typeName, rt := range built {
-			if isExcluded(snap.Exclude, name, rt.SchemaTypeName) {
-				delete(built, typeName)
-			}
 			// Two members can have the same address, each from a specification of
 			// its own, as Azure's managed applications do. That is one type, and the
 			// newer specification has it.

@@ -11,7 +11,8 @@ import (
 // spec makes a document of lines such as "POST /things thing", which is a
 // method, a path and the name of the schema that the operation answers with. A
 // name with ? in front is one of an answer that the schema doesn't name, "-" is
-// no answer, and a fourth word is the ID of the operation.
+// no answer, and a fourth word is the ID of the operation. many is the only one
+// without an id.
 func spec(t *testing.T, lines ...string) *openapi3.T {
 	t.Helper()
 	doc := &openapi3.T{OpenAPI: "3.0.3", Info: &openapi3.Info{Title: "t", Version: "1"}, Paths: openapi3.NewPaths()}
@@ -31,7 +32,11 @@ func spec(t *testing.T, lines ...string) *openapi3.T {
 		case isInline:
 			o.Responses = responses200(openapi3.NewSchemaRef("", openapi3.NewObjectSchema().WithProperty(inline, openapi3.NewStringSchema())))
 		case f[2] != "-":
-			o.Responses = responses200(openapi3.NewSchemaRef("#/components/schemas/"+f[2], openapi3.NewObjectSchema().WithProperty("id", openapi3.NewStringSchema())))
+			has := "id"
+			if f[2] == "many" {
+				has = "count"
+			}
+			o.Responses = responses200(openapi3.NewSchemaRef("#/components/schemas/"+f[2], openapi3.NewObjectSchema().WithProperty(has, openapi3.NewStringSchema())))
 		}
 		item.SetOperation(f[0], o)
 	}
@@ -66,6 +71,8 @@ func TestWhatCreates(t *testing.T) {
 			"POST /accounts/{account_id}/load_balancers/pools pool", "POST /user/load_balancers/pools pool"}, "POST /accounts/{account_id}/load_balancers/pools"},
 		{"one that makes one, where the collection makes many", []string{
 			"GET /zones/{zone_id}/operations/{operation_id} one", "POST /zones/{zone_id}/operations many", "POST /zones/{zone_id}/operations/item one"}, "POST /zones/{zone_id}/operations/item"},
+		{"the POST to the collection that answers with the same under another name, and not a word below it", []string{
+			"GET /rules/{id} rule", "POST /rules newRule", "POST /rules/structured rule"}, "POST /rules"},
 		{"create is a word of the path, and a POST to the thing changes it", []string{
 			"GET /events/queries/{query_id} ?query", "POST /events/queries/{query_id} ?query", "POST /events/queries/create ?query"}, "POST /events/queries/create"},
 		{"the POST to the collection with an answer of its own, and not a clone", []string{
