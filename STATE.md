@@ -28,8 +28,10 @@ its create, and a later read doesn't have it. 77 types have something that only 
 method of its own changes, like the labels of many things in Compute and the number
 of nodes of a node pool. A change of that is refused with nothing sent.
 
-Only a real run can prove two rules of Google (UBI-404). 29 types have a PATCH that
-doesn't say how it reads its body, and a Cloud Run job is one of them. And 36 methods
+Only a real run can prove three rules of Google (UBI-404). 29 types have a PATCH that
+doesn't say how it reads its body, and a Cloud Run job is one of them. 58 more are in
+the older JSON APIs (Compute, Storage, DNS, Deployment Manager). They get a JSON merge
+patch like their neighbours, and their own text doesn't say that it is one. And 36 methods
 say in a sentence which fields they change, or which they don't, and those are written
 down by hand (`onlyThese` and `notThese` in `changes.go`).
 
