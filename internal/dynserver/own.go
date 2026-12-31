@@ -49,10 +49,22 @@ func (rt *ResourceType) ownNames(attrs []*tfprotov6.SchemaAttribute) {
 }
 
 // require makes the attribute at a path one that can't be left out, and
-// everything that it is in. Two attributes can have the same description of what
-// is in them, like the metadata of a deployment and the one of its pods, so this
-// changes copies.
+// everything that it is in.
 func require(attrs []*tfprotov6.SchemaAttribute, path []string) bool {
+	return alter(attrs, path, func(a *tfprotov6.SchemaAttribute) bool {
+		if a.Name == path[len(path)-1] && a.NestedType != nil || a.NestedType == nil && (a.Type == nil || !a.Type.Is(tftypes.String) && !a.Type.Is(tftypes.Number)) {
+			return false
+		}
+		a.Required, a.Optional, a.Computed = true, false, false
+		return true
+	}, true)
+}
+
+// alter does something to the attribute at a path, and with above to everything
+// that it is in too. Two attributes can have the same description of what is in
+// them, like the metadata of a deployment and the one of its pods, so this
+// changes copies.
+func alter(attrs []*tfprotov6.SchemaAttribute, path []string, do func(*tfprotov6.SchemaAttribute) bool, above ...bool) bool {
 	i := slices.IndexFunc(attrs, func(a *tfprotov6.SchemaAttribute) bool { return a.Name == path[0] })
 	if i < 0 {
 		return false
@@ -64,14 +76,14 @@ func require(attrs []*tfprotov6.SchemaAttribute, path []string) bool {
 		}
 		in := *a.NestedType
 		in.Attributes = slices.Clone(in.Attributes)
-		if !require(in.Attributes, path[1:]) {
+		if !alter(in.Attributes, path[1:], do, above...) {
 			return false
 		}
 		a.NestedType = &in
-	} else if a.Type == nil || !a.Type.Is(tftypes.String) && !a.Type.Is(tftypes.Number) {
+	}
+	if (len(path) == 1 || len(above) > 0) && !do(&a) {
 		return false
 	}
-	a.Required, a.Optional, a.Computed = true, false, false
 	attrs[i] = &a
 	return true
 }

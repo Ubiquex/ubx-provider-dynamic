@@ -41,6 +41,7 @@ func readDeletedResource(t *testing.T) *tfprotov6.ReadResourceResponse {
 	// which is the same answer AWS gives for a resource deleted behind
 	// ubx's back.
 	state := tftypes.NewValue(rt.ObjectType, map[string]tftypes.Value{
+		"aws_region":     tftypes.NewValue(tftypes.String, nil),
 		"queue_name":     tftypes.NewValue(tftypes.String, "ubx-demo-queue"),
 		"queue_url":      tftypes.NewValue(tftypes.String, "https://sqs.example.com/123456789012/ubx-demo-queue"),
 		"arn":            tftypes.NewValue(tftypes.String, "arn:aws:sqs:::ubx-demo-queue"),
@@ -88,6 +89,7 @@ func TestApplyDestroy_AlreadyGone_Succeeds(t *testing.T) {
 	s.PollTimeout = time.Second
 
 	prior := tftypes.NewValue(rt.ObjectType, map[string]tftypes.Value{
+		"aws_region":     tftypes.NewValue(tftypes.String, nil),
 		"queue_name":     tftypes.NewValue(tftypes.String, "ubx-demo-queue"),
 		"queue_url":      tftypes.NewValue(tftypes.String, "https://sqs.example.com/123456789012/ubx-demo-queue"),
 		"arn":            tftypes.NewValue(tftypes.String, "arn:aws:sqs:::ubx-demo-queue"),

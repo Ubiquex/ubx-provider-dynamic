@@ -8,6 +8,8 @@ import (
 	"net/http/httptrace"
 	"sync/atomic"
 	"time"
+
+	"github.com/ubiquex/ubx-provider-dynamic/internal/hosts"
 )
 
 // Making is c for a request that makes a new thing each time it arrives. It is
@@ -54,7 +56,7 @@ func (c *Client) send(ctx context.Context, what string, once func() (int, any, h
 		if errors.As(err, &refused) {
 			refused.Unclear = unclear
 		}
-		if errors.Is(err, ErrOtherHost) || status != 0 && !isRetryableStatus(status) || refused != nil && refused.Refused {
+		if errors.Is(err, ErrOtherHost) || errors.Is(err, hosts.ErrNotDeclared) || status != 0 && !isRetryableStatus(status) || refused != nil && refused.Refused {
 			return status, decoded, header, err
 		}
 		var none *unsent

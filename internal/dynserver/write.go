@@ -287,6 +287,7 @@ func (rt *ResourceType) settlePath() {
 		rt.Names[attr].ReadOnly, rt.Names[attr].CreateOnly = false, true
 	}
 	rt.settleOwn()
+	rt.settleStands()
 }
 
 // lost is what the user wrote and a create can't say. It would be reported as

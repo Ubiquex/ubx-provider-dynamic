@@ -146,7 +146,7 @@ func (what one) try(s *Snapshot, member string, def definition) error {
 	defer cancel()
 	api, name := s.apis[member], def.name
 	api.Reset()
-	api.Forgive = nil
+	api.Forgive, api.Login = nil, Said[s.name]["owner"]
 	defer func() { api.Mask = nil }() // for the type after this one
 	r := &round{ctx: ctx, p: s.p, api: api, def: def, schema: s.p.schemas[name]}
 	in, err := api.Smallest(def.method, def.createPath, def.readAt)

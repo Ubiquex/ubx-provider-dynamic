@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"maps"
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -52,6 +53,7 @@ type service struct {
 	s  *Server
 	rt *cloudformation.BuiltResource
 	*standin.Controlled
+	went []string // the path of each request
 }
 
 func newService(t *testing.T, schema string) *service {
@@ -68,12 +70,17 @@ func newService(t *testing.T, schema string) *service {
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv := httptest.NewServer(aws)
+	x := &service{t: t, Controlled: aws.Type(rs.TypeName)}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		x.went = append(x.went, strings.Trim(r.URL.Path, "/"))
+		r.URL.Path = "/"
+		aws.ServeHTTP(w, r)
+	}))
 	t.Cleanup(srv.Close)
-	s := New("aws", built, ccapi.NewClient(srv.URL, nil))
-	s.PollInterval = time.Millisecond
-	for _, rt := range built {
-		return &service{t, s, rt, aws.Type(rs.TypeName)}
+	x.s = New("aws", built, ccapi.NewClient(srv.URL, nil))
+	x.s.PollInterval = time.Millisecond
+	for _, x.rt = range built {
+		return x
 	}
 	t.Fatal("nothing was built")
 	return nil
@@ -362,11 +369,11 @@ func TestIdentifierInside(t *testing.T) {
   "Schedule": {"type": "object", "properties": {"ScheduleId": {"type": "string"}, "Group": {"type": "string"}, "Hour": {"type": "integer"}}}},
  "createOnlyProperties": ["/properties/Account", "/properties/Schedule/ScheduleId", "/properties/Schedule/Group"],
  "primaryIdentifier": ["/properties/Account", "/properties/Schedule/Group", "/properties/Schedule/ScheduleId"]}`)
-	equal(t, "what ubx looks it up by", x.rt.IdentityAttrs(), []string{"account", "schedule"})
+	equal(t, "what ubx looks it up by", x.rt.IdentityAttrs(), []string{"account", "schedule", "aws_region"})
 
 	state := x.must(nil, object{"account": "a", "schedule": object{"schedule_id": "s", "group": "g", "hour": 1}})
 	state = x.must(state, state.with(object{"schedule": object{"schedule_id": "s", "group": "g", "hour": 2}}))
-	equal(t, "the state", state, object{"account": "a", "schedule": object{"schedule_id": "s", "group": "g", "hour": 2}})
+	equal(t, "the state", state, object{"account": "a", "aws_region": nil, "schedule": object{"schedule_id": "s", "group": "g", "hour": 2}})
 
 	_, wrong := x.apply(object{"account": "a", "schedule": object{"hour": 2}}, state)
 	if !strings.Contains(wrong, `"schedule.group" is not set`) {

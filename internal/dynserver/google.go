@@ -57,6 +57,20 @@ func (rt *ResourceType) whereIs(state tftypes.Value) (map[string]string, error) 
 	return params, nil
 }
 
+// findsToo are the attributes that find a thing beside its ID, if it has a value
+// for them: the host of a user of MySQL.
+func (rt *ResourceType) findsToo() []string {
+	var out []string
+	for _, op := range []*openapi3.Operation{rt.ReadOperation, rt.DeleteOperation} {
+		for _, q := range discoverydoc.OwnOf(op).If {
+			if attr := uschema.ToSnakeCase(q); rt.Names[attr] != nil {
+				out = append(out, attr)
+			}
+		}
+	}
+	return out
+}
+
 // withQuery adds to a query what is in the attributes.
 func withQuery(query string, own *discoverydoc.Own, params map[string]string) string {
 	if len(own.Query)+len(own.If) == 0 {

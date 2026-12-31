@@ -20,6 +20,8 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+
+	"github.com/ubiquex/ubx-provider-dynamic/internal/hosts"
 )
 
 // Authenticator is Phase 2's own real seam, stubbed here per Phase 1's
@@ -36,6 +38,8 @@ type Client struct {
 	BaseURL       string
 	HTTPClient    *http.Client
 	Authenticator Authenticator
+	// Hosts are the ones that a request can go to, see leave.
+	Hosts *hosts.Allowed
 
 	// Retry governs transport-level resilience (429/5xx/network-error
 	// retries) -- see RetryPolicy's own doc comment for how this differs
@@ -150,20 +154,26 @@ func (c *Client) own(address string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("restexec: the API named an address that isn't one: %w", err)
 	}
-	if !sameHost(base, u) {
+	if !hosts.Same(base, u) {
 		return "", fmt.Errorf("restexec: the API is at %s, and its answer names %s://%s: %w. Nothing was sent there", base.Host, u.Scheme, u.Host, ErrOtherHost)
 	}
 	return u.String(), nil
 }
 
-func sameHost(a, b *url.URL) bool {
-	port := func(u *url.URL) string {
-		if p := u.Port(); p != "" {
-			return p
-		}
-		return map[string]string{"https": "443", "http": "80"}[strings.ToLower(u.Scheme)]
+// leave makes a request ready to go: it looks whether the provider may send to that
+// host, and only then puts the login on it. Every request of the program goes
+// through here. One that an answer redirects can only go to the same host, see
+// stay.
+func (c *Client) leave(req *http.Request) error {
+	if err := c.Hosts.Check(req.URL); err != nil {
+		return &unsent{err}
 	}
-	return b.User == nil && strings.EqualFold(a.Scheme, b.Scheme) && strings.EqualFold(a.Hostname(), b.Hostname()) && port(a) == port(b)
+	if c.Authenticator != nil {
+		if err := c.Authenticator.Apply(req); err != nil {
+			return &unsent{fmt.Errorf("restexec: apply auth: %w", err)}
+		}
+	}
+	return nil
 }
 
 // stay refuses a redirect to another host. Go leaves the Authorization header
@@ -172,7 +182,7 @@ func stay(req *http.Request, via []*http.Request) error {
 	if len(via) >= 10 {
 		return errors.New("stopped after 10 redirects")
 	}
-	if !sameHost(via[0].URL, req.URL) {
+	if !hosts.Same(via[0].URL, req.URL) {
 		return fmt.Errorf("the API is at %s and redirects to %s://%s: %w. Nothing was sent there", via[0].URL.Host, req.URL.Scheme, req.URL.Host, ErrOtherHost)
 	}
 	return nil
@@ -211,10 +221,8 @@ func (c *Client) once(ctx context.Context, call Call) (statusCode int, decoded a
 	for name, v := range call.Header {
 		req.Header.Set(name, v)
 	}
-	if c.Authenticator != nil {
-		if err := c.Authenticator.Apply(req); err != nil {
-			return 0, nil, nil, &unsent{fmt.Errorf("restexec: apply auth: %w", err)}
-		}
+	if err := c.leave(req); err != nil {
+		return 0, nil, nil, err
 	}
 
 	resp, err := c.roundTrip(req)

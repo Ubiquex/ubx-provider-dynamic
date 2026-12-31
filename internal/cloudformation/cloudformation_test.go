@@ -275,7 +275,7 @@ func TestBuild_NamesInListsAndBranches(t *testing.T) {
 	}
 	walk("", built["aws_test_thing"].WireNames)
 	sort.Strings(flat)
-	want := "code.image_uri.osname=OSName code.image_uri=ImageURI code.s3.key=Key code.s3=S3 code=Code host.cputype=CPUType host=Host labels=Labels tags.key=Key tags=Tags"
+	want := "aws_region= code.image_uri.osname=OSName code.image_uri=ImageURI code.s3.key=Key code.s3=S3 code=Code host.cputype=CPUType host=Host labels=Labels tags.key=Key tags=Tags"
 	if got := strings.Join(flat, " "); got != want {
 		t.Errorf("the names are\n%s, want\n%s", got, want)
 	}
@@ -318,7 +318,7 @@ func TestBuild_ReadOnlyAndCreateOnlyByWholePath(t *testing.T) {
 	if got, want := strings.Join(readOnly, " "), "endpoint.address rules.id source.image.address status status.code status.text"; got != want {
 		t.Errorf("read-only are %s, want %s", got, want)
 	}
-	if got, want := strings.Join(fixed, " "), "endpoint.port rules.port source"; got != want {
+	if got, want := strings.Join(fixed, " "), "aws_region endpoint.port rules.port source"; got != want {
 		t.Errorf("fixed at creation are %s, want %s", got, want)
 	}
 	for _, a := range rt.Schema.Block.Attributes {

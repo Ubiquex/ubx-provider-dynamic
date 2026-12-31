@@ -330,6 +330,9 @@ type Snapshot struct {
 	// falls back to its own derivation, exactly as before.
 	Identity map[string][]string `json:"identity,omitempty"`
 
+	// Needs is in the manifest. A snapshot that was made before it has none.
+	Needs *Needs `json:"needs,omitempty"`
+
 	// GeneratedByBinaryVersion records WHICH ubx-provider-dynamic binary
 	// actually cut this snapshot -- stamped by AssembleGroup at
 	// generation time from BinaryVersion (this exact build's own real,
@@ -476,6 +479,7 @@ type manifest struct {
 	Version                  string              `json:"version"`
 	Members                  []string            `json:"members"`
 	Exclude                  map[string][]string `json:"exclude,omitempty"`
+	Needs                    *Needs              `json:"needs,omitempty"`
 	GeneratedByBinaryVersion string              `json:"generated_by_binary_version,omitempty"`
 
 	// LegacyMinBinaryVersion is the pre-rename spelling of
@@ -547,6 +551,7 @@ func SaveSplit(dir string, snap *Snapshot) error {
 		Version:                  snap.Version,
 		Members:                  names,
 		Exclude:                  snap.Exclude,
+		Needs:                    snap.Needs,
 		GeneratedByBinaryVersion: snap.GeneratedByBinaryVersion,
 		// Same value under the pre-rename name, so already-released ubx
 		// binaries (which read min_binary_version only) keep resolving
@@ -643,6 +648,7 @@ func LoadSplit(dir string) (*Snapshot, error) {
 		Version:                  man.Version,
 		Members:                  members,
 		Exclude:                  man.Exclude,
+		Needs:                    man.Needs,
 		GeneratedByBinaryVersion: man.generatedByBinaryVersion(),
 		Identity:                 identity,
 	}, nil

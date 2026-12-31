@@ -41,6 +41,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 
 	"github.com/ubiquex/ubx-provider-dynamic/internal/restexec"
+	"github.com/ubiquex/ubx-provider-dynamic/internal/settings"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/smithy"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/smithy/wireexec"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/unsent"
@@ -53,6 +54,8 @@ import (
 type Server struct {
 	ProviderName string
 	Resources    map[string]*smithy.BuiltResource
+	// Settings has what the stack says, from ConfigureProvider on.
+	Settings *settings.Chosen
 	// DataSources is UBI-186's own real data-source-serving field --
 	// populated only by a [dynamic_providers.<name>] entry with
 	// data_sources = true (main.go's own dispatch), always nil/empty
@@ -75,6 +78,14 @@ func (s *Server) resourceType(typeName string) (*smithy.BuiltResource, error) {
 		return nil, fmt.Errorf("unknown resource type %q", typeName)
 	}
 	return rt, nil
+}
+
+// api is AWS at the place that the stack says.
+func (s *Server) api() (*wireexec.Client, error) {
+	out := *s.Wire
+	var err error
+	out.Rest, err = s.Wire.Rest.For(s.Settings.Values())
+	return &out, err
 }
 
 func diagError(summary, detail string) []*tfprotov6.Diagnostic {
@@ -131,7 +142,7 @@ func (s *Server) GetProviderSchema(context.Context, *tfprotov6.GetProviderSchema
 		dataSourceSchemas[name] = ds.Schema
 	}
 	return &tfprotov6.GetProviderSchemaResponse{
-		Provider:          &tfprotov6.Schema{Version: 1, Block: &tfprotov6.SchemaBlock{}},
+		Provider:          settings.Schema(s.ProviderName),
 		ResourceSchemas:   resourceSchemas,
 		DataSourceSchemas: dataSourceSchemas,
 	}, nil
@@ -142,11 +153,11 @@ func (s *Server) GetResourceIdentitySchemas(context.Context, *tfprotov6.GetResou
 }
 
 func (s *Server) ValidateProviderConfig(_ context.Context, req *tfprotov6.ValidateProviderConfigRequest) (*tfprotov6.ValidateProviderConfigResponse, error) {
-	return &tfprotov6.ValidateProviderConfigResponse{PreparedConfig: req.Config}, nil
+	return settings.Validate(s.ProviderName, req)
 }
 
-func (s *Server) ConfigureProvider(context.Context, *tfprotov6.ConfigureProviderRequest) (*tfprotov6.ConfigureProviderResponse, error) {
-	return &tfprotov6.ConfigureProviderResponse{}, nil
+func (s *Server) ConfigureProvider(_ context.Context, req *tfprotov6.ConfigureProviderRequest) (*tfprotov6.ConfigureProviderResponse, error) {
+	return s.Settings.Configure(s.ProviderName, req)
 }
 
 func (s *Server) StopProvider(context.Context, *tfprotov6.StopProviderRequest) (*tfprotov6.StopProviderResponse, error) {
@@ -190,7 +201,11 @@ func (s *Server) ImportResourceState(ctx context.Context, req *tfprotov6.ImportR
 		return &tfprotov6.ImportResourceStateResponse{Diagnostics: diagError("invalid import ID", err.Error())}, nil
 	}
 
-	newVal, diags, ambiguous := s.readFromAPI(ctx, rt, params)
+	api, err := s.api()
+	if err != nil {
+		return &tfprotov6.ImportResourceStateResponse{Diagnostics: diagError("import resource", err.Error())}, nil
+	}
+	newVal, diags, ambiguous := s.readFromAPI(ctx, api, rt, params)
 	if ambiguous != nil {
 		return nil, ambiguous
 	}
@@ -223,7 +238,11 @@ func (s *Server) ReadResource(ctx context.Context, req *tfprotov6.ReadResourceRe
 		return &tfprotov6.ReadResourceResponse{Diagnostics: diagError("read resource", err.Error())}, nil
 	}
 
-	newVal, diags, ambiguous := s.readFromAPI(ctx, rt, params)
+	api, err := s.api()
+	if err != nil {
+		return &tfprotov6.ReadResourceResponse{Diagnostics: diagError("read resource", err.Error())}, nil
+	}
+	newVal, diags, ambiguous := s.readFromAPI(ctx, api, rt, params)
 	if ambiguous != nil {
 		return nil, ambiguous
 	}
@@ -249,8 +268,8 @@ func (s *Server) ReadResource(ctx context.Context, req *tfprotov6.ReadResourceRe
 // real (nil,nil,nil)/(nil,diags,nil)/(nil,nil,err) contract -- see
 // dynserver.Server.readFromAPI's own doc comment for why these three
 // outcomes are kept distinct.
-func (s *Server) readFromAPI(ctx context.Context, rt *smithy.BuiltResource, params map[string]any) (*tftypes.Value, []*tfprotov6.Diagnostic, error) {
-	_, body, _, err := s.Wire.Do(ctx, rt.ReadOperationID, params)
+func (s *Server) readFromAPI(ctx context.Context, api *wireexec.Client, rt *smithy.BuiltResource, params map[string]any) (*tftypes.Value, []*tfprotov6.Diagnostic, error) {
+	_, body, _, err := api.Do(ctx, rt.ReadOperationID, params)
 	if err != nil {
 		if restexec.IsNotFound(err) {
 			return nil, nil, nil
@@ -308,7 +327,11 @@ func (s *Server) applyCreate(ctx context.Context, rt *smithy.BuiltResource, req 
 		return unsent.Refuse("create resource", err.Error())
 	}
 
-	_, body, _, err := s.Wire.Making().Do(ctx, rt.CreateOperationID, params)
+	api, err := s.api()
+	if err != nil {
+		return unsent.Refuse("create resource", err.Error())
+	}
+	_, body, _, err := api.Making().Do(ctx, rt.CreateOperationID, params)
 	if err != nil {
 		diags, ambiguous := classifyError("create resource", err)
 		if ambiguous != nil {
@@ -348,7 +371,11 @@ func (s *Server) applyUpdate(ctx context.Context, rt *smithy.BuiltResource, req 
 		return unsent.Refuse("update resource", err.Error())
 	}
 
-	_, body, _, err := s.Wire.Do(ctx, rt.UpdateOperationID, params)
+	api, err := s.api()
+	if err != nil {
+		return unsent.Refuse("update resource", err.Error())
+	}
+	_, body, _, err := api.Do(ctx, rt.UpdateOperationID, params)
 	if err != nil {
 		diags, ambiguous := classifyError("update resource", err)
 		if ambiguous != nil {
@@ -402,7 +429,11 @@ func (s *Server) applyDestroy(ctx context.Context, rt *smithy.BuiltResource, req
 		return unsent.Refuse("destroy resource", err.Error())
 	}
 
-	_, _, _, err = s.Wire.Do(ctx, rt.DeleteOperationID, params)
+	api, err := s.api()
+	if err != nil {
+		return unsent.Refuse("destroy resource", err.Error())
+	}
+	_, _, _, err = api.Do(ctx, rt.DeleteOperationID, params)
 	if err != nil && !restexec.IsNotFound(err) {
 		diags, ambiguous := classifyError("destroy resource", err)
 		if ambiguous != nil {

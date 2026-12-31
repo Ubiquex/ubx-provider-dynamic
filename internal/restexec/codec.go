@@ -57,10 +57,8 @@ func (c *Client) doOnceWithCodec(ctx context.Context, build RequestBuilder, deco
 	if err != nil {
 		return 0, nil, nil, &unsent{fmt.Errorf("restexec: build request: %w", err)}
 	}
-	if c.Authenticator != nil {
-		if err := c.Authenticator.Apply(req); err != nil {
-			return 0, nil, nil, &unsent{fmt.Errorf("restexec: apply auth: %w", err)}
-		}
+	if err := c.leave(req); err != nil {
+		return 0, nil, nil, err
 	}
 
 	resp, err := c.roundTrip(req)

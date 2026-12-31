@@ -7,13 +7,21 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+
+	"github.com/ubiquex/ubx-provider-dynamic/internal/restexec"
+	"github.com/ubiquex/ubx-provider-dynamic/internal/settings"
 )
 
 func TestBuildSigV4_RequiresExplicitEnvCredentialsWhenSourceIsEnv(t *testing.T) {
 	t.Setenv("AWS_ACCESS_KEY_ID", "")
 	t.Setenv("AWS_SECRET_ACCESS_KEY", "")
-	if _, err := Build("aws_sigv4", map[string]any{"region": "us-east-1", "service": "execute-api", "credential_source": "env"}); err == nil {
-		t.Fatal("expected an error when AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY are unset")
+	a, err := Build("aws_sigv4", map[string]any{"region": "us-east-1", "service": "execute-api", "credential_source": "env"})
+	if err != nil {
+		t.Fatalf("a login is looked for with the first request, and not before: %v", err)
+	}
+	req, _ := http.NewRequest(http.MethodGet, "https://example.invalid/", nil)
+	if err := a.Apply(req); err == nil || req.Header.Get("Authorization") != "" {
+		t.Fatalf("without a login: %v", err)
 	}
 }
 
@@ -45,6 +53,31 @@ func TestBuildSigV4_SignsRealRequestWithEnvCredentials(t *testing.T) {
 	}
 	if req.Header.Get("X-Amz-Content-Sha256") == "" {
 		t.Fatal("expected X-Amz-Content-Sha256 to be set")
+	}
+}
+
+// The region of the stack counts, and the one in the params only without it.
+func TestSigV4SignsForTheRegionOfTheStack(t *testing.T) {
+	t.Setenv("AWS_ACCESS_KEY_ID", "AKIAEXAMPLE00000000")
+	t.Setenv("AWS_SECRET_ACCESS_KEY", "0123456789abcdef0123456789abcdef01234567")
+	built, err := Build("aws_sigv4", map[string]any{"region": "us-east-1", "service": "cloudcontrolapi", "credential_source": "env"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for region, want := range map[string]string{"": "us-east-1", "cn-north-1": "cn-north-1", "eu-west-1": "eu-west-1"} {
+		var v settings.Values
+		if region != "" {
+			if v, err = settings.New("aws").Values().With("region", region); err != nil {
+				t.Fatal(err)
+			}
+		}
+		req, _ := http.NewRequest(http.MethodPost, "https://example.invalid/", nil)
+		if err := built.(restexec.Placed).For(v, nil).Apply(req); err != nil {
+			t.Fatal(err)
+		}
+		if got := req.Header.Get("Authorization"); !strings.Contains(got, "/"+want+"/cloudcontrolapi/aws4_request") {
+			t.Errorf("with the region %q it is signed %s", region, got)
+		}
 	}
 }
 

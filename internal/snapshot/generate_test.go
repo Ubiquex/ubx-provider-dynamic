@@ -3,6 +3,7 @@ package snapshot
 import (
 	"encoding/json"
 	"errors"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -736,4 +737,35 @@ func TestAssembleGroup_ForceBinaryVersionBump(t *testing.T) {
 			t.Fatalf("the same binary version must not bump even with the force: %s -> %s", same.Version, got.Version)
 		}
 	})
+}
+
+// A snapshot has the settings in its addresses, also if the one before was made
+// without them, and that is a new version.
+func TestAssembleGroup_AddressesHaveTheSettings(t *testing.T) {
+	for provider, tt := range map[string]struct{ was, is, version string }{
+		"kubernetes": {"https://kubernetes.example.invalid", "{server}", "2.0.1"},
+		"aws":        {"https://cloudcontrolapi.us-east-1.amazonaws.com", "https://cloudcontrolapi.{region}.{domain}", "2.0.1"},
+		"cloudflare": {"https://api.cloudflare.com/client/v4", "https://api.cloudflare.com/client/v4", "2.0.0"},
+	} {
+		members := map[string]*MemberSnapshot{"m": {SchemaSource: SchemaSourceSmithy, Mode: ModeDataSource, BaseURL: tt.was}}
+		needs, err := needsOf(provider, map[string]*MemberSnapshot{"m": {BaseURL: tt.is}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		prev := &Snapshot{Provider: provider, Version: "2.0.0", Members: maps.Clone(members), Needs: needs, GeneratedByBinaryVersion: "1.0.0"}
+		got, err := AssembleGroup(provider, prev, members, map[string]ChangeLevel{"m": NoChange}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if at := got.Members["m"].BaseURL; at != tt.is || got.Version != tt.version {
+			t.Errorf("%s: %s in %s. It has to be %s in %s", provider, at, got.Version, tt.is, tt.version)
+		}
+		if prev.Members["m"].BaseURL != tt.was {
+			t.Errorf("%s: the snapshot before has another address now", provider)
+		}
+		again, err := AssembleGroup(provider, got, maps.Clone(got.Members), map[string]ChangeLevel{"m": NoChange}, nil)
+		if err != nil || again.Version != got.Version {
+			t.Errorf("%s: a second one is %v, %v", provider, again, err)
+		}
+	}
 }

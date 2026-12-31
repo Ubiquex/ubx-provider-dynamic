@@ -4,12 +4,15 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"net/url"
 	"sync"
 
 	"golang.org/x/oauth2"
 	"golang.org/x/oauth2/clientcredentials"
 
+	"github.com/ubiquex/ubx-provider-dynamic/internal/hosts"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/restexec"
+	"github.com/ubiquex/ubx-provider-dynamic/internal/settings"
 )
 
 // oauth2_client_credentials is the real RFC 6749 §4.4 two-legged flow --
@@ -18,7 +21,17 @@ import (
 // own tf6server, confirmed via `go get` reporting an upgrade rather than a
 // new module), not hand-rolled token-endpoint logic.
 func init() {
-	Register("oauth2_client_credentials", buildOAuth2ClientCredentials)
+	Register("oauth2_client_credentials", buildOAuth2ClientCredentials, func(params map[string]any) (Needs, error) {
+		var p oauth2ClientCredentialsParams
+		if err := paramsAs(params, &p); err != nil {
+			return Needs{}, err
+		}
+		u, err := url.Parse(p.TokenURL)
+		if err != nil {
+			return Needs{}, err
+		}
+		return Needs{Environment: []string{p.ClientIDEnv, p.ClientSecretEnv}, Hosts: []string{u.Host}}, nil
+	})
 }
 
 // oauth2ClientCredentialsParams is this type's own
@@ -63,10 +76,19 @@ type oauth2ClientCredentialsParams struct {
 // the TIMING of that one real build moved, not its own real semantics.
 type oauth2ClientCredentialsAuth struct {
 	params oauth2ClientCredentialsParams
+	hosts  *hosts.Allowed
+	login  *oauth2Login // the same for every For
+}
 
+type oauth2Login struct {
 	once    sync.Once
 	source  oauth2.TokenSource
 	initErr error
+}
+
+// For asks for a token only at a host that the provider may send to.
+func (a *oauth2ClientCredentialsAuth) For(_ settings.Values, may *hosts.Allowed) restexec.Authenticator {
+	return &oauth2ClientCredentialsAuth{params: a.params, hosts: may, login: a.login}
 }
 
 func buildOAuth2ClientCredentials(params map[string]any) (restexec.Authenticator, error) {
@@ -83,19 +105,28 @@ func buildOAuth2ClientCredentials(params map[string]any) (restexec.Authenticator
 	if p.ClientSecretEnv == "" {
 		return nil, fmt.Errorf("oauth2_client_credentials: client_secret_env is required -- literal credential values are never accepted in config")
 	}
-	return &oauth2ClientCredentialsAuth{params: p}, nil
+	return &oauth2ClientCredentialsAuth{params: p, login: new(oauth2Login)}, nil
 }
 
 func (a *oauth2ClientCredentialsAuth) Apply(req *http.Request) error {
-	a.once.Do(func() {
+	l := a.login
+	l.once.Do(func() {
+		at, err := url.Parse(a.params.TokenURL)
+		if err == nil {
+			err = a.hosts.Check(at)
+		}
+		if err != nil {
+			l.initErr = fmt.Errorf("oauth2_client_credentials: token_url: %w", err)
+			return
+		}
 		clientID, err := envValue(a.params.ClientIDEnv)
 		if err != nil {
-			a.initErr = fmt.Errorf("oauth2_client_credentials: client_id: %w", err)
+			l.initErr = fmt.Errorf("oauth2_client_credentials: client_id: %w", err)
 			return
 		}
 		clientSecret, err := envValue(a.params.ClientSecretEnv)
 		if err != nil {
-			a.initErr = fmt.Errorf("oauth2_client_credentials: client_secret: %w", err)
+			l.initErr = fmt.Errorf("oauth2_client_credentials: client_secret: %w", err)
 			return
 		}
 		cfg := &clientcredentials.Config{
@@ -104,13 +135,15 @@ func (a *oauth2ClientCredentialsAuth) Apply(req *http.Request) error {
 			TokenURL:     a.params.TokenURL,
 			Scopes:       a.params.Scopes,
 		}
-		a.source = cfg.TokenSource(context.Background())
+		// The secret is in the request, so it goes nowhere else.
+		client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+		l.source = cfg.TokenSource(context.WithValue(context.Background(), oauth2.HTTPClient, client))
 	})
-	if a.initErr != nil {
-		return a.initErr
+	if l.initErr != nil {
+		return l.initErr
 	}
 
-	tok, err := a.source.Token()
+	tok, err := l.source.Token()
 	if err != nil {
 		return fmt.Errorf("oauth2_client_credentials: fetch token: %w", err)
 	}

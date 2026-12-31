@@ -213,6 +213,7 @@ func TestCreateAndDestroy_RealAsyncPollCycle(t *testing.T) {
 	ctx := context.Background()
 
 	configVal := tftypes.NewValue(rt.ObjectType, map[string]tftypes.Value{
+		"aws_region":     tftypes.NewValue(tftypes.String, nil),
 		"queue_name":     tftypes.NewValue(tftypes.String, "my-queue"),
 		"queue_url":      tftypes.NewValue(tftypes.String, nil),
 		"arn":            tftypes.NewValue(tftypes.String, nil),

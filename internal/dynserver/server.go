@@ -13,6 +13,7 @@ import (
 
 	"github.com/ubiquex/ubx-provider-dynamic/internal/names"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/restexec"
+	"github.com/ubiquex/ubx-provider-dynamic/internal/settings"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/unsent"
 )
 
@@ -42,6 +43,8 @@ func withOperationTimeout(ctx context.Context, d time.Duration) (context.Context
 type Server struct {
 	ProviderName string
 	Resources    map[string]*ResourceType
+	// Settings has what the stack says, from ConfigureProvider on.
+	Settings *settings.Chosen
 	// DataSources is UBI-186's own real data-source-serving field,
 	// populated only by a [dynamic_providers.<name>] entry with
 	// data_sources = true (main.go's own discoverydoc dispatch --
@@ -101,7 +104,7 @@ func (rt *ResourceType) requireClient() (*restexec.Client, error) {
 	if rt.Client == nil {
 		return nil, fmt.Errorf("resource type %q has no real, resolvable execution config -- real wire execution against it was never configured (see config.Provider.Auth/BaseURL for the real member this type came from)", rt.TypeName)
 	}
-	return rt.Client, nil
+	return rt.Client.For(rt.Settings.Values())
 }
 
 func diagError(summary, detail string) []*tfprotov6.Diagnostic {
@@ -169,13 +172,7 @@ func (s *Server) GetProviderSchema(context.Context, *tfprotov6.GetProviderSchema
 		dataSourceSchemas[name] = rt.Schema
 	}
 	return &tfprotov6.GetProviderSchemaResponse{
-		// Empty provider-level config block: this binary's own real
-		// configuration comes from .ubx/config at process startup (see
-		// internal/config's own doc comment on why GetProviderSchema
-		// can't wait for a ConfigureProvider-delivered config to exist),
-		// not from an HCL provider block Terraform/ubx would populate
-		// here.
-		Provider:          &tfprotov6.Schema{Version: 1, Block: &tfprotov6.SchemaBlock{}},
+		Provider:          settings.Schema(s.ProviderName),
 		ResourceSchemas:   resourceSchemas,
 		DataSourceSchemas: dataSourceSchemas,
 	}, nil
@@ -186,14 +183,11 @@ func (s *Server) GetResourceIdentitySchemas(context.Context, *tfprotov6.GetResou
 }
 
 func (s *Server) ValidateProviderConfig(_ context.Context, req *tfprotov6.ValidateProviderConfigRequest) (*tfprotov6.ValidateProviderConfigResponse, error) {
-	return &tfprotov6.ValidateProviderConfigResponse{PreparedConfig: req.Config}, nil
+	return settings.Validate(s.ProviderName, req)
 }
 
-func (s *Server) ConfigureProvider(context.Context, *tfprotov6.ConfigureProviderRequest) (*tfprotov6.ConfigureProviderResponse, error) {
-	// Real auth wiring is Phase 2 (UBI-158's own explicit scope) -- this
-	// binary is already fully configured from .ubx/config by the time
-	// main.go builds the Server, so there is nothing left to do here.
-	return &tfprotov6.ConfigureProviderResponse{}, nil
+func (s *Server) ConfigureProvider(_ context.Context, req *tfprotov6.ConfigureProviderRequest) (*tfprotov6.ConfigureProviderResponse, error) {
+	return s.Settings.Configure(s.ProviderName, req)
 }
 
 func (s *Server) StopProvider(context.Context, *tfprotov6.StopProviderRequest) (*tfprotov6.StopProviderResponse, error) {
@@ -258,6 +252,11 @@ func (s *Server) ImportResourceState(ctx context.Context, req *tfprotov6.ImportR
 		return &tfprotov6.ImportResourceStateResponse{Diagnostics: diagError("resource not found", fmt.Sprintf("no %s found for import ID %q", req.TypeName, req.ID))}, nil
 	}
 
+	found, err := rt.found(*newVal, params)
+	if err != nil {
+		return &tfprotov6.ImportResourceStateResponse{Diagnostics: diagError("import resource", err.Error())}, nil
+	}
+
 	// Known, real Phase 1 gap, not silently papered over: a create-only
 	// path attribute (e.g. "org" on a resource created at
 	// /orgs/{org}/repos but read at /repos/{owner}/{repo}) has no source
@@ -265,7 +264,7 @@ func (s *Server) ImportResourceState(ctx context.Context, req *tfprotov6.ImportR
 	// read response never mentions it either. It comes back null here,
 	// even though the schema marks it Required. Resources whose Create
 	// and Read paths share every param (the common case) are unaffected.
-	dv, err := tfprotov6.NewDynamicValue(rt.ObjectType, *newVal)
+	dv, err := tfprotov6.NewDynamicValue(rt.ObjectType, found)
 	if err != nil {
 		return &tfprotov6.ImportResourceStateResponse{Diagnostics: diagError("encode imported state", err.Error())}, nil
 	}
@@ -283,6 +282,10 @@ func (s *Server) ReadResource(ctx context.Context, req *tfprotov6.ReadResourceRe
 	current, err := req.CurrentState.Unmarshal(rt.ObjectType)
 	if err != nil {
 		return &tfprotov6.ReadResourceResponse{Diagnostics: diagError("decode current state", err.Error())}, nil
+	}
+
+	if current, err = rt.placed(current); err != nil {
+		return &tfprotov6.ReadResourceResponse{Diagnostics: diagError("read resource", err.Error())}, nil
 	}
 
 	params, err := rt.whereIs(current)
@@ -370,8 +373,9 @@ func (s *Server) readFromAPI(ctx context.Context, rt *ResourceType, params map[s
 // PlanResourceChange is deliberately minimal, matching the same real
 // contract fakeprovider's own PlanResourceChange fixture (ubiquex's
 // provider/internal/fakeprovider, UBI-30) was built to enforce against
-// real provider binaries: echo ProposedNewState back unchanged (this
-// provider computes nothing extra at plan time -- Computed attributes
+// real provider binaries: echo ProposedNewState back (this
+// provider computes nothing extra at plan time but what a setting says for an
+// attribute that was left out -- Computed attributes
 // resolve to their real value only once ApplyResourceChange actually calls
 // the API) and always set PlannedPrivate to a non-empty marker, since a
 // real destroy's own ApplyResourceChange call requires it non-empty --
@@ -392,8 +396,12 @@ func (s *Server) PlanResourceChange(_ context.Context, req *tfprotov6.PlanResour
 	if why := rt.apart(attributesIn(fixed)); why != "" {
 		return &tfprotov6.PlanResourceChangeResponse{Diagnostics: diagError("can't be changed yet", why)}, nil
 	}
+	planned, err := rt.planned(req)
+	if err != nil {
+		return &tfprotov6.PlanResourceChangeResponse{Diagnostics: diagError("plan resource", err.Error())}, nil
+	}
 	return &tfprotov6.PlanResourceChangeResponse{
-		PlannedState:    req.ProposedNewState,
+		PlannedState:    planned,
 		PlannedPrivate:  plannedPrivateMarker,
 		RequiresReplace: fixed,
 	}, nil
@@ -441,6 +449,10 @@ func (s *Server) applyCreate(ctx context.Context, rt *ResourceType, req *tfproto
 	planned, err := req.PlannedState.Unmarshal(rt.ObjectType)
 	if err != nil {
 		return unsent.Refuse("decode planned state", err.Error())
+	}
+
+	if planned, err = rt.chosen(planned, true); err != nil {
+		return unsent.Refuse("create resource", err.Error())
 	}
 
 	params, err := extractStringAttrs(planned, rt.CreatePathParams, rt.CreatePathParamAttr)
@@ -688,6 +700,9 @@ func (s *Server) applyDestroy(ctx context.Context, rt *ResourceType, req *tfprot
 	prior, err := req.PriorState.Unmarshal(rt.ObjectType)
 	if err != nil {
 		return unsent.Refuse("decode prior state", err.Error())
+	}
+	if prior, err = rt.placed(prior); err != nil {
+		return unsent.Refuse("destroy resource", err.Error())
 	}
 	params, err := rt.whereIs(prior)
 	if err != nil {

@@ -19,6 +19,7 @@ import (
 	"github.com/ubiquex/ubx-provider-dynamic/internal/dynserver"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/openapi"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/resourcemap"
+	"github.com/ubiquex/ubx-provider-dynamic/internal/settings"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/smithy"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/typename"
 )
@@ -89,7 +90,22 @@ func AssembleGroup(repoName string, prev *Snapshot, members map[string]*MemberSn
 		Exclude:                  exclude,
 		GeneratedByBinaryVersion: BinaryVersion,
 	}
+	// Where an API is depends on the stack, also for a member of a snapshot that
+	// was made before that was so.
+	moved := false
+	for name, m := range members {
+		at := settings.Address(repoName, m.BaseURL)
+		moved = moved || prev != nil && prev.Members[name] != nil && prev.Members[name].BaseURL != at
+		if at != m.BaseURL {
+			one := *m
+			one.BaseURL = at
+			members[name] = &one
+		}
+	}
 	var err error
+	if snap.Needs, err = needsOf(repoName, members); err != nil {
+		return nil, fmt.Errorf("what %q needs: %w", repoName, err)
+	}
 	if snap.Identity, err = collectIdentity(snap); err != nil {
 		return nil, fmt.Errorf("what identifies the resources of %q: %w", repoName, err)
 	}
@@ -154,6 +170,9 @@ func AssembleGroup(repoName string, prev *Snapshot, members map[string]*MemberSn
 		if level == NoChange && !maps.EqualFunc(prev.Identity, snap.Identity, slices.Equal) {
 			level = Patch
 		}
+		if level == NoChange && (moved || !snap.Needs.Equal(prev.Needs)) {
+			level = Patch
+		}
 		// The explicit force, off unless the caller asked. See
 		// ForceBinaryVersionBump for why this is opt-in rather than the
 		// default, and what it cost to learn that.
@@ -196,13 +215,15 @@ func AssembleGroup(repoName string, prev *Snapshot, members map[string]*MemberSn
 // ID, so there it is an error.
 func collectIdentity(snap *Snapshot) (map[string][]string, error) {
 	out := map[string][]string{}
-	if src, err := snap.GroupSchemaSource(); err == nil && src == SchemaSourceOpenAPI {
+	if src, err := snap.GroupSchemaSource(); err == nil && (src == SchemaSourceOpenAPI || src == SchemaSourceDiscoveryDoc) {
 		types, _, _, err := MergeOpenAPIGroup(snap)
 		if err != nil {
 			return nil, err
 		}
 		for typeName, rt := range types {
-			out[typeName] = rt.IdentityAttrs()
+			if ident := rt.IdentityAttrs(); len(ident) > 0 {
+				out[typeName] = ident
+			}
 		}
 	}
 	for name, member := range snap.Members {

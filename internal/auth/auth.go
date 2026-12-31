@@ -26,7 +26,7 @@ type Factory func(params map[string]any) (restexec.Authenticator, error)
 
 var (
 	registryMu sync.Mutex
-	registry   = map[string]Factory{}
+	registry   = map[string]kind{}
 )
 
 // Register adds typeName to the registry. Called from each real auth
@@ -35,13 +35,38 @@ var (
 // (a real programming error, the same standard-library convention
 // image.RegisterFormat/sql.Register use, not a runtime condition a caller
 // could sensibly recover from).
-func Register(typeName string, f Factory) {
+func Register(typeName string, f Factory, n func(params map[string]any) (Needs, error)) {
 	registryMu.Lock()
 	defer registryMu.Unlock()
 	if _, exists := registry[typeName]; exists {
 		panic(fmt.Sprintf("auth: type %q already registered", typeName))
 	}
-	registry[typeName] = f
+	registry[typeName] = kind{f, n}
+}
+
+// kind is a kind of login. needs says of one with these params which variables of
+// the environment it reads, and which hosts it asks for a login. It can name them
+// as *.example.com.
+type kind struct {
+	build Factory
+	needs func(params map[string]any) (Needs, error)
+}
+
+// Needs is what a login needs from outside.
+type Needs struct{ Environment, Hosts []string }
+
+// NeedsOf is what the login of this type and with these params needs.
+func NeedsOf(typeName string, params map[string]any) (Needs, error) {
+	if typeName == "" {
+		return Needs{}, nil
+	}
+	registryMu.Lock()
+	k, ok := registry[typeName]
+	registryMu.Unlock()
+	if !ok {
+		return Needs{}, fmt.Errorf("auth: unrecognized type %q (registered: %v)", typeName, registeredTypes())
+	}
+	return k.needs(params)
 }
 
 // Build resolves typeName against the registry and constructs a real
@@ -54,12 +79,12 @@ func Build(typeName string, params map[string]any) (restexec.Authenticator, erro
 		return nil, nil
 	}
 	registryMu.Lock()
-	f, ok := registry[typeName]
+	k, ok := registry[typeName]
 	registryMu.Unlock()
 	if !ok {
 		return nil, fmt.Errorf("auth: unrecognized type %q (registered: %v)", typeName, registeredTypes())
 	}
-	a, err := f(params)
+	a, err := k.build(params)
 	if err != nil {
 		return nil, fmt.Errorf("auth: build %q: %w", typeName, err)
 	}

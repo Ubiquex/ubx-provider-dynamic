@@ -46,18 +46,23 @@ type request struct{ method, url, body string }
 
 func newAPI(t *testing.T, spec string) *api {
 	t.Helper()
+	return newAPIOf(t, "test", spec)
+}
+
+func newAPIOf(t *testing.T, provider, spec string) *api {
+	t.Helper()
 	doc, err := openapi.Parse([]byte(spec), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	built, _, err := Build(doc, "test", config.Provider{})
+	built, _, err := Build(doc, provider, config.Provider{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(built) != 1 {
 		t.Fatalf("the spec has %d resource types, want 1", len(built))
 	}
-	x := &api{t: t, s: &Server{ProviderName: "test", Resources: built}, code: 200}
+	x := &api{t: t, s: &Server{ProviderName: provider, Resources: built}, code: 200}
 	srv := httptest.NewServer(x.looked(func(w http.ResponseWriter, r *http.Request) {
 		raw, _ := io.ReadAll(r.Body)
 		x.got = append(x.got, request{r.Method, r.URL.RequestURI(), strings.TrimSpace(string(raw))})

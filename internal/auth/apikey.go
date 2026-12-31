@@ -15,7 +15,15 @@ import (
 // covers both without any service-specific code: a config author names as
 // many header/env pairs as their real API needs.
 func init() {
-	Register("api_key_header", buildAPIKeyHeader)
+	Register("api_key_header", buildAPIKeyHeader, func(params map[string]any) (Needs, error) {
+		var p apiKeyHeaderParams
+		err := paramsAs(params, &p)
+		var n Needs
+		for _, h := range p.Headers {
+			n.Environment = append(n.Environment, h.ValueEnv)
+		}
+		return n, err
+	})
 }
 
 // apiKeyHeaderParams is [dynamic_providers.<name>.auth.params]'s own shape

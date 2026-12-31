@@ -13,8 +13,10 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
+	"github.com/ubiquex/ubx-provider-dynamic/internal/cloudformation"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/snapshot"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/standin"
 )
@@ -41,18 +43,36 @@ type Snapshot struct {
 	defs map[string][]definition // by member
 	apis map[string]*standin.Standin
 	aws  *standin.CloudControl
-	p    *provider
-	srv  *httptest.Server
-	dir  string
+	// region is the one that every request to AWS has to go to.
+	region atomic.Value
+	p      *provider
+	srv    *httptest.Server
+	dir    string
 }
 
+// Said are the settings that every provider gets here, all of them made up, and
+// Another is a second value for the ones that something new is made with.
+var (
+	Said = map[string]map[string]string{
+		"aws":        {"region": "eu-central-1"},
+		"azure":      {"subscription_id": "11111111-1111-1111-1111-111111111111"},
+		"google":     {"project": "projects/made-up-project"},
+		"cloudflare": {"account_id": "0123456789abcdef0123456789abcdef"},
+		"github":     {"owner": "made-up-owner"},
+		"kubernetes": {"server": "https://kubernetes.example.invalid", "namespace": "made-up-namespace"},
+	}
+	Another = map[string]string{
+		"region": "us-west-2", "subscription_id": "22222222-2222-2222-2222-222222222222", "project": "another-project",
+		"account_id": "fedcba9876543210fedcba9876543210", "owner": "another-owner", "namespace": "another-namespace",
+	}
+)
+
 // Open copies the snapshot at dir with the address of a stand-in in it and no
-// login, and starts the binary on the copy.
+// login, and starts the binary on the copy with the settings that are Said.
 //
-// A published snapshot has a fixed address and says which login to use. Both
-// are fields of a member (base_url and auth), and nothing else of the copy
-// differs. The way that ubx will get an address and a login to a provider is
-// ADR 0021 and isn't built yet.
+// The members of a published snapshot say where the API is and which login it
+// takes (base_url and auth), and its manifest which hosts that can be (talks_to).
+// Nothing else of the copy differs. TestPlace goes to the addresses as they are.
 func Open(binary, dir string) (*Snapshot, error) {
 	s := &Snapshot{apis: map[string]*standin.Standin{}, defs: map[string][]definition{}}
 	var err error
@@ -70,7 +90,7 @@ func Open(binary, dir string) (*Snapshot, error) {
 	wg.Go(func() {
 		err := s.copy(dir)
 		if err == nil {
-			s.p, err = start(binary, s.name, s.dir)
+			s.p, err = start(binary, s.name, s.dir, Said[s.name])
 		}
 		errs <- err
 	})
@@ -118,6 +138,11 @@ func (s *Snapshot) copy(dir string) error {
 	}
 	for _, name := range []string{"manifest.json", "identity.json"} {
 		if raw, err := os.ReadFile(filepath.Join(dir, name)); err == nil {
+			if name == "manifest.json" {
+				if raw, err = declare(raw, "localhost"); err != nil {
+					return err
+				}
+			}
 			if err := os.WriteFile(filepath.Join(s.dir, name), raw, 0o644); err != nil {
 				return err
 			}
@@ -132,7 +157,11 @@ func (s *Snapshot) copy(dir string) error {
 		if err := json.Unmarshal(raw, &m); err != nil {
 			return err
 		}
-		m["base_url"], _ = json.Marshal(s.srv.URL + "/" + name)
+		to := s.srv.URL + "/" + name
+		if s.name == "aws" {
+			to += "/{region}" // it is in the name of the host otherwise
+		}
+		m["base_url"], _ = json.Marshal(to)
 		m["auth"] = json.RawMessage("{}")
 		if raw, err = json.Marshal(m); err != nil {
 			return err
@@ -142,6 +171,19 @@ func (s *Snapshot) copy(dir string) error {
 		}
 	}
 	return nil
+}
+
+// declare is a manifest that has these hosts in its talks_to, and no others.
+func declare(manifest []byte, hosts ...string) ([]byte, error) {
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(manifest, &m); err != nil {
+		return nil, err
+	}
+	var err error
+	if m["needs"], err = json.Marshal(snapshot.Needs{TalksTo: hosts}); err != nil {
+		return nil, err
+	}
+	return json.Marshal(m)
 }
 
 // define asks the provider's own code which operations each type is made of,
@@ -155,7 +197,7 @@ func (s *Snapshot) define() error {
 				return err
 			}
 			for served, t := range types {
-				s.defs[name] = append(s.defs[name], definition{name: served, readAt: t.TypeName, identity: t.IdentityAttrs()})
+				s.defs[name] = append(s.defs[name], definition{name: served, readAt: t.TypeName, identity: t.IdentityAttrs(), stands: s.stands(map[string]string{cloudformation.Region: "region"})})
 			}
 			s.aws, err = standin.NewCloudControl(m.RawSpec)
 			return err
@@ -167,7 +209,7 @@ func (s *Snapshot) define() error {
 	}
 	for name, t := range types {
 		m := memberOf[name]
-		s.defs[m] = append(s.defs[m], definition{name: name, method: t.CreateMethod, createPath: t.CreatePath, readAt: t.ReadPath, identity: t.IdentityAttrs()})
+		s.defs[m] = append(s.defs[m], definition{name: name, method: t.CreateMethod, createPath: t.CreatePath, readAt: t.ReadPath, identity: t.IdentityAttrs(), stands: s.stands(t.Stands())})
 	}
 	for m, defs := range s.defs {
 		slices.SortFunc(defs, func(a, b definition) int { return strings.Compare(a.name, b.name) })
@@ -184,6 +226,17 @@ func (s *Snapshot) define() error {
 	return nil
 }
 
+// stands are the attributes that a type can be made without, with what they are
+// then.
+func (s *Snapshot) stands(settings map[string]string) []stand {
+	var out []stand
+	for attr, setting := range settings {
+		out = append(out, stand{strings.Split(attr, "."), strings.TrimPrefix(Said[s.name][setting], "projects/"), Another[setting]})
+	}
+	slices.SortFunc(out, func(a, b stand) int { return slices.Compare(a.at, b.at) })
+	return out
+}
+
 // serve passes a request on to the stand-in of its member.
 func (s *Snapshot) serve(w http.ResponseWriter, req *http.Request) {
 	member, _, _ := strings.Cut(strings.TrimPrefix(req.URL.Path, "/"), "/")
@@ -197,12 +250,23 @@ func (s *Snapshot) serve(w http.ResponseWriter, req *http.Request) {
 		http.Error(w, "no stand-in for "+member, http.StatusNotImplemented)
 		return
 	}
-	http.StripPrefix("/"+member, api).ServeHTTP(w, req)
+	before := "/" + member
+	if s.aws != nil {
+		region := s.region.Load().(string)
+		if before += "/" + region; !strings.HasPrefix(req.URL.Path+"/", before+"/") {
+			http.Error(w, `{"__type":"UnrecognizedClientException","message":"`+req.URL.Path+` isn't in `+region+`"}`, http.StatusBadRequest)
+			return
+		}
+	}
+	http.StripPrefix(before, api).ServeHTTP(w, req)
 }
 
 // Run takes the types through the circle, those of one member after another
 // and the members at the same time.
 func (s *Snapshot) Run(o Options) []Result {
+	if s.region.Store(Said["aws"]["region"]); o.Full {
+		s.region.Store(Another["region"])
+	}
 	var mu sync.Mutex
 	var all []Result
 	var wg sync.WaitGroup
@@ -267,6 +331,9 @@ func (s *Snapshot) one(member string, d definition, o Options) Result {
 		one := s.apis[member]
 		one.Reset()
 		one.Forgive, one.Adopt, one.Spell = forgiven, adopted, snake
+		if one.Login = Said[s.name]["owner"]; o.Full {
+			one.Login = Another["owner"]
+		}
 		a = one
 	}
 	// A type of AWS waits half a minute by itself, and a slow machine has

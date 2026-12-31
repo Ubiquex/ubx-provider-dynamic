@@ -18,6 +18,7 @@ import (
 	"github.com/ubiquex/ubx-provider-dynamic/internal/resourcemap"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/restexec"
 	uschema "github.com/ubiquex/ubx-provider-dynamic/internal/schema"
+	"github.com/ubiquex/ubx-provider-dynamic/internal/settings"
 )
 
 // ResourceType is one fully-built, ready-to-serve resource: its discovered
@@ -54,6 +55,8 @@ type ResourceType struct {
 	// point of use, if a real caller ever reaches one of those with Client
 	// nil -- the correct failure point, not schema-serve time.
 	Client *restexec.Client
+	// Settings has what the stack says. It is the one of the server.
+	Settings *settings.Chosen
 
 	// Names has the API's own name for each attribute, at every depth.
 	Names names.Tree
@@ -85,6 +88,9 @@ type ResourceType struct {
 	// own has the attribute of each parameter that the thing itself has under
 	// another name. See own.go.
 	own map[string]string
+	// stands are the attributes that can be left out, because a setting has the
+	// value. See stands.go.
+	stands []stand
 
 	// Needs has what each operation on the paths of this type wants besides.
 	Needs map[*openapi3.Operation]needs
@@ -199,6 +205,7 @@ func Build(doc *openapi3.T, providerName string, cfg config.Provider) (map[strin
 
 		rt.PathParamAttr, rt.CreatePathParamAttr = rt.withOwn(pathParamAttr, res.PathParams), rt.withOwn(createPathParamAttr, res.CreatePathParams)
 		rt.giveID(merged)
+		rt.findStands(merged)
 
 		block := &tfprotov6.SchemaBlock{Version: 1, Attributes: merged}
 		schemaOut := &tfprotov6.Schema{Version: 1, Block: block}
