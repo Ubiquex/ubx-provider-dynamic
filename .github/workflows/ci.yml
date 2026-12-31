@@ -9,9 +9,58 @@ permissions:
   contents: read
 
 jobs:
-  build-test:
+  # Azure and Google are more than half of the circle, so they have a machine of
+  # their own. The second part skips what the first one runs, by the same pattern,
+  # so a test is always in one of them.
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: the circle of azure and google
+            test: go test ./internal/circle -timeout 20m -run '/^(azure|google)$'
+          - part: everything else
+            test: go test $(go list ./... | grep -v /internal/circle$) && go test ./internal/circle -timeout 20m -skip '/^(azure|google)$'
+    name: ${{ matrix.part }}
     runs-on: ubuntu-latest
     steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: go build
+        run: go build ./...
+
+      # The snapshots of ubx's own providers, about 600 MB, for internal/standin
+      # and internal/circle: the published ones, and those that snapshots.txt has
+      # a digest for, which are made here. Without them those tests fail in CI
+      # instead of being skipped.
+      - name: Fetch the snapshots
+        run: scripts/fetch-schemas.sh "$RUNNER_TEMP/schemas"
+
+      - name: go test
+        env:
+          UBX_SCHEMAS: ${{ runner.temp }}/schemas
+        run: ${{ matrix.test }}
+
+  # The check that a merge needs. GitHub takes a skipped one for a green one, so
+  # this always runs, and fails unless every part is green.
+  build-test:
+    needs: test
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every part is green
+        env:
+          RESULT: ${{ needs.test.result }}
+        run: |
+          echo "the parts: $RESULT"
+          test "$RESULT" = success
+
       # The base branch is main, enforced rather than asked.
       #
       # TRAPS.md's own "a stacked PR is only safe while its base is
@@ -64,25 +113,3 @@ jobs:
             echo "deliberately, in its own reviewed PR, rather than working around it."
           } >&2
           exit 1
-
-      - name: Check out
-        uses: actions/checkout@v4
-
-      - name: Set up Go
-        uses: actions/setup-go@v5
-        with:
-          go-version-file: go.mod
-
-      - name: go build
-        run: go build ./...
-
-      # The published snapshots of ubx's own providers, about 600 MB, for
-      # internal/standin and internal/circle. Without them those tests fail in
-      # CI instead of being skipped.
-      - name: Fetch the published snapshots
-        run: scripts/fetch-schemas.sh "$RUNNER_TEMP/schemas"
-
-      - name: go test
-        env:
-          UBX_SCHEMAS: ${{ runner.temp }}/schemas
-        run: go test ./...
