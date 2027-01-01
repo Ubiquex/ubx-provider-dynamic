@@ -150,6 +150,10 @@ type MemberSnapshot struct {
 	// never again need a live table this format was explicitly built to
 	// retire.
 	SchemaURL string `json:"schema_url,omitempty"`
+
+	// RedoclyBundle is that the spec at SchemaURL is in many files that only
+	// Redocly can put together (config.Provider.RedoclyBundle).
+	RedoclyBundle bool `json:"redocly_bundle,omitempty"`
 }
 
 // Snapshot is one real, frozen file: everything the binary needs to

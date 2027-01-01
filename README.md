@@ -738,6 +738,12 @@ says so: `Private` is `{"ubx":{"sent":false}}`, beside the error (`internal/unse
 API. Reads may have been made. Every other error has no mark, also when the API
 refused the request, because a mark that is wrong could make two of something, and
 one that is missing only costs a look.
+AWS takes what it never shows only as a whole, and refuses a patch with something in it
+that is fixed at creation. If such a part is also required, as the queue of an ActiveMQ
+broker is for a pipe, no change of what it is in can be sent. The plan then names it as
+one that needs a new resource. The identifier of a type of AWS is always fixed, also
+where AWS doesn't list it as that.
+
 
 There is one refusal with nothing sent that has no mark either. A create with a PUT
 reads first, and the API can answer that what the new thing is in doesn't exist. If
@@ -866,8 +872,8 @@ where the API wants something for it that nobody can know:
 - a body for a read or a delete with something in it
 - a create that takes no JSON, or of which the spec doesn't say that it is an
   object
-- a create that takes a list and answers with something else, or a list that
-  replaces all there are
+- a create that takes a list and answers with something else, a list that
+  replaces all there are, or a list in the place where a read shows one thing
 - an ID or a key that the API makes up, and the spec has it in no answer
 - a secret beside the thing in the answer to the create, which no read shows
 

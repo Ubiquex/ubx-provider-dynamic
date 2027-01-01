@@ -14,14 +14,17 @@ datadog_appsec_waf_custom_rule	/api/v2/remote_config/products/asm/waf/custom_rul
 datadog_appsec_waf_exclusion_filter	/api/v2/remote_config/products/asm/waf/exclusion_filters/{}	known
 datadog_appsec_waf_policy	/api/v2/remote_config/products/asm/waf/policies/{}	clear
 datadog_authn_mapping	/api/v2/authn_mappings/{}
+datadog_budget	/api/v2/budgets/{}
 datadog_case_project	/api/v2/cases/projects/{}
 datadog_case_project_rule	/api/v2/cases/projects/{}/rules/{}
 datadog_case_view	/api/v2/cases/views/{}
-datadog_cloud_auth_aws_persona_mapping	/api/v2/cloud_auth/aws/persona_mapping/{}
+datadog_cloud_auth_aws_persona_mapping	/api/v2/wif/aws/persona_mapping/{}	known
+datadog_cloud_integration_account	/api/v2/cloud-integration/{}/accounts/{}
 datadog_cost_aws_cur_config	/api/v2/cost/aws_cur_config/{}
 datadog_cost_azure_uc_config	/api/v2/cost/azure_uc_config/{}
 datadog_cost_budget	/api/v2/cost/budget/{}
 datadog_cost_gcp_uc_config	/api/v2/cost/gcp_uc_config/{}
+datadog_cost_unit_cost	/api/v2/cost/unit_costs/{}
 datadog_csm_threats_agent_rule	/api/v2/remote_config/products/cws/agent_rules/{}	known
 datadog_csm_threats_policy	/api/v2/remote_config/products/cws/policy/{}	known
 datadog_custom_allocation_rule	/api/v2/cost/arbitrary_rule/{}	known
@@ -34,9 +37,24 @@ datadog_dem_journey	/api/v2/dem/journeys/{}
 datadog_deployment_gate	/api/v2/deployment_gates/{}
 datadog_deployment_gate_rule	/api/v2/deployment_gates/{}/rules/{}
 datadog_downtime	/api/v2/downtime/{}
+datadog_event_pipeline	/api/v2/events/config/pipelines/{}
+datadog_experiment	/api/v2/experiments/{}
+datadog_experiment_bandit	/api/v2/experiments/bandits/{}
+datadog_experiment_holdout	/api/v2/experiments/holdouts/{}
+datadog_experiment_metric	/api/v2/experiments/metrics/{}
+datadog_experiment_metric_collection	/api/v2/experiments/metric-collections/{}
+datadog_experiment_protocol	/api/v2/experiments/protocols/{}
+datadog_experiment_subject_type	/api/v2/experiments/subject-types/{}
 datadog_feature_flag_environment	/api/v2/feature-flags/environments/{}
+datadog_feature_flag_suggestion	/api/v2/feature-flags/suggestions/{}
+datadog_fleet_access_scope	/api/v2/fleet/access_scopes/{}
+datadog_fleet_config_policy	/api/v2/fleet/config_policies/{}
+datadog_folder	/api/v2/folders/{}
 datadog_form	/api/v2/forms/{}
 datadog_governance_tag_rule	/api/v2/governance/tag_rules/{}
+datadog_governance_telemetry_quota	/api/v2/governance/telemetry_quotas/{}
+datadog_gpu_benchmark	/api/v2/gpu/benchmarks/{}
+datadog_gpu_benchmark_dataset	/api/v2/gpu/benchmarks/datasets/{}
 datadog_host_tags	/api/v1/tags/hosts/{}	clear
 datadog_idp_entity_integration	/api/v2/idp/entity_integrations/{}
 datadog_incident	/api/v2/incidents/{}
@@ -47,6 +65,7 @@ datadog_incident_relationship_integration	/api/v2/incidents/{}/relationships/int
 datadog_incident_relationship_todo	/api/v2/incidents/{}/relationships/todos/{}
 datadog_incident_responder	/api/v2/incidents/{}/responders/{}
 datadog_incident_rule	/api/v2/incidents/config/rules/{}
+datadog_incident_status	/api/v2/incidents/config/statuses/{}
 datadog_incident_type	/api/v2/incidents/config/types/{}
 datadog_incident_user_defined_field	/api/v2/incidents/config/user-defined-fields/{}
 datadog_incident_user_defined_role	/api/v2/incidents/config/user-defined-roles/{}
@@ -59,6 +78,21 @@ datadog_integration_fastly_account	/api/v2/integrations/fastly/accounts/{}
 datadog_integration_fastly_account_service	/api/v2/integrations/fastly/accounts/{}/services/{}
 datadog_integration_google_chat_organization_handle	/api/v2/integration/google-chat/organizations/{}/organization-handles/{}
 datadog_integration_google_chat_organization_target_audience	/api/v2/integration/google-chat/organizations/{}/target-audiences/{}
+datadog_integration_interface_anthropic_usage_and_cost_account	/api/v2/integration-interfaces/anthropic-usage-and-costs/accounts/{}
+datadog_integration_interface_azure_openai_account	/api/v2/integration-interfaces/azure-openai/accounts/{}
+datadog_integration_interface_chatgpt_enterprise_account	/api/v2/integration-interfaces/chatgpt-enterprise/accounts/{}
+datadog_integration_interface_claude_compliance_account	/api/v2/integration-interfaces/claude-compliance/accounts/{}
+datadog_integration_interface_coreweave_cloud_account	/api/v2/integration-interfaces/coreweave-cloud/accounts/{}
+datadog_integration_interface_databrick_account	/api/v2/integration-interfaces/databricks/accounts/{}
+datadog_integration_interface_github_cost_account	/api/v2/integration-interfaces/github-costs/accounts/{}
+datadog_integration_interface_nebius_cloud_account	/api/v2/integration-interfaces/nebius-cloud/accounts/{}
+datadog_integration_interface_openai_audit_log_account	/api/v2/integration-interfaces/openai-audit-logs/accounts/{}
+datadog_integration_interface_openai_codex_account	/api/v2/integration-interfaces/openai-codex/accounts/{}
+datadog_integration_interface_openai_compliance_account	/api/v2/integration-interfaces/openai-compliance/accounts/{}
+datadog_integration_interface_openai_model_inference_account	/api/v2/integration-interfaces/openai-model-inference/accounts/{}
+datadog_integration_interface_openai_usage_and_cost_account	/api/v2/integration-interfaces/openai-usage-and-costs/accounts/{}
+datadog_integration_interface_snowflake_account	/api/v2/integration-interfaces/snowflake/accounts/{}
+datadog_integration_interface_temporal_cloud_openmetric_account	/api/v2/integration-interfaces/temporal-cloud-openmetrics/accounts/{}
 datadog_integration_jira_issue_template	/api/v2/integration/jira/issue-templates/{}
 datadog_integration_ms_teams_tenant_based_handle	/api/v2/integration/ms-teams/configuration/tenant-based-handles/{}
 datadog_integration_ms_teams_workflows_webhook_handle	/api/v2/integration/ms-teams/configuration/workflows-webhook-handles/{}
@@ -79,8 +113,13 @@ datadog_logs_index	/api/v1/logs/config/indexes/{}
 datadog_logs_metric	/api/v2/logs/config/metrics/{}
 datadog_logs_pipeline	/api/v1/logs/config/pipelines/{}
 datadog_logs_restriction_query	/api/v2/logs/config/restriction_queries/{}
+datadog_metric_agent_filtering_rule	/api/v2/metrics/agent-filtering-rules/{}
+datadog_metric_derived_metric	/api/v2/metrics/derived-metrics/{}
 datadog_metric_historical_metrics_configuration	/api/v2/metrics/historical-metrics-configurations/{}
+datadog_metric_server_filtering_rule	/api/v2/metrics/server-filtering-rules/{}
+datadog_metric_tag_aggregation_rule	/api/v2/metrics/tag-aggregation-rules/{}
 datadog_metric_tag_indexing_rule	/api/v2/metrics/tag-indexing-rules/{}
+datadog_model_group	/api/v2/model-groups/{}
 datadog_monitor	/api/v1/monitor/{}
 datadog_monitor_notification_rule	/api/v2/monitor/notification_rule/{}
 datadog_monitor_policy	/api/v2/monitor/policy/{}
@@ -92,10 +131,14 @@ datadog_on_call_schedule	/api/v2/on-call/schedules/{}
 datadog_on_call_user_notification_channel	/api/v2/on-call/users/{}/notification-channels/{}
 datadog_on_call_user_notification_rule	/api/v2/on-call/users/{}/notification-rules/{}
 datadog_org_group	/api/v2/org_groups/{}
+datadog_org_group_membership	/api/v2/org_group_memberships/{}
 datadog_org_group_policy	/api/v2/org_group_policies/{}
 datadog_org_group_policy_override	/api/v2/org_group_policy_overrides/{}
 datadog_personal_access_token	/api/v2/personal_access_tokens/{}
+datadog_policy	/api/v2/policies/{}
 datadog_powerpack	/api/v2/powerpacks/{}
+datadog_provider	/api/v2/providers/{}
+datadog_rate_limit	/api/v2/rate-limits/{}
 datadog_reference_table	/api/v2/reference-tables/tables/{}
 datadog_report_schedule	/api/v2/reporting/schedule/{}	clear
 datadog_restriction_policy	/api/v2/restriction_policy/{}
@@ -103,22 +146,30 @@ datadog_role	/api/v2/roles/{}
 datadog_rum_application	/api/v2/rum/applications/{}
 datadog_rum_application_exclusion_filter	/api/v2/rum/applications/{}/retention_filters/exclusion/{}	clear
 datadog_rum_application_retention_filter	/api/v2/rum/applications/{}/retention_filters/{}
+datadog_rum_archive	/api/v2/rum/config/archive/{}
 datadog_rum_metric	/api/v2/rum/config/metrics/{}
 datadog_rum_operation	/api/v2/rum/operations/{}
 datadog_rum_replay_playlist	/api/v2/rum/replay/playlists/{}
 datadog_rum_retention_quota	/api/v2/rum/config/retention-quota/{}/{}
 datadog_rum_teams_ownership_mapping	/api/v2/rum/config/teams-ownership/mappings/{}
 datadog_scorecard_campaign	/api/v2/scorecard/campaigns/{}
+datadog_security_application_security_data_scanner	/api/v2/security/application_security/data_scanners/{}
+datadog_security_code_security_iac_custom_rule	/api/v2/security/code_security/iac_custom_rules/{}
 datadog_security_finding_automation_due_date_rule	/api/v2/security/findings/automation/due_date_rules/{}
+datadog_security_finding_automation_inbox_rule	/api/v2/security/findings/automation/inbox_rules/{}
 datadog_security_finding_automation_mute_rule	/api/v2/security/findings/automation/mute_rules/{}
 datadog_security_finding_automation_severity_modifier_rule	/api/v2/security/findings/automation/severity_modifier_rules/{}
 datadog_security_finding_automation_ticket_creation_rule	/api/v2/security/findings/automation/ticket_creation_rules/{}
-datadog_security_monitoring_cloud_workload_security_agent_rule	/api/v2/security_monitoring/cloud_workload_security/agent_rules/{}
+datadog_security_finding_notification_rule	/api/v2/security/findings/notification_rules/{}
+datadog_security_monitoring_cloud_workload_security_agent_rule	/api/v2/security_monitoring/cloud_workload_security/agent_rules/{}	gone
 datadog_security_monitoring_critical_asset	/api/v2/security_monitoring/configuration/critical_assets/{}
 datadog_security_monitoring_dataset	/api/v2/security_monitoring/datasets/{}
 datadog_security_monitoring_filter	/api/v2/security_monitoring/configuration/security_filters/{}	known
 datadog_security_monitoring_integration_config	/api/v2/security_monitoring/configuration/integration_config/{}
 datadog_security_monitoring_rule	/api/v2/security_monitoring/rules/{}
+datadog_security_monitoring_security_agent_situational_knowledge	/api/v2/security_monitoring/security_agent/situational_knowledge/{}
+datadog_security_monitoring_security_agent_skill	/api/v2/security_monitoring/security_agent/skills/{}
+datadog_security_monitoring_signal_grouping_strategy	/api/v2/security_monitoring/signal_grouping/strategies/{}
 datadog_security_monitoring_suppression	/api/v2/security_monitoring/configuration/suppressions/{}
 datadog_security_signal_notification_rule	/api/v2/security/signals/notification_rules/{}
 datadog_security_vulnerability_notification_rule	/api/v2/security/vulnerabilities/notification_rules/{}
@@ -147,6 +198,8 @@ datadog_team	/api/v2/team/{}
 datadog_team_hierarchy_link	/api/v2/team-hierarchy-links/{}
 datadog_team_link	/api/v2/team/{}/links/{}
 datadog_team_notification_rule	/api/v2/team/{}/notification-rules/{}
+datadog_usage_quota	/api/v2/usage/quotas/{}/{}
+datadog_usage_temporary_grant_request	/api/v2/usage/temporary-grant-requests/{}
 datadog_user	/api/v2/users/{}
 datadog_v1_api_key	/api/v1/api_key/{}	version
 datadog_v1_application_key	/api/v1/application_key/{}	version
@@ -154,4 +207,11 @@ datadog_v1_downtime	/api/v1/downtime/{}	version
 datadog_v1_user	/api/v1/user/{}	version
 datadog_web_integration_account	/api/v2/web-integrations/{}/accounts/{}
 datadog_widget	/api/v2/widgets/{}/{}
+datadog_wif_aws_intake_mapping	/api/v2/wif/aws/intake_mapping/{}
+datadog_wif_github_intake_mapping	/api/v2/wif/github/intake_mapping/{}
+datadog_wif_github_persona_mapping	/api/v2/wif/github/persona_mapping/{}
+datadog_wif_oidc_intake_mapping	/api/v2/wif/oidc/intake_mapping/{}
+datadog_wif_oidc_persona_mapping	/api/v2/wif/oidc/persona_mapping/{}
+datadog_wif_oidc_provider	/api/v2/wif/oidc/provider/{}
+datadog_wif_terraform_persona_mapping	/api/v2/wif/terraform/persona_mapping/{}
 datadog_workflow	/api/v2/workflows/{}

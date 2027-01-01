@@ -110,14 +110,14 @@ func Discover(doc *openapi3.T, providerName string) ([]Resource, []Note, error) 
 		return nil, nil, fmt.Errorf("document has no paths")
 	}
 
-	ops := operationsOf(doc)
+	ops, doubles := writtenOut(doc, operationsOf(doc))
 	by := index(ops)
 	var apiVersion string
 	if doc.Info != nil {
 		apiVersion = doc.Info.Version
 	}
 
-	var notes []Note
+	notes := doubles
 	var resources []Resource
 
 	fixed := typename.FixedNames(providerName)

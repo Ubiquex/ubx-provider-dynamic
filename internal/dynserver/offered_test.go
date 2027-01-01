@@ -33,6 +33,8 @@ func TestWhatIsNotOfferedAndWhy(t *testing.T) {
 		{"the body of a delete", strings.Replace(fine, del, del+body("application/json", `{"type": "object", "required": ["sha"], "properties": {"sha": {"type": "string"}}}`), 1), "requires a body with sha to delete it"},
 		{"a form", strings.Replace(fine, takes, strings.Replace(takes, "application/json", "multipart/form-data", 1), 1), "takes multipart/form-data to create it, and no JSON"},
 		{"a list and one answer", strings.Replace(fine, takes, strings.Replace(takes, thing(hasSize), listOf(thing(hasSize)), 1), 1), "doesn't answer with a list of what it made"},
+		{"a list in a property", made("thing_id", "string", thing(`"data": `+listOf(thing(hasSize))), thing(`"data": `+listOf(thing(hasID+`, `+hasSize))), thing(`"data": `+thing(hasID+`, `+hasSize))), "takes a list of them in data"},
+		{"an answer with nothing in it", made("thing_id", "string", thing(hasSize), "", thing(hasID+`, `+hasSize)), "the spec doesn't say where the answer has it"},
 		{"a list for all of them", one(listOf(thing(hasSize)), "", thing(hasSize)), "replaces all that are there"},
 		{"an ID that nothing shows", made("thing_id", "string", thing(hasSize), thing(hasSize), thing(hasSize)), "the spec doesn't say where the answer has it"},
 		{"a key that is the name for nobody", made("key", "string", thing(`"name": {"type": "string"}`), thing(`"name": {"type": "string"}, "hash": {"type": "string"}`), thing(`"name": {"type": "string"}, "hash": {"type": "string"}`)), "the spec doesn't say where the answer has it"},

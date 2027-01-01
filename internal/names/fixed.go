@@ -41,9 +41,9 @@ func FixedChanges(prior, planned tftypes.Value, names Tree) ([][]string, error) 
 }
 
 // Replaces has the fixed changes of a plan as a provider names them, in
-// RequiresReplace. A create and a destroy have none. fill can be nil. It
-// completes the two states before they are compared.
-func Replaces(prior, proposed *tfprotov6.DynamicValue, t tftypes.Type, names Tree, fill func(prior, planned tftypes.Value) (tftypes.Value, tftypes.Value, error)) ([]*tftypes.AttributePath, error) {
+// RequiresReplace. A create and a destroy have none. changes finds them, like
+// FixedChanges.
+func Replaces(prior, proposed *tfprotov6.DynamicValue, t tftypes.Type, changes func(prior, planned tftypes.Value) ([][]string, error)) ([]*tftypes.AttributePath, error) {
 	var states []tftypes.Value
 	for _, state := range []*tfprotov6.DynamicValue{prior, proposed} {
 		if state == nil {
@@ -58,13 +58,7 @@ func Replaces(prior, proposed *tfprotov6.DynamicValue, t tftypes.Type, names Tre
 		}
 		states = append(states, v)
 	}
-	if fill != nil {
-		var err error
-		if states[0], states[1], err = fill(states[0], states[1]); err != nil {
-			return nil, err
-		}
-	}
-	fixed, err := FixedChanges(states[0], states[1], names)
+	fixed, err := changes(states[0], states[1])
 	if err != nil {
 		return nil, err
 	}

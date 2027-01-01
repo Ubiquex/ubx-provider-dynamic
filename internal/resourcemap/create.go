@@ -2,6 +2,7 @@ package resourcemap
 
 import (
 	"cmp"
+	"fmt"
 	"slices"
 	"strings"
 
@@ -19,7 +20,8 @@ import (
 //     something with the same properties under another name
 //  2. a POST to one word below the collection, making the thing. Cloudflare has
 //     events/queries/create, and a POST to operations makes many at once where
-//     one to operations/item makes one.
+//     one to operations/item makes one. It isn't this one if what it makes is
+//     read below it: workflows/concurrency has things of its own.
 //  3. a POST to the collection, whatever it answers
 //  4. a POST to the path of the thing itself, making it. Datadog has a POST and
 //     a PUT for the tags of a host, and the PUT is for changing them.
@@ -44,6 +46,7 @@ type operations struct {
 	posts, puts map[string][]op // by place
 	named       map[string][]op // the POSTs by the last word of their path
 	below       map[string][]op // the POSTs by the place of what they are one word below
+	items       map[string]bool // the places that something with an ID is read below
 }
 
 // place is a path without the names of its parameters, which differ between the
@@ -72,10 +75,12 @@ func split(at string) (above, last string) {
 }
 
 func index(ops []op) operations {
-	x := operations{map[string][]op{}, map[string][]op{}, map[string][]op{}, map[string][]op{}}
+	x := operations{map[string][]op{}, map[string][]op{}, map[string][]op{}, map[string][]op{}, map[string]bool{}}
 	for _, o := range ops {
 		at := place(o.path)
 		switch above, last := split(at); {
+		case o.method == "GET" && last == "{}":
+			x.items[above] = true
 		case o.method == "PUT":
 			x.puts[at] = append(x.puts[at], o)
 		case o.method == "POST":
@@ -146,7 +151,7 @@ func (x operations) creates(read op, noun string) (create *op, refused string) {
 	switch {
 	case first(x.posts[collection], thing):
 	case first(x.posts[collection], alike):
-	case first(x.below[collection], thing):
+	case first(x.below[collection], func(o op) bool { return !x.items[place(o.path)] && thing(o) }):
 	case first(x.posts[collection], any):
 	case first(x.posts[self], thing):
 	case first(x.puts[self], thing):
@@ -200,6 +205,61 @@ func unknown(read, create string) (n int) {
 		}
 	}
 	return n
+}
+
+// writtenOut leaves out every path that the document has a second time with one of
+// its parameters written out, and says so. Cloudflare has
+// /{account_or_zone}/{account_or_zone_id}/access/apps/{app_id} beside
+// /accounts/{account_id}/access/apps/{app_id} and /zones/{zone_id}/access/apps/{app_id},
+// and the spec says that account_or_zone is accounts or zones. That is the same
+// thing at the same place, and not one more type. If a value isn't written out, the
+// path stays, because nothing else has that one.
+func writtenOut(doc *openapi3.T, ops []op) (left []op, notes []Note) {
+	has := map[string]bool{}
+	for _, o := range ops {
+		has[place(o.path)] = true
+	}
+	known := map[string]string{}
+	for _, o := range ops {
+		as, asked := known[o.path]
+		if !asked {
+			as = double(doc.Paths.Find(o.path), o.path, has)
+			known[o.path] = as
+			if as != "" && endsInPathParam(o.path) {
+				notes = append(notes, Note{Path: o.path, Detail: "the spec has the same as " + as, NoType: true})
+			}
+		}
+		if as == "" {
+			left = append(left, o)
+		}
+	}
+	return left, notes
+}
+
+// double are the paths that say the same as this one together, or "".
+func double(item *openapi3.PathItem, path string, has map[string]bool) string {
+	params := slices.Clone(item.Parameters)
+	for _, o := range item.Operations() {
+		params = append(params, o.Parameters...)
+	}
+	for _, p := range params {
+		if p.Value == nil || p.Value.In != "path" || p.Value.Schema == nil || p.Value.Schema.Value == nil {
+			continue
+		}
+		var all []string
+		for _, is := range p.Value.Schema.Value.Enum {
+			as := strings.Replace(path, "{"+p.Value.Name+"}", fmt.Sprint(is), 1)
+			if as == path || !has[place(as)] {
+				all = nil
+				break
+			}
+			all = append(all, as)
+		}
+		if len(all) > 0 {
+			return strings.Join(all, " and ")
+		}
+	}
+	return ""
 }
 
 // operationsOf are the operations of a document in a fixed order.

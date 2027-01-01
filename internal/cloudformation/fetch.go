@@ -6,10 +6,13 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"strings"
 )
 
-// Fetch downloads AWS's real, published CloudFormation resource-provider
+// Fetch reads the zip at an address, or the one in a file.
+//
+// It downloads AWS's real, published CloudFormation resource-provider
 // schema registry ZIP (zipURL -- the real, public, unauthenticated
 // https://schema.cloudformation.<region>.amazonaws.com/CloudformationSchema.zip)
 // and parses every real "aws-*.json" entry into a ResourceSchema, keyed
@@ -20,6 +23,13 @@ import (
 // this provider's own real naming/precedence story (naming.go's Resolve)
 // is scoped to AWS's own resource surface.
 func Fetch(zipURL string) (map[string]*ResourceSchema, error) {
+	if !strings.Contains(zipURL, "://") {
+		body, err := os.ReadFile(zipURL)
+		if err != nil {
+			return nil, err
+		}
+		return parseRegistryZip(body)
+	}
 	req, err := http.NewRequest(http.MethodGet, zipURL, nil)
 	if err != nil {
 		return nil, fmt.Errorf("cloudformation registry %q: %w", zipURL, err)

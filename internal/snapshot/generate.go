@@ -352,6 +352,7 @@ func OpenAPIMember(name, wireName, schemaURL string, rawSpec []byte, doc *openap
 		Auth:              execCfg.Auth,
 		BaseURL:           execCfg.BaseURL,
 		SchemaURL:         schemaURL,
+		RedoclyBundle:     execCfg.RedoclyBundle,
 		Retry:             execCfg.Retry,
 		Timeouts:          execCfg.Timeouts,
 		Resources:         execCfg.Resources,

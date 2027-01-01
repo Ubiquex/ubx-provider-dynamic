@@ -1,6 +1,8 @@
 package resourcemap
 
 import (
+	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -736,5 +738,79 @@ func TestFindCreate_NestedResourceWithNoCreateOfItsOwnIsSkipped(t *testing.T) {
 	}
 	if !found {
 		t.Errorf("expected a real 'no matching create' note for the log read, got: %+v", notes)
+	}
+}
+
+// Cloudflare has one path for an account and for a zone beside the two paths
+// themselves. That isn't a type of its own. If the path has a place that they don't
+// have, a person has to give it a name.
+func TestDiscover_APathThatTheOthersWriteOut(t *testing.T) {
+	const spec = `{"openapi": "3.0.0", "info": {"title": "t", "version": "1"}, "paths": {%s, %s, %s},
+		"components": {"schemas": {"App": {"type": "object", "properties": {"id": {"type": "string"}, "name": {"type": "string"}}}}}}`
+	at := func(path, words string) string {
+		const app = `"content": {"application/json": {"schema": {"$ref": "#/components/schemas/App"}}}`
+		params := ""
+		if words != "" {
+			params = `{"name": "where", "in": "path", "required": true, "schema": {"type": "string", "enum": [` + words + `]}}`
+		}
+		return fmt.Sprintf(`"%[1]s": {"parameters": [%[2]s], "post": {"requestBody": {%[3]s}, "responses": {"200": {"description": "", %[3]s}}}},
+			"%[1]s/{id}": {"parameters": [%[2]s], "get": {"responses": {"200": {"description": "", %[3]s}}}, "delete": {"responses": {"204": {"description": ""}}}}`, path, params, app)
+	}
+	discover := func(words string) ([]Resource, error) {
+		doc, err := openapi3.NewLoader().LoadFromData(fmt.Appendf(nil, spec, at("/accounts/{account_id}/apps", ""), at("/zones/{zone_id}/apps", ""), at("/{where}/{where_id}/apps", words)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		resources, _, err := Discover(doc, "made")
+		return resources, err
+	}
+
+	resources, err := discover(`"accounts", "zones"`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, r := range resources {
+		got = append(got, r.ReadPath)
+	}
+	slices.Sort(got)
+	if want := []string{"/accounts/{account_id}/apps/{id}", "/zones/{zone_id}/apps/{id}"}; !slices.Equal(got, want) {
+		t.Errorf("the types are at %q, want %q", got, want)
+	}
+
+	if _, err := discover(`"accounts", "zones", "users"`); err == nil || !strings.Contains(err.Error(), "Give it a name") {
+		t.Errorf("the error is %v, and it has to ask for a name", err)
+	}
+}
+
+// A POST one word below the collection makes the thing if its answer says so, as
+// for a copy of a video. What makes something else that is read below that word
+// doesn't: every answer of Cloudflare has the same properties around the thing.
+func TestFindCreate_OneWordBelow(t *testing.T) {
+	says := func(id string) *openapi3.Operation {
+		return &openapi3.Operation{OperationID: id, Responses: responses200(fullyInlineEnvelope("id"))}
+	}
+	for _, c := range []struct {
+		with openapi3.NewPathsOption
+		want string
+	}{
+		{openapi3.WithPath("/jobs/copy", &openapi3.PathItem{Post: says("copy")}), "POST /jobs/copy"},
+		{openapi3.WithPath("/jobs/copy/{id}", &openapi3.PathItem{Get: says("getCopy")}), "PUT /jobs/{name}"},
+	} {
+		doc := &openapi3.T{OpenAPI: "3.0.3", Info: &openapi3.Info{Title: "t", Version: "1"}}
+		doc.Paths = openapi3.NewPaths(
+			openapi3.WithPath("/jobs/{name}", &openapi3.PathItem{Get: says("get"), Put: says("put")}),
+			openapi3.WithPath("/jobs/copy", &openapi3.PathItem{Post: says("copy")}), c.with)
+		all, _, err := Discover(doc, "test")
+		if err != nil {
+			t.Fatal(err)
+		}
+		i := slices.IndexFunc(all, func(r Resource) bool { return r.ReadPath == "/jobs/{name}" })
+		if i < 0 {
+			t.Fatalf("no type for a job: %+v", all)
+		}
+		if got := all[i].CreateMethod + " " + all[i].CreatePath; got != c.want {
+			t.Errorf("made with %s, want %s", got, c.want)
+		}
 	}
 }

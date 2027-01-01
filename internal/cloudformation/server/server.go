@@ -288,7 +288,18 @@ func (s *Server) PlanResourceChange(_ context.Context, req *tfprotov6.PlanResour
 	if out.PlannedState, err = s.planned(rt, req); err != nil {
 		return &tfprotov6.PlanResourceChangeResponse{Diagnostics: diagError("plan resource", err.Error())}, nil
 	}
-	if out.RequiresReplace, err = names.Replaces(req.PriorState, req.ProposedNewState, rt.ObjectType, rt.WireNames, s.stays); err != nil {
+	if out.RequiresReplace, err = names.Replaces(req.PriorState, req.ProposedNewState, rt.ObjectType, func(prior, planned tftypes.Value) ([][]string, error) {
+		prior, planned, err := s.stays(prior, planned)
+		if err != nil {
+			return nil, err
+		}
+		fixed, err := names.FixedChanges(prior, planned, rt.WireNames)
+		if err != nil {
+			return nil, err
+		}
+		whole, err := fixedWhole(prior, planned, rt)
+		return append(fixed, whole...), err
+	}); err != nil {
 		return &tfprotov6.PlanResourceChangeResponse{Diagnostics: diagError("plan resource", err.Error())}, nil
 	}
 	return out, nil
@@ -405,6 +416,13 @@ func (s *Server) applyUpdate(ctx context.Context, rt *cloudformation.BuiltResour
 	}
 	if len(fixed) > 0 {
 		return unsent.Refuse("fixed at creation", names.WhyFixed("AWS", rt.TypeName, fixed, prior, rt.WireNames))
+	}
+	whole, err := fixedWhole(prior, planned, rt)
+	if err != nil {
+		return unsent.Refuse("update resource", err.Error())
+	}
+	if len(whole) > 0 {
+		return unsent.Refuse("fixed at creation", whyWhole(rt.TypeName, whole))
 	}
 	hidden, err := hiddenTakenOut(prior, planned, rt)
 	if err != nil {

@@ -161,6 +161,14 @@ func ParseResourceSchema(data []byte) (*ResourceSchema, error) {
 // something else.
 const Region = "aws_region"
 
+// ownRegion is the name for a property that is called AwsRegion itself. Two types of
+// Chime have one. The voice connector of a request to eu-central-1 can be in
+// another region, so it isn't the same, and it is voice_connector_aws_region.
+func ownRegion(typeName string) string {
+	_, kind := SplitTypeName(typeName)
+	return uschema.ToSnakeCase(kind) + "_" + Region
+}
+
 // BuiltResource is one real CFN resource type, translated and ready for
 // internal/cloudformation/server to serve real tfplugin6 RPCs against.
 type BuiltResource struct {
@@ -212,7 +220,9 @@ func Build(files map[string]*ResourceSchema) (map[string]*BuiltResource, []Note,
 
 		root := convertSchema(&rawSchema{Type: "object", Properties: rs.Properties, Required: rs.Required}, rs.Definitions, map[string]bool{})
 		applyReadOnly(root, rs.ReadOnlyProperties)
-		fixed := slices.Clone(rs.CreateOnlyProperties)
+		// What says which one it is, is fixed too. AWS forgets to say so for an
+		// association of AppStream, and a change of it would make another one.
+		fixed := slices.Concat(rs.CreateOnlyProperties, rs.PrimaryIdentifier)
 		if _, ok := rs.Handlers["update"]; !ok && rs.Handlers != nil {
 			for name := range rs.Properties { // AWS has no way to change any of them
 				fixed = append(fixed, "/properties/"+name)
@@ -239,21 +249,24 @@ func Build(files map[string]*ResourceSchema) (map[string]*BuiltResource, []Note,
 			notes = append(notes, Note{TypeName: typeName, Detail: n.Path + ": " + n.Detail})
 		}
 
-		if slices.ContainsFunc(attrs, func(a *tfprotov6.SchemaAttribute) bool { return a.Name == Region }) {
-			return nil, nil, fmt.Errorf("%s has a property called %s, and that is the region that it is in", typeName, Region)
+		wireNames := names.Of(root, attrsObjectType(attrs), true, func(p *openapi3.SchemaRef, n *names.Name) {
+			n.ReadOnly, n.CreateOnly, n.WriteOnly = p.Value.ReadOnly, p.Value.Extensions[createOnly] != nil, p.Value.Extensions[writeOnly] != nil
+		})
+		if own := wireNames[Region]; own != nil {
+			name := ownRegion(typeName)
+			if wireNames[name] != nil {
+				return nil, nil, fmt.Errorf("%s has both %s and %s", typeName, Region, name)
+			}
+			attrs[slices.IndexFunc(attrs, func(a *tfprotov6.SchemaAttribute) bool { return a.Name == Region })].Name = name
+			wireNames[name] = own
 		}
+		wireNames[Region] = &names.Name{CreateOnly: true}
 		attrs = append(attrs, &tfprotov6.SchemaAttribute{Name: Region, Type: tftypes.String, Optional: true, Computed: true,
 			Description: "The region that it is in, such as eu-central-1. It is the setting region of the provider if it is left out, and is fixed at creation"})
 
 		block := &tfprotov6.SchemaBlock{Version: 1, Attributes: attrs}
 		schema := &tfprotov6.Schema{Version: 1, Block: block}
 		objType := attrsObjectType(attrs)
-		wireNames := names.Of(root, objType, true, func(p *openapi3.SchemaRef, n *names.Name) {
-			n.ReadOnly, n.CreateOnly, n.WriteOnly = p.Value.ReadOnly, p.Value.Extensions[createOnly] != nil, p.Value.Extensions[writeOnly] != nil
-		})
-
-		wireNames[Region] = &names.Name{CreateOnly: true}
-
 		resolvedName := NameOf(typeName)
 		if other := out[resolvedName]; other != nil {
 			return nil, nil, fmt.Errorf("%s and %s are both called %s: see the list in internal/cloudformation/naming.go", other.TypeName, typeName, resolvedName)

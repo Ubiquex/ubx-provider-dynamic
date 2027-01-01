@@ -1,0 +1,10 @@
+# Where the specs of the other providers are, and which ones a snapshot is made from here: the member, the address of the
+# newest spec, the commit, and "redocly" for one in many files. AWS has no commits, so a copy of its zip is here.
+# go run ./cmd/spec-list <provider> writes the newest commit, or the newest zip.
+aws	https://schema.cloudformation.us-east-1.amazonaws.com/CloudformationSchema.zip	aws.zip
+cloudflare	https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.yaml	490dda2e068126589d065c5746aaf0315f97ff10
+datadog	https://raw.githubusercontent.com/DataDog/datadog-api-client-go/master/.generator/schemas/v1/openapi.yaml	343b2dd5a0451552abcb41aeb80558d0de0822bf
+datadog_v2	https://raw.githubusercontent.com/DataDog/datadog-api-client-go/master/.generator/schemas/v2/openapi.yaml	343b2dd5a0451552abcb41aeb80558d0de0822bf
+digitalocean	https://raw.githubusercontent.com/digitalocean/openapi/main/specification/DigitalOcean-public.v2.yaml	149a01dedf767156f856c708c478bf23740fad64	redocly
+github	https://raw.githubusercontent.com/github/rest-api-description/main/descriptions/ghec/ghec.json	f6e4f83cce295bae027f1e53bb6d36c97c945f5e
+kubernetes	https://raw.githubusercontent.com/kubernetes/kubernetes/release-1.37/api/openapi-spec/swagger.json	854cb027826f386ac7cd5ec805df0dcd5e97c05e

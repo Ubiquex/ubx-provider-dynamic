@@ -62,6 +62,9 @@ func NotOffered(doc *openapi3.T, res resourcemap.Resource) string {
 	if manyAtOnce(res.CreateOperation) {
 		return "the API takes a list to create it, and doesn't answer with a list of what it made"
 	}
+	if name := listOfThem(res); name != "" {
+		return fmt.Sprintf("the API takes a list of them in %s to create it, and not one", name)
+	}
 	if body := resourcemap.RequestBodySchema(res.CreateOperation); body != nil && len(propertiesOf(body)) == 0 && len(body.OneOf)+len(body.AnyOf) > 0 {
 		return "the spec leaves open what the create takes: it can be an object or something else"
 	}
@@ -101,4 +104,19 @@ func manyAtOnce(op *openapi3.Operation) bool {
 	}
 	list := uschema.Said(answer)
 	return list == nil || !list.Type.Is("array") || len(ofOne(list)) == 0
+}
+
+// listOfThem is the property of a create that has a list of things where a read
+// shows one, or "". Datadog creates or changes every quota in it, also one that
+// is there already.
+func listOfThem(res resourcemap.Resource) string {
+	_, shown := resourcemap.ResponseSchema(res.ReadOperation)
+	takes := propertiesOf(resourcemap.RequestBodySchema(res.CreateOperation))
+	for name, p := range takes {
+		one := propertiesOf(shown)[name]
+		if len(takes) == 1 && one != nil && uschema.Said(p.Value).Type.Is("array") && len(propertiesOf(one.Value)) > 0 {
+			return name
+		}
+	}
+	return ""
 }

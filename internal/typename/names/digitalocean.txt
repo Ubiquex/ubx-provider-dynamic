@@ -1,7 +1,14 @@
 # The names of the types of digitalocean, each with its address, and why it isn't the shortest name of the rule if it isn't (Reasons in fixed.go).
 # A name that is here stays. UBX_SCHEMAS=<dir> go test ./internal/circle -run Names -update adds new ones, and changes none.
+digitalocean_action_gateway_connection	/v2/action-gateway/connections/{}
+digitalocean_action_gateway_endpoint	/v2/action-gateway/endpoints/{}
+digitalocean_action_gateway_mcp_server	/v2/action-gateway/mcp-servers/{}
+digitalocean_action_gateway_output_view	/v2/action-gateway/output-views/{}
+digitalocean_action_gateway_provider_credential	/v2/action-gateway/provider-credentials/{}
+digitalocean_action_gateway_toolbelt	/v2/action-gateway/toolbelts/{}
 digitalocean_add_on	/v2/add-ons/saas/{}	clear
 digitalocean_app	/v2/apps/{}
+digitalocean_billing_my_spend_alert	/v2/billing/my/spend_alerts/{}
 digitalocean_byoip_prefix	/v2/byoip_prefixes/{}
 digitalocean_cdn_endpoint	/v2/cdn/endpoints/{}
 digitalocean_certificate	/v2/certificates/{}
@@ -28,11 +35,26 @@ digitalocean_gen_ai_knowledge_base	/v2/gen-ai/knowledge_bases/{}
 digitalocean_gen_ai_model_evaluation_run	/v2/gen-ai/model_evaluation_runs/{}
 digitalocean_gen_ai_model_router	/v2/gen-ai/models/routers/{}
 digitalocean_gen_ai_openai_key	/v2/gen-ai/openai/keys/{}
+digitalocean_gen_ai_scenario_set	/v2/gen-ai/scenario_sets/{}
+digitalocean_gen_ai_simulation_run	/v2/gen-ai/simulation_runs/{}
 digitalocean_gen_ai_workspace	/v2/gen-ai/workspaces/{}
+digitalocean_harness_runtime_auth_connection	/v2/harness-runtime/auth/{}/connections/{}
+digitalocean_harness_runtime_config	/v2/harness-runtime/configs/{}
+digitalocean_harness_runtime_session	/v2/harness-runtime/sessions/{}
+digitalocean_harness_runtime_session_checkpoint	/v2/harness-runtime/sessions/{}/checkpoints/{}
+digitalocean_harness_runtime_template	/v2/harness-runtime/templates/{}
+digitalocean_harness_runtime_trigger	/v2/harness-runtime/triggers/{}
+digitalocean_harness_runtime_workspace	/v2/harness-runtime/workspaces/{}
 digitalocean_image	/v2/images/{}
+digitalocean_insights_alert_rule	/v2/insights/alert-rules/{}
+digitalocean_insights_dashboard	/v2/insights/dashboards/{}
+digitalocean_insights_log_export_destination	/v2/insights/log-export/destinations/{}
+digitalocean_insights_log_export_policy	/v2/insights/log-export/policies/{}
+digitalocean_insights_notification_channel	/v2/insights/notification-channels/{}
 digitalocean_kubernetes_cluster	/v2/kubernetes/clusters/{}
 digitalocean_kubernetes_cluster_node_pool	/v2/kubernetes/clusters/{}/node_pools/{}
 digitalocean_load_balancer	/v2/load_balancers/{}
+digitalocean_microvm	/v2/microvms/{}
 digitalocean_monitoring_alert	/v2/monitoring/alerts/{}
 digitalocean_monitoring_sink	/v2/monitoring/sinks/{}
 digitalocean_monitoring_sink_destination	/v2/monitoring/sinks/destinations/{}
@@ -42,6 +64,10 @@ digitalocean_project	/v2/projects/{}
 digitalocean_registry	/v2/registries/{}
 digitalocean_reserved_ip	/v2/reserved_ips/{}
 digitalocean_reserved_ipv6	/v2/reserved_ipv6/{}
+digitalocean_sandbox	/v2/sandboxes/{}
+digitalocean_sandbox_template	/v2/sandboxes/templates/{}
+digitalocean_sandbox_workspace	/v2/sandboxes/workspaces/{}
+digitalocean_security_secret	/v2/security/secrets/{}
 digitalocean_spaces_key	/v2/spaces/keys/{}
 digitalocean_ssh_key	/v2/account/keys/{}	known
 digitalocean_tag	/v2/tags/{}
@@ -52,3 +78,4 @@ digitalocean_volume	/v2/volumes/{}
 digitalocean_vpc	/v2/vpcs/{}
 digitalocean_vpc_nat_gateway	/v2/vpc_nat_gateways/{}
 digitalocean_vpc_peering	/v2/vpc_peerings/{}
+digitalocean_vpc_subnet	/v2/vpcs/{}/subnets/{}

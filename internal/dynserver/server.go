@@ -372,7 +372,13 @@ func (s *Server) PlanResourceChange(_ context.Context, req *tfprotov6.PlanResour
 	if err != nil {
 		return &tfprotov6.PlanResourceChangeResponse{Diagnostics: diagError("unknown resource type", err.Error())}, nil
 	}
-	fixed, err := names.Replaces(req.PriorState, req.ProposedNewState, rt.ObjectType, rt.Names, rt.fill)
+	fixed, err := names.Replaces(req.PriorState, req.ProposedNewState, rt.ObjectType, func(prior, planned tftypes.Value) ([][]string, error) {
+		prior, planned, err := rt.fill(prior, planned)
+		if err != nil {
+			return nil, err
+		}
+		return names.FixedChanges(prior, planned, rt.Names)
+	})
 	if err != nil {
 		return &tfprotov6.PlanResourceChangeResponse{Diagnostics: diagError("plan resource", err.Error())}, nil
 	}

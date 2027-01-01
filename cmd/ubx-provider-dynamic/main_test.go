@@ -146,7 +146,7 @@ func TestGenerateGroupMembersFromSnapshot_AllSucceed_RealNoChangeLevel(t *testin
 		Members:      map[string]*snapshot.MemberSnapshot{"widgetco": m},
 	}
 
-	members, levels, err := generateGroupMembersFromSnapshot(prev)
+	members, levels, err := generateGroupMembersFromSnapshot(prev, nil, "")
 	if err != nil {
 		t.Fatalf("generateGroupMembersFromSnapshot: %v", err)
 	}
@@ -190,7 +190,7 @@ func TestGenerateGroupMembersFromSnapshot_MovedPaths_NamesEveryOneInOnePass(t *t
 		},
 	}
 
-	members, levels, err := generateGroupMembersFromSnapshot(prev)
+	members, levels, err := generateGroupMembersFromSnapshot(prev, nil, "")
 	if err == nil {
 		t.Fatal("expected a real error, got nil")
 	}

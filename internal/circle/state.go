@@ -51,6 +51,13 @@ func attrFor[T any](attrs map[string]T, name string) (string, bool) {
 	if _, ok := attrs[name]; ok {
 		return name, true
 	}
+	if name == "AwsRegion" { // of two types of Chime. aws_region is the provider's own
+		for a := range attrs {
+			if strings.HasSuffix(a, "_aws_region") {
+				return a, true
+			}
+		}
+	}
 	var found []string
 	for a := range attrs {
 		if standin.Letters(a) == standin.Letters(name) {

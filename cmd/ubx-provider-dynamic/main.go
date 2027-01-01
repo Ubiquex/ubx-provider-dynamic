@@ -35,6 +35,7 @@ import (
 	"github.com/ubiquex/ubx-provider-dynamic/internal/secret"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/settings"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/snapshot"
+	"github.com/ubiquex/ubx-provider-dynamic/internal/specs"
 )
 
 // dumpSignalsFlag is a real, plain CLI mode, deliberately NOT part of the
@@ -774,7 +775,7 @@ func runGenerateSnapshotGroup(outPath, repoName, membersCSV, prevPath, excludeJS
 		// comment for the full real reasoning (this is the mode
 		// hash-watch.yml uses once it stops carrying its own embedded
 		// copy of the live per-member config).
-		members, levels, err = generateGroupMembersFromSnapshot(prev)
+		members, levels, err = generateGroupMembersFromSnapshot(prev, nil, "")
 	}
 	if err != nil {
 		return err
@@ -908,7 +909,10 @@ func generateOneMember(mn, wireName string, cfg config.Provider, prevMember *sna
 // Iterates prev.Members in sorted key order -- determinism, not
 // incidental map order, the same discipline this project's own
 // hashing rules already require everywhere else.
-func generateGroupMembersFromSnapshot(prev *snapshot.Snapshot) (map[string]*snapshot.MemberSnapshot, map[string]snapshot.ChangeLevel, error) {
+//
+// A member that has a source is read from there, and dir is where the files of the
+// sources are. Its address in the snapshot is still the one of the newest spec.
+func generateGroupMembersFromSnapshot(prev *snapshot.Snapshot, sources map[string]specs.Source, dir string) (map[string]*snapshot.MemberSnapshot, map[string]snapshot.ChangeLevel, error) {
 	if prev == nil {
 		return nil, nil, fmt.Errorf("generateGroupMembersFromSnapshot: prev is nil")
 	}
@@ -937,15 +941,23 @@ func generateGroupMembersFromSnapshot(prev *snapshot.Snapshot) (map[string]*snap
 			Auth:              prevMember.Auth,
 			WireName:          prevMember.WireName,
 			NamespaceFromTags: prevMember.NamespaceFromTags,
+			RedoclyBundle:     prevMember.RedoclyBundle,
 			Retry:             prevMember.Retry,
 			Timeouts:          prevMember.Timeouts,
 			Resources:         prevMember.Resources,
+		}
+		source, fixed := sources[mn]
+		if fixed {
+			cfg.SchemaURL, cfg.RedoclyBundle = source.Fixed(dir), source.Redocly
 		}
 
 		member, level, genErr := generateOneMember(mn, wireName, cfg, prevMember)
 		if genErr != nil {
 			errs = append(errs, fmt.Errorf("regenerate member %q from its own committed snapshot: %w", mn, genErr))
 			continue
+		}
+		if fixed {
+			member.SchemaURL = source.Live
 		}
 		members[mn] = member
 		levels[mn] = level
