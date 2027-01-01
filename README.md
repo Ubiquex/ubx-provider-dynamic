@@ -95,13 +95,13 @@ depth.
 
 8. **CloudFormation schema source + Cloud Control API execution**
    (`internal/cloudformation`, `internal/cloudformation/ccapi`,
-   `internal/cloudformation/server`) — `schema_source = "cloudformation"`:
+   `internal/cloudformation/server`), `schema_source = "cloudformation"`:
    AWS's own real, published CloudFormation resource-provider schema
    registry (`schema.cloudformation.<region>.amazonaws.com`, one real
    JSON-Schema-shaped file per real `AWS::<Namespace>::<Type>`), converted
    into the identical `openapi3.Schema` tree Phase 1's translator already
    consumes. Real, confirmed finding: unlike every other real source here,
-   a CFN schema is explicitly resource-shaped — no operation-name
+   a CFN schema is explicitly resource-shaped, with no operation-name
    inference or create/read-response merge needed at all.
 
    A type is called after its service and its own name:
@@ -124,7 +124,7 @@ depth.
 
    Real execution goes through Cloud Control API's own real, fixed,
    generic operation set (CreateResource/GetResource/UpdateResource/
-   DeleteResource/ListResources), never a path for each type — a
+   DeleteResource/ListResources), never a path for each type, and it is a
    purpose-built `internal/cloudformation/ccapi`
    client (real `awsJson1_0`, real target prefix `CloudApiService`,
    confirmed against the real, locally-installed AWS CLI's own botocore
@@ -284,8 +284,8 @@ UBX_LIVE_VALIDATION=1 go test ./internal/dynserver/... -run TestLive -v
 ### How a provider starts
 
 A provider makes its schema from the specs in the snapshot at every start, and four
-are read at a time. Azure is ready after about 9 s with 1.5 GB, Google after 5 s with
-1.0 GB, and AWS after 5 s with 0.8 GB, on four cores.
+are read at a time. Azure is ready after about 6 s with 1.0 GB, Cloudflare after 5 s with
+0.5 GB, Google after 3 s with 0.8 GB, and AWS after 2 s with 0.3 GB, on four cores.
 
 ### How far each type gets
 

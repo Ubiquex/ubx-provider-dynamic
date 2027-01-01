@@ -5,12 +5,10 @@
 
 ## In flight
 
-UBI-399, second part, branch `roozbeh/ubi-provider-login`. Each provider takes its login
-from where its own tools have it, when the first request needs it. It is renewed in a
-long wait, compared with `account_id`, `tenant_id` and `team_uuid`, sent only to its own
-cloud, and nothing of it is in an error or a log. `README.md`, "Where the login comes
-from", has the rules. The first part (settings, `needs`) is merged, and so is the
-engine's side (UBI-402).
+UBI-391, branch `roozbeh/ubi-no-data-sources-yet`. The providers have no data sources any
+more (ADR 0026), and what was there only for them is gone: Smithy, the server for a group
+of two sources, and the filter. All eight snapshots are made again from fixed sources,
+here and in CI. `README.md`, "Which specs a provider is made from", has how.
 
 **No real login has been used with any of this.** Every way is tested with a stand-in, in
 a network without a way out. The accounts are needed to see the real ones.
@@ -20,38 +18,38 @@ variables of the provider and no others, and `ubx` gives the keys in `AWS_ACCESS
 only to the provider of AWS. So keys that are only in variables, as in many CI jobs,
 don't reach it.
 
-**The engine forgets a namespace that was left out when the thing is changed.** Inside
-an object it takes what a change leaves out as taken away, also if the provider has
-filled it in. The change is right at the API, and the provider's answer has the
-namespace, but a delete after that is refused as not what was approved. Until the
-engine keeps it, a change has to write `metadata.namespace`.
+**The eight snapshots aren't published.** `internal/published/snapshots.txt` has the
+digest of each, and the tests use them. The published ones have no `needs`, so this
+program sends nothing for them, and only the one of AWS has an `identity.json`. They are
+a major version, because the data sources are gone. The schema repositories have to
+change first: `publish.yml` reads `data_sources` from `--dump-group-summary`, which isn't
+there any more, and `hash-watch.yml` copies the new members over the old ones, so the old
+data sources stay until somebody removes them.
 
-The specs of Azure and Google come from lists that a program makes (`cmd/spec-list`,
-`internal/specs`), and the tests use snapshots made from them. **They aren't
-published.** The steps for that are in `README.md`, "Which specs a provider is made
-from". How many types work, of those that are offered:
+How many types work, of those that are offered:
 
 | | finish the circle | work without a change | stop | offered |
 | -- | -- | -- | -- | -- |
-| GitHub v2.0.0 | 56 | 20 | 0 | 76 |
-| Datadog v3.0.0 | 135 | 17 | 0 | 152 |
-| Cloudflare v1.0.2 | 219 | 51 | 2 | 272 |
-| DigitalOcean v1.0.1 | 32 | 18 | 0 | 50 |
-| Azure after v2.1.0 | 1,559 | 109 | 7 | 1,675 |
-| Kubernetes v3.0.3 | 92 | 0 | 0 | 92 |
-| AWS v4.0.0 | 1,540 | 188 | 0 | 1,728 |
-| Google after v3.0.0 | 1,335 | 324 | 0 | 1,659 |
+| GitHub | 62 | 23 | 0 | 85 |
+| Datadog | 178 | 30 | 0 | 208 |
+| Cloudflare | 251 | 56 | 3 | 310 |
+| DigitalOcean | 49 | 27 | 0 | 76 |
+| Azure | 1,559 | 109 | 7 | 1,675 |
+| Kubernetes | 92 | 0 | 0 | 92 |
+| AWS | 1,647 | 208 | 0 | 1,855 |
+| Google | 1,335 | 324 | 0 | 1,659 |
 
-With everything set they get as far, but for a few: Azure has 16 that stop then, and
-one more of AWS and of Cloudflare does.
+With everything set they get as far, but for a few: Azure has 16 that stop then,
+Cloudflare 4 and AWS 1.
 
-Until it is ready, Azure takes 9 s and 1.5 GB (it was 26 s and 1.4 GB), Google 5 s and
-1.0 GB (10 s and 0.9 GB), and AWS 5 s and 0.8 GB (6 s and 0.7 GB). UBI-413 is the real
-answer.
+Until it is ready, Azure takes 6 s and 1.0 GB (it was 7 s and 1.6 GB), Cloudflare 5 s and
+0.5 GB, Google 3 s and 0.8 GB (4 s and 1.1 GB), and AWS 2 s and 0.3 GB (3 s and 0.8 GB).
+UBI-413 is the real answer.
 
-Six types of Azure and 22 of Google that were offered are gone, because the service
-is shut down or the API has no way any more to make or delete them. They are marked
-`gone` in `internal/typename/names`.
+Types that were offered and are gone: 10 of Cloudflare and Datadog, 6 of Azure and 22 of
+Google, marked `gone` in `internal/typename/names`, and 108 of AWS. AWS has no list, because its
+types have the names that AWS gives them. 6 of the 108 are not in its registry any more,
+and 102 can't be made, read or deleted through Cloud Control.
 
 Known and open in Google: the key of a service account is only in the answer to
 its create, and a later read doesn't have it. 77 types have something that only a
@@ -70,16 +68,12 @@ sends an unknown value for it, and they keep what is there. If it is the only ch
 it is refused with nothing sent. If there is another one beside it, the change is
 recorded as shipped, and the next scan shows the difference.
 
-The two of Cloudflare contradict themselves in the spec:
-`cloudflare_firewall_ua_rule` about `ua`, and `cloudflare_workflow_instance`
-about `params`.
-
-A release needs new snapshots of all eight providers. The published ones have no
-`needs`, so this program sends nothing for them, and no address from the settings. Only
-the one of AWS has an `identity.json`, and it has no `aws_region`.
-They don't have the marks beside a reference in a Swagger 2 document either
-(`readOnly`, `x-ms-mutability`, `x-ms-secret`), and the one of AWS has no
-`writeOnlyProperties` and `handlers`.
+Four of Cloudflare stop because of their spec. `cloudflare_firewall_ua_rule` and
+`cloudflare_workflow_instance` contradict themselves about `ua` and `params`. The create
+of `cloudflare_one_integration` needs `use_cases`, and a read shows them in another form,
+so one that is adopted can't have them. `cloudflare_cloudforce_one_threat_signal_skill`
+shows a number for `is_active`, and a change takes a boolean. In the round with everything
+set a read of `cloudflare_cloudforce_one_collection_item` also loses something.
 
 The other providers are tickets of their own, under UBI-394. Nothing is published
 until all of them work.
@@ -97,8 +91,7 @@ it's gone stale). Carries:
 - `internal/snapshot.MinBinaryVersion` stamped at generation time from the
   build's own `BinaryVersion` (ldflags target), not inferred from
   `schema_format` — a table keyed by format alone can't distinguish a
-  pre-fix from a post-fix snapshot at the same format number (AWS's own real
-  mixed-source case proved this).
+  pre-fix from a post-fix snapshot at the same format number.
 - `AssembleGroup` forces at least a Patch-level version bump when a prior
   snapshot's `MinBinaryVersion` differs from this build's, even if no member's
   own translated content changed — otherwise a regeneration whose only real

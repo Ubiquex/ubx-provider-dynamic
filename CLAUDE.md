@@ -4,7 +4,7 @@
 
 The generic provider binary `ubx` launches as a separate process over tfplugin
 v6 to serve any provider whose schema comes from OpenAPI (incl. Swagger 2.0,
-e.g. Kubernetes), CloudFormation, or Google Discovery Documents —
+e.g. Kubernetes), CloudFormation, or Google Discovery Documents:
 rather than a hand-written, per-vendor Terraform/OpenTofu provider binary.
 Coordinating repo: `github.com/ubiquex/ubiquex` (this binary is one of several
 pieces `ubx` acquires and launches; see that repo's own `provider/` package).
