@@ -64,6 +64,10 @@ type Own struct {
 	// destroyed, although it can be read: the value, or "" for any.
 	Gone map[string]string
 
+	// Policy, at the read of a policy, is what that and the write look like. It is nil for
+	// everything else.
+	Policy *Policy
+
 	// Work is what the answer says of work that goes on, or nil if the answer is
 	// the thing itself.
 	Work *Work

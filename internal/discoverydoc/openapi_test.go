@@ -359,3 +359,49 @@ func TestAFileIsNoJSON(t *testing.T) {
 		t.Errorf("the create takes %v", slices.Collect(maps.Keys(c)))
 	}
 }
+
+// Each policy has a path of its own, with the names that the thing has for its
+// parameters, and says how it is read and written.
+func TestWhereAPolicyIs(t *testing.T) {
+	const response = `"response": {"$ref": "Policy"}`
+	both := func(at, flat, query, get string) string {
+		return fmt.Sprintf(`"getIamPolicy": {"httpMethod": %s, "path": %[2]q, "flatPath": %[3]q, "parameters": {%[4]s}, %[5]s}, "setIamPolicy": {"httpMethod": "POST", "path": %[6]q, "flatPath": %[7]q, "request": {"$ref": "Set"}, %[5]s}`,
+			get, at+"getIamPolicy", flat+"getIamPolicy", query, response, at+"setIamPolicy", flat+"setIamPolicy")
+	}
+	const version = `"options.requestedPolicyVersion": {"type": "integer", "location": "query"}`
+	var d Document
+	err := json.Unmarshal([]byte(`{"name": "jobs", "rootUrl": "https://jobs.googleapis.com/", "servicePath": "", "schemas": {
+	 "Job": {"type": "object", "properties": {"name": {"type": "string"}}},
+	 "Policy": {"type": "object", "properties": {"bindings": {"type": "array", "items": {"$ref": "Binding"}}}}, "Binding": {"type": "object", "properties": {"condition": {"$ref": "Expr"}}}, "Expr": {"type": "object"},
+	 "Get": {"type": "object", "properties": {"options": {"$ref": "Options"}}}, "Options": {"type": "object", "properties": {"requestedPolicyVersion": {"type": "integer"}}},
+	 "Set": {"type": "object", "properties": {"policy": {"$ref": "Policy"}}}},
+	 "resources": {
+	  "jobs": {"methods": {"get": {"httpMethod": "GET", "path": "v1/{+name}", "flatPath": "v1/projects/{projectsId}/jobs/{jobsId}", "response": {"$ref": "Job"}}, `+both("v1/{+resource}:", "v1/projects/{projectsId}/jobs/{jobsId}:", version, `"GET"`)+`}},
+	  "organizations": {"methods": {`+both("v1/{+resource}:", "v1/organizations/{organizationsId}:", "", `"POST", "request": {"$ref": "Get"}`)+`}},
+	  "regionDisks": {"methods": {`+both("projects/{project}/regionDisks/{resource}/", "projects/{project}/regionDisks/{resource}/", "", `"GET"`)+`}},
+	  "buckets": {"methods": {"getIamPolicy": {"httpMethod": "GET", "path": "b/{bucket}/iam", `+response+`}, "setIamPolicy": {"httpMethod": "PUT", "path": "b/{bucket}/iam", "request": {"$ref": "Policy"}, `+response+`}}},
+	  "v1": {"methods": {`+both("v1/{+resource}:", "v1/{v1Id}:", version, `"GET"`)+`}},
+	  "half": {"methods": {"getIamPolicy": {"httpMethod": "GET", "path": "v1/half/{id}:getIamPolicy", `+response+`}}}}}`), &d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, err := d.OpenAPI()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]Policy{}
+	for _, path := range Policies(doc) {
+		got[path] = *OwnOf(doc.Paths.Value(path).Get).Policy
+	}
+	const query = "options.requestedPolicyVersion"
+	want := map[string]Policy{
+		"/v1/projects/{project}/jobs/{job_id}:getIamPolicy":          {Of: "/v1/projects/{project}/jobs/{job_id}", Query: query, Conditions: true, In: "policy"},
+		"/v1/organizations/{organization_id}:getIamPolicy":           {Of: "/v1/organizations/{organization_id}", Body: []string{"options", "requestedPolicyVersion"}, Conditions: true, In: "policy"},
+		"/projects/{project}/regionDisks/{region_disk}/getIamPolicy": {Of: "/projects/{project}/regionDisks/{region_disk}", In: "policy"},
+		"/b/{bucket}/iam":             {Of: "/b/{bucket}"},
+		"/v1/{resource}:getIamPolicy": {Of: "/v1/{resource}", Whole: true, Query: query, Conditions: true, In: "policy"},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("the policies are\n%+v, want\n%+v", got, want)
+	}
+}

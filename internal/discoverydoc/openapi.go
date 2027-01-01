@@ -55,6 +55,9 @@ func (d *Document) OpenAPI() (*openapi3.T, error) {
 		}
 		x.noName(name)
 	}
+	if err := x.policies(d.Resources); err != nil {
+		return nil, fmt.Errorf("the document of %s: %w", d.Name, err)
+	}
 	return x.out, nil
 }
 

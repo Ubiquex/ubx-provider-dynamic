@@ -1,18 +1,53 @@
 # The specs that the provider google is made from. go run ./cmd/spec-list google writes this file.
-# 515 documents are in the repository. 252 are here, and 263 are in google-left-out.txt:
+# 515 documents are in the repository. 253 are here, and 262 are in google-left-out.txt:
 #   23 ads: it is for advertising, and for measuring what people do
 #   10 data: it holds the data of an application, and not what an application runs on
-#   163 nothing: there is nothing in it that can be made, read and deleted
-#   4 only-there: another version of the API is used, and lacks something that this one has
-#   11 other-version: another version of the API is used, and has all that this one has
+#   156 nothing: there is nothing in it that can be made, read and deleted
+#   5 only-there: another version of the API is used, and lacks something that this one has
+#   13 other-version: another version of the API is used, and has all that this one has
 #   5 preview: only a preview version has it
 #   1 replaced: the service has a newer way to the same thing, and that one is used
-#   23 shop: it is for what is sold or published: apps, games, videos, goods, and places on a map
+#   26 shop: it is for what is sold or published: apps, games, videos, goods, and places on a map
 #   23 workspace: it is what people and companies have in Google Workspace
 # A line with a name is a spec, and the ones under it are its things: the address, the methods, and what a create has
 # to have. "published" is a document that the repository doesn't have. The one in the last snapshot is used again.
 commit	cc7e56b88b3c338aeddf5d7098d3d589bf017a0c
 google	discoveries/compute.v1.json
+	//compute.googleapis.com/compute/v1/locations/global/firewallPolicies/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/v1/projects/{}/global/backendBuckets/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/v1/projects/{}/global/backendServices/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/v1/projects/{}/global/firewallPolicies/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/v1/projects/{}/global/images/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/v1/projects/{}/global/instanceTemplates/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/v1/projects/{}/global/interconnectAttachmentGroups/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/v1/projects/{}/global/interconnectGroups/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/v1/projects/{}/global/licenseCodes/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/v1/projects/{}/global/licenses/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/v1/projects/{}/global/machineImages/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/v1/projects/{}/global/snapshots/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/v1/projects/{}/global/sslPolicies/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/v1/projects/{}/regions/{}/backendBuckets/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/v1/projects/{}/regions/{}/backendServices/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/v1/projects/{}/regions/{}/disks/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/v1/projects/{}/regions/{}/firewallPolicies/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/v1/projects/{}/regions/{}/instantSnapshotGroups/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/v1/projects/{}/regions/{}/instantSnapshots/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/v1/projects/{}/regions/{}/networkAttachments/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/v1/projects/{}/regions/{}/nodeTemplates/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/v1/projects/{}/regions/{}/resourcePolicies/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/v1/projects/{}/regions/{}/serviceAttachments/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/v1/projects/{}/regions/{}/snapshots/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/v1/projects/{}/regions/{}/sslPolicies/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/v1/projects/{}/regions/{}/subnetworks/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/v1/projects/{}/zones/{}/disks/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/v1/projects/{}/zones/{}/instances/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/v1/projects/{}/zones/{}/instantSnapshotGroups/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/v1/projects/{}/zones/{}/instantSnapshots/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/v1/projects/{}/zones/{}/nodeGroups/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/v1/projects/{}/zones/{}/reservations/{}/reservationBlocks/{}/reservationSubBlocks/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/v1/projects/{}/zones/{}/reservations/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/v1/projects/{}/zones/{}/reservations/{}/reservationBlocks/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/v1/projects/{}/zones/{}/storagePools/{}/getIamPolicy	get put
 	//compute.googleapis.com/compute/v1/locations/global/firewallPolicies/{}	delete get patch post
 	//compute.googleapis.com/compute/v1/locations/global/securityPolicies/{}	delete get patch post
 	//compute.googleapis.com/compute/v1/projects/{}/global/addresses/{}	delete get post	name
@@ -108,28 +143,49 @@ google	discoveries/compute.v1.json
 	//compute.googleapis.com/compute/v1/projects/{}/zones/{}/targetInstances/{}	delete get post
 	//compute.googleapis.com/compute/v1/projects/{}/zones/{}/vmExtensionPolicies/{}	delete get patch post	extensionPolicies name
 google_accesscontextmanager	discoveries/accesscontextmanager.v1.json
+	//accesscontextmanager.googleapis.com/v1/accessPolicies/{}:getIamPolicy	get put
 	//accesscontextmanager.googleapis.com/v1/accessPolicies/{}	delete get patch post	parent title
 	//accesscontextmanager.googleapis.com/v1/accessPolicies/{}/accessLevels/{}	delete get patch post
 	//accesscontextmanager.googleapis.com/v1/accessPolicies/{}/authorizedOrgsDescs/{}	delete get patch post
 	//accesscontextmanager.googleapis.com/v1/accessPolicies/{}/servicePerimeters/{}	delete get patch post
 	//accesscontextmanager.googleapis.com/v1/organizations/{}/gcpUserAccessBindings/{}	delete get patch post
 google_agentidentity	discoveries/agentidentity.v1.json
+	//agentidentity.googleapis.com/v1/projects/{}/locations/{}/authProviders/{}/authorizations/{}:getIamPolicy	get put
+	//agentidentity.googleapis.com/v1/projects/{}/locations/{}/authProviders/{}:getIamPolicy	get put
 	//agentidentity.googleapis.com/v1/projects/{}/locations/{}/authProviders/{}	delete get patch post	authProviderTypeParams
 google_agentidentity_v1alpha	discoveries/agentidentity.v1alpha.json
+	//agentidentity.googleapis.com/v1alpha/projects/{}/locations/{}/authProviders/{}/authorizations/{}:getIamPolicy	get put
+	//agentidentity.googleapis.com/v1alpha/projects/{}/locations/{}/authProviders/{}:getIamPolicy	get put
 	//agentidentity.googleapis.com/v1alpha/projects/{}/locations/{}/authProviders/{}	delete get patch post	authProviderTypeParams
 google_agentidentity_v1beta	discoveries/agentidentity.v1beta.json
+	//agentidentity.googleapis.com/v1beta/projects/{}/locations/{}/authProviders/{}/authorizations/{}:getIamPolicy	get put
+	//agentidentity.googleapis.com/v1beta/projects/{}/locations/{}/authProviders/{}:getIamPolicy	get put
 	//agentidentity.googleapis.com/v1beta/projects/{}/locations/{}/authProviders/{}	delete get patch post	authProviderTypeParams
 google_agentregistry	discoveries/agentregistry.v1.json
+	//agentregistry.googleapis.com/v1/projects/{}/locations/{}/aiApplications/{}:getIamPolicy	get put
+	//agentregistry.googleapis.com/v1/projects/{}/locations/{}/skills/{}:getIamPolicy	get put
 	//agentregistry.googleapis.com/v1/projects/{}/locations/{}/bindings/{}	delete get patch post	target
 	//agentregistry.googleapis.com/v1/projects/{}/locations/{}/services/{}	delete get patch post
 	//agentregistry.googleapis.com/v1/projects/{}/locations/{}/skills/{}	delete get patch post	targetState type
 	//agentregistry.googleapis.com/v1/projects/{}/locations/{}/skills/{}/revisions/{}	delete get post
 google_agentregistry_v1alpha	discoveries/agentregistry.v1alpha.json
+	//agentregistry.googleapis.com/v1alpha/projects/{}/locations/{}/aiApplications/{}:getIamPolicy	get put
+	//agentregistry.googleapis.com/v1alpha/projects/{}/locations/{}/skills/{}:getIamPolicy	get put
 	//agentregistry.googleapis.com/v1alpha/projects/{}/locations/{}/bindings/{}	delete get patch post	target
 	//agentregistry.googleapis.com/v1alpha/projects/{}/locations/{}/services/{}	delete get patch post
 	//agentregistry.googleapis.com/v1alpha/projects/{}/locations/{}/skills/{}	delete get patch post	targetState type
 	//agentregistry.googleapis.com/v1alpha/projects/{}/locations/{}/skills/{}/revisions/{}	delete get post
 google_aiplatform	discoveries/aiplatform.v1.json
+	//aiplatform.googleapis.com/v1/projects/{}/locations/{}/agents/{}:getIamPolicy	get put
+	//aiplatform.googleapis.com/v1/projects/{}/locations/{}/datasets/{}:getIamPolicy	get put
+	//aiplatform.googleapis.com/v1/projects/{}/locations/{}/featureGroups/{}:getIamPolicy	get put
+	//aiplatform.googleapis.com/v1/projects/{}/locations/{}/featureOnlineStores/{}/featureViews/{}:getIamPolicy	get put
+	//aiplatform.googleapis.com/v1/projects/{}/locations/{}/featureOnlineStores/{}:getIamPolicy	get put
+	//aiplatform.googleapis.com/v1/projects/{}/locations/{}/featurestores/{}/entityTypes/{}:getIamPolicy	get put
+	//aiplatform.googleapis.com/v1/projects/{}/locations/{}/featurestores/{}:getIamPolicy	get put
+	//aiplatform.googleapis.com/v1/projects/{}/locations/{}/models/{}:getIamPolicy	get put
+	//aiplatform.googleapis.com/v1/projects/{}/locations/{}/notebookRuntimeTemplates/{}:getIamPolicy	get put
+	//aiplatform.googleapis.com/v1/projects/{}/locations/{}/reasoningEngines/{}:getIamPolicy	get put
 	//aiplatform.googleapis.com/v1/datasets/{}	delete get patch post	displayName metadata metadataSchemaUri
 	//aiplatform.googleapis.com/v1/datasets/{}/datasetVersions/{}	delete get patch post
 	//aiplatform.googleapis.com/v1/projects/{}/locations/{}/agentAnomalyDetectionScopes/{}	delete get post	logBuckets observabilityBuckets
@@ -192,6 +248,18 @@ google_aiplatform	discoveries/aiplatform.v1.json
 	//aiplatform.googleapis.com/v1/reasoningEngines/{}/sandboxEnvironmentTemplates/{}	delete get post	displayName
 	//aiplatform.googleapis.com/v1/reasoningEngines/{}/sandboxEnvironments/{}	delete get post	displayName
 google_aiplatform_v1beta1	discoveries/aiplatform.v1beta1.json
+	//aiplatform.googleapis.com/v1beta1/projects/{}/locations/{}/agents/{}:getIamPolicy	get put
+	//aiplatform.googleapis.com/v1beta1/projects/{}/locations/{}/collaborativeProjects/{}:getIamPolicy	get put
+	//aiplatform.googleapis.com/v1beta1/projects/{}/locations/{}/datasets/{}:getIamPolicy	get put
+	//aiplatform.googleapis.com/v1beta1/projects/{}/locations/{}/endpoints/{}:getIamPolicy	get put
+	//aiplatform.googleapis.com/v1beta1/projects/{}/locations/{}/featureGroups/{}:getIamPolicy	get put
+	//aiplatform.googleapis.com/v1beta1/projects/{}/locations/{}/featureOnlineStores/{}/featureViews/{}:getIamPolicy	get put
+	//aiplatform.googleapis.com/v1beta1/projects/{}/locations/{}/featureOnlineStores/{}:getIamPolicy	get put
+	//aiplatform.googleapis.com/v1beta1/projects/{}/locations/{}/featurestores/{}/entityTypes/{}:getIamPolicy	get put
+	//aiplatform.googleapis.com/v1beta1/projects/{}/locations/{}/featurestores/{}:getIamPolicy	get put
+	//aiplatform.googleapis.com/v1beta1/projects/{}/locations/{}/models/{}:getIamPolicy	get put
+	//aiplatform.googleapis.com/v1beta1/projects/{}/locations/{}/notebookRuntimeTemplates/{}:getIamPolicy	get put
+	//aiplatform.googleapis.com/v1beta1/projects/{}/locations/{}/reasoningEngines/{}:getIamPolicy	get put
 	//aiplatform.googleapis.com/v1beta1/datasets/{}	delete get patch post	displayName metadata metadataSchemaUri
 	//aiplatform.googleapis.com/v1beta1/datasets/{}/datasetVersions/{}	delete get patch post
 	//aiplatform.googleapis.com/v1beta1/memoryBanks/{}/memories/{}	delete get patch post	scope
@@ -290,10 +358,15 @@ google_alloydb_v1beta	discoveries/alloydb.v1beta.json
 	//alloydb.googleapis.com/v1beta/projects/{}/locations/{}/clusters/{}/users/{}	delete get patch post
 	//alloydb.googleapis.com/v1beta/projects/{}/locations/{}/endpoints/{}	delete get patch post	endpointType targetInstances
 google_analyticshub	discoveries/analyticshub.v1.json
+	//analyticshub.googleapis.com/v1/projects/{}/locations/{}/dataExchanges/{}/listings/{}:getIamPolicy	get put
+	//analyticshub.googleapis.com/v1/projects/{}/locations/{}/dataExchanges/{}:getIamPolicy	get put
+	//analyticshub.googleapis.com/v1/projects/{}/locations/{}/subscriptions/{}:getIamPolicy	get put
 	//analyticshub.googleapis.com/v1/projects/{}/locations/{}/dataExchanges/{}	delete get patch post	displayName
 	//analyticshub.googleapis.com/v1/projects/{}/locations/{}/dataExchanges/{}/listings/{}	delete get patch post	displayName
 	//analyticshub.googleapis.com/v1/projects/{}/locations/{}/dataExchanges/{}/queryTemplates/{}	delete get patch post	displayName
 google_analyticshub_v1beta1	discoveries/analyticshub.v1beta1.json
+	//analyticshub.googleapis.com/v1beta1/projects/{}/locations/{}/dataExchanges/{}/listings/{}:getIamPolicy	get put
+	//analyticshub.googleapis.com/v1beta1/projects/{}/locations/{}/dataExchanges/{}:getIamPolicy	get put
 	//analyticshub.googleapis.com/v1beta1/projects/{}/locations/{}/dataExchanges/{}	delete get patch post	displayName
 	//analyticshub.googleapis.com/v1beta1/projects/{}/locations/{}/dataExchanges/{}/listings/{}	delete get patch post	bigqueryDataset displayName
 google_androiddeviceprovisioning	discoveries/androiddeviceprovisioning.v1.json
@@ -312,14 +385,23 @@ google_androidmanagement	discoveries/androidmanagement.v1.json
 	//androidmanagement.googleapis.com/v1/enterprises/{}/enrollmentTokens/{}	delete get post
 	//androidmanagement.googleapis.com/v1/enterprises/{}/webApps/{}	delete get patch post
 google_apigateway	discoveries/apigateway.v1.json
+	//apigateway.googleapis.com/v1/projects/{}/locations/{}/apis/{}/configs/{}:getIamPolicy	get put
+	//apigateway.googleapis.com/v1/projects/{}/locations/{}/apis/{}:getIamPolicy	get put
+	//apigateway.googleapis.com/v1/projects/{}/locations/{}/gateways/{}:getIamPolicy	get put
 	//apigateway.googleapis.com/v1/projects/{}/locations/{}/apis/{}	delete get patch post
 	//apigateway.googleapis.com/v1/projects/{}/locations/{}/apis/{}/configs/{}	delete get patch post
 	//apigateway.googleapis.com/v1/projects/{}/locations/{}/gateways/{}	delete get patch post	apiConfig
 google_apigateway_v1beta	discoveries/apigateway.v1beta.json
+	//apigateway.googleapis.com/v1beta/projects/{}/locations/{}/apis/{}/configs/{}:getIamPolicy	get put
+	//apigateway.googleapis.com/v1beta/projects/{}/locations/{}/apis/{}:getIamPolicy	get put
+	//apigateway.googleapis.com/v1beta/projects/{}/locations/{}/gateways/{}:getIamPolicy	get put
 	//apigateway.googleapis.com/v1beta/projects/{}/locations/{}/apis/{}	delete get patch post
 	//apigateway.googleapis.com/v1beta/projects/{}/locations/{}/apis/{}/configs/{}	delete get patch post
 	//apigateway.googleapis.com/v1beta/projects/{}/locations/{}/gateways/{}	delete get patch post	apiConfig
 google_apigee	discoveries/apigee.v1.json
+	//apigee.googleapis.com/v1/organizations/{}/environments/{}/deployments/{}:getIamPolicy	get put
+	//apigee.googleapis.com/v1/organizations/{}/environments/{}:getIamPolicy	get put
+	//apigee.googleapis.com/v1/organizations/{}/spaces/{}:getIamPolicy	get put
 	//apigee.googleapis.com/v1/organizations/{}	delete get post put	analyticsRegion runtimeType
 	//apigee.googleapis.com/v1/organizations/{}/analytics/datastores/{}	delete get post put	displayName
 	//apigee.googleapis.com/v1/organizations/{}/apimServiceExtensions/{}	delete get patch post	extensionProcessor lbForwardingRule network networkConfigs
@@ -404,24 +486,29 @@ google_appengine_v1beta	discoveries/appengine.v1beta.json
 	//appengine.googleapis.com/v1beta/projects/{}/locations/{}/applications/{}/authorizedCertificates/{}	delete get patch post
 	//appengine.googleapis.com/v1beta/projects/{}/locations/{}/applications/{}/domainMappings/{}	delete get patch post
 google_apphub	discoveries/apphub.v1.json
+	//apphub.googleapis.com/v1/projects/{}/locations/{}/applications/{}:getIamPolicy	get put
 	//apphub.googleapis.com/v1/projects/{}/locations/{}/applications/{}	delete get patch post	scope
 	//apphub.googleapis.com/v1/projects/{}/locations/{}/applications/{}/services/{}	delete get patch post	discoveredService
 	//apphub.googleapis.com/v1/projects/{}/locations/{}/applications/{}/workloads/{}	delete get patch post	discoveredWorkload
 	//apphub.googleapis.com/v1/projects/{}/locations/{}/serviceProjectAttachments/{}	delete get post	serviceProject
 google_apphub_v1alpha	discoveries/apphub.v1alpha.json
+	//apphub.googleapis.com/v1alpha/projects/{}/locations/{}/applications/{}:getIamPolicy	get put
 	//apphub.googleapis.com/v1alpha/projects/{}/locations/{}/applications/{}	delete get patch post	scope
 	//apphub.googleapis.com/v1alpha/projects/{}/locations/{}/applications/{}/services/{}	delete get patch post	discoveredService
 	//apphub.googleapis.com/v1alpha/projects/{}/locations/{}/applications/{}/workloads/{}	delete get patch post	discoveredWorkload
 	//apphub.googleapis.com/v1alpha/projects/{}/locations/{}/serviceProjectAttachments/{}	delete get post	serviceProject
 google_artifactregistry	discoveries/artifactregistry.v1.json
+	//artifactregistry.googleapis.com/v1/projects/{}/locations/{}/repositories/{}:getIamPolicy	get put
 	//artifactregistry.googleapis.com/v1/projects/{}/locations/{}/repositories/{}	delete get patch post
 	//artifactregistry.googleapis.com/v1/projects/{}/locations/{}/repositories/{}/attachments/{}	delete get post	files target
 	//artifactregistry.googleapis.com/v1/projects/{}/locations/{}/repositories/{}/packages/{}/tags/{}	delete get patch post
 	//artifactregistry.googleapis.com/v1/projects/{}/locations/{}/repositories/{}/rules/{}	delete get patch post
 google_artifactregistry_v1beta1	discoveries/artifactregistry.v1beta1.json
+	//artifactregistry.googleapis.com/v1beta1/projects/{}/locations/{}/repositories/{}:getIamPolicy	get put
 	//artifactregistry.googleapis.com/v1beta1/projects/{}/locations/{}/repositories/{}	delete get patch post
 	//artifactregistry.googleapis.com/v1beta1/projects/{}/locations/{}/repositories/{}/packages/{}/tags/{}	delete get patch post
 google_artifactregistry_v1beta2	discoveries/artifactregistry.v1beta2.json
+	//artifactregistry.googleapis.com/v1beta2/projects/{}/locations/{}/repositories/{}:getIamPolicy	get put
 	//artifactregistry.googleapis.com/v1beta2/projects/{}/locations/{}/repositories/{}	delete get patch post
 	//artifactregistry.googleapis.com/v1beta2/projects/{}/locations/{}/repositories/{}/packages/{}/tags/{}	delete get patch post
 google_assuredworkloads	discoveries/assuredworkloads.v1.json
@@ -429,6 +516,7 @@ google_assuredworkloads	discoveries/assuredworkloads.v1.json
 google_assuredworkloads_v1beta1	discoveries/assuredworkloads.v1beta1.json
 	//assuredworkloads.googleapis.com/v1beta1/organizations/{}/locations/{}/workloads/{}	delete get patch post	complianceRegime displayName
 google_backupdr	discoveries/backupdr.v1.json
+	//backupdr.googleapis.com/v1/projects/{}/locations/{}/managementServers/{}:getIamPolicy	get put
 	//backupdr.googleapis.com/v1/projects/{}/locations/{}/autoProtectionPolicies/{}	delete get patch post	backupPlanDetails criteria
 	//backupdr.googleapis.com/v1/projects/{}/locations/{}/backupPlanAssociations/{}	delete get patch post	backupPlan resource resourceType
 	//backupdr.googleapis.com/v1/projects/{}/locations/{}/backupPlans/{}	delete get patch post	backupVault resourceType
@@ -443,35 +531,57 @@ google_baremetalsolution	discoveries/baremetalsolution.v2.json
 google_batch	discoveries/batch.v1.json
 	//batch.googleapis.com/v1/projects/{}/locations/{}/jobs/{}	delete get post	taskGroups
 google_beyondcorp	discoveries/beyondcorp.v1.json
+	//beyondcorp.googleapis.com/v1/projects/{}/locations/{}/securityGateways/{}/applications/{}:getIamPolicy	get put
+	//beyondcorp.googleapis.com/v1/projects/{}/locations/{}/securityGateways/{}:getIamPolicy	get put
 	//beyondcorp.googleapis.com/v1/projects/{}/locations/{}/securityGateways/{}	delete get patch post
 	//beyondcorp.googleapis.com/v1/projects/{}/locations/{}/securityGateways/{}/applications/{}	delete get patch post
 google_beyondcorp_v1alpha	discoveries/beyondcorp.v1alpha.json
+	//beyondcorp.googleapis.com/v1alpha/projects/{}/locations/{}/securityGateways/{}/applications/{}:getIamPolicy	get put
+	//beyondcorp.googleapis.com/v1alpha/projects/{}/locations/{}/securityGateways/{}:getIamPolicy	get put
 	//beyondcorp.googleapis.com/v1alpha/projects/{}/locations/{}/securityGateways/{}	delete get patch post
 	//beyondcorp.googleapis.com/v1alpha/projects/{}/locations/{}/securityGateways/{}/applications/{}	delete get patch post
 google_biglake	discoveries/biglake.v1.json
+	//biglake.googleapis.com/v1/projects/{}/catalogs/{}/namespaces/{}/tables/{}:getIamPolicy	get put
+	//biglake.googleapis.com/v1/projects/{}/catalogs/{}/namespaces/{}/views/{}:getIamPolicy	get put
+	//biglake.googleapis.com/v1/projects/{}/catalogs/{}/namespaces/{}:getIamPolicy	get put
+	//biglake.googleapis.com/v1/projects/{}/catalogs/{}:getIamPolicy	get put
 	//biglake.googleapis.com/v1/projects/{}/locations/{}/catalogs/{}	delete get post
 	//biglake.googleapis.com/v1/projects/{}/locations/{}/catalogs/{}/databases/{}	delete get patch post
 	//biglake.googleapis.com/v1/projects/{}/locations/{}/catalogs/{}/databases/{}/tables/{}	delete get patch post
 google_bigquery	discoveries/bigquery.v2.json
+	//bigquery.googleapis.com/bigquery/v2/projects/{}/datasets/{}/routines/{}:getIamPolicy	get put
+	//bigquery.googleapis.com/bigquery/v2/projects/{}/datasets/{}/tables/{}:getIamPolicy	get put
 	//bigquery.googleapis.com/bigquery/v2/projects/{}/datasets/{}	delete get patch post	datasetReference
 	//bigquery.googleapis.com/bigquery/v2/projects/{}/datasets/{}/routines/{}	delete get post put	definitionBody routineReference routineType
 	//bigquery.googleapis.com/bigquery/v2/projects/{}/datasets/{}/tables/{}	delete get patch post	tableReference
 	//bigquery.googleapis.com/bigquery/v2/projects/{}/datasets/{}/tables/{}/rowAccessPolicies/{}	delete get post put	filterPredicate rowAccessPolicyReference
 	//bigquery.googleapis.com/bigquery/v2/projects/{}/jobs/{}	delete get post	configuration
 google_bigqueryconnection	discoveries/bigqueryconnection.v1.json
+	//bigqueryconnection.googleapis.com/v1/projects/{}/locations/{}/connections/{}:getIamPolicy	get put
 	//bigqueryconnection.googleapis.com/v1/projects/{}/locations/{}/connections/{}	delete get patch post
 google_bigqueryconnection_v1beta1	discoveries/bigqueryconnection.v1beta1.json
+	//bigqueryconnection.googleapis.com/v1beta1/projects/{}/locations/{}/connections/{}:getIamPolicy	get put
 	//bigqueryconnection.googleapis.com/v1beta1/projects/{}/locations/{}/connections/{}	delete get patch post
 google_bigquerydatapolicy	discoveries/bigquerydatapolicy.v2.json
+	//bigquerydatapolicy.googleapis.com/v2/projects/{}/locations/{}/dataPolicies/{}:getIamPolicy	get put
 	//bigquerydatapolicy.googleapis.com/v2/projects/{}/locations/{}/dataPolicies/{}	delete get patch post	dataPolicyType
 google_bigquerydatatransfer	discoveries/bigquerydatatransfer.v1.json
 	//bigquerydatatransfer.googleapis.com/v1/projects/{}/locations/{}/transferConfigs/{}	delete get patch post
 	//bigquerydatatransfer.googleapis.com/v1/projects/{}/transferConfigs/{}	delete get patch post
 google_bigqueryreservation	discoveries/bigqueryreservation.v1.json
+	//bigqueryreservation.googleapis.com/v1/projects/{}/locations/{}/reservations/{}/assignments/{}:getIamPolicy	get put
+	//bigqueryreservation.googleapis.com/v1/projects/{}/locations/{}/reservations/{}:getIamPolicy	get put
 	//bigqueryreservation.googleapis.com/v1/projects/{}/locations/{}/capacityCommitments/{}	delete get patch post
 	//bigqueryreservation.googleapis.com/v1/projects/{}/locations/{}/reservationGroups/{}	delete get patch post
 	//bigqueryreservation.googleapis.com/v1/projects/{}/locations/{}/reservations/{}	delete get patch post
 google_bigtableadmin	discoveries/bigtableadmin.v2.json
+	//bigtableadmin.googleapis.com/v2/projects/{}/instances/{}/clusters/{}/backups/{}:getIamPolicy	get put
+	//bigtableadmin.googleapis.com/v2/projects/{}/instances/{}/logicalViews/{}:getIamPolicy	get put
+	//bigtableadmin.googleapis.com/v2/projects/{}/instances/{}/materializedViews/{}:getIamPolicy	get put
+	//bigtableadmin.googleapis.com/v2/projects/{}/instances/{}/tables/{}/authorizedViews/{}:getIamPolicy	get put
+	//bigtableadmin.googleapis.com/v2/projects/{}/instances/{}/tables/{}/schemaBundles/{}:getIamPolicy	get put
+	//bigtableadmin.googleapis.com/v2/projects/{}/instances/{}/tables/{}:getIamPolicy	get put
+	//bigtableadmin.googleapis.com/v2/projects/{}/instances/{}:getIamPolicy	get put
 	//bigtableadmin.googleapis.com/v2/projects/{}/instances/{}	delete get patch post	displayName clusters
 	//bigtableadmin.googleapis.com/v2/projects/{}/instances/{}/appProfiles/{}	delete get patch post
 	//bigtableadmin.googleapis.com/v2/projects/{}/instances/{}/clusters/{}	delete get patch post
@@ -486,9 +596,13 @@ google_billingbudgets	discoveries/billingbudgets.v1.json
 google_billingbudgets_v1beta1	discoveries/billingbudgets.v1beta1.json
 	//billingbudgets.googleapis.com/v1beta1/billingAccounts/{}/budgets/{}	delete get patch post	amount
 google_binaryauthorization	discoveries/binaryauthorization.v1.json
+	//binaryauthorization.googleapis.com/v1/projects/{}/attestors/{}:getIamPolicy	get put
+	//binaryauthorization.googleapis.com/v1/projects/{}/policy:getIamPolicy	get put
 	//binaryauthorization.googleapis.com/v1/projects/{}/attestors/{}	delete get post put
 	//binaryauthorization.googleapis.com/v1/projects/{}/platforms/{}/policies/{}	delete get post
 google_binaryauthorization_v1beta1	discoveries/binaryauthorization.v1beta1.json
+	//binaryauthorization.googleapis.com/v1beta1/projects/{}/attestors/{}:getIamPolicy	get put
+	//binaryauthorization.googleapis.com/v1beta1/projects/{}/policy:getIamPolicy	get put
 	//binaryauthorization.googleapis.com/v1beta1/projects/{}/attestors/{}	delete get post put
 google_blockchainnodeengine	discoveries/blockchainnodeengine.v1.json
 	//blockchainnodeengine.googleapis.com/v1/projects/{}/locations/{}/blockchainNodes/{}	delete get patch post
@@ -528,7 +642,10 @@ google_chromemanagement	discoveries/chromemanagement.v1.json
 google_cloudasset	discoveries/cloudasset.v1.json
 	//cloudasset.googleapis.com/v1/{}/{}/feeds/{}	delete get patch post	feedOutputConfig name
 	//cloudasset.googleapis.com/v1/{}/{}/savedQueries/{}	delete get patch post
+google_cloudbilling	discoveries/cloudbilling.v1.json
+	//cloudbilling.googleapis.com/v1/billingAccounts/{}:getIamPolicy	get put
 google_cloudbuild	discoveries/cloudbuild.v2.json
+	//cloudbuild.googleapis.com/v2/projects/{}/locations/{}/connections/{}:getIamPolicy	get put
 	//cloudbuild.googleapis.com/v2/projects/{}/locations/{}/connections/{}	delete get patch post
 	//cloudbuild.googleapis.com/v2/projects/{}/locations/{}/connections/{}/repositories/{}	delete get post	remoteUri
 google_cloudbuild_v1	discoveries/cloudbuild.v1.json
@@ -548,16 +665,23 @@ google_cloudcontrolspartner	discoveries/cloudcontrolspartner.v1.json
 google_cloudcontrolspartner_v1beta	discoveries/cloudcontrolspartner.v1beta.json
 	//cloudcontrolspartner.googleapis.com/v1beta/organizations/{}/locations/{}/customers/{}	delete get patch post	displayName
 google_clouddeploy	discoveries/clouddeploy.v1.json
+	//clouddeploy.googleapis.com/v1/projects/{}/locations/{}/customTargetTypes/{}:getIamPolicy	get put
+	//clouddeploy.googleapis.com/v1/projects/{}/locations/{}/deliveryPipelines/{}:getIamPolicy	get put
+	//clouddeploy.googleapis.com/v1/projects/{}/locations/{}/deployPolicies/{}:getIamPolicy	get put
+	//clouddeploy.googleapis.com/v1/projects/{}/locations/{}/targets/{}:getIamPolicy	get put
 	//clouddeploy.googleapis.com/v1/projects/{}/locations/{}/customTargetTypes/{}	delete get patch post
 	//clouddeploy.googleapis.com/v1/projects/{}/locations/{}/deliveryPipelines/{}	delete get patch post
 	//clouddeploy.googleapis.com/v1/projects/{}/locations/{}/deliveryPipelines/{}/automations/{}	delete get patch post	rules selector serviceAccount
 	//clouddeploy.googleapis.com/v1/projects/{}/locations/{}/deployPolicies/{}	delete get patch post	rules selectors
 	//clouddeploy.googleapis.com/v1/projects/{}/locations/{}/targets/{}	delete get patch post
 google_cloudfunctions	discoveries/cloudfunctions.v2.json
+	//cloudfunctions.googleapis.com/v2/projects/{}/locations/{}/functions/{}:getIamPolicy	get put
 	//cloudfunctions.googleapis.com/v2/projects/{}/locations/{}/functions/{}	delete get patch post
 google_cloudfunctions_v2alpha	discoveries/cloudfunctions.v2alpha.json
+	//cloudfunctions.googleapis.com/v2alpha/projects/{}/locations/{}/functions/{}:getIamPolicy	get put
 	//cloudfunctions.googleapis.com/v2alpha/projects/{}/locations/{}/functions/{}	delete get patch post
 google_cloudfunctions_v2beta	discoveries/cloudfunctions.v2beta.json
+	//cloudfunctions.googleapis.com/v2beta/projects/{}/locations/{}/functions/{}:getIamPolicy	get put
 	//cloudfunctions.googleapis.com/v2beta/projects/{}/locations/{}/functions/{}	delete get patch post
 google_cloudidentity	discoveries/cloudidentity.v1.json
 	//cloudidentity.googleapis.com/v1/allowlistedDomains/{}	delete get post	domain
@@ -578,6 +702,11 @@ google_cloudidentity_v1beta1	discoveries/cloudidentity.v1beta1.json
 	//cloudidentity.googleapis.com/v1beta1/inboundSsoAssignments/{}	delete get patch post
 	//cloudidentity.googleapis.com/v1beta1/policies/{}	delete get patch post	policyQuery setting
 google_cloudkms	discoveries/cloudkms.v1.json
+	//cloudkms.googleapis.com/v1/projects/{}/locations/{}/ekmConfig:getIamPolicy	get put
+	//cloudkms.googleapis.com/v1/projects/{}/locations/{}/ekmConnections/{}:getIamPolicy	get put
+	//cloudkms.googleapis.com/v1/projects/{}/locations/{}/keyRings/{}/cryptoKeys/{}:getIamPolicy	get put
+	//cloudkms.googleapis.com/v1/projects/{}/locations/{}/keyRings/{}/importJobs/{}:getIamPolicy	get put
+	//cloudkms.googleapis.com/v1/projects/{}/locations/{}/keyRings/{}:getIamPolicy	get put
 	//cloudkms.googleapis.com/v1/projects/{}/locations/{}/keyRings/{}	delete get post
 	//cloudkms.googleapis.com/v1/projects/{}/locations/{}/keyRings/{}/cryptoKeys/{}	delete get patch post
 	//cloudkms.googleapis.com/v1/projects/{}/locations/{}/keyRings/{}/cryptoKeys/{}/cryptoKeyVersions/{}	delete get patch post
@@ -589,6 +718,11 @@ google_cloudnumberregistry	discoveries/cloudnumberregistry.v1alpha.json
 	//cloudnumberregistry.googleapis.com/v1alpha/projects/{}/locations/{}/realms/{}	delete get patch post	registryBook trafficType
 	//cloudnumberregistry.googleapis.com/v1alpha/projects/{}/locations/{}/registryBooks/{}	delete get patch post
 google_cloudresourcemanager	discoveries/cloudresourcemanager.v3.json
+	//cloudresourcemanager.googleapis.com/v3/folders/{}:getIamPolicy	get put
+	//cloudresourcemanager.googleapis.com/v3/organizations/{}:getIamPolicy	get put
+	//cloudresourcemanager.googleapis.com/v3/projects/{}:getIamPolicy	get put
+	//cloudresourcemanager.googleapis.com/v3/tagKeys/{}:getIamPolicy	get put
+	//cloudresourcemanager.googleapis.com/v3/tagValues/{}:getIamPolicy	get put
 	//cloudresourcemanager.googleapis.com/v3/folders/{}	delete get patch post	parent
 	//cloudresourcemanager.googleapis.com/v3/folders/{}/boundaries/{}	delete get patch post
 	//cloudresourcemanager.googleapis.com/v3/folders/{}/capabilityConfigs/{}	delete get patch post	types
@@ -600,8 +734,11 @@ google_cloudresourcemanager	discoveries/cloudresourcemanager.v3.json
 	//cloudresourcemanager.googleapis.com/v3/tagKeys/{}	delete get patch post	shortName
 	//cloudresourcemanager.googleapis.com/v3/tagValues/{}	delete get patch post	shortName
 google_cloudresourcemanager_v1beta1	discoveries/cloudresourcemanager.v1beta1.json
+	//cloudresourcemanager.googleapis.com/v1beta1/organizations/{}:getIamPolicy	get put
+	//cloudresourcemanager.googleapis.com/v1beta1/projects/{}:getIamPolicy	get put
 	//cloudresourcemanager.googleapis.com/v1beta1/projects/{}	delete get post put
 google_cloudresourcemanager_v2beta1	discoveries/cloudresourcemanager.v2beta1.json
+	//cloudresourcemanager.googleapis.com/v2/folders/{}:getIamPolicy	get put
 	//cloudresourcemanager.googleapis.com/v2/folders/{}	delete get patch post	parent
 google_cloudscheduler	discoveries/cloudscheduler.v1.json
 	//cloudscheduler.googleapis.com/v1/projects/{}/locations/{}/jobs/{}	delete get patch post
@@ -612,12 +749,15 @@ google_cloudsupport	discoveries/cloudsupport.v2.json
 google_cloudsupport_v2beta	discoveries/cloudsupport.v2beta.json
 	//cloudsupport.googleapis.com/v2beta/organizations/{}/supportEventSubscriptions/{}	delete get patch post	pubSubTopic
 google_cloudtasks	discoveries/cloudtasks.v2.json
+	//cloudtasks.googleapis.com/v2/projects/{}/locations/{}/queues/{}:getIamPolicy	get put
 	//cloudtasks.googleapis.com/v2/projects/{}/locations/{}/queues/{}	delete get patch post
 	//cloudtasks.googleapis.com/v2/projects/{}/locations/{}/queues/{}/tasks/{}	delete get post
 google_cloudtasks_v2beta2	discoveries/cloudtasks.v2beta2.json
+	//cloudtasks.googleapis.com/v2beta2/projects/{}/locations/{}/queues/{}:getIamPolicy	get put
 	//cloudtasks.googleapis.com/v2beta2/projects/{}/locations/{}/queues/{}	delete get patch post
 	//cloudtasks.googleapis.com/v2beta2/projects/{}/locations/{}/queues/{}/tasks/{}	delete get post
 google_cloudtasks_v2beta3	discoveries/cloudtasks.v2beta3.json
+	//cloudtasks.googleapis.com/v2beta3/projects/{}/locations/{}/queues/{}:getIamPolicy	get put
 	//cloudtasks.googleapis.com/v2beta3/projects/{}/locations/{}/queues/{}	delete get patch post
 	//cloudtasks.googleapis.com/v2beta3/projects/{}/locations/{}/queues/{}/tasks/{}	delete get post
 google_composer	discoveries/composer.v1.json
@@ -629,6 +769,44 @@ google_composer_v1beta1	discoveries/composer.v1beta1.json
 	//composer.googleapis.com/v1beta1/projects/{}/locations/{}/environments/{}/userWorkloadsConfigMaps/{}	delete get post put
 	//composer.googleapis.com/v1beta1/projects/{}/locations/{}/environments/{}/userWorkloadsSecrets/{}	delete get post put
 google_compute_alpha	discoveries/compute.alpha.json
+	//compute.googleapis.com/compute/alpha/locations/global/firewallPolicies/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/alpha/projects/{}/global/backendBuckets/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/alpha/projects/{}/global/backendServices/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/alpha/projects/{}/global/firewallPolicies/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/alpha/projects/{}/global/images/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/alpha/projects/{}/global/instanceTemplates/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/alpha/projects/{}/global/interconnectAttachmentGroups/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/alpha/projects/{}/global/interconnectGroups/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/alpha/projects/{}/global/interconnects/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/alpha/projects/{}/global/licenseCodes/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/alpha/projects/{}/global/licenses/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/alpha/projects/{}/global/machineImages/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/alpha/projects/{}/global/recoverableSnapshots/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/alpha/projects/{}/global/snapshotGroups/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/alpha/projects/{}/global/snapshots/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/alpha/projects/{}/global/sslPolicies/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/alpha/projects/{}/regions/{}/backendBuckets/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/alpha/projects/{}/regions/{}/backendServices/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/alpha/projects/{}/regions/{}/disks/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/alpha/projects/{}/regions/{}/firewallPolicies/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/alpha/projects/{}/regions/{}/instantSnapshotGroups/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/alpha/projects/{}/regions/{}/instantSnapshots/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/alpha/projects/{}/regions/{}/interconnectAttachments/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/alpha/projects/{}/regions/{}/networkAttachments/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/alpha/projects/{}/regions/{}/nodeTemplates/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/alpha/projects/{}/regions/{}/recoverableSnapshots/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/alpha/projects/{}/regions/{}/resourcePolicies/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/alpha/projects/{}/regions/{}/serviceAttachments/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/alpha/projects/{}/regions/{}/snapshots/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/alpha/projects/{}/regions/{}/sslPolicies/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/alpha/projects/{}/regions/{}/subnetworks/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/alpha/projects/{}/zones/{}/disks/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/alpha/projects/{}/zones/{}/instances/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/alpha/projects/{}/zones/{}/instantSnapshotGroups/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/alpha/projects/{}/zones/{}/instantSnapshots/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/alpha/projects/{}/zones/{}/nodeGroups/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/alpha/projects/{}/zones/{}/reservations/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/alpha/projects/{}/zones/{}/storagePools/{}/getIamPolicy	get put
 	//compute.googleapis.com/compute/alpha/folders/{}/global/vmExtensionPolicies/{}	delete get patch post	extensionPolicies rolloutOperation
 	//compute.googleapis.com/compute/alpha/folders/{}/zones/{}/vmExtensionPolicies/{}	delete get patch post	extensionPolicies name
 	//compute.googleapis.com/compute/alpha/locations/global/firewallPolicies/{}	delete get patch post
@@ -736,6 +914,43 @@ google_compute_alpha	discoveries/compute.alpha.json
 	//compute.googleapis.com/compute/alpha/projects/{}/zones/{}/targetInstances/{}	delete get post
 	//compute.googleapis.com/compute/alpha/projects/{}/zones/{}/vmExtensionPolicies/{}	delete get patch post	extensionPolicies name
 google_compute_beta	discoveries/compute.beta.json
+	//compute.googleapis.com/compute/beta/locations/global/firewallPolicies/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/beta/projects/{}/global/backendBuckets/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/beta/projects/{}/global/backendServices/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/beta/projects/{}/global/firewallPolicies/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/beta/projects/{}/global/images/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/beta/projects/{}/global/instanceTemplates/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/beta/projects/{}/global/interconnectAttachmentGroups/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/beta/projects/{}/global/interconnectGroups/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/beta/projects/{}/global/licenseCodes/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/beta/projects/{}/global/licenses/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/beta/projects/{}/global/machineImages/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/beta/projects/{}/global/recoverableSnapshots/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/beta/projects/{}/global/snapshotGroups/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/beta/projects/{}/global/snapshots/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/beta/projects/{}/global/sslPolicies/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/beta/projects/{}/regions/{}/backendBuckets/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/beta/projects/{}/regions/{}/backendServices/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/beta/projects/{}/regions/{}/disks/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/beta/projects/{}/regions/{}/firewallPolicies/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/beta/projects/{}/regions/{}/instantSnapshotGroups/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/beta/projects/{}/regions/{}/instantSnapshots/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/beta/projects/{}/regions/{}/networkAttachments/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/beta/projects/{}/regions/{}/nodeTemplates/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/beta/projects/{}/regions/{}/resourcePolicies/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/beta/projects/{}/regions/{}/serviceAttachments/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/beta/projects/{}/regions/{}/snapshots/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/beta/projects/{}/regions/{}/sslPolicies/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/beta/projects/{}/regions/{}/subnetworks/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/beta/projects/{}/zones/{}/disks/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/beta/projects/{}/zones/{}/instances/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/beta/projects/{}/zones/{}/instantSnapshotGroups/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/beta/projects/{}/zones/{}/instantSnapshots/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/beta/projects/{}/zones/{}/nodeGroups/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/beta/projects/{}/zones/{}/reservations/{}/reservationBlocks/{}/reservationSubBlocks/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/beta/projects/{}/zones/{}/reservations/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/beta/projects/{}/zones/{}/reservations/{}/reservationBlocks/{}/getIamPolicy	get put
+	//compute.googleapis.com/compute/beta/projects/{}/zones/{}/storagePools/{}/getIamPolicy	get put
 	//compute.googleapis.com/compute/beta/locations/global/firewallPolicies/{}	delete get patch post
 	//compute.googleapis.com/compute/beta/locations/global/securityPolicies/{}	delete get patch post
 	//compute.googleapis.com/compute/beta/organizations/{}/global/rolloutPlans/{}	delete get post	name waves
@@ -836,10 +1051,13 @@ google_compute_beta	discoveries/compute.beta.json
 	//compute.googleapis.com/compute/beta/projects/{}/zones/{}/targetInstances/{}	delete get post
 	//compute.googleapis.com/compute/beta/projects/{}/zones/{}/vmExtensionPolicies/{}	delete get patch post	extensionPolicies name
 google_config	discoveries/config.v1.json
+	//config.googleapis.com/v1/projects/{}/locations/{}/deployments/{}:getIamPolicy	get put
 	//config.googleapis.com/v1/projects/{}/locations/{}/deploymentGroups/{}	delete get patch post
 	//config.googleapis.com/v1/projects/{}/locations/{}/deployments/{}	delete get patch post	serviceAccount
 	//config.googleapis.com/v1/projects/{}/locations/{}/previews/{}	delete get post	serviceAccount
 google_connectors	discoveries/connectors.v1.json
+	//connectors.googleapis.com/v1/projects/{}/locations/{}/connections/{}:getIamPolicy	get put
+	//connectors.googleapis.com/v1/projects/{}/locations/{}/providers/{}:getIamPolicy	get put
 	//connectors.googleapis.com/v1/projects/{}/locations/global/customConnectors/{}	delete get patch post	customConnectorType
 	//connectors.googleapis.com/v1/projects/{}/locations/global/managedZones/{}	delete get patch post	dns targetProject targetVpc
 	//connectors.googleapis.com/v1/projects/{}/locations/{}/connections/{}	delete get patch post	connectorVersion
@@ -849,6 +1067,7 @@ google_connectors	discoveries/connectors.v1.json
 google_contactcenteraiplatform	discoveries/contactcenteraiplatform.v1alpha1.json
 	//contactcenteraiplatform.googleapis.com/v1alpha1/projects/{}/locations/{}/contactCenters/{}	delete get patch post	customerDomainPrefix displayName
 google_contactcenterinsights	discoveries/contactcenterinsights.v1.json
+	//contactcenterinsights.googleapis.com/v1/projects/{}/locations/{}/authorizedViewSets/{}/authorizedViews/{}:getIamPolicy	get put
 	//contactcenterinsights.googleapis.com/v1/projects/{}/locations/{}/analysisRules/{}	delete get patch post
 	//contactcenterinsights.googleapis.com/v1/projects/{}/locations/{}/assessmentRules/{}	delete get patch post
 	//contactcenterinsights.googleapis.com/v1/projects/{}/locations/{}/authorizedViewSets/{}	delete get patch post
@@ -883,24 +1102,39 @@ google_container_v1beta1	discoveries/container.v1beta1.json
 	//container.googleapis.com/v1beta1/projects/{}/locations/{}/clusters/{}	delete get post put
 	//container.googleapis.com/v1beta1/projects/{}/locations/{}/clusters/{}/nodePools/{}	delete get post put
 google_containeranalysis	discoveries/containeranalysis.v1.json
+	//containeranalysis.googleapis.com/v1/projects/{}/locations/{}/notes/{}:getIamPolicy	get put
+	//containeranalysis.googleapis.com/v1/projects/{}/locations/{}/occurrences/{}:getIamPolicy	get put
+	//containeranalysis.googleapis.com/v1/projects/{}/notes/{}:getIamPolicy	get put
+	//containeranalysis.googleapis.com/v1/projects/{}/occurrences/{}:getIamPolicy	get put
 	//containeranalysis.googleapis.com/v1/projects/{}/locations/{}/notes/{}	delete get patch post
 	//containeranalysis.googleapis.com/v1/projects/{}/locations/{}/occurrences/{}	delete get patch post	noteName resourceUri
 	//containeranalysis.googleapis.com/v1/projects/{}/notes/{}	delete get patch post
 	//containeranalysis.googleapis.com/v1/projects/{}/occurrences/{}	delete get patch post	noteName resourceUri
 google_containeranalysis_v1alpha1	discoveries/containeranalysis.v1alpha1.json
+	//containeranalysis.googleapis.com/v1alpha1/projects/{}/notes/{}:getIamPolicy	get put
+	//containeranalysis.googleapis.com/v1alpha1/projects/{}/occurrences/{}:getIamPolicy	get put
+	//containeranalysis.googleapis.com/v1alpha1/providers/{}/notes/{}:getIamPolicy	get put
 	//containeranalysis.googleapis.com/v1alpha1/projects/{}/notes/{}	delete get patch post
 	//containeranalysis.googleapis.com/v1alpha1/projects/{}/occurrences/{}	delete get patch post
 	//containeranalysis.googleapis.com/v1alpha1/providers/{}/notes/{}	delete get patch post
 google_containeranalysis_v1beta1	discoveries/containeranalysis.v1beta1.json
+	//containeranalysis.googleapis.com/v1beta1/projects/{}/locations/{}/notes/{}:getIamPolicy	get put
+	//containeranalysis.googleapis.com/v1beta1/projects/{}/locations/{}/occurrences/{}:getIamPolicy	get put
+	//containeranalysis.googleapis.com/v1beta1/projects/{}/notes/{}:getIamPolicy	get put
+	//containeranalysis.googleapis.com/v1beta1/projects/{}/occurrences/{}:getIamPolicy	get put
 	//containeranalysis.googleapis.com/v1beta1/projects/{}/locations/{}/notes/{}	delete get patch post
 	//containeranalysis.googleapis.com/v1beta1/projects/{}/locations/{}/occurrences/{}	delete get patch post	noteName resource
 	//containeranalysis.googleapis.com/v1beta1/projects/{}/notes/{}	delete get patch post
 	//containeranalysis.googleapis.com/v1beta1/projects/{}/occurrences/{}	delete get patch post	noteName resource
 google_contentwarehouse	published
 google_datacatalog	discoveries/datacatalog.v1.json
+	//datacatalog.googleapis.com/v1/projects/{}/locations/{}/taxonomies/{}/policyTags/{}:getIamPolicy	get put
+	//datacatalog.googleapis.com/v1/projects/{}/locations/{}/taxonomies/{}:getIamPolicy	get put
 	//datacatalog.googleapis.com/v1/projects/{}/locations/{}/taxonomies/{}	delete get patch post	displayName
 	//datacatalog.googleapis.com/v1/projects/{}/locations/{}/taxonomies/{}/policyTags/{}	delete get patch post	displayName
 google_datacatalog_v1beta1	discoveries/datacatalog.v1beta1.json
+	//datacatalog.googleapis.com/v1beta1/projects/{}/locations/{}/taxonomies/{}/policyTags/{}:getIamPolicy	get put
+	//datacatalog.googleapis.com/v1beta1/projects/{}/locations/{}/taxonomies/{}:getIamPolicy	get put
 	//datacatalog.googleapis.com/v1beta1/projects/{}/locations/{}/taxonomies/{}	delete get patch post	displayName
 	//datacatalog.googleapis.com/v1beta1/projects/{}/locations/{}/taxonomies/{}/policyTags/{}	delete get patch post	displayName
 google_dataflow	discoveries/dataflow.v1b3.json
@@ -908,6 +1142,10 @@ google_dataflow	discoveries/dataflow.v1b3.json
 	//dataflow.googleapis.com/v1b3/organizations/{}/locations/{}/configStoreSettings/{}	delete get post	value
 	//dataflow.googleapis.com/v1b3/projects/{}/locations/{}/configStoreSettings/{}	delete get post	value
 google_dataform	discoveries/dataform.v1.json
+	//dataform.googleapis.com/v1/projects/{}/locations/{}/folders/{}:getIamPolicy	get put
+	//dataform.googleapis.com/v1/projects/{}/locations/{}/repositories/{}/workspaces/{}:getIamPolicy	get put
+	//dataform.googleapis.com/v1/projects/{}/locations/{}/repositories/{}:getIamPolicy	get put
+	//dataform.googleapis.com/v1/projects/{}/locations/{}/teamFolders/{}:getIamPolicy	get put
 	//dataform.googleapis.com/v1/projects/{}/locations/{}/folders/{}	delete get patch post	displayName
 	//dataform.googleapis.com/v1/projects/{}/locations/{}/repositories/{}	delete get patch post
 	//dataform.googleapis.com/v1/projects/{}/locations/{}/repositories/{}/releaseConfigs/{}	delete get patch post	gitCommitish
@@ -916,6 +1154,10 @@ google_dataform	discoveries/dataform.v1.json
 	//dataform.googleapis.com/v1/projects/{}/locations/{}/repositories/{}/workspaces/{}	delete get post
 	//dataform.googleapis.com/v1/projects/{}/locations/{}/teamFolders/{}	delete get patch post	displayName
 google_dataform_v1beta1	discoveries/dataform.v1beta1.json
+	//dataform.googleapis.com/v1beta1/projects/{}/locations/{}/folders/{}:getIamPolicy	get put
+	//dataform.googleapis.com/v1beta1/projects/{}/locations/{}/repositories/{}/workspaces/{}:getIamPolicy	get put
+	//dataform.googleapis.com/v1beta1/projects/{}/locations/{}/repositories/{}:getIamPolicy	get put
+	//dataform.googleapis.com/v1beta1/projects/{}/locations/{}/teamFolders/{}:getIamPolicy	get put
 	//dataform.googleapis.com/v1beta1/projects/{}/locations/{}/folders/{}	delete get patch post	displayName
 	//dataform.googleapis.com/v1beta1/projects/{}/locations/{}/repositories/{}	delete get patch post
 	//dataform.googleapis.com/v1beta1/projects/{}/locations/{}/repositories/{}/releaseConfigs/{}	delete get patch post	gitCommitish
@@ -924,25 +1166,56 @@ google_dataform_v1beta1	discoveries/dataform.v1beta1.json
 	//dataform.googleapis.com/v1beta1/projects/{}/locations/{}/repositories/{}/workspaces/{}	delete get post
 	//dataform.googleapis.com/v1beta1/projects/{}/locations/{}/teamFolders/{}	delete get patch post	displayName
 google_datafusion	discoveries/datafusion.v1.json
+	//datafusion.googleapis.com/v1/projects/{}/locations/{}/instances/{}:getIamPolicy	get put
 	//datafusion.googleapis.com/v1/projects/{}/locations/{}/instances/{}	delete get patch post	type
 google_datafusion_v1beta1	discoveries/datafusion.v1beta1.json
+	//datafusion.googleapis.com/v1beta1/projects/{}/locations/{}/instances/{}/namespaces/{}:getIamPolicy	get put
+	//datafusion.googleapis.com/v1beta1/projects/{}/locations/{}/instances/{}:getIamPolicy	get put
 	//datafusion.googleapis.com/v1beta1/projects/{}/locations/{}/instances/{}	delete get patch post	type
 google_datalineage	discoveries/datalineage.v1.json
 	//datalineage.googleapis.com/v1/projects/{}/locations/{}/processes/{}	delete get patch post
 	//datalineage.googleapis.com/v1/projects/{}/locations/{}/processes/{}/runs/{}	delete get patch post	startTime state
 	//datalineage.googleapis.com/v1/projects/{}/locations/{}/processes/{}/runs/{}/lineageEvents/{}	delete get post	startTime
 google_datamigration	discoveries/datamigration.v1.json
+	//datamigration.googleapis.com/v1/projects/{}/locations/{}/connectionProfiles/{}:getIamPolicy	get put
+	//datamigration.googleapis.com/v1/projects/{}/locations/{}/conversionWorkspaces/{}:getIamPolicy	get put
+	//datamigration.googleapis.com/v1/projects/{}/locations/{}/migrationJobs/{}/objects/{}:getIamPolicy	get put
+	//datamigration.googleapis.com/v1/projects/{}/locations/{}/migrationJobs/{}:getIamPolicy	get put
+	//datamigration.googleapis.com/v1/projects/{}/locations/{}/privateConnections/{}:getIamPolicy	get put
 	//datamigration.googleapis.com/v1/projects/{}/locations/{}/connectionProfiles/{}	delete get patch post
 	//datamigration.googleapis.com/v1/projects/{}/locations/{}/conversionWorkspaces/{}	delete get patch post	destination source
 	//datamigration.googleapis.com/v1/projects/{}/locations/{}/conversionWorkspaces/{}/mappingRules/{}	delete get post	filter ruleOrder ruleScope
 	//datamigration.googleapis.com/v1/projects/{}/locations/{}/migrationJobs/{}	delete get patch post	destination source type
 	//datamigration.googleapis.com/v1/projects/{}/locations/{}/privateConnections/{}	delete get post
 google_datamigration_v1beta1	discoveries/datamigration.v1beta1.json
+	//datamigration.googleapis.com/v1beta1/projects/{}/locations/{}/connectionProfiles/{}:getIamPolicy	get put
+	//datamigration.googleapis.com/v1beta1/projects/{}/locations/{}/migrationJobs/{}:getIamPolicy	get put
 	//datamigration.googleapis.com/v1beta1/projects/{}/locations/{}/connectionProfiles/{}	delete get patch post
 	//datamigration.googleapis.com/v1beta1/projects/{}/locations/{}/migrationJobs/{}	delete get patch post	destination source type
 google_datapipelines	discoveries/datapipelines.v1.json
 	//datapipelines.googleapis.com/v1/projects/{}/locations/{}/pipelines/{}	delete get patch post	displayName state type
 google_dataplex	discoveries/dataplex.v1.json
+	//dataplex.googleapis.com/v1/organizations/{}/locations/{}/encryptionConfigs/{}:getIamPolicy	get put
+	//dataplex.googleapis.com/v1/projects/{}/locations/{}/agentTasks/{}:getIamPolicy	get put
+	//dataplex.googleapis.com/v1/projects/{}/locations/{}/aspectTypes/{}:getIamPolicy	get put
+	//dataplex.googleapis.com/v1/projects/{}/locations/{}/changeRequests/{}:getIamPolicy	get put
+	//dataplex.googleapis.com/v1/projects/{}/locations/{}/dataAttributeBindings/{}:getIamPolicy	get put
+	//dataplex.googleapis.com/v1/projects/{}/locations/{}/dataDomains/{}:getIamPolicy	get put
+	//dataplex.googleapis.com/v1/projects/{}/locations/{}/dataProducts/{}:getIamPolicy	get put
+	//dataplex.googleapis.com/v1/projects/{}/locations/{}/dataScans/{}:getIamPolicy	get put
+	//dataplex.googleapis.com/v1/projects/{}/locations/{}/dataTaxonomies/{}/attributes/{}:getIamPolicy	get put
+	//dataplex.googleapis.com/v1/projects/{}/locations/{}/dataTaxonomies/{}:getIamPolicy	get put
+	//dataplex.googleapis.com/v1/projects/{}/locations/{}/entryGroups/{}:getIamPolicy	get put
+	//dataplex.googleapis.com/v1/projects/{}/locations/{}/entryLinkTypes/{}:getIamPolicy	get put
+	//dataplex.googleapis.com/v1/projects/{}/locations/{}/entryTypes/{}:getIamPolicy	get put
+	//dataplex.googleapis.com/v1/projects/{}/locations/{}/glossaries/{}/categories/{}:getIamPolicy	get put
+	//dataplex.googleapis.com/v1/projects/{}/locations/{}/glossaries/{}/terms/{}:getIamPolicy	get put
+	//dataplex.googleapis.com/v1/projects/{}/locations/{}/glossaries/{}:getIamPolicy	get put
+	//dataplex.googleapis.com/v1/projects/{}/locations/{}/governanceRules/{}:getIamPolicy	get put
+	//dataplex.googleapis.com/v1/projects/{}/locations/{}/lakes/{}/tasks/{}:getIamPolicy	get put
+	//dataplex.googleapis.com/v1/projects/{}/locations/{}/lakes/{}/zones/{}:getIamPolicy	get put
+	//dataplex.googleapis.com/v1/projects/{}/locations/{}/lakes/{}/zones/{}/assets/{}:getIamPolicy	get put
+	//dataplex.googleapis.com/v1/projects/{}/locations/{}/lakes/{}:getIamPolicy	get put
 	//dataplex.googleapis.com/v1/organizations/{}/locations/{}/encryptionConfigs/{}	delete get patch post
 	//dataplex.googleapis.com/v1/projects/{}/locations/{}/aspectTypes/{}	delete get patch post	metadataTemplate
 	//dataplex.googleapis.com/v1/projects/{}/locations/{}/dataDomains/{}	delete get patch post	contacts displayName
@@ -966,6 +1239,13 @@ google_dataplex	discoveries/dataplex.v1.json
 	//dataplex.googleapis.com/v1/projects/{}/locations/{}/lakes/{}/zones/{}/entities/{}/partitions/{}	delete get post	location values
 	//dataplex.googleapis.com/v1/projects/{}/locations/{}/metadataFeeds/{}	delete get patch post	scope
 google_dataproc	discoveries/dataproc.v1.json
+	//dataproc.googleapis.com/v1/projects/{}/regions/{}/clusters/{}:getIamPolicy	get put
+	//dataproc.googleapis.com/v1/projects/{}/regions/{}/jobs/{}:getIamPolicy	get put
+	//dataproc.googleapis.com/v1/projects/{}/locations/{}/autoscalingPolicies/{}:getIamPolicy	get put
+	//dataproc.googleapis.com/v1/projects/{}/locations/{}/workflowTemplates/{}:getIamPolicy	get put
+	//dataproc.googleapis.com/v1/projects/{}/regions/{}/autoscalingPolicies/{}:getIamPolicy	get put
+	//dataproc.googleapis.com/v1/projects/{}/regions/{}/operations/{}:getIamPolicy	get put
+	//dataproc.googleapis.com/v1/projects/{}/regions/{}/workflowTemplates/{}:getIamPolicy	get put
 	//dataproc.googleapis.com/v1/projects/{}/regions/{}/clusters/{}	delete get patch post	clusterName projectId
 	//dataproc.googleapis.com/v1/projects/{}/locations/{}/autoscalingPolicies/{}	delete get post put	id workerConfig
 	//dataproc.googleapis.com/v1/projects/{}/locations/{}/batches/{}	delete get post
@@ -987,12 +1267,15 @@ google_datastream_v1alpha1	discoveries/datastream.v1alpha1.json
 	//datastream.googleapis.com/v1alpha1/projects/{}/locations/{}/privateConnections/{}/routes/{}	delete get post	destinationAddress displayName
 	//datastream.googleapis.com/v1alpha1/projects/{}/locations/{}/streams/{}	delete get patch post	destinationConfig displayName sourceConfig
 google_deploymentmanager	discoveries/deploymentmanager.v2.json
+	//deploymentmanager.googleapis.com/deploymentmanager/v2/projects/{}/global/deployments/{}/getIamPolicy	get put
 	//deploymentmanager.googleapis.com/deploymentmanager/v2/projects/{}/global/deployments/{}	delete get patch post
 google_deploymentmanager_alpha	discoveries/deploymentmanager.alpha.json
+	//deploymentmanager.googleapis.com/deploymentmanager/alpha/projects/{}/global/deployments/{}/getIamPolicy	get put
 	//deploymentmanager.googleapis.com/deploymentmanager/alpha/projects/{}/global/compositeTypes/{}	delete get patch post
 	//deploymentmanager.googleapis.com/deploymentmanager/alpha/projects/{}/global/deployments/{}	delete get patch post
 	//deploymentmanager.googleapis.com/deploymentmanager/alpha/projects/{}/global/typeProviders/{}	delete get patch post
 google_deploymentmanager_v2beta	discoveries/deploymentmanager.v2beta.json
+	//deploymentmanager.googleapis.com/deploymentmanager/v2beta/projects/{}/global/deployments/{}/getIamPolicy	get put
 	//deploymentmanager.googleapis.com/deploymentmanager/v2beta/projects/{}/global/compositeTypes/{}	delete get patch post
 	//deploymentmanager.googleapis.com/deploymentmanager/v2beta/projects/{}/global/deployments/{}	delete get patch post
 	//deploymentmanager.googleapis.com/deploymentmanager/v2beta/projects/{}/global/typeProviders/{}	delete get patch post
@@ -1074,6 +1357,10 @@ google_dialogflow_v3beta1	discoveries/dialogflow.v3beta1.json
 	//dialogflow.googleapis.com/v3beta1/projects/{}/locations/{}/agents/{}/webhooks/{}	delete get patch post
 	//dialogflow.googleapis.com/v3beta1/projects/{}/locations/{}/securitySettings/{}	delete get patch post
 google_discoveryengine	discoveries/discoveryengine.v1.json
+	//discoveryengine.googleapis.com/v1/projects/{}/locations/{}/collections/{}/dataStores/{}:getIamPolicy	get put
+	//discoveryengine.googleapis.com/v1/projects/{}/locations/{}/collections/{}/engines/{}:getIamPolicy	get put
+	//discoveryengine.googleapis.com/v1/projects/{}/locations/{}/collections/{}:getIamPolicy	get put
+	//discoveryengine.googleapis.com/v1/projects/{}/locations/{}/dataStores/{}:getIamPolicy	get put
 	//discoveryengine.googleapis.com/v1/projects/{}/locations/{}/collections/{}/dataStores/{}	delete get patch post	displayName
 	//discoveryengine.googleapis.com/v1/projects/{}/locations/{}/collections/{}/dataStores/{}/branches/{}/documents/{}	delete get patch post
 	//discoveryengine.googleapis.com/v1/projects/{}/locations/{}/collections/{}/dataStores/{}/controls/{}	delete get patch post	displayName solutionType
@@ -1099,6 +1386,10 @@ google_discoveryengine	discoveries/discoveryengine.v1.json
 	//discoveryengine.googleapis.com/v1/projects/{}/locations/{}/dataStores/{}/siteSearchEngine/targetSites/{}	delete get patch post	providedUriPattern
 	//discoveryengine.googleapis.com/v1/projects/{}/locations/{}/identityMappingStores/{}	delete get post
 google_discoveryengine_v1alpha	discoveries/discoveryengine.v1alpha.json
+	//discoveryengine.googleapis.com/v1alpha/projects/{}/locations/{}/collections/{}/dataStores/{}:getIamPolicy	get put
+	//discoveryengine.googleapis.com/v1alpha/projects/{}/locations/{}/collections/{}/engines/{}:getIamPolicy	get put
+	//discoveryengine.googleapis.com/v1alpha/projects/{}/locations/{}/collections/{}:getIamPolicy	get put
+	//discoveryengine.googleapis.com/v1alpha/projects/{}/locations/{}/dataStores/{}:getIamPolicy	get put
 	//discoveryengine.googleapis.com/v1alpha/projects/{}/locations/{}/authorizations/{}	delete get patch post	displayName
 	//discoveryengine.googleapis.com/v1alpha/projects/{}/locations/{}/collections/{}/dataStores/{}	delete get patch post	displayName
 	//discoveryengine.googleapis.com/v1alpha/projects/{}/locations/{}/collections/{}/dataStores/{}/branches/{}/documents/{}	delete get patch post
@@ -1129,6 +1420,9 @@ google_discoveryengine_v1alpha	discoveries/discoveryengine.v1alpha.json
 	//discoveryengine.googleapis.com/v1alpha/projects/{}/locations/{}/sampleQuerySets/{}	delete get patch post	displayName
 	//discoveryengine.googleapis.com/v1alpha/projects/{}/locations/{}/sampleQuerySets/{}/sampleQueries/{}	delete get patch post
 google_discoveryengine_v1beta	discoveries/discoveryengine.v1beta.json
+	//discoveryengine.googleapis.com/v1beta/projects/{}/locations/{}/collections/{}/dataStores/{}:getIamPolicy	get put
+	//discoveryengine.googleapis.com/v1beta/projects/{}/locations/{}/collections/{}/engines/{}:getIamPolicy	get put
+	//discoveryengine.googleapis.com/v1beta/projects/{}/locations/{}/dataStores/{}:getIamPolicy	get put
 	//discoveryengine.googleapis.com/v1beta/projects/{}/locations/{}/collections/{}/dataStores/{}	delete get patch post	displayName
 	//discoveryengine.googleapis.com/v1beta/projects/{}/locations/{}/collections/{}/dataStores/{}/branches/{}/documents/{}	delete get patch post
 	//discoveryengine.googleapis.com/v1beta/projects/{}/locations/{}/collections/{}/dataStores/{}/controls/{}	delete get patch post	displayName solutionType
@@ -1178,12 +1472,14 @@ google_dlp	discoveries/dlp.v2.json
 	//dlp.googleapis.com/v2/projects/{}/locations/{}/storedInfoTypes/{}	delete get patch post	config
 	//dlp.googleapis.com/v2/projects/{}/storedInfoTypes/{}	delete get patch post	config
 google_dns	discoveries/dns.v1.json
+	//dns.googleapis.com/dns/v1/projects/{}/managedZones/{}:getIamPolicy	get put
 	//dns.googleapis.com/dns/v1/projects/{}/locations/{}/outboundEndpoints/{}	delete get patch post	network subnetwork
 	//dns.googleapis.com/dns/v1/projects/{}/managedZones/{}	delete get patch post
 	//dns.googleapis.com/dns/v1/projects/{}/policies/{}	delete get patch post
 	//dns.googleapis.com/dns/v1/projects/{}/responsePolicies/{}	delete get patch post
 	//dns.googleapis.com/dns/v1/projects/{}/responsePolicies/{}/rules/{}	delete get patch post
 google_dns_v1beta2	discoveries/dns.v1beta2.json
+	//dns.googleapis.com/dns/v1beta2/projects/{}/managedZones/{}:getIamPolicy	get put
 	//dns.googleapis.com/dns/v1beta2/projects/{}/locations/{}/outboundEndpoints/{}	delete get patch post	network subnetwork
 	//dns.googleapis.com/dns/v1beta2/projects/{}/managedZones/{}	delete get patch post
 	//dns.googleapis.com/dns/v1beta2/projects/{}/policies/{}	delete get patch post
@@ -1202,6 +1498,13 @@ google_essentialcontacts	discoveries/essentialcontacts.v1.json
 	//essentialcontacts.googleapis.com/v1/organizations/{}/contacts/{}	delete get patch post	email languageTag notificationCategorySubscriptions
 	//essentialcontacts.googleapis.com/v1/projects/{}/contacts/{}	delete get patch post	email languageTag notificationCategorySubscriptions
 google_eventarc	discoveries/eventarc.v1.json
+	//eventarc.googleapis.com/v1/projects/{}/locations/{}/channelConnections/{}:getIamPolicy	get put
+	//eventarc.googleapis.com/v1/projects/{}/locations/{}/channels/{}:getIamPolicy	get put
+	//eventarc.googleapis.com/v1/projects/{}/locations/{}/enrollments/{}:getIamPolicy	get put
+	//eventarc.googleapis.com/v1/projects/{}/locations/{}/googleApiSources/{}:getIamPolicy	get put
+	//eventarc.googleapis.com/v1/projects/{}/locations/{}/messageBuses/{}:getIamPolicy	get put
+	//eventarc.googleapis.com/v1/projects/{}/locations/{}/pipelines/{}:getIamPolicy	get put
+	//eventarc.googleapis.com/v1/projects/{}/locations/{}/triggers/{}:getIamPolicy	get put
 	//eventarc.googleapis.com/v1/projects/{}/locations/{}/channelConnections/{}	delete get post	channel
 	//eventarc.googleapis.com/v1/projects/{}/locations/{}/channels/{}	delete get patch post
 	//eventarc.googleapis.com/v1/projects/{}/locations/{}/enrollments/{}	delete get patch post	celMatch destination messageBus
@@ -1281,6 +1584,12 @@ google_ftp_v1alpha	discoveries/ftp.v1alpha.json
 	//ftp.googleapis.com/v1alpha/projects/{}/locations/{}/servers/{}	delete get patch post	accessType
 	//ftp.googleapis.com/v1alpha/projects/{}/locations/{}/servers/{}/users/{}	delete get patch post	customerServiceAccount storageDirectoryMappings userCredentials
 google_gkebackup	discoveries/gkebackup.v1.json
+	//gkebackup.googleapis.com/v1/projects/{}/locations/{}/backupPlans/{}/backups/{}/volumeBackups/{}:getIamPolicy	get put
+	//gkebackup.googleapis.com/v1/projects/{}/locations/{}/backupPlans/{}/backups/{}:getIamPolicy	get put
+	//gkebackup.googleapis.com/v1/projects/{}/locations/{}/backupPlans/{}:getIamPolicy	get put
+	//gkebackup.googleapis.com/v1/projects/{}/locations/{}/restorePlans/{}/restores/{}/volumeRestores/{}:getIamPolicy	get put
+	//gkebackup.googleapis.com/v1/projects/{}/locations/{}/restorePlans/{}/restores/{}:getIamPolicy	get put
+	//gkebackup.googleapis.com/v1/projects/{}/locations/{}/restorePlans/{}:getIamPolicy	get put
 	//gkebackup.googleapis.com/v1/projects/{}/locations/{}/backupChannels/{}	delete get patch post	destinationProject
 	//gkebackup.googleapis.com/v1/projects/{}/locations/{}/backupPlans/{}	delete get patch post	cluster
 	//gkebackup.googleapis.com/v1/projects/{}/locations/{}/backupPlans/{}/backups/{}	delete get patch post
@@ -1290,6 +1599,9 @@ google_gkebackup	discoveries/gkebackup.v1.json
 google_gkehub	discoveries/gkehub.v2.json
 	//gkehub.googleapis.com/v2/projects/{}/locations/{}/memberships/{}/features/{}	delete get patch post
 google_gkehub_v1alpha	discoveries/gkehub.v1alpha.json
+	//gkehub.googleapis.com/v1alpha/projects/{}/locations/{}/features/{}:getIamPolicy	get put
+	//gkehub.googleapis.com/v1alpha/projects/{}/locations/{}/memberships/{}:getIamPolicy	get put
+	//gkehub.googleapis.com/v1alpha/projects/{}/locations/{}/scopes/{}:getIamPolicy	get put
 	//gkehub.googleapis.com/v1alpha/projects/{}/locations/{}/features/{}	delete get patch post
 	//gkehub.googleapis.com/v1alpha/projects/{}/locations/{}/fleets/{}	delete get patch post
 	//gkehub.googleapis.com/v1alpha/projects/{}/locations/{}/memberships/{}	delete get patch post
@@ -1300,6 +1612,9 @@ google_gkehub_v1alpha	discoveries/gkehub.v1alpha.json
 	//gkehub.googleapis.com/v1alpha/projects/{}/locations/{}/scopes/{}/namespaces/{}	delete get patch post	scope
 	//gkehub.googleapis.com/v1alpha/projects/{}/locations/{}/scopes/{}/rbacrolebindings/{}	delete get patch post	role
 google_gkehub_v1beta	discoveries/gkehub.v1beta.json
+	//gkehub.googleapis.com/v1beta/projects/{}/locations/{}/features/{}:getIamPolicy	get put
+	//gkehub.googleapis.com/v1beta/projects/{}/locations/{}/memberships/{}:getIamPolicy	get put
+	//gkehub.googleapis.com/v1beta/projects/{}/locations/{}/scopes/{}:getIamPolicy	get put
 	//gkehub.googleapis.com/v1beta/projects/{}/locations/{}/features/{}	delete get patch post
 	//gkehub.googleapis.com/v1beta/projects/{}/locations/{}/fleets/{}	delete get patch post
 	//gkehub.googleapis.com/v1beta/projects/{}/locations/{}/memberships/{}	delete get patch post
@@ -1310,17 +1625,30 @@ google_gkehub_v1beta	discoveries/gkehub.v1beta.json
 	//gkehub.googleapis.com/v1beta/projects/{}/locations/{}/scopes/{}/namespaces/{}	delete get patch post	scope
 	//gkehub.googleapis.com/v1beta/projects/{}/locations/{}/scopes/{}/rbacrolebindings/{}	delete get patch post	role
 google_gkehub_v1beta1	discoveries/gkehub.v1beta1.json
+	//gkehub.googleapis.com/v1beta1/projects/{}/locations/{}/memberships/{}:getIamPolicy	get put
 	//gkehub.googleapis.com/v1beta1/projects/{}/locations/{}/memberships/{}	delete get patch post
 google_gkehub_v2alpha	discoveries/gkehub.v2alpha.json
 	//gkehub.googleapis.com/v2alpha/projects/{}/locations/{}/memberships/{}/features/{}	delete get patch post
 google_gkehub_v2beta	discoveries/gkehub.v2beta.json
 	//gkehub.googleapis.com/v2beta/projects/{}/locations/{}/memberships/{}/features/{}	delete get patch post
 google_gkeonprem	discoveries/gkeonprem.v1.json
+	//gkeonprem.googleapis.com/v1/projects/{}/locations/{}/bareMetalAdminClusters/{}:getIamPolicy	get put
+	//gkeonprem.googleapis.com/v1/projects/{}/locations/{}/bareMetalClusters/{}/bareMetalNodePools/{}:getIamPolicy	get put
+	//gkeonprem.googleapis.com/v1/projects/{}/locations/{}/bareMetalClusters/{}:getIamPolicy	get put
+	//gkeonprem.googleapis.com/v1/projects/{}/locations/{}/vmwareAdminClusters/{}:getIamPolicy	get put
+	//gkeonprem.googleapis.com/v1/projects/{}/locations/{}/vmwareClusters/{}/vmwareNodePools/{}:getIamPolicy	get put
+	//gkeonprem.googleapis.com/v1/projects/{}/locations/{}/vmwareClusters/{}:getIamPolicy	get put
 	//gkeonprem.googleapis.com/v1/projects/{}/locations/{}/bareMetalClusters/{}	delete get patch post	adminClusterMembership bareMetalVersion controlPlane loadBalancer networkConfig storage
 	//gkeonprem.googleapis.com/v1/projects/{}/locations/{}/bareMetalClusters/{}/bareMetalNodePools/{}	delete get patch post	nodePoolConfig
 	//gkeonprem.googleapis.com/v1/projects/{}/locations/{}/vmwareClusters/{}	delete get patch post	adminClusterMembership onPremVersion
 	//gkeonprem.googleapis.com/v1/projects/{}/locations/{}/vmwareClusters/{}/vmwareNodePools/{}	delete get patch post	config
 google_healthcare	discoveries/healthcare.v1.json
+	//healthcare.googleapis.com/v1/projects/{}/locations/{}/datasets/{}/consentStores/{}:getIamPolicy	get put
+	//healthcare.googleapis.com/v1/projects/{}/locations/{}/datasets/{}/dataMapperWorkspaces/{}:getIamPolicy	get put
+	//healthcare.googleapis.com/v1/projects/{}/locations/{}/datasets/{}/dicomStores/{}:getIamPolicy	get put
+	//healthcare.googleapis.com/v1/projects/{}/locations/{}/datasets/{}/fhirStores/{}:getIamPolicy	get put
+	//healthcare.googleapis.com/v1/projects/{}/locations/{}/datasets/{}/hl7V2Stores/{}:getIamPolicy	get put
+	//healthcare.googleapis.com/v1/projects/{}/locations/{}/datasets/{}:getIamPolicy	get put
 	//healthcare.googleapis.com/v1/projects/{}/locations/{}/datasets/{}	delete get patch post
 	//healthcare.googleapis.com/v1/projects/{}/locations/{}/datasets/{}/consentStores/{}	delete get patch post
 	//healthcare.googleapis.com/v1/projects/{}/locations/{}/datasets/{}/consentStores/{}/attributeDefinitions/{}	delete get patch post	allowedValues category
@@ -1332,6 +1660,12 @@ google_healthcare	discoveries/healthcare.v1.json
 	//healthcare.googleapis.com/v1/projects/{}/locations/{}/datasets/{}/hl7V2Stores/{}	delete get patch post
 	//healthcare.googleapis.com/v1/projects/{}/locations/{}/datasets/{}/hl7V2Stores/{}/messages/{}	delete get patch post	data
 google_healthcare_v1beta1	discoveries/healthcare.v1beta1.json
+	//healthcare.googleapis.com/v1beta1/projects/{}/locations/{}/datasets/{}/consentStores/{}:getIamPolicy	get put
+	//healthcare.googleapis.com/v1beta1/projects/{}/locations/{}/datasets/{}/dataMapperWorkspaces/{}:getIamPolicy	get put
+	//healthcare.googleapis.com/v1beta1/projects/{}/locations/{}/datasets/{}/dicomStores/{}:getIamPolicy	get put
+	//healthcare.googleapis.com/v1beta1/projects/{}/locations/{}/datasets/{}/fhirStores/{}:getIamPolicy	get put
+	//healthcare.googleapis.com/v1beta1/projects/{}/locations/{}/datasets/{}/hl7V2Stores/{}:getIamPolicy	get put
+	//healthcare.googleapis.com/v1beta1/projects/{}/locations/{}/datasets/{}:getIamPolicy	get put
 	//healthcare.googleapis.com/v1beta1/projects/{}/locations/{}/datasets/{}	delete get patch post
 	//healthcare.googleapis.com/v1beta1/projects/{}/locations/{}/datasets/{}/consentStores/{}	delete get patch post
 	//healthcare.googleapis.com/v1beta1/projects/{}/locations/{}/datasets/{}/consentStores/{}/attributeDefinitions/{}	delete get patch post	allowedValues category
@@ -1345,6 +1679,10 @@ google_healthcare_v1beta1	discoveries/healthcare.v1beta1.json
 google_hypercomputecluster	discoveries/hypercomputecluster.v1.json
 	//hypercomputecluster.googleapis.com/v1/projects/{}/locations/{}/clusters/{}	delete get patch post
 google_iam	discoveries/iam.v1.json
+	//iam.googleapis.com/v1/locations/{}/workforcePools/{}/providers/{}/scimTenants/{}:getIamPolicy	get put
+	//iam.googleapis.com/v1/locations/{}/workforcePools/{}:getIamPolicy	get put
+	//iam.googleapis.com/v1/projects/{}/locations/{}/workloadIdentityPools/{}:getIamPolicy	get put
+	//iam.googleapis.com/v1/projects/{}/serviceAccounts/{}:getIamPolicy	get put
 	//iam.googleapis.com/v1/locations/{}/workforcePools/{}	delete get patch post
 	//iam.googleapis.com/v1/locations/{}/workforcePools/{}/installedApps/{}	delete get patch post
 	//iam.googleapis.com/v1/locations/{}/workforcePools/{}/providers/{}	delete get patch post	attributeMapping
@@ -1367,9 +1705,11 @@ google_iam_v2beta	discoveries/iam.v2beta.json
 google_iampolicies	discoveries/iam.v2.json
 	//iam.googleapis.com/v2/policies/{}/{}/{}	delete get post put
 google_iap	discoveries/iap.v1.json
+	//iap.googleapis.com/v1/{}:getIamPolicy	get put
 	//iap.googleapis.com/v1/projects/{}/brands/{}/identityAwareProxyClients/{}	delete get post
 	//iap.googleapis.com/v1/projects/{}/iap_tunnel/locations/{}/destGroups/{}	delete get patch post
 google_identitytoolkit	discoveries/identitytoolkit.v2.json
+	//identitytoolkit.googleapis.com/v2/projects/{}/tenants/{}:getIamPolicy	get put
 	//identitytoolkit.googleapis.com/v2/projects/{}/defaultSupportedIdpConfigs/{}	delete get patch post
 	//identitytoolkit.googleapis.com/v2/projects/{}/inboundSamlConfigs/{}	delete get patch post
 	//identitytoolkit.googleapis.com/v2/projects/{}/oauthIdpConfigs/{}	delete get patch post
@@ -1393,6 +1733,10 @@ google_integrations	discoveries/integrations.v1.json
 	//integrations.googleapis.com/v1/projects/{}/locations/{}/sfdcInstances/{}/sfdcChannels/{}	delete get patch post	channelTopic
 	//integrations.googleapis.com/v1/projects/{}/locations/{}/templates/{}	delete get patch post	categories displayName sharedWith tags templateBundle visibility
 google_logging	discoveries/logging.v2.json
+	//logging.googleapis.com/v2/folders/{}/locations/{}/buckets/{}/views/{}:getIamPolicy	get put
+	//logging.googleapis.com/v2/organizations/{}/locations/{}/buckets/{}/views/{}:getIamPolicy	get put
+	//logging.googleapis.com/v2/projects/{}/locations/{}/buckets/{}/views/{}:getIamPolicy	get put
+	//logging.googleapis.com/v2/{}/{}/locations/{}/buckets/{}/views/{}:getIamPolicy	get put
 	//logging.googleapis.com/v2/billingAccounts/{}/exclusions/{}	delete get patch post	filter
 	//logging.googleapis.com/v2/billingAccounts/{}/locations/{}/buckets/{}	delete get patch post
 	//logging.googleapis.com/v2/billingAccounts/{}/locations/{}/buckets/{}/links/{}	delete get post
@@ -1431,14 +1775,23 @@ google_looker	discoveries/looker.v1.json
 	//looker.googleapis.com/v1/projects/{}/locations/{}/instances/{}/backups/{}	delete get post
 google_lustre	published
 google_managedidentities	discoveries/managedidentities.v1.json
+	//managedidentities.googleapis.com/v1/projects/{}/locations/global/domains/{}/backups/{}:getIamPolicy	get put
+	//managedidentities.googleapis.com/v1/projects/{}/locations/global/domains/{}:getIamPolicy	get put
+	//managedidentities.googleapis.com/v1/projects/{}/locations/global/peerings/{}:getIamPolicy	get put
 	//managedidentities.googleapis.com/v1/projects/{}/locations/global/domains/{}	delete get patch post	locations reservedIpRange
 	//managedidentities.googleapis.com/v1/projects/{}/locations/global/domains/{}/backups/{}	delete get patch post
 	//managedidentities.googleapis.com/v1/projects/{}/locations/global/peerings/{}	delete get patch post	authorizedNetwork domainResource
 google_managedidentities_v1alpha1	discoveries/managedidentities.v1alpha1.json
+	//managedidentities.googleapis.com/v1alpha1/projects/{}/locations/global/domains/{}/backups/{}:getIamPolicy	get put
+	//managedidentities.googleapis.com/v1alpha1/projects/{}/locations/global/domains/{}:getIamPolicy	get put
+	//managedidentities.googleapis.com/v1alpha1/projects/{}/locations/global/peerings/{}:getIamPolicy	get put
 	//managedidentities.googleapis.com/v1alpha1/projects/{}/locations/global/domains/{}	delete get patch post	locations reservedIpRange
 	//managedidentities.googleapis.com/v1alpha1/projects/{}/locations/global/domains/{}/backups/{}	delete get patch post
 	//managedidentities.googleapis.com/v1alpha1/projects/{}/locations/global/peerings/{}	delete get patch post	authorizedNetwork domainResource
 google_managedidentities_v1beta1	discoveries/managedidentities.v1beta1.json
+	//managedidentities.googleapis.com/v1beta1/projects/{}/locations/global/domains/{}/backups/{}:getIamPolicy	get put
+	//managedidentities.googleapis.com/v1beta1/projects/{}/locations/global/domains/{}:getIamPolicy	get put
+	//managedidentities.googleapis.com/v1beta1/projects/{}/locations/global/peerings/{}:getIamPolicy	get put
 	//managedidentities.googleapis.com/v1beta1/projects/{}/locations/global/domains/{}	delete get patch post	locations reservedIpRange
 	//managedidentities.googleapis.com/v1beta1/projects/{}/locations/global/domains/{}/backups/{}	delete get patch post
 	//managedidentities.googleapis.com/v1beta1/projects/{}/locations/global/peerings/{}	delete get patch post	authorizedNetwork domainResource
@@ -1460,14 +1813,29 @@ google_memcache	discoveries/memcache.v1.json
 google_memcache_v1beta2	discoveries/memcache.v1beta2.json
 	//memcache.googleapis.com/v1beta2/projects/{}/locations/{}/instances/{}	delete get patch post	nodeConfig nodeCount
 google_metastore	discoveries/metastore.v1.json
+	//metastore.googleapis.com/v1/projects/{}/locations/{}/federations/{}:getIamPolicy	get put
+	//metastore.googleapis.com/v1/projects/{}/locations/{}/services/{}/backups/{}:getIamPolicy	get put
+	//metastore.googleapis.com/v1/projects/{}/locations/{}/services/{}/databases/{}/tables/{}:getIamPolicy	get put
+	//metastore.googleapis.com/v1/projects/{}/locations/{}/services/{}/databases/{}:getIamPolicy	get put
+	//metastore.googleapis.com/v1/projects/{}/locations/{}/services/{}:getIamPolicy	get put
 	//metastore.googleapis.com/v1/projects/{}/locations/{}/federations/{}	delete get patch post
 	//metastore.googleapis.com/v1/projects/{}/locations/{}/services/{}	delete get patch post
 	//metastore.googleapis.com/v1/projects/{}/locations/{}/services/{}/backups/{}	delete get post
 google_metastore_v1alpha	discoveries/metastore.v1alpha.json
+	//metastore.googleapis.com/v1alpha/projects/{}/locations/{}/federations/{}:getIamPolicy	get put
+	//metastore.googleapis.com/v1alpha/projects/{}/locations/{}/services/{}/backups/{}:getIamPolicy	get put
+	//metastore.googleapis.com/v1alpha/projects/{}/locations/{}/services/{}/databases/{}/tables/{}:getIamPolicy	get put
+	//metastore.googleapis.com/v1alpha/projects/{}/locations/{}/services/{}/databases/{}:getIamPolicy	get put
+	//metastore.googleapis.com/v1alpha/projects/{}/locations/{}/services/{}:getIamPolicy	get put
 	//metastore.googleapis.com/v1alpha/projects/{}/locations/{}/federations/{}	delete get patch post
 	//metastore.googleapis.com/v1alpha/projects/{}/locations/{}/services/{}	delete get patch post
 	//metastore.googleapis.com/v1alpha/projects/{}/locations/{}/services/{}/backups/{}	delete get post
 google_metastore_v1beta	discoveries/metastore.v1beta.json
+	//metastore.googleapis.com/v1beta/projects/{}/locations/{}/federations/{}:getIamPolicy	get put
+	//metastore.googleapis.com/v1beta/projects/{}/locations/{}/services/{}/backups/{}:getIamPolicy	get put
+	//metastore.googleapis.com/v1beta/projects/{}/locations/{}/services/{}/databases/{}/tables/{}:getIamPolicy	get put
+	//metastore.googleapis.com/v1beta/projects/{}/locations/{}/services/{}/databases/{}:getIamPolicy	get put
+	//metastore.googleapis.com/v1beta/projects/{}/locations/{}/services/{}:getIamPolicy	get put
 	//metastore.googleapis.com/v1beta/projects/{}/locations/{}/federations/{}	delete get patch post
 	//metastore.googleapis.com/v1beta/projects/{}/locations/{}/services/{}	delete get patch post
 	//metastore.googleapis.com/v1beta/projects/{}/locations/{}/services/{}/backups/{}	delete get post
@@ -1493,6 +1861,8 @@ google_migrationcenter_v1alpha1	discoveries/migrationcenter.v1alpha1.json
 	//migrationcenter.googleapis.com/v1alpha1/projects/{}/locations/{}/reportConfigs/{}/reports/{}/reportExportJobs/{}	delete get post
 	//migrationcenter.googleapis.com/v1alpha1/projects/{}/locations/{}/sources/{}	delete get patch post
 google_ml	discoveries/ml.v1.json
+	//ml.googleapis.com/v1/projects/{}/jobs/{}:getIamPolicy	get put
+	//ml.googleapis.com/v1/projects/{}/models/{}:getIamPolicy	get put
 	//ml.googleapis.com/v1/projects/{}/locations/{}/studies/{}	delete get post	studyConfig
 	//ml.googleapis.com/v1/projects/{}/locations/{}/studies/{}/trials/{}	delete get post
 	//ml.googleapis.com/v1/projects/{}/models/{}	delete get patch post	name
@@ -1533,6 +1903,11 @@ google_netapp_v1beta1	discoveries/netapp.v1beta1.json
 	//netapp.googleapis.com/v1beta1/projects/{}/locations/{}/volumes/{}/replications/{}	delete get patch post	destinationVolumeParameters replicationSchedule
 	//netapp.googleapis.com/v1beta1/projects/{}/locations/{}/volumes/{}/snapshots/{}	delete get patch post
 google_networkconnectivity	discoveries/networkconnectivity.v1.json
+	//networkconnectivity.googleapis.com/v1/projects/{}/locations/global/hubs/{}/groups/{}:getIamPolicy	get put
+	//networkconnectivity.googleapis.com/v1/projects/{}/locations/global/hubs/{}:getIamPolicy	get put
+	//networkconnectivity.googleapis.com/v1/projects/{}/locations/global/policyBasedRoutes/{}:getIamPolicy	get put
+	//networkconnectivity.googleapis.com/v1/projects/{}/locations/{}/internalRanges/{}:getIamPolicy	get put
+	//networkconnectivity.googleapis.com/v1/projects/{}/locations/{}/spokes/{}:getIamPolicy	get put
 	//networkconnectivity.googleapis.com/v1/projects/{}/locations/global/hubs/{}	delete get patch post
 	//networkconnectivity.googleapis.com/v1/projects/{}/locations/global/policyBasedRoutes/{}	delete get post	filter network
 	//networkconnectivity.googleapis.com/v1/projects/{}/locations/{}/automatedDnsRecords/{}	delete get post	consumerNetwork creationMode dnsSuffix hostname originalConfig recordType serviceClass
@@ -1548,19 +1923,29 @@ google_networkconnectivity	discoveries/networkconnectivity.v1.json
 	//networkconnectivity.googleapis.com/v1/projects/{}/locations/{}/spokes/{}/gatewayAdvertisedRoutes/{}	delete get patch post
 	//networkconnectivity.googleapis.com/v1/projects/{}/locations/{}/transports/{}	delete get patch post
 google_networkconnectivity_v1alpha1	discoveries/networkconnectivity.v1alpha1.json
+	//networkconnectivity.googleapis.com/v1alpha1/projects/{}/locations/global/hubs/{}:getIamPolicy	get put
+	//networkconnectivity.googleapis.com/v1alpha1/projects/{}/locations/{}/internalRanges/{}:getIamPolicy	get put
+	//networkconnectivity.googleapis.com/v1alpha1/projects/{}/locations/{}/spokes/{}:getIamPolicy	get put
 	//networkconnectivity.googleapis.com/v1alpha1/projects/{}/locations/global/hubs/{}	delete get patch post
 	//networkconnectivity.googleapis.com/v1alpha1/projects/{}/locations/{}/internalRanges/{}	delete get patch post
 	//networkconnectivity.googleapis.com/v1alpha1/projects/{}/locations/{}/spokes/{}	delete get patch post
 google_networkmanagement	discoveries/networkmanagement.v1.json
+	//networkmanagement.googleapis.com/v1/projects/{}/locations/global/connectivityTests/{}:getIamPolicy	get put
 	//networkmanagement.googleapis.com/v1/organizations/{}/locations/{}/vpcFlowLogsConfigs/{}	delete get patch post
 	//networkmanagement.googleapis.com/v1/projects/{}/locations/global/connectivityTests/{}	delete get patch post	destination source
 	//networkmanagement.googleapis.com/v1/projects/{}/locations/{}/networkMonitoringProviders/{}	delete get post	providerType
 	//networkmanagement.googleapis.com/v1/projects/{}/locations/{}/vpcFlowLogsConfigs/{}	delete get patch post
 google_networkmanagement_v1beta1	discoveries/networkmanagement.v1beta1.json
+	//networkmanagement.googleapis.com/v1beta1/projects/{}/locations/global/connectivityTests/{}:getIamPolicy	get put
 	//networkmanagement.googleapis.com/v1beta1/organizations/{}/locations/{}/vpcFlowLogsConfigs/{}	delete get patch post
 	//networkmanagement.googleapis.com/v1beta1/projects/{}/locations/global/connectivityTests/{}	delete get patch post	destination source
 	//networkmanagement.googleapis.com/v1beta1/projects/{}/locations/{}/vpcFlowLogsConfigs/{}	delete get patch post
 google_networksecurity	discoveries/networksecurity.v1.json
+	//networksecurity.googleapis.com/v1/projects/{}/locations/{}/addressGroups/{}:getIamPolicy	get put
+	//networksecurity.googleapis.com/v1/projects/{}/locations/{}/authorizationPolicies/{}:getIamPolicy	get put
+	//networksecurity.googleapis.com/v1/projects/{}/locations/{}/authzPolicies/{}:getIamPolicy	get put
+	//networksecurity.googleapis.com/v1/projects/{}/locations/{}/clientTlsPolicies/{}:getIamPolicy	get put
+	//networksecurity.googleapis.com/v1/projects/{}/locations/{}/serverTlsPolicies/{}:getIamPolicy	get put
 	//networksecurity.googleapis.com/v1/organizations/{}/locations/{}/addressGroups/{}	delete get patch post	capacity type
 	//networksecurity.googleapis.com/v1/organizations/{}/locations/{}/firewallEndpoints/{}	delete get patch post
 	//networksecurity.googleapis.com/v1/organizations/{}/locations/{}/securityProfileGroups/{}	delete get patch post
@@ -1591,6 +1976,11 @@ google_networksecurity	discoveries/networksecurity.v1.json
 	//networksecurity.googleapis.com/v1/projects/{}/locations/{}/tlsInspectionPolicies/{}	delete get patch post	caPool
 	//networksecurity.googleapis.com/v1/projects/{}/locations/{}/urlLists/{}	delete get patch post	values
 google_networksecurity_v1beta1	discoveries/networksecurity.v1beta1.json
+	//networksecurity.googleapis.com/v1beta1/projects/{}/locations/{}/addressGroups/{}:getIamPolicy	get put
+	//networksecurity.googleapis.com/v1beta1/projects/{}/locations/{}/authorizationPolicies/{}:getIamPolicy	get put
+	//networksecurity.googleapis.com/v1beta1/projects/{}/locations/{}/authzPolicies/{}:getIamPolicy	get put
+	//networksecurity.googleapis.com/v1beta1/projects/{}/locations/{}/clientTlsPolicies/{}:getIamPolicy	get put
+	//networksecurity.googleapis.com/v1beta1/projects/{}/locations/{}/serverTlsPolicies/{}:getIamPolicy	get put
 	//networksecurity.googleapis.com/v1beta1/organizations/{}/locations/{}/addressGroups/{}	delete get patch post	capacity type
 	//networksecurity.googleapis.com/v1beta1/organizations/{}/locations/{}/firewallEndpoints/{}	delete get patch post
 	//networksecurity.googleapis.com/v1beta1/organizations/{}/locations/{}/securityProfileGroups/{}	delete get patch post
@@ -1622,6 +2012,9 @@ google_networksecurity_v1beta1	discoveries/networksecurity.v1beta1.json
 	//networksecurity.googleapis.com/v1beta1/projects/{}/locations/{}/tlsInspectionPolicies/{}	delete get patch post	caPool
 	//networksecurity.googleapis.com/v1beta1/projects/{}/locations/{}/urlLists/{}	delete get patch post	values
 google_networkservices	discoveries/networkservices.v1.json
+	//networkservices.googleapis.com/v1/projects/{}/locations/{}/edgeCacheKeysets/{}:getIamPolicy	get put
+	//networkservices.googleapis.com/v1/projects/{}/locations/{}/edgeCacheOrigins/{}:getIamPolicy	get put
+	//networkservices.googleapis.com/v1/projects/{}/locations/{}/edgeCacheServices/{}:getIamPolicy	get put
 	//networkservices.googleapis.com/v1/projects/{}/locations/{}/agentConnectivityTemplates/{}	delete get patch post
 	//networkservices.googleapis.com/v1/projects/{}/locations/{}/agentGateways/{}	delete get patch post
 	//networkservices.googleapis.com/v1/projects/{}/locations/{}/authzExtensions/{}	delete get patch post	service timeout
@@ -1670,6 +2063,7 @@ google_networkservices_v1beta1	discoveries/networkservices.v1beta1.json
 	//networkservices.googleapis.com/v1beta1/projects/{}/locations/{}/wasmPlugins/{}	delete get patch post
 	//networkservices.googleapis.com/v1beta1/projects/{}/locations/{}/wasmPlugins/{}/versions/{}	delete get post
 google_notebooks	discoveries/notebooks.v2.json
+	//notebooks.googleapis.com/v2/projects/{}/locations/{}/instances/{}:getIamPolicy	get put
 	//notebooks.googleapis.com/v2/projects/{}/locations/{}/instances/{}	delete get patch post
 google_observability	discoveries/observability.v1.json
 	//observability.googleapis.com/v1/projects/{}/locations/{}/buckets/{}/datasets/{}/links/{}	delete get patch post
@@ -1723,11 +2117,18 @@ google_parametermanager	discoveries/parametermanager.v1.json
 	//parametermanager.googleapis.com/v1/projects/{}/locations/{}/templates/{}	delete get patch post
 	//parametermanager.googleapis.com/v1/projects/{}/locations/{}/templates/{}/versions/{}	delete get patch post	payload
 google_privateca	discoveries/privateca.v1.json
+	//privateca.googleapis.com/v1/projects/{}/locations/{}/caPools/{}/certificateAuthorities/{}/certificateRevocationLists/{}:getIamPolicy	get put
+	//privateca.googleapis.com/v1/projects/{}/locations/{}/caPools/{}:getIamPolicy	get put
+	//privateca.googleapis.com/v1/projects/{}/locations/{}/certificateTemplates/{}:getIamPolicy	get put
 	//privateca.googleapis.com/v1/projects/{}/locations/{}/caPools/{}	delete get patch post	tier
 	//privateca.googleapis.com/v1/projects/{}/locations/{}/caPools/{}/certificateAuthorities/{}	delete get patch post	config keySpec lifetime type
 	//privateca.googleapis.com/v1/projects/{}/locations/{}/certificateTemplates/{}	delete get patch post
 google_privilegedaccessmanager	published
 google_pubsub	discoveries/pubsub.v1.json
+	//pubsub.googleapis.com/v1/projects/{}/schemas/{}:getIamPolicy	get put
+	//pubsub.googleapis.com/v1/projects/{}/snapshots/{}:getIamPolicy	get put
+	//pubsub.googleapis.com/v1/projects/{}/subscriptions/{}:getIamPolicy	get put
+	//pubsub.googleapis.com/v1/projects/{}/topics/{}:getIamPolicy	get put
 	//pubsub.googleapis.com/v1/projects/{}/schemas/{}	delete get post
 	//pubsub.googleapis.com/v1/projects/{}/snapshots/{}	delete get patch put	subscription
 	//pubsub.googleapis.com/v1/projects/{}/subscriptions/{}	delete get patch put	topic
@@ -1736,6 +2137,8 @@ google_pubsub_v1beta1a	discoveries/pubsub.v1beta1a.json
 	//pubsub.googleapis.com/v1beta1a/subscriptions/{}	delete get post
 	//pubsub.googleapis.com/v1beta1a/topics/{}	delete get post
 google_pubsub_v1beta2	discoveries/pubsub.v1beta2.json
+	//pubsub.googleapis.com/v1beta2/projects/{}/subscriptions/{}:getIamPolicy	get put
+	//pubsub.googleapis.com/v1beta2/projects/{}/topics/{}:getIamPolicy	get put
 	//pubsub.googleapis.com/v1beta2/projects/{}/subscriptions/{}	delete get put
 	//pubsub.googleapis.com/v1beta2/projects/{}/topics/{}	delete get put
 google_pubsublite	discoveries/pubsublite.v1.json
@@ -1755,6 +2158,10 @@ google_redis_v1beta1	discoveries/redis.v1beta1.json
 	//redis.googleapis.com/v1beta1/projects/{}/locations/{}/clusters/{}	delete get patch post
 	//redis.googleapis.com/v1beta1/projects/{}/locations/{}/instances/{}	delete get patch post	memorySizeGb tier
 google_run	discoveries/run.v2.json
+	//run.googleapis.com/v2/projects/{}/locations/{}/instances/{}:getIamPolicy	get put
+	//run.googleapis.com/v2/projects/{}/locations/{}/jobs/{}:getIamPolicy	get put
+	//run.googleapis.com/v2/projects/{}/locations/{}/services/{}:getIamPolicy	get put
+	//run.googleapis.com/v2/projects/{}/locations/{}/workerPools/{}:getIamPolicy	get put
 	//run.googleapis.com/v2/projects/{}/locations/{}/instances/{}	delete get patch post	containers
 	//run.googleapis.com/v2/projects/{}/locations/{}/jobs/{}	delete get patch post	template
 	//run.googleapis.com/v2/projects/{}/locations/{}/services/{}	delete get patch post	template
@@ -1788,20 +2195,27 @@ google_sasportal	discoveries/sasportal.v1alpha1.json
 	//sasportal.googleapis.com/v1alpha1/nodes/{}/devices/{}	delete get patch post
 	//sasportal.googleapis.com/v1alpha1/nodes/{}/nodes/{}	delete get patch post
 google_secretmanager	discoveries/secretmanager.v1.json
+	//secretmanager.googleapis.com/v1/projects/{}/locations/{}/secrets/{}:getIamPolicy	get put
+	//secretmanager.googleapis.com/v1/projects/{}/secrets/{}:getIamPolicy	get put
 	//secretmanager.googleapis.com/v1/projects/{}/locations/{}/backups/{}	delete get patch post	sourceSecret
 	//secretmanager.googleapis.com/v1/projects/{}/locations/{}/secrets/{}	delete get patch post
 	//secretmanager.googleapis.com/v1/projects/{}/locations/{}/secrets/{}/versions/{}	delete get post	payload
 	//secretmanager.googleapis.com/v1/projects/{}/secrets/{}	delete get patch post
 	//secretmanager.googleapis.com/v1/projects/{}/secrets/{}/versions/{}	delete get post	payload
 google_secretmanager_v1beta1	discoveries/secretmanager.v1beta1.json
+	//secretmanager.googleapis.com/v1beta1/projects/{}/secrets/{}:getIamPolicy	get put
 	//secretmanager.googleapis.com/v1beta1/projects/{}/secrets/{}	delete get patch post	replication
 	//secretmanager.googleapis.com/v1beta1/projects/{}/secrets/{}/versions/{}	delete get post	payload
 google_secretmanager_v1beta2	discoveries/secretmanager.v1beta2.json
+	//secretmanager.googleapis.com/v1beta2/projects/{}/locations/{}/secrets/{}:getIamPolicy	get put
+	//secretmanager.googleapis.com/v1beta2/projects/{}/secrets/{}:getIamPolicy	get put
 	//secretmanager.googleapis.com/v1beta2/projects/{}/locations/{}/secrets/{}	delete get patch post
 	//secretmanager.googleapis.com/v1beta2/projects/{}/locations/{}/secrets/{}/versions/{}	delete get post	payload
 	//secretmanager.googleapis.com/v1beta2/projects/{}/secrets/{}	delete get patch post
 	//secretmanager.googleapis.com/v1beta2/projects/{}/secrets/{}/versions/{}	delete get post	payload
 google_securesourcemanager	discoveries/securesourcemanager.v1.json
+	//securesourcemanager.googleapis.com/v1/projects/{}/locations/{}/instances/{}:getIamPolicy	get put
+	//securesourcemanager.googleapis.com/v1/projects/{}/locations/{}/repositories/{}:getIamPolicy	get put
 	//securesourcemanager.googleapis.com/v1/projects/{}/locations/{}/instances/{}	delete get post
 	//securesourcemanager.googleapis.com/v1/projects/{}/locations/{}/repositories/{}	delete get patch post
 	//securesourcemanager.googleapis.com/v1/projects/{}/locations/{}/repositories/{}/branchRules/{}	delete get patch post
@@ -1810,6 +2224,7 @@ google_securesourcemanager	discoveries/securesourcemanager.v1.json
 	//securesourcemanager.googleapis.com/v1/projects/{}/locations/{}/repositories/{}/issues/{}/issueComments/{}	delete get patch post	body
 	//securesourcemanager.googleapis.com/v1/projects/{}/locations/{}/repositories/{}/pullRequests/{}/pullRequestComments/{}	delete get patch post
 google_securitycenter	discoveries/securitycenter.v1.json
+	//securitycenter.googleapis.com/v1/organizations/{}/sources/{}:getIamPolicy	get put
 	//securitycenter.googleapis.com/v1/folders/{}/bigQueryExports/{}	delete get patch post
 	//securitycenter.googleapis.com/v1/folders/{}/eventThreatDetectionSettings/customModules/{}	delete get patch post
 	//securitycenter.googleapis.com/v1/folders/{}/muteConfigs/{}	delete get patch post
@@ -1829,14 +2244,21 @@ google_securityposture	discoveries/securityposture.v1.json
 	//securityposture.googleapis.com/v1/organizations/{}/locations/{}/postureDeployments/{}	delete get patch post	postureId postureRevisionId targetResource
 	//securityposture.googleapis.com/v1/organizations/{}/locations/{}/postures/{}	delete get patch post	policySets state
 google_servicedirectory	discoveries/servicedirectory.v1.json
+	//servicedirectory.googleapis.com/v1/projects/{}/locations/{}/namespaces/{}/services/{}:getIamPolicy	get put
+	//servicedirectory.googleapis.com/v1/projects/{}/locations/{}/namespaces/{}:getIamPolicy	get put
 	//servicedirectory.googleapis.com/v1/projects/{}/locations/{}/namespaces/{}	delete get patch post
 	//servicedirectory.googleapis.com/v1/projects/{}/locations/{}/namespaces/{}/services/{}	delete get patch post
 	//servicedirectory.googleapis.com/v1/projects/{}/locations/{}/namespaces/{}/services/{}/endpoints/{}	delete get patch post
 google_servicedirectory_v1beta1	discoveries/servicedirectory.v1beta1.json
+	//servicedirectory.googleapis.com/v1beta1/projects/{}/locations/{}/namespaces/{}/services/{}:getIamPolicy	get put
+	//servicedirectory.googleapis.com/v1beta1/projects/{}/locations/{}/namespaces/{}/workloads/{}:getIamPolicy	get put
+	//servicedirectory.googleapis.com/v1beta1/projects/{}/locations/{}/namespaces/{}:getIamPolicy	get put
 	//servicedirectory.googleapis.com/v1beta1/projects/{}/locations/{}/namespaces/{}	delete get patch post
 	//servicedirectory.googleapis.com/v1beta1/projects/{}/locations/{}/namespaces/{}/services/{}	delete get patch post
 	//servicedirectory.googleapis.com/v1beta1/projects/{}/locations/{}/namespaces/{}/services/{}/endpoints/{}	delete get patch post
 google_servicemanagement	discoveries/servicemanagement.v1.json
+	//servicemanagement.googleapis.com/v1/services/{}/consumers/{}:getIamPolicy	get put
+	//servicemanagement.googleapis.com/v1/services/{}:getIamPolicy	get put
 	//servicemanagement.googleapis.com/v1/services/{}	delete get post
 google_serviceusage	discoveries/serviceusage.v1.json
 	//serviceusage.googleapis.com/v1/projects/{}/services/{}	delete get put
@@ -1844,6 +2266,10 @@ google_siteverification	discoveries/siteVerification.v1.json
 	//www.googleapis.com/siteVerification/v1/webResource/{}	delete get patch post
 google_sourcerepo	published
 google_spanner	discoveries/spanner.v1.json
+	//spanner.googleapis.com/v1/projects/{}/instances/{}/backups/{}:getIamPolicy	get put
+	//spanner.googleapis.com/v1/projects/{}/instances/{}/databases/{}/backupSchedules/{}:getIamPolicy	get put
+	//spanner.googleapis.com/v1/projects/{}/instances/{}/databases/{}:getIamPolicy	get put
+	//spanner.googleapis.com/v1/projects/{}/instances/{}:getIamPolicy	get put
 	//spanner.googleapis.com/v1/projects/{}/instanceConfigs/{}	delete get patch post
 	//spanner.googleapis.com/v1/projects/{}/instances/{}	delete get patch post	config displayName name
 	//spanner.googleapis.com/v1/projects/{}/instances/{}/backups/{}	delete get patch post
@@ -1873,6 +2299,9 @@ google_sqladmin_v1beta4	discoveries/sqladmin.v1beta4.json
 	//sqladmin.googleapis.com/sql/v1beta4/projects/{}/instances/{}/users/{}	delete get post put
 	//sqladmin.googleapis.com/sql/v1beta4/projects/{}/locations/{}/blueGreenDeployments/{}	delete get post	sourceInstance
 google_storage	discoveries/storage.v1.json
+	//storage.googleapis.com/storage/v1/b/{}/iam	get put
+	//storage.googleapis.com/storage/v1/b/{}/managedFolders/{}/iam	get put
+	//storage.googleapis.com/storage/v1/b/{}/o/{}/iam	get put
 	//storage.googleapis.com/storage/v1/b/{}	delete get patch post	name
 	//storage.googleapis.com/storage/v1/b/{}/acl/{}	delete get patch post	entity role
 	//storage.googleapis.com/storage/v1/b/{}/defaultObjectAcl/{}	delete get patch post	entity role
@@ -1927,6 +2356,9 @@ google_vmmigration_v1alpha1	discoveries/vmmigration.v1alpha1.json
 	//vmmigration.googleapis.com/v1alpha1/projects/{}/locations/{}/sources/{}/utilizationReports/{}	delete get post
 	//vmmigration.googleapis.com/v1alpha1/projects/{}/locations/{}/targetProjects/{}	delete get patch post	project
 google_vmwareengine	discoveries/vmwareengine.v1.json
+	//vmwareengine.googleapis.com/v1/projects/{}/locations/{}/privateClouds/{}/clusters/{}:getIamPolicy	get put
+	//vmwareengine.googleapis.com/v1/projects/{}/locations/{}/privateClouds/{}/hcxActivationKeys/{}:getIamPolicy	get put
+	//vmwareengine.googleapis.com/v1/projects/{}/locations/{}/privateClouds/{}:getIamPolicy	get put
 	//vmwareengine.googleapis.com/v1/projects/{}/locations/{}/datastores/{}	delete get patch post	nfsDatastore
 	//vmwareengine.googleapis.com/v1/projects/{}/locations/{}/networkPeerings/{}	delete get patch post	peerNetwork peerNetworkType vmwareEngineNetwork
 	//vmwareengine.googleapis.com/v1/projects/{}/locations/{}/networkPolicies/{}	delete get patch post	edgeServicesCidr
@@ -1957,10 +2389,14 @@ google_workloadmanager	discoveries/workloadmanager.v1.json
 	//workloadmanager.googleapis.com/v1/projects/{}/locations/{}/deployments/{}/actuations/{}	delete get post
 	//workloadmanager.googleapis.com/v1/projects/{}/locations/{}/evaluations/{}	delete get patch post
 google_workstations	discoveries/workstations.v1.json
+	//workstations.googleapis.com/v1/projects/{}/locations/{}/workstationClusters/{}/workstationConfigs/{}/workstations/{}:getIamPolicy	get put
+	//workstations.googleapis.com/v1/projects/{}/locations/{}/workstationClusters/{}/workstationConfigs/{}:getIamPolicy	get put
 	//workstations.googleapis.com/v1/projects/{}/locations/{}/workstationClusters/{}	delete get patch post
 	//workstations.googleapis.com/v1/projects/{}/locations/{}/workstationClusters/{}/workstationConfigs/{}	delete get patch post
 	//workstations.googleapis.com/v1/projects/{}/locations/{}/workstationClusters/{}/workstationConfigs/{}/workstations/{}	delete get patch post
 google_workstations_v1beta	discoveries/workstations.v1beta.json
+	//workstations.googleapis.com/v1beta/projects/{}/locations/{}/workstationClusters/{}/workstationConfigs/{}/workstations/{}:getIamPolicy	get put
+	//workstations.googleapis.com/v1beta/projects/{}/locations/{}/workstationClusters/{}/workstationConfigs/{}:getIamPolicy	get put
 	//workstations.googleapis.com/v1beta/projects/{}/locations/{}/workstationClusters/{}	delete get patch post
 	//workstations.googleapis.com/v1beta/projects/{}/locations/{}/workstationClusters/{}/workstationConfigs/{}	delete get patch post
 	//workstations.googleapis.com/v1beta/projects/{}/locations/{}/workstationClusters/{}/workstationConfigs/{}/workstations/{}	delete get patch post

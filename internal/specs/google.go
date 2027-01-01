@@ -139,7 +139,8 @@ func (d *document) plain(address string) string {
 }
 
 // thingsOfGoogle are the things that a document can make, read and delete, as the
-// provider reads it.
+// provider reads it, and the policies in it. One member of a policy is such a thing,
+// also where the thing with the policy is none.
 func thingsOfGoogle(raw []byte) ([]Thing, error) {
 	var doc discoverydoc.Document
 	if err := json.Unmarshal(raw, &doc); err != nil {
@@ -150,6 +151,9 @@ func thingsOfGoogle(raw []byte) ([]Thing, error) {
 		return nil, err
 	}
 	var out []Thing
+	for _, path := range discoverydoc.Policies(is) {
+		out = append(out, Thing{Address: discoverydoc.At(is) + typename.Address(path), Methods: []string{"get", "put"}})
+	}
 	for _, path := range slices.Sorted(maps.Keys(is.Paths.Map())) {
 		item := is.Paths.Value(path)
 		if item.Get == nil || item.Delete == nil {

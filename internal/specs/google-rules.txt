@@ -4,6 +4,7 @@
 # that nobody has looked at is "new" in google-left-out.txt.
 
 # used
+cloudbilling.v1	keep	nobody makes a billing account here, and who may use one is its policy
 cloudbuild.v1	keep	triggers, worker pools and the connections to GitHub Enterprise and Bitbucket Server are only here, and v2 has the repositories
 firebasehosting.v1beta1	keep	sites, channels and domains. v1 has only operations
 firebasestorage.v1beta	keep	which buckets of a project belong to Firebase. There is no newer version
@@ -42,6 +43,7 @@ deepreview	data	documents that are reviewed
 devicerun.v1alpha	preview	sessions on phones for tests
 dfareporting	ads	campaigns
 displayvideo	ads	campaigns
+domains	shop	domains that are bought, with a method of their own. Only their rights are like other things
 doubleclickbidmanager	ads	reports
 drive	workspace	files
 drivelabels	workspace	labels of files

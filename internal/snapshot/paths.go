@@ -100,7 +100,7 @@ func pathsOf(name string, member *MemberSnapshot) ([]Path, error) {
 		out = append(out, Path{Member: name, Path: res.ReadPath, Address: res.Address, Deletes: res.DeleteOperation != nil, Type: res.TypeName, Why: dynserver.NotOffered(doc, res), Names: res.Names, version: res.APIVersion})
 	}
 	for _, n := range notes {
-		if item := doc.Paths.Find(n.Path); n.NoType && item != nil && item.Delete != nil {
+		if item := doc.Paths.Find(n.Path); n.NoType && item != nil && (item.Delete != nil || discoverydoc.OwnOf(item.Get).Policy != nil) {
 			out = append(out, Path{Member: name, Path: n.Path, Address: typename.Address(discoverydoc.At(doc) + n.Path), Deletes: true, Why: n.Detail})
 		}
 	}
