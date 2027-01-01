@@ -36,7 +36,7 @@ func KeepHidden(shown, had any, names Tree) any {
 		had, _ := had.(map[string]any)
 		out := maps.Clone(shown)
 		for attr, n := range names.For(had, shown) {
-			if n.WriteOnly && (out[attr] == nil || had[attr] != nil && same(had, shown, attr, names)) {
+			if n.WriteOnly && (out[attr] == nil || had[attr] != nil && (same(had, shown, attr, names) || another(had[attr], out[attr]))) {
 				out[attr] = had[attr]
 			} else if v := KeepHidden(out[attr], had[attr], n.Children); v != nil {
 				out[attr] = v
@@ -67,6 +67,15 @@ func same(had, shown map[string]any, attr string, names Tree) bool {
 	}
 	was := names[as].key(had[as])
 	return was == nil || Same(was, names[as].key(shown[as]))
+}
+
+// another says whether the answer has something else under the name of an object
+// that was sent. A create at Cloudflare takes how long a token is good for as
+// token, and answers with the token.
+func another(had, shown any) bool {
+	_, sent := had.(map[string]any)
+	_, text := shown.(string)
+	return sent && text
 }
 
 // pairs says for each element of shown which one of had it is, or -1. An API can
@@ -205,6 +214,35 @@ func Patchable(names Tree, hidden, fixed bool) Tree {
 		one := *n
 		one.Children = Patchable(n.Children, hidden, fixed)
 		out[attr] = &one
+	}
+	return out
+}
+
+// Unsendable are the paths of what is fixed at creation and never shown, in an
+// object that can't be without it. names are those of what v is, with hidden and
+// fixed as in Patchable. A change of anything around it can't be sent: the API
+// refuses the object without it, and refuses a patch that has it.
+func Unsendable(v any, names Tree, hidden, fixed bool, at ...string) (out [][]string) {
+	switch v := v.(type) {
+	case []any:
+		for _, e := range v {
+			if in := Unsendable(e, names, hidden, fixed, at...); len(in) > 0 {
+				return in // one element says it for all
+			}
+		}
+	case map[string]any:
+		names = names.For(v)
+		for _, attr := range slices.Sorted(maps.Keys(names)) {
+			n, here := names[attr], append(slices.Clone(at), attr)
+			if v[attr] == nil || n.ReadOnly {
+				continue
+			}
+			if hidden, fixed := hidden || n.WriteOnly, fixed || n.CreateOnly; !hidden || !fixed {
+				out = append(out, Unsendable(v[attr], n.Children, hidden, fixed, here...)...)
+			} else if n.Required {
+				out = append(out, here)
+			}
+		}
 	}
 	return out
 }

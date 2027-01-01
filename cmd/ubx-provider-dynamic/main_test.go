@@ -67,11 +67,8 @@ func TestGenerateGroupMembers_AllSucceed_RealMembersAndLevels(t *testing.T) {
 	if _, ok := members["widgetco"]; !ok {
 		t.Errorf("expected members[%q] to be present", "widgetco")
 	}
-	if _, ok := members["widgetco_ds"]; !ok {
-		t.Errorf("expected members[%q] to be present (default openapi mode expansion is resource+data_source)", "widgetco_ds")
-	}
-	if len(levels) != 2 {
-		t.Errorf("expected 2 real levels (resource+data_source), got %d", len(levels))
+	if len(members) != 1 || len(levels) != 1 {
+		t.Errorf("one member in the config gives %d members and %d levels", len(members), len(levels))
 	}
 }
 
@@ -124,7 +121,7 @@ func TestGenerateGroupMembers_AnyFailure_ReturnsNilMembersAndLevels(t *testing.T
 // config.Provider from.
 func buildRealMember(t *testing.T, name, url string) *snapshot.MemberSnapshot {
 	t.Helper()
-	member, _, _, err := snapshot.GenerateOpenAPIMember(name, name, url, snapshot.ModeResource, config.Provider{BaseURL: "https://api.widgetco.example"}, nil)
+	member, _, _, err := snapshot.GenerateOpenAPIMember(name, name, url, config.Provider{BaseURL: "https://api.widgetco.example"}, nil)
 	if err != nil {
 		t.Fatalf("buildRealMember(%q): %v", name, err)
 	}
@@ -149,7 +146,7 @@ func TestGenerateGroupMembersFromSnapshot_AllSucceed_RealNoChangeLevel(t *testin
 		Members:      map[string]*snapshot.MemberSnapshot{"widgetco": m},
 	}
 
-	members, levels, err := generateGroupMembersFromSnapshot(prev)
+	members, levels, err := generateGroupMembersFromSnapshot(prev, nil, "")
 	if err != nil {
 		t.Fatalf("generateGroupMembersFromSnapshot: %v", err)
 	}
@@ -193,7 +190,7 @@ func TestGenerateGroupMembersFromSnapshot_MovedPaths_NamesEveryOneInOnePass(t *t
 		},
 	}
 
-	members, levels, err := generateGroupMembersFromSnapshot(prev)
+	members, levels, err := generateGroupMembersFromSnapshot(prev, nil, "")
 	if err == nil {
 		t.Fatal("expected a real error, got nil")
 	}

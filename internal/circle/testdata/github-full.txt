@@ -1,9 +1,11 @@
-# github v2.0.0 with everything that can be set: 76 types, 56 finish the circle, and 20 more work without a change
+# github after v2.0.0 with everything that can be set: 85 types, 62 finish the circle, and 23 more work without a change
 # type, the step it stops at, and why (Reasons in circle.go). go test ./internal/circle -update writes this file.
 github_actions_hosted_runner	finished
+github_actions_policy	finished
 github_actions_runner_group	finished
 github_actions_secret	change	nothing_to_change
 github_actions_variable	finished
+github_agents_repository_automation	finished
 github_agents_secret	change	nothing_to_change
 github_agents_variable	finished
 github_app_installation	change	no_change
@@ -40,10 +42,12 @@ github_environment_variable	finished
 github_gist	finished
 github_gist_comment	finished
 github_gpg_key	change	no_change
+github_issue_artifact	finished
 github_issue_comment	finished
 github_label	finished
 github_milestone	finished
 github_network_configuration	finished
+github_organization_actions_policy	finished
 github_organization_actions_secret	finished
 github_organization_actions_variable	finished
 github_organization_agents_secret	finished
@@ -55,18 +59,23 @@ github_organization_membership	finished
 github_organization_project_item	change	nothing_to_change
 github_organization_role	finished
 github_organization_ruleset	finished
+github_organization_secret_scanning_custom_pattern_dry_run	change	no_change
 github_organization_webhook	finished
 github_private_registry	finished
+github_pull_request_artifact	finished
 github_pull_request_review	finished
 github_pull_request_review_comment	finished
 github_release	finished
 github_repository	finished
+github_repository_actions_policy	finished
 github_repository_deploy_key	change	no_change
 github_repository_ruleset	finished
+github_repository_secret_scanning_custom_pattern_dry_run	change	no_change
 github_repository_webhook	finished
 github_scim_enterprise_group	finished
 github_scim_enterprise_user	finished
 github_scim_organization_user	finished
+github_secret_scanning_custom_pattern_dry_run	change	no_change
 github_ssh_signing_key	change	no_change
 github_team	finished
 github_team_membership	finished

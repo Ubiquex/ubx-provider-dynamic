@@ -241,6 +241,9 @@ func (t *Controlled) shown() map[string]any {
 
 // hide takes out what is at the path, and an object that has nothing left.
 func hide(v any, path []string) {
+	if len(path) == 0 {
+		return
+	}
 	switch v := v.(type) {
 	case []any:
 		if path[0] == "*" || path[0] == "items" {
@@ -275,6 +278,27 @@ func (t *Controlled) fixedAndHidden() map[string]bool {
 		}
 	}
 	return out
+}
+
+// unsendable says whether no patch can have the value: a part of it is required,
+// and is both a createOnlyProperty and in a writeOnlyProperty. With it AWS says
+// that it can't be changed, and without it that it is missing.
+func (t *Controlled) unsendable(name string, v any) bool {
+	for p := range t.createOnly {
+		parts, found := strings.Split(p, "/"), map[string]any{}
+		if parts[0] != name || len(parts) == 1 || t.hides(parts, nil) == "" {
+			continue
+		}
+		if at(v, parts[1:], "", found); len(found) == 0 {
+			continue
+		}
+		in := clone(v)
+		hide(in, parts[1:])
+		if _, wrong := t.check(t.spec.shape(asMap(t.schema["properties"])[name]), in, name, 1); len(wrong) > 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // hides is the writeOnlyProperty that is at the path, or around it, or in the
@@ -385,7 +409,7 @@ func (t *Controlled) Changes(_ string, in Input) ([]Change, Reason) {
 		} else if t.writeOnly[name] {
 			v = t.spec.smallest(props[name])
 		}
-		if v == nil {
+		if v == nil || t.unsendable(name, v) {
 			continue
 		}
 		if _, wrong := t.check(sh, v, name, 1); len(wrong) > 0 {

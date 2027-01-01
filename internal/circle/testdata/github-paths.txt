@@ -1,5 +1,7 @@
-# github v2.0.0: 150 paths can be read and deleted. 76 have a type that is offered, and these 74 don't.
+# github after v2.0.0: 162 paths can be read and deleted. 85 have a type that is offered, and these 77 don't.
 # path, member, the name of the type if it has one, and why. go test ./internal/circle -run Paths -update writes this file.
+/agents/repos/{owner}/{repo}/automation-tags/{tag_id}	github	github_agents_repository_automation_tag	the API requires the query parameter expected_tag_version to delete it, and the spec doesn't say which value is meant
+/agents/repos/{owner}/{repo}/pulls/{pull_number}/agent-merge	github		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
 /enterprises/{enterprise}/actions/hosted-runners/images/custom/{image_definition_id}	github		nothing in the spec creates it
 /enterprises/{enterprise}/actions/hosted-runners/images/custom/{image_definition_id}/versions/{version}	github		nothing in the spec creates it
 /enterprises/{enterprise}/actions/runners/{runner_id}	github		nothing in the spec creates it
@@ -25,6 +27,7 @@
 /orgs/{org}/packages/{package_type}/{package_name}/versions/{package_version_id}	github		nothing in the spec creates it
 /orgs/{org}/public_members/{username}	github		the spec doesn't say what a read answers with
 /orgs/{org}/secret-scanning/custom-patterns	github		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/orgs/{org}/teams/{team_slug}/copilot/customizations	github		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
 /orgs/{org}/teams/{team_slug}/external-groups	github		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
 /repos/{owner}/{repo}/actions/artifacts/{artifact_id}	github		nothing in the spec creates it
 /repos/{owner}/{repo}/actions/caches	github		its address doesn't end with an ID, so it is a whole list, or something that its parent has once

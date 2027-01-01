@@ -464,11 +464,7 @@ func orEmpty(s *openapi3.Schema) *openapi3.Schema {
 // punctuation -- camelCase, kebab-case, and dotted names all appear in
 // real specs) into ubx's own snake_case attribute-naming convention,
 // matching the <provider>_<resource> convention resourcemap.go applies at
-// the resource-type level. Exported (UBI-158 Phase 4): internal/smithy's
-// own naming compatibility layer reuses this identical algorithm for
-// Smithy's own PascalCase operation nouns -- the target convention is the
-// exact same one, ubx's own snake_case, regardless of which schema source
-// produced the name.
+// the resource-type level.
 func ToSnakeCase(openAPIName string) string {
 	var b strings.Builder
 	prevLower := false

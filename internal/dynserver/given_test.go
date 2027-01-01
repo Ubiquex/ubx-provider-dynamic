@@ -98,8 +98,10 @@ func TestTheIDCantBeSet(t *testing.T) {
 // The user gives it if the body has to have it, or if it is a name.
 func TestAnIDThatTheUserGives(t *testing.T) {
 	for name, spec := range map[string]string{
-		"a name":                          made("name", "string", thing(`"name": {"type": "string"}`), thing(`"name": {"type": "string"}`), thing(`"name": {"type": "string"}`)),
-		"an ID that the body has to have": made("thing_id", "string", `{"type": "object", "required": ["id"], "properties": {`+hasID+`}}`, thing(hasID), thing(hasID)),
+		"a name": made("name", "string", thing(`"name": {"type": "string"}`), thing(`"name": {"type": "string"}`), thing(`"name": {"type": "string"}`)),
+		"a name in the attributes": made("inbound", "string", `{"type": "object", "required": ["data"], "properties": {"data": {"type": "object", "required": ["attributes"], "properties": {"attributes": {"type": "object", "required": ["inbound"], "properties": {"inbound": {"type": "string"}, `+hasSize+`}}}}}}`,
+			thing(`"data": `+thing(hasID+`, "attributes": `+thing(hasSize))), thing(`"data": `+thing(hasID+`, "attributes": `+thing(hasSize)))),
+		"an ID that the body has to have":               made("thing_id", "string", `{"type": "object", "required": ["id"], "properties": {`+hasID+`}}`, thing(hasID), thing(hasID)),
 		"a name in the address, that a body can't have": strings.NewReplacer(`{diskName}`, `{name}`, `"diskName"`, `"name"`, `"properties": {"location"`, `"properties": {"name": {"type": "string", "readOnly": true}, "location"`).Replace(disks),
 	} {
 		x := newAPI(t, spec)

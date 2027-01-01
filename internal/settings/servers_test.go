@@ -1,4 +1,4 @@
-package mixedserver_test
+package settings_test
 
 import (
 	"context"
@@ -9,12 +9,10 @@ import (
 
 	cfnserver "github.com/ubiquex/ubx-provider-dynamic/internal/cloudformation/server"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/dynserver"
-	"github.com/ubiquex/ubx-provider-dynamic/internal/mixedserver"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/settings"
-	smithyserver "github.com/ubiquex/ubx-provider-dynamic/internal/smithy/server"
 )
 
-// Each of the four servers declares the settings of its provider, takes them and
+// Each of the two servers declares the settings of its provider, takes them and
 // refuses a wrong one.
 func TestEveryServerTakesSettings(t *testing.T) {
 	chosen := map[string]*settings.Chosen{}
@@ -27,8 +25,6 @@ func TestEveryServerTakesSettings(t *testing.T) {
 	servers := map[string]tfprotov6.ProviderServer{
 		"cloudformation": cfn,
 		"dynserver":      &dynserver.Server{ProviderName: "aws", Settings: of("dynserver")},
-		"smithy":         &smithyserver.Server{ProviderName: "aws", Settings: of("smithy")},
-		"mixed":          &mixedserver.Server{ProviderName: "aws", Settings: of("mixed")},
 	}
 	typ := settings.Schema("aws").ValueType()
 	say := func(region any) *tfprotov6.DynamicValue {

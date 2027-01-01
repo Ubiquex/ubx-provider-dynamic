@@ -4,6 +4,8 @@
 //	go run ./cmd/spec-list azure                  the newest commit of the public repository, or google
 //	go run ./cmd/spec-list -commit <sha> azure    that one again
 //
+//	go run ./cmd/spec-list cloudflare             the newest commit for one of the other six, in sources.txt
+//
 //	go run ./cmd/spec-list digest <dir>           the digest of a snapshot, for snapshots.txt
 //
 // It prints what is another than before, first what goes away. Nothing is
@@ -49,7 +51,7 @@ func run(provider, dir, clone, commit string) error {
 	case "google":
 		url, work = specs.GoogleURL, specs.Google
 	default:
-		return fmt.Errorf("there are lists for azure and google, and not for %q", provider)
+		return specs.Newest(dir, provider)
 	}
 	if clone == "" {
 		cache, err := os.UserCacheDir()

@@ -32,9 +32,6 @@ func TestWhatWasReadIsStillThere(t *testing.T) {
 		said[id] = map[string]bool{}
 	}
 	for _, file := range files {
-		if strings.HasSuffix(file, "_ds.json") {
-			continue
-		}
 		raw, err := os.ReadFile(file)
 		if err != nil {
 			t.Fatal(err)

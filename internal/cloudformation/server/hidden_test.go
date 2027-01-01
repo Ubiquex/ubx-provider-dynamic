@@ -175,6 +175,61 @@ func TestFixedAndHiddenIsInNoPatch(t *testing.T) {
 	equal(t, "the source", state["source"], want)
 }
 
+// What a pipe reads from is never shown, and the queue of an ActiveMQ broker in it
+// is required and fixed. So no change of that broker can be sent, and the plan
+// says so before. Another source has nothing of the kind.
+func TestAFixedPartOfSomethingHidden(t *testing.T) {
+	x := newService(t, `{"typeName": "AWS::Test::Pipe",
+ "handlers": {"create": {}, "read": {}, "update": {}, "delete": {}},
+ "properties": {"Id": {"type": "string"}, "Name": {"type": "string"},
+  "Source": {"type": "object", "properties": {
+   "Broker": {"type": "object", "properties": {"Queue": {"type": "string"}, "Size": {"type": "integer"}}, "required": ["Queue"]},
+   "Topic": {"type": "object", "properties": {"Size": {"type": "integer"}}}}}},
+ "readOnlyProperties": ["/properties/Id"], "primaryIdentifier": ["/properties/Id"],
+ "createOnlyProperties": ["/properties/Source/Broker/Queue"],
+ "writeOnlyProperties": ["/properties/Source"]}`)
+	broker := func(size int) object {
+		return object{"source": object{"broker": object{"queue": "q", "size": size}, "topic": nil}}
+	}
+	state := x.read(x.must(nil, broker(1).with(object{"name": "a"})))
+	if got := x.replaces(state, state.with(broker(2))); got != "source.broker.queue" {
+		t.Errorf("the plan takes a new one for %q", got)
+	}
+	_, refused := x.apply(state, state.with(broker(2)))
+	if want := "AWS never shows source of AWS::Test::Pipe and takes it only as a whole, and it takes source.broker.queue in it only in the create"; !strings.Contains(refused, want) {
+		t.Errorf("a change of the broker: %q", refused)
+	}
+	if n := x.updates(); n != 0 {
+		t.Errorf("%d changes were sent", n)
+	}
+	state = x.read(x.must(state, state.with(object{"name": "b"})))
+	x.wasSent("UpdateResource", `[{"op":"replace","path":"/Name","value":"b"}]`)
+	if got := x.replaces(state, state.with(object{"name": "c"})); got != "" {
+		t.Errorf("the plan takes a new one for %q", got)
+	}
+
+	topic := func(size int) object {
+		return object{"source": object{"broker": nil, "topic": object{"size": size}}}
+	}
+	state = x.read(x.must(nil, topic(1).with(object{"name": "a"})))
+	x.must(state, state.with(topic(2)))
+	x.wasSent("UpdateResource", `[{"op":"add","path":"/Source","value":{"Topic":{"Size":2}}}]`)
+}
+
+// What says which one it is, can't change, also where AWS doesn't list it as
+// fixed.
+func TestTheIdentifierIsFixed(t *testing.T) {
+	x := newService(t, `{"typeName": "AWS::Test::Association",
+ "handlers": {"create": {}, "read": {}, "update": {}, "delete": {}},
+ "properties": {"Fleet": {"type": "string"}, "Size": {"type": "integer"}},
+ "required": ["Fleet"], "primaryIdentifier": ["/properties/Fleet"]}`)
+	state := x.read(x.must(nil, object{"fleet": "a", "size": 1}))
+	if _, refused := x.apply(state, state.with(object{"fleet": "b"})); !strings.Contains(refused, "AWS takes fleet only in the create") {
+		t.Errorf("a change: %q", refused)
+	}
+	x.must(state, state.with(object{"size": 2}))
+}
+
 // AWS has no update for this one, and doesn't say that its properties are
 // fixed. A change is refused before anything is sent.
 func TestNoUpdateMakesAllFixed(t *testing.T) {

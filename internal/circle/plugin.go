@@ -217,6 +217,9 @@ func (p *provider) readSchemas() error {
 	if p.settings, err = attributes(field(field(field(resp, "provider").Message(), "block").Message(), "attributes").List()); err != nil {
 		return err
 	}
+	if n := field(resp, "data_source_schemas").Map().Len(); n > 0 {
+		return fmt.Errorf("the schema names %d data sources, and there are none", n)
+	}
 	p.schemas = map[string]schema{}
 	field(resp, "resource_schemas").Map().Range(func(k protoreflect.MapKey, v protoreflect.Value) bool {
 		var s schema

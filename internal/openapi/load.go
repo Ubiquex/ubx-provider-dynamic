@@ -15,6 +15,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
+	"strings"
 	"time"
 
 	"github.com/getkin/kin-openapi/openapi2"
@@ -109,6 +111,10 @@ func load(source, providerName string, redoclyBundle bool) (*openapi3.T, error) 
 	return doc, nil
 }
 
+// redocly is the program for bundleViaRedocly. Its version is fixed, so that one
+// spec always gives one result.
+const redocly = "@redocly/cli@2.99.0"
+
 // bundleViaRedocly shells out to the real, already-correct
 // `npx @redocly/cli bundle` rather than reimplementing a bundler in Go
 // (UBI-217's own real finding: path rewriting during content hoisting is
@@ -133,15 +139,23 @@ func bundleViaRedocly(source, providerName string) ([]byte, error) {
 		)
 	}
 
-	tmp, err := os.CreateTemp("", "ubx-redocly-bundle-*.json")
+	dir, err := os.MkdirTemp("", "ubx-redocly-bundle-")
 	if err != nil {
-		return nil, fmt.Errorf("bundle %s via @redocly/cli: create temp file: %w", source, err)
+		return nil, fmt.Errorf("bundle %s via @redocly/cli: %w", source, err)
 	}
-	tmpPath := tmp.Name()
-	tmp.Close()
-	defer os.Remove(tmpPath)
+	defer os.RemoveAll(dir)
+	file := source
+	if repository, ref, path, ok := OnGitHub(source); ok {
+		at := filepath.Join(dir, "repository")
+		if err := checkout(repository, ref, at); err != nil {
+			return nil, fmt.Errorf("bundle %s via @redocly/cli: %w", source, err)
+		}
+		file = filepath.Join(at, filepath.FromSlash(path))
+	}
+	tmpPath := filepath.Join(dir, "bundled.json")
 
-	cmd := exec.Command(npx, "--yes", "@redocly/cli", "bundle", source, "--output", tmpPath, "--ext", "json")
+	cmd := exec.Command(npx, "--yes", redocly, "bundle", file, "--output", tmpPath, "--ext", "json")
+	cmd.Env = append(os.Environ(), "REDOCLY_TELEMETRY=off")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return nil, fmt.Errorf("bundle %s via @redocly/cli: %w: %s", source, err, output)
@@ -152,6 +166,33 @@ func bundleViaRedocly(source, providerName string) ([]byte, error) {
 		return nil, fmt.Errorf("bundle %s via @redocly/cli: read bundled output: %w", source, err)
 	}
 	return bundled, nil
+}
+
+var rawGitHub = regexp.MustCompile(`^https://raw\.githubusercontent\.com/([^/]+/[^/]+)/([^/]+)/(.+)$`)
+
+// OnGitHub is which file of which public repository an address is, and ref is the
+// branch or the commit.
+func OnGitHub(source string) (repository, ref, path string, ok bool) {
+	m := rawGitHub.FindStringSubmatch(source)
+	if m == nil {
+		return "", "", "", false
+	}
+	return "https://github.com/" + m[1], m[2], m[3], true
+}
+
+// checkout fetches one commit of a repository. DigitalOcean's spec is 2,000
+// files, and Redocly would fetch each of them by itself and give up if one fails.
+func checkout(repository, ref, dir string) error {
+	for _, args := range [][]string{
+		{"init", "--quiet", dir},
+		{"-C", dir, "fetch", "--quiet", "--no-tags", "--depth=1", repository, ref},
+		{"-C", dir, "-c", "advice.detachedHead=false", "checkout", "--quiet", "FETCH_HEAD"},
+	} {
+		if out, err := exec.Command("git", args...).CombinedOutput(); err != nil {
+			return fmt.Errorf("%s at %s: git %s: %w: %s", repository, ref, strings.Join(args, " "), err, out)
+		}
+	}
+	return nil
 }
 
 // location derives Parse's own loc argument from source (an http(s) URL or

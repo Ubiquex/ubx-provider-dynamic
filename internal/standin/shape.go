@@ -3,6 +3,7 @@ package standin
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"reflect"
 	"regexp"
 	"slices"
@@ -124,6 +125,17 @@ func (s *Spec) withoutKinds(v any) *shape {
 		// The name says which schema a property has. For a value that can be
 		// sent any of them will do.
 		own.closed, own.values = false, by[sortedKeys(by)[0]]
+	}
+	if most, ok := m["maxProperties"]; ok && number(most) == 0 {
+		own.closed, own.values = true, nil // GitHub's {} beside an object with something in it
+	}
+	if not := asMap(m["not"]); len(list(not["required"])) == 1 {
+		// Cloudflare's "origin, and not integration", where the one that is left
+		// out has a schema all the same.
+		if name := text(list(not["required"])[0]); own.props[name] != nil && !own.required[name] {
+			own.props = maps.Clone(own.props)
+			delete(own.props, name)
+		}
 	}
 	if own.items = m["items"]; own.kind == "" && own.items != nil {
 		own.kind = "array"

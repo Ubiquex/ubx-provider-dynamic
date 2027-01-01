@@ -1,10 +1,9 @@
 package cloudformation
 
 import (
+	"os"
 	"strings"
 	"testing"
-
-	"github.com/ubiquex/ubx-provider-dynamic/internal/smithy"
 )
 
 // TestNameOf has the names that were given twice up to v4.0.0. The type that
@@ -42,9 +41,17 @@ func TestNameOf(t *testing.T) {
 }
 
 // TestShortNames checks the list against the names of HashiCorp's provider: a
-// short name that isn't one of them is one that nobody knows.
+// short name that isn't one of them is one that nobody knows. The names are those of
+// hashicorp/aws 6.54.0, as its GetProviderSchema says.
 func TestShortNames(t *testing.T) {
-	known := smithy.DefaultKnownNames()
+	names, err := os.ReadFile("testdata/hashicorp-aws-resource-names.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	known := map[string]bool{}
+	for _, name := range strings.Fields(string(names)) {
+		known[name] = true
+	}
 	owner := map[string]string{}
 	for typeName, name := range short {
 		if !known[name] {

@@ -24,6 +24,7 @@ func TestKeepHidden(t *testing.T) {
 	}{
 		{"nothing is known", m{"id": "1"}, m(nil), m{"id": "1", "secret": nil}},
 		{"the API shows it after all", e("1", "new"), e("1", "old"), e("1", "new")},
+		{"the create answers with something else of the name", m{"id": "1", "secret": "a text"}, m{"id": "1", "secret": m{"days": 1}}, m{"id": "1", "secret": m{"days": 1}}},
 		{"an object of hidden things that the API leaves out", m{"id": "1"}, m{"in": m{"a": nil, "secret": "x"}}, m{"id": "1", "secret": nil, "in": m{"a": nil, "secret": "x"}}},
 		{"an object that nobody wrote anything into", m{"id": "1"}, m{"in": m{"a": nil, "secret": nil}}, m{"id": "1", "secret": nil, "in": m{"a": nil, "secret": nil}}},
 		{"an object that is gone", m{"id": "1"}, m{"in": m{"a": "1", "secret": "x"}}, m{"id": "1", "secret": nil}},

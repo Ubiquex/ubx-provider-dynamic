@@ -203,7 +203,7 @@ func (x *translation) thing(name string, methods, above map[string]*rawMethod) e
 	path := pathOf(get)
 	params := paramsOf(path)
 	if !strings.HasSuffix(path, "}") {
-		return nil // a data source
+		return nil // it can only be read
 	}
 	if last := params[len(params)-1]; known[last] == "api" && x.doc.Schemas[get.Response.Ref] != nil && x.named(x.doc.Schemas[get.Response.Ref], last) {
 		// A device has a deviceId, and that isn't the ID that it is found with.

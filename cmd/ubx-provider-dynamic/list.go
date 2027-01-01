@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"os"
 	"runtime"
@@ -21,24 +22,33 @@ import (
 	"github.com/ubiquex/ubx-provider-dynamic/internal/specs"
 )
 
-// generateGroupMembersFromList makes the members from a list of cmd/spec-list.
+// generateGroupMembersFromList makes the members from a list of cmd/spec-list, or
+// from the sources that it has written down for a provider without a list.
 // The list has the commit, so the same list gives the same members. A member of
 // before keeps its settings, and a new one gets what the others have.
 func generateGroupMembersFromList(dir, provider string, prev *snapshot.Snapshot) (map[string]*snapshot.MemberSnapshot, map[string]snapshot.ChangeLevel, error) {
 	if prev == nil {
 		return nil, nil, fmt.Errorf("--group-list needs --prev-snapshot")
 	}
+	if provider != "azure" && provider != "google" {
+		all, err := specs.Sources(dir)
+		if err != nil {
+			return nil, nil, err
+		}
+		sources := specs.Of(all, provider)
+		if want, got := slices.Sorted(maps.Keys(prev.Members)), slices.Sorted(maps.Keys(sources)); !slices.Equal(want, got) {
+			return nil, nil, fmt.Errorf("%s has the members %q, and sources.txt has %q", provider, want, got)
+		}
+		return generateGroupMembersFromSnapshot(prev, sources, dir)
+	}
 	list, left, err := specs.Load(dir, provider)
 	if err != nil {
 		return nil, nil, err
 	}
-	switch provider {
-	case "azure":
+	if provider == "azure" {
 		return azureMembers(list, left, prev)
-	case "google":
-		return googleMembers(list, prev)
 	}
-	return nil, nil, fmt.Errorf("--group-list knows how azure and google are made, and not %s", provider)
+	return googleMembers(list, prev)
 }
 
 func azureMembers(list *specs.List, left []specs.Left, prev *snapshot.Snapshot) (map[string]*snapshot.MemberSnapshot, map[string]snapshot.ChangeLevel, error) {
@@ -90,21 +100,13 @@ func azureMembers(list *specs.List, left []specs.Left, prev *snapshot.Snapshot) 
 			cfg.BaseURL, cfg.Auth, cfg.Retry, cfg.Timeouts, cfg.Resources = before.BaseURL, before.Auth, before.Retry, before.Timeouts, before.Resources
 		}
 		cfg.Name, cfg.SchemaURL = s.Name, url
-		modes, names := snapshot.ExpandMemberModes(s.Name, cfg)
-		for i, mode := range modes {
-			member, schemas, level, err := snapshot.OpenAPIMember(names[i], s.Name, url, raw, doc, mode, cfg, prev.Members[names[i]])
-			if err != nil {
-				return fmt.Errorf("member %q: %w", names[i], err)
-			}
-			// A member with nothing in it isn't needed. One with a thing that isn't
-			// offered is, because it says why.
-			if len(schemas) == 0 && prev.Members[names[i]] == nil && (mode == snapshot.ModeDataSource || len(s.Things) == 0) {
-				continue
-			}
-			mu.Lock()
-			members[names[i]], levels[names[i]] = member, level
-			mu.Unlock()
+		member, _, level, err := snapshot.OpenAPIMember(s.Name, s.Name, url, raw, doc, cfg, prev.Members[s.Name])
+		if err != nil {
+			return fmt.Errorf("member %q: %w", s.Name, err)
 		}
+		mu.Lock()
+		members[s.Name], levels[s.Name] = member, level
+		mu.Unlock()
 		return nil
 	})
 	return members, levels, err
@@ -137,22 +139,16 @@ func googleMembers(list *specs.List, prev *snapshot.Snapshot) (map[string]*snaps
 			return fmt.Errorf("member %q: %w", s.Name, err)
 		}
 		cfg := config.Provider{Name: s.Name, SchemaSource: config.SchemaSourceDiscoveryDoc, SchemaURL: url, BaseURL: strings.TrimSuffix(doc.RootURL+doc.ServicePath, "/")}
-		qualifier := ""
 		if before != nil {
-			cfg.BaseURL, cfg.Auth, cfg.Retry, cfg.Timeouts, cfg.Resources, qualifier = before.BaseURL, before.Auth, before.Retry, before.Timeouts, before.Resources, before.VersionQualifier
-		} else if api := "google_" + strings.ToLower(doc.Name); s.Name != api {
-			qualifier = strings.TrimPrefix(s.Name, api+"_")
+			cfg.BaseURL, cfg.Auth, cfg.Retry, cfg.Timeouts, cfg.Resources = before.BaseURL, before.Auth, before.Retry, before.Timeouts, before.Resources
 		}
-		modes, names := snapshot.ExpandMemberModes(s.Name, cfg)
-		for i, mode := range modes {
-			member, _, level, err := snapshot.DiscoveryDocMember(names[i], s.Name, url, qualifier, doc, mode, cfg, prev.Members[names[i]])
-			if err != nil {
-				return fmt.Errorf("member %q: %w", names[i], err)
-			}
-			mu.Lock()
-			members[names[i]], levels[names[i]] = member, level
-			mu.Unlock()
+		member, _, level, err := snapshot.DiscoveryDocMember(s.Name, s.Name, url, doc, cfg, prev.Members[s.Name])
+		if err != nil {
+			return fmt.Errorf("member %q: %w", s.Name, err)
 		}
+		mu.Lock()
+		members[s.Name], levels[s.Name] = member, level
+		mu.Unlock()
 		return nil
 	})
 	return members, levels, err

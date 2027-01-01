@@ -11,25 +11,15 @@
 // not assumed -- see GenerateOpenAPIMember's own doc comment), and write
 // everything the binary needs to serve it again with zero network calls.
 //
-// UBI-182, group container (SchemaFormat 3): a Snapshot is no longer one
-// flat spec. A provider's real published identity (repo_name in
-// ubiquex's own [dynamic_provider_groups.<x>], e.g. "kubernetes",
-// "datadog", "aws") is almost never one [dynamic_providers.<name>] table
-// -- it's a GROUP of them (Kubernetes alone is two: the resource-mode
-// "kubernetes" table and the data-source-mode "kubernetes_ds" table,
-// both fetched from the identical schema_url but built through genuinely
-// different pipelines). AWS's own real group mixes TWO schema sources
-// entirely (one CloudFormation resource entry, 429 Smithy data-source
-// entries) -- a single flat RawSpec/SchemaSource pair, this package's
-// entire shape through SchemaFormat 2, cannot represent that at all,
-// confirmed directly against the struct before this change, not assumed.
+// UBI-182, group container (SchemaFormat 3): a provider's published identity
+// ("kubernetes", "datadog", "google") is a group of [dynamic_providers.<name>]
+// tables, and Google has hundreds of them. So a Snapshot has members.
 //
 // Snapshot is now the real, whole-group container: one Provider (the
 // group's own repo_name), one mechanically-derived Version for the whole
 // group, and a Members map -- one MemberSnapshot per real
 // [dynamic_providers.<name>] table the group actually bundles, each
-// keeping its own SchemaSource/RawSpec/Mode, since members genuinely
-// differ in source and mode even within one group. A pinned
+// keeping its own SchemaSource/RawSpec. A pinned
 // [providers.<name>] entry for ANY one member resolves the SAME real
 // group release (provider.AcquireSchema's own cache-by-source+version
 // already collapses redundant downloads for free); the launched process
@@ -61,26 +51,14 @@
 //     next (a whole member disappearing counts as Major, unconditionally
 //     -- see AssembleGroup's own doc comment), never hand-picked.
 //
-// Mode (ModeResource / ModeDataSource) is UBI-182's other real addition:
-// resource-mode and data-source-mode entries go through genuinely
-// different discovery/translation pipelines (dynserver.Build vs
-// resourcemap.BuildDataSources, and the smithy/discoverydoc equivalents)
-// -- a snapshot with no way to record which one a member needs used to
-// mean a pinned data-source entry would silently be served as
-// resource-shaped output instead (or, for the two sources with no
-// generation support at all before this, simply fail to generate). Every
-// Generate<Source>Member/Load<Source>Member pair now checks Mode against
-// what that specific source actually supports and fails loud
-// (ErrUnsupportedMode) on any mismatch, immediately -- never falls
-// through to the wrong shape. CloudFormation has no real data-source
-// concept at all (confirmed directly: zero BuildDataSources/DataSource
-// references anywhere in internal/cloudformation) -- ModeDataSource is
-// simply not a supported Mode for that source, ever.
+// A snapshot from before UBI-391 also has members with the mode data_source. They
+// are left out when it is read, see LoadSplit.
 package snapshot
 
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"sort"
@@ -103,94 +81,23 @@ const (
 	MaxSupportedSchemaFormat = 3
 )
 
-// SchemaSource names which real Build/BuildDataSources pipeline a
+// SchemaSource names which real Build pipeline a
 // MemberSnapshot's own RawSpec needs.
 type SchemaSource string
 
 const (
 	SchemaSourceOpenAPI        SchemaSource = "openapi"
 	SchemaSourceCloudFormation SchemaSource = "cloudformation"
-	SchemaSourceSmithy         SchemaSource = "smithy"
 	SchemaSourceDiscoveryDoc   SchemaSource = "discovery_docs"
 )
 
-// Mode names which real discovery/translation pipeline a member's own
-// RawSpec goes through -- the same real distinction
-// config.Provider.DataSources (a plain bool) already drives on the live-
-// fetch path, made an explicit, checked, first-class part of the frozen
-// artifact instead of an implicit runtime flag a snapshot had no way to
-// carry at all.
-type Mode string
-
-const (
-	// ModeResource is the default, CRUD-shaped discovery every source
-	// supports: dynserver.Build (openapi), cloudformation.Build,
-	// smithy.Build, discoverydoc.Build.
-	ModeResource Mode = "resource"
-	// ModeDataSource is UBI-186's own schema-only discovery:
-	// resourcemap.BuildDataSources (openapi), smithy.BuildDataSources,
-	// discoverydoc.BuildDataSources. Not supported by
-	// SchemaSourceCloudFormation at all -- see the package doc comment.
-	ModeDataSource Mode = "data_source"
-)
-
-// ExpandMemberModes decides, for ONE real [dynamic_providers.<name>]
-// config entry, which real Mode(s) and member name(s) generation should
-// produce from it -- UBI-182's own real collapse of the resource/
-// data-source split (see config.Provider.DataSources' own doc comment
-// for the full real reasoning this rests on). Kept as a small, pure,
-// independently-tested function rather than inline in main.go's own
-// generation loop, since this decision is the crux of the whole
-// collapse -- get it wrong and either a real data-source-only entry
-// (AWS's own 429 real Smithy services) starts attempting resource
-// discovery it was never meant to, or CloudFormation attempts a
-// data-source build it structurally cannot do.
-//
-// cfg.DataSources = true keeps its exact prior meaning: this entry is
-// restricted to data sources only, one member, keyed by its own name --
-// unchanged, so AWS's real data-source-only entries need no migration.
-// schema_source = cloudformation always produces resources only, one
-// member -- validate() already refuses data_sources = true on it, so
-// this case is unconditional, not a fallback for a config mistake.
-// Every other case (the new default) produces TWO real members from
-// this one entry: resource-mode under the entry's own name, unchanged,
-// plus a data-source-mode member synthesized under "<name>_ds" --
-// deliberately reusing the exact naming convention the old, separate
-// sibling TOML table used to carry, so an already-published manifest's
-// own member list needs no format change, only its driving config
-// collapsing from two tables to one.
-func ExpandMemberModes(memberName string, cfg config.Provider) (modes []Mode, memberNames []string) {
-	switch {
-	case cfg.DataSources:
-		return []Mode{ModeDataSource}, []string{memberName}
-	case cfg.SchemaSource == config.SchemaSourceCloudFormation:
-		return []Mode{ModeResource}, []string{memberName}
-	default:
-		return []Mode{ModeResource, ModeDataSource}, []string{memberName, memberName + "_ds"}
-	}
-}
-
-// ErrUnsupportedMode is every Generate<Source>Member/Load<Source>Member
-// pair's own real, fail-loud sentinel for a Mode that source doesn't (or
-// doesn't yet) support -- wrapped, not returned bare, so a caller can
-// errors.Is against it regardless of which source/direction produced it.
-// The whole real point of adding Mode: a mismatch here must be a real,
-// immediate, unmistakable error, never a silent fall-through to the
-// wrong shape (resource-shaped output served under a data-source label,
-// or the reverse).
-var ErrUnsupportedMode = fmt.Errorf("schema source does not support this mode")
-
 // MemberSnapshot is one real [dynamic_providers.<name>] table's own
 // frozen content -- everything Generate<Source>Member captured for ONE
-// member of a real group, in whichever Mode that member actually is.
+// member of a real group.
 type MemberSnapshot struct {
-	// SchemaSource names which real Build/BuildDataSources pipeline
+	// SchemaSource names which real Build pipeline
 	// RawSpec needs.
 	SchemaSource SchemaSource `json:"schema_source"`
-
-	// Mode names which real pipeline within that source -- see the Mode
-	// type's own doc comment.
-	Mode Mode `json:"mode"`
 
 	// Auth is the real, unchanged [dynamic_providers.<name>.auth] table
 	// this member needs at real execution time -- carries auth TYPE and
@@ -206,22 +113,13 @@ type MemberSnapshot struct {
 	Timeouts  config.TimeoutsConfig            `json:"timeouts"`
 	Resources map[string]config.ResourceConfig `json:"resources,omitempty"`
 
-	// WireName/VersionQualifier/TargetPrefix/DataSourceNamespace are the
-	// per-source generation/re-translation inputs that were
-	// config.Provider fields with no home on a frozen artifact before
-	// UBI-182 -- necessary once [providers.<name>] is a member's only
-	// config: Load<Source>Member has no live [dynamic_providers.<name>]
-	// table left to read these from otherwise. Empty for whichever
-	// source/mode combination doesn't need a given one -- omitempty
-	// keeps a member's own real JSON free of fields it has no use for.
-	WireName            string `json:"wire_name,omitempty"`
-	VersionQualifier    string `json:"version_qualifier,omitempty"`
-	TargetPrefix        string `json:"target_prefix,omitempty"`
-	DataSourceNamespace string `json:"data_source_namespace,omitempty"`
+	// WireName is what the names of the types start with, if that isn't the name
+	// of the member.
+	WireName string `json:"wire_name,omitempty"`
 
 	// NamespaceFromTags carries config.Provider.NamespaceFromTags
 	// through to the frozen artifact -- see that field's own doc
-	// comment (UBI-222). namespacesForSource (mergegroup.go) reads this
+	// comment (UBI-222). Namespaces (mergegroup.go) reads this
 	// per member, not a live config table, since a pinned resolution has
 	// no live [dynamic_providers.<name>] table left to consult.
 	NamespaceFromTags bool `json:"namespace_from_tags,omitempty"`
@@ -241,7 +139,7 @@ type MemberSnapshot struct {
 	// fine while that table stayed live, but UBI-182 Stage E collapsed
 	// every migrated provider's own table down to a bare source/version
 	// pin, taking the URL with it. Four real hash-watch.yml workflows
-	// (datadog, azure, google, aws's own Smithy portion) depended on that
+	// (datadog, azure, google, aws) depended on that
 	// now-gone table to know what to re-fetch for drift detection, and
 	// silently broke -- confirmed live, failed on 2026-08-27 with a red X
 	// nobody saw. Recording SchemaURL here, at the one place it is
@@ -252,6 +150,10 @@ type MemberSnapshot struct {
 	// never again need a live table this format was explicitly built to
 	// retire.
 	SchemaURL string `json:"schema_url,omitempty"`
+
+	// RedoclyBundle is that the spec at SchemaURL is in many files that only
+	// Redocly can put together (config.Provider.RedoclyBundle).
+	RedoclyBundle bool `json:"redocly_bundle,omitempty"`
 }
 
 // Snapshot is one real, frozen file: everything the binary needs to
@@ -277,10 +179,11 @@ type Snapshot struct {
 
 	// Members is one MemberSnapshot per real [dynamic_providers.<name>]
 	// table this group bundles, keyed by that table's own real name
-	// (e.g. "kubernetes", "kubernetes_ds") -- the exact name a launched
-	// process's own UBX_DYNAMIC_PROVIDER_NAME identifies, used to pick
-	// its own member back out of this map at load time.
+	// (e.g. "datadog", "datadog_v2").
 	Members map[string]*MemberSnapshot `json:"members"`
+
+	// leftOut says that the files have members that were left out, see LoadSplit.
+	leftOut bool
 
 	// Exclude records which real member's own copy of a colliding wire
 	// type name loses, keyed by member name -- the SAME real shape and
@@ -363,9 +266,8 @@ type Snapshot struct {
 	//
 	// Confirmed live, not assumed, why SchemaFormat alone cannot answer
 	// which binary can serve a snapshot (the original reason this field
-	// exists at all, unchanged by the rename):
-	// AWS's own real mixed-source
-	// group needed internal/mixedserver (a real SERVING-time capability)
+	// exists at all, unchanged by the rename): the snapshot of AWS once
+	// needed a server that older binaries didn't have
 	// before it could be served at all, but SchemaFormat never moved for
 	// that fix -- a snapshot generated the day before vs. the day after
 	// that fix both declare the identical SchemaFormat, yet only one can
@@ -598,6 +500,11 @@ func SaveSplit(dir string, snap *Snapshot) error {
 // directory tree back into one in-memory Snapshot. CheckFormat runs
 // here, always, exactly like Load: every real caller gets a real,
 // already-format-checked Snapshot or a real, honest error.
+//
+// A snapshot that was made before UBI-391 has members with the mode data_source,
+// half of its size. ubx's own providers have no data sources (ADR 0026), so they
+// are left out here, and so is what exclude says of them. Nothing behind this
+// knows that there were any, but for the version of the next snapshot.
 func LoadSplit(dir string) (*Snapshot, error) {
 	manData, err := os.ReadFile(filepath.Join(dir, "manifest.json"))
 	if err != nil {
@@ -611,6 +518,7 @@ func LoadSplit(dir string) (*Snapshot, error) {
 		return nil, fmt.Errorf("snapshot %s: %w", dir, err)
 	}
 
+	leftOut := false
 	members := make(map[string]*MemberSnapshot, len(man.Members))
 	for _, name := range man.Members {
 		memberPath := filepath.Join(dir, "members", name+".json")
@@ -618,11 +526,26 @@ func LoadSplit(dir string) (*Snapshot, error) {
 		if err != nil {
 			return nil, fmt.Errorf("read member %q in %s: %w", name, dir, err)
 		}
-		var member MemberSnapshot
+		var member struct {
+			MemberSnapshot
+			Mode string `json:"mode"`
+		}
 		if err := json.Unmarshal(memberData, &member); err != nil {
 			return nil, fmt.Errorf("parse member %q in %s: %w", name, dir, err)
 		}
-		members[name] = &member
+		switch member.Mode {
+		case "", "resource":
+			members[name] = &member.MemberSnapshot
+		case "data_source":
+			leftOut = true
+		default:
+			return nil, fmt.Errorf("member %q in %s has the mode %q, and nobody knows that one", name, dir, member.Mode)
+		}
+	}
+
+	maps.DeleteFunc(man.Exclude, func(name string, _ []string) bool { return members[name] == nil })
+	if len(man.Exclude) == 0 {
+		man.Exclude = nil
 	}
 
 	// Absent identity.json is legal, not an error: every snapshot
@@ -651,6 +574,7 @@ func LoadSplit(dir string) (*Snapshot, error) {
 		Needs:                    man.Needs,
 		GeneratedByBinaryVersion: man.generatedByBinaryVersion(),
 		Identity:                 identity,
+		leftOut:                  leftOut,
 	}, nil
 }
 

@@ -5,12 +5,10 @@
 
 # used
 cloudbuild.v1	keep	triggers, worker pools and the connections to GitHub Enterprise and Bitbucket Server are only here, and v2 has the repositories
-domains.v1	keep	the domains of a project
 firebasehosting.v1beta1	keep	sites, channels and domains. v1 has only operations
 firebasestorage.v1beta	keep	which buckets of a project belong to Firebase. There is no newer version
 integrations.v1	keep	the logins, certificates and Salesforce instances of Application Integration, which goes with the connectors
 monitoring.v1	keep	dashboards are only here, and v3 has the alerts
-servicenetworking.v1	keep	the private connections of a network to the services of Google
 serviceusage.v1	keep	which APIs are enabled for a project
 
 # another version is used, and lacks something

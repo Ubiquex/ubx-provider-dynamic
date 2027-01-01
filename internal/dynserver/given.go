@@ -77,11 +77,19 @@ func whoGives(doc *openapi3.T, res resourcemap.Resource) (who giver, at []string
 	if at == nil {
 		where = find(shown, body, param, kind)
 	}
-	if at == nil && len(propertiesOf(made)) == 0 {
+	if at == nil && len(propertiesOf(made)) == 0 && (made != nil || !isID(wordsOf(param))) {
 		at = where // the spec says nothing about the answer to the create
 	}
 	if own := written(body, param); own != "" && slices.Contains(uschema.Object(body).Required, own) {
 		return byUser, []string{own}
+	}
+	// Datadog has it in the attributes of the data, and an ID in the answer that
+	// no read asks for: a policy is read by the inbound that somebody gave it.
+	in := []string{"data", "attributes"}
+	if p, required := taken(body, in); p != nil && required && !isID(wordsOf(param)) {
+		if own := written(p.Value, param); own != "" && slices.Contains(uschema.Object(p.Value).Required, own) {
+			return byUser, append(in, own)
+		}
 	}
 	if where != nil {
 		in := where

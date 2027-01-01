@@ -72,6 +72,9 @@ func Google(r *Repo, before *List, rules []Rule) (*List, []Left, error) {
 			s.Path = Published
 		}
 		if d := docs[s.Path]; d != nil {
+			if len(d.things) == 0 && bad[s.Path] == nil {
+				continue
+			}
 			used[s.Path], api[d.api], s.Things = true, true, d.things
 		}
 		list.Specs = append(list.Specs, s)
@@ -84,6 +87,9 @@ func Google(r *Repo, before *List, rules []Rule) (*List, []Left, error) {
 		d := docs[path]
 		if used[path] || d.rule == nil || d.rule.Reason != Keep {
 			continue
+		}
+		if len(d.things) == 0 && bad[path] == nil {
+			return nil, nil, fmt.Errorf("there is a rule to keep %s.%s, and nothing in it can be made, read and deleted", d.api, d.version)
 		}
 		name := "google_" + strings.ToLower(d.api)
 		if names[name] {

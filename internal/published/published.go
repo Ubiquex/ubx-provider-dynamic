@@ -1,8 +1,8 @@
-// Package published gives tests the snapshots that ubx's own providers are
-// published with, github.com/Ubiquex/ubx-schema-<name>, at the versions in
-// snapshots.txt.
+// Package published gives tests the snapshots of ubx's own providers: the published
+// ones, github.com/Ubiquex/ubx-schema-<name> at the versions in snapshots.txt, and
+// what this repository makes after them.
 //
-// They are 600 MB, so they aren't in this repository, and a test doesn't fetch
+// They are 900 MB, so they aren't in this repository, and a test doesn't fetch
 // them. scripts/fetch-schemas.sh does, and UBX_SCHEMAS says where it put them.
 package published
 
@@ -20,20 +20,16 @@ var list string
 
 // Snapshot is one line of snapshots.txt.
 //
-// Made is for a snapshot that isn't published yet: the tests use the one that is
-// made from the list in internal/specs, and Made is its Digest. The published one
-// at Version is what it is made after. When the new one is published it has the
-// same digest, and then Version and Commit are the new ones and Made goes away.
+// The tests use the one that is made from the sources in internal/specs, and Made is
+// its Digest. The published one at Version is what it is made after. When the new one
+// is published it has the same digest, and then Version and Commit are the new ones.
 type Snapshot struct {
 	Name, Version, Commit, Made string
 }
 
 // String is how the files with results call it.
 func (s Snapshot) String() string {
-	if s.Made != "" {
-		return s.Name + " after " + s.Version
-	}
-	return s.Name + " " + s.Version
+	return s.Name + " after " + s.Version
 }
 
 // All are the snapshots of snapshots.txt.
@@ -41,7 +37,6 @@ func All() []Snapshot {
 	var out []Snapshot
 	for line := range strings.Lines(list) {
 		f := strings.Fields(line)
-		f = append(f, "")
 		out = append(out, Snapshot{f[0], f[1], f[2], f[3]})
 	}
 	return out
@@ -71,12 +66,9 @@ func Dir(t testing.TB, name string) string {
 		if got := strings.TrimSpace(string(head)); got != s.Commit {
 			t.Fatalf("%s is at %s, and snapshots.txt has %s, %s: call scripts/fetch-schemas.sh again", dir, got, s.Version, s.Commit)
 		}
-		if s.Made == "" {
-			return dir
-		}
 		made := dir + "-made"
 		if got, err := Digest(made); err != nil || got != s.Made {
-			t.Fatalf("%s has the digest %q, and snapshots.txt has %q (%v): remove it and call scripts/fetch-schemas.sh again. If the list or the code that makes it has changed, write the new digest down", made, got, s.Made, err)
+			t.Fatalf("%s has the digest %q, and snapshots.txt has %q (%v): remove it and call scripts/fetch-schemas.sh again. If a source or the code that makes it has changed, write the new digest down", made, got, s.Made, err)
 		}
 		return made
 	}

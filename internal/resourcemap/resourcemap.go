@@ -103,22 +103,21 @@ type op struct {
 // operation (a GET on a path ending in a trailing {param} segment) AND a
 // create operation by the rule in create.go -- read-only paths
 // with no discoverable create are real (GitHub has many: rate_limit,
-// meta, ...) but are data sources, not resources, genuinely out of this
-// ticket's Phase 1 scope ("resource mapping," CRUD lifecycle), and are
+// meta, ...) but nothing to manage, and are
 // recorded as skipped Notes rather than silently dropped.
 func Discover(doc *openapi3.T, providerName string) ([]Resource, []Note, error) {
 	if doc.Paths == nil {
 		return nil, nil, fmt.Errorf("document has no paths")
 	}
 
-	ops := operationsOf(doc)
+	ops, doubles := writtenOut(doc, operationsOf(doc))
 	by := index(ops)
 	var apiVersion string
 	if doc.Info != nil {
 		apiVersion = doc.Info.Version
 	}
 
-	var notes []Note
+	notes := doubles
 	var resources []Resource
 
 	fixed := typename.FixedNames(providerName)
@@ -139,15 +138,14 @@ func Discover(doc *openapi3.T, providerName string) ([]Resource, []Note, error) 
 			continue
 		}
 		_, _, noun, _ := deriveNoun(refName, rc.path)
-		create, refused, why := by.creates(rc, noun)
+		create, refused := by.creates(rc, noun)
 		if discoverydoc.At(doc) != "" {
 			create, refused = by.said(rc.path), "" // the document says it, and nothing has to be found out
 		}
 		if create == nil {
-			// It is a data source.
 			reason := "nothing in the spec creates it"
 			if refused != "" {
-				reason = fmt.Sprintf("nothing in the spec creates it. %s looks as if it did, and doesn't: %s", refused, why)
+				reason = fmt.Sprintf("nothing in the spec creates it. %s looks as if it did, but a %s is nothing that is kept", refused, noun)
 			}
 			none(reason)
 			continue
@@ -469,7 +467,7 @@ func deriveNoun(refName, readPath string) (service, version, noun string, note s
 	// Starts at the TRUE last segment, not len(segs)-2 -- correct
 	// either way when the path ends in a {param} (a single-item
 	// resource read path: the param is skipped, same as before), but
-	// only correct when it doesn't (a collection-shaped data source
+	// only correct when it doesn't (a collection-shaped
 	// path with no trailing {param}, real content skipped-then-lost
 	// there was the real UBI-222 Cloudflare bug: "ai" instead of
 	// "finetune" for .../ai/finetunes, "d1" instead of "database" for

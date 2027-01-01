@@ -1,10 +1,7 @@
 // Package server is a real tfprotov6.ProviderServer for
 // schema_source = "cloudformation" resources -- execution via AWS Cloud
-// Control API (internal/cloudformation/ccapi), mirroring
-// internal/smithy/server's own identical real precedent (a genuinely
-// different execution model gets its own small server, not shoehorned
-// into dynserver.Server's REST-path-shaped CRUD -- see that package's
-// own doc comment for the full rationale, which applies here unchanged).
+// Control API (internal/cloudformation/ccapi). It works in another way than the
+// REST paths of dynserver.Server, so it has a server of its own.
 //
 // There is no field-level drift or normalize policy for these resources
 // (internal/dynserver/policy.go).
@@ -27,6 +24,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 
+	"github.com/ubiquex/ubx-provider-dynamic/internal/absent"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/cloudformation"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/cloudformation/ccapi"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/names"
@@ -41,6 +39,8 @@ import (
 // schema_source = "cloudformation", wired to Build's own discovered/
 // translated resources (internal/cloudformation) and a real ccapi.Client.
 type Server struct {
+	absent.DataSources
+
 	ProviderName string
 	Resources    map[string]*cloudformation.BuiltResource
 	// Settings has what the stack says, from ConfigureProvider on.
@@ -84,7 +84,7 @@ func diagError(summary, detail string) []*tfprotov6.Diagnostic {
 	return []*tfprotov6.Diagnostic{{Severity: tfprotov6.DiagnosticSeverityError, Summary: summary, Detail: detail}}
 }
 
-// classifyError mirrors dynserver's and smithy/server's own identical
+// classifyError mirrors dynserver's own identical
 // real classifyRESTError/classifyError -- restated here (the identical
 // restexec error type regardless of which real wire protocol produced
 // it) rather than importing an unexported helper across a package
@@ -239,7 +239,7 @@ func (s *Server) ReadResource(ctx context.Context, req *tfprotov6.ReadResourceRe
 
 // readFromAPI performs a real GetResource call and decodes its real
 // Properties JSON into a tftypes.Value shaped by rt's own real
-// ObjectType -- mirrors dynserver's and smithy/server's own identical
+// ObjectType -- mirrors dynserver's own identical
 // real (nil,nil,nil)/(nil,diags,nil)/(nil,nil,err) contract.
 //
 // had is what the resource was known to have, for what AWS never shows.
@@ -288,7 +288,18 @@ func (s *Server) PlanResourceChange(_ context.Context, req *tfprotov6.PlanResour
 	if out.PlannedState, err = s.planned(rt, req); err != nil {
 		return &tfprotov6.PlanResourceChangeResponse{Diagnostics: diagError("plan resource", err.Error())}, nil
 	}
-	if out.RequiresReplace, err = names.Replaces(req.PriorState, req.ProposedNewState, rt.ObjectType, rt.WireNames, s.stays); err != nil {
+	if out.RequiresReplace, err = names.Replaces(req.PriorState, req.ProposedNewState, rt.ObjectType, func(prior, planned tftypes.Value) ([][]string, error) {
+		prior, planned, err := s.stays(prior, planned)
+		if err != nil {
+			return nil, err
+		}
+		fixed, err := names.FixedChanges(prior, planned, rt.WireNames)
+		if err != nil {
+			return nil, err
+		}
+		whole, err := fixedWhole(prior, planned, rt)
+		return append(fixed, whole...), err
+	}); err != nil {
 		return &tfprotov6.PlanResourceChangeResponse{Diagnostics: diagError("plan resource", err.Error())}, nil
 	}
 	return out, nil
@@ -405,6 +416,13 @@ func (s *Server) applyUpdate(ctx context.Context, rt *cloudformation.BuiltResour
 	}
 	if len(fixed) > 0 {
 		return unsent.Refuse("fixed at creation", names.WhyFixed("AWS", rt.TypeName, fixed, prior, rt.WireNames))
+	}
+	whole, err := fixedWhole(prior, planned, rt)
+	if err != nil {
+		return unsent.Refuse("update resource", err.Error())
+	}
+	if len(whole) > 0 {
+		return unsent.Refuse("fixed at creation", whyWhole(rt.TypeName, whole))
 	}
 	hidden, err := hiddenTakenOut(prior, planned, rt)
 	if err != nil {
@@ -523,7 +541,7 @@ func (s *Server) applyDestroy(ctx context.Context, rt *cloudformation.BuiltResou
 // complete (confirmed against the real botocore docs: "may be available
 // before the resource operation has reached SUCCESS"), so a real read
 // afterward, not the progress event's own body, is this package's real
-// source of truth, mirroring dynserver's and smithy/server's own
+// source of truth, mirroring dynserver's own
 // identical real "read after write" discipline.
 func (s *Server) finalizeAfterWrite(ctx context.Context, api *ccapi.Client, rt *cloudformation.BuiltResource, pe *ccapi.ProgressEvent, region string, prior, planned tftypes.Value) (tftypes.Value, []*tfprotov6.Diagnostic, error) {
 	if pe == nil || pe.RequestToken == "" {
@@ -575,14 +593,6 @@ func (s *Server) UpgradeResourceIdentity(context.Context, *tfprotov6.UpgradeReso
 
 func (s *Server) GenerateResourceConfig(context.Context, *tfprotov6.GenerateResourceConfigRequest) (*tfprotov6.GenerateResourceConfigResponse, error) {
 	return &tfprotov6.GenerateResourceConfigResponse{Diagnostics: diagError("not supported", "this provider does not support GenerateResourceConfig")}, nil
-}
-
-func (s *Server) ValidateDataResourceConfig(context.Context, *tfprotov6.ValidateDataResourceConfigRequest) (*tfprotov6.ValidateDataResourceConfigResponse, error) {
-	return &tfprotov6.ValidateDataResourceConfigResponse{Diagnostics: diagError("not supported", "this provider defines no data sources")}, nil
-}
-
-func (s *Server) ReadDataSource(context.Context, *tfprotov6.ReadDataSourceRequest) (*tfprotov6.ReadDataSourceResponse, error) {
-	return &tfprotov6.ReadDataSourceResponse{Diagnostics: diagError("not supported", "this provider defines no data sources")}, nil
 }
 
 func (s *Server) CallFunction(context.Context, *tfprotov6.CallFunctionRequest) (*tfprotov6.CallFunctionResponse, error) {

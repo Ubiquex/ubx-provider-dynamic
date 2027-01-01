@@ -334,14 +334,18 @@ func (s *Standin) Changes(read string, in Input) ([]Change, Reason) {
 					continue
 				}
 			}
-			v = s.spec.known(v, sh, s.spec.shape(s.spec.under(created, at)))
+			takes := []*shape{sh}
+			if made := s.spec.under(created, at); made != nil { // a create doesn't take the members of a group
+				takes = append(takes, s.spec.shape(made))
+			}
+			v = s.spec.known(v, takes...)
 			if had, ok := valueAt(in.Body, at).([]any); ok {
 				v = withSent(v, now, had)
 			}
 			if had, ok := valueAt(in.Body, at).(map[string]any); ok && s.hidesIn(had, at) {
 				continue // the answer has only a part of it, and the rest would be gone
 			}
-			if v != nil && s.showable(get, at, v) {
+			if v != nil && s.showable(get, at, v) && s.stillFits(created, in.Body, at, v) {
 				all = append(all, candidate{Change{at, v}, valueAt(in.Body, at) != nil, sh.kind != "array" && sh.kind != "object"})
 			}
 		}
@@ -375,6 +379,24 @@ func (s *Standin) Changes(read string, in Input) ([]Change, Reason) {
 		}
 	}
 	return out, ""
+}
+
+// stillFits says whether a thing that is one of several kinds is still one of
+// them with another value: an app for end users at Cloudflare has to have OAuth
+// enabled, and only one of another kind can have it off.
+func (s *Standin) stillFits(schema any, body map[string]any, at []string, v any) bool {
+	sh := s.spec.shape(schema)
+	if len(sh.branches) == 0 || valueAt(body, at) == nil {
+		return true
+	}
+	fits := func(body any) bool {
+		want := fmt.Sprint(body)
+		kept, wrong := s.check(sh, body, "", 0)
+		return len(wrong) == 0 && fmt.Sprint(kept) == want
+	}
+	next := asMap(clone(body))
+	put(next, at, v)
+	return fits(next) || !fits(clone(body))
 }
 
 // toSend is a value without what only the API sets.

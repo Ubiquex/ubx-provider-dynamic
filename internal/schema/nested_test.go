@@ -36,7 +36,7 @@ func TestTheMergeGoesIntoLists(t *testing.T) {
 		"Create": {"properties": {"disks": {"type": "array", "items": {"required": ["name"], "properties": {"name": {"type": "string"}, "size": {"type": "integer"}}}}}},
 		"Read": {"properties": {"disks": {"type": "array", "items": {"properties": {"name": {"type": "string"}, "size": {"type": "integer"}, "state": {"type": "string"}}}}}}}`)
 	tr := NewTranslator()
-	disks := MergeResourceAttributes(tr.BuildTopLevel(s["Create"].Value, "x"), tr.BuildTopLevel(s["Read"].Value, "x"))[0]
+	disks := (&Translator{}).Merge(tr.BuildTopLevel(s["Create"].Value, "x"), tr.BuildTopLevel(s["Read"].Value, "x"))[0]
 	if disks.NestedType == nil || disks.NestedType.Nesting != tfprotov6.SchemaObjectNestingModeList {
 		t.Fatalf("%+v", disks)
 	}

@@ -1,3 +1,5 @@
+// Package typename makes the names of types from their addresses, and keeps the
+// ones that were given.
 package typename
 
 import (

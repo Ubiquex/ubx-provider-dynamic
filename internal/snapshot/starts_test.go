@@ -32,7 +32,7 @@ func TestSameTypesAtEveryStart(t *testing.T) {
 			var wg sync.WaitGroup
 			slots := make(chan struct{}, 4)
 			for member, m := range snap.Members {
-				if m.SchemaSource != SchemaSourceOpenAPI || m.Mode != ModeResource {
+				if m.SchemaSource != SchemaSourceOpenAPI {
 					continue
 				}
 				wg.Go(func() {

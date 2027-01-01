@@ -108,6 +108,7 @@ func TestAzureTakesTheNewestStableSpecOfEachThing(t *testing.T) {
 		area + "stable/2024-01-01/vm.json":                          swagger("Microsoft.Compute/vms/{name}", "Microsoft.Compute/sets/{name}"),
 		area + "stable/2025-01-01/vm.json":                          swagger("Microsoft.Compute/VMs/{vmName} !location", "Microsoft.Compute/locked/{name} get"),
 		area + "stable/2024-06-01/disk.json":                        swagger("Microsoft.Compute/disks/{name}"),
+		area + "stable/2025-01-01/sizes.json":                       swagger("Microsoft.Compute/sizes/{name} get"),
 		area + "stable/2023-06-01/disk.json":                        swagger("Microsoft.Compute/disks/{name}"),
 		area + "preview/2026-01-01-preview/vm.json":                 swagger("Microsoft.Compute/vms/{name}", "Microsoft.Compute/fleets/{name}"),
 		area + "stable/2025-01-01/examples/a.json":                  swagger("Microsoft.Compute/never/{name}"),
@@ -135,6 +136,9 @@ func TestAzureTakesTheNewestStableSpecOfEachThing(t *testing.T) {
 		t.Errorf("%d things are there, and %d are used or left out", l.Things, n)
 	}
 	for _, s := range l.Specs {
+		if len(s.Things) == 0 {
+			t.Errorf("%s has only things to read, and is used", s.Path)
+		}
 		for _, thing := range s.Things {
 			if disk := strings.Contains(thing.Address, "disks"); thing.Older != disk {
 				t.Errorf("%s: older is %v", thing.Address, thing.Older)
@@ -264,7 +268,7 @@ func TestGoogle(t *testing.T) {
 		"discoveries/index.json":        "{}",
 		"README.md":                     "",
 	})
-	before := &List{Specs: []Spec{{Name: "google_build", Path: "discoveries/build.v2.json"}, {Name: "google_gone", Path: "discoveries/gone.v1.json"}, {Name: "google_run", Path: "discoveries/run.v2.json"}}}
+	before := &List{Specs: []Spec{{Name: "google_build", Path: "discoveries/build.v2.json"}, {Name: "google_gone", Path: "discoveries/gone.v1.json"}, {Name: "google_run", Path: "discoveries/run.v2.json"}, {Name: "google_translate", Path: "discoveries/translate.v1.json"}}}
 	rules, err := ParseRules("ads\tads\twhy\nbuild.v1\tkeep\ttriggers are only here\n")
 	if err != nil {
 		t.Fatal(err)
@@ -292,6 +296,9 @@ func TestGoogle(t *testing.T) {
 	}
 	if _, _, err := Google(r, before, []Rule{{"nobody", "ads", "why"}}); err == nil {
 		t.Error("a rule for an API that isn't there is taken")
+	}
+	if _, _, err := Google(r, before, []Rule{{"translate.v1", Keep, "why"}}); err == nil {
+		t.Error("a rule keeps a document with nothing to make")
 	}
 	again, err := Parse(string(l.Text("google", left)))
 	if err != nil {

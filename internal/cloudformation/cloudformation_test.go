@@ -2,6 +2,7 @@ package cloudformation
 
 import (
 	"fmt"
+	"maps"
 	"sort"
 	"strings"
 	"testing"
@@ -348,5 +349,30 @@ func TestBuild_AValueInAnAllOf(t *testing.T) {
 	}
 	if both, ok := types["both"].(tftypes.Object); !ok || len(both.AttributeTypes) != 2 {
 		t.Errorf("both is %s, want an object with a and b", types["both"])
+	}
+}
+
+// aws_region says where the request goes. A property that is called AwsRegion gets the
+// name of its type in front, and AWS still gets its own name.
+func TestBuild_APropertyCalledAwsRegion(t *testing.T) {
+	rs, err := ParseResourceSchema([]byte(`{"typeName": "AWS::Made::VoiceConnector", "properties": {"Id": {"type": "string"}, "AwsRegion": {"type": "string"}},
+		"required": ["AwsRegion"], "readOnlyProperties": ["/properties/Id"], "primaryIdentifier": ["/properties/Id"], "handlers": {"create": {}, "read": {}, "delete": {}}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	built, _, err := Build(map[string]*ResourceSchema{rs.TypeName: rs})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := built["aws_made_voice_connector"]
+	required := map[string]bool{}
+	for _, a := range r.Schema.Block.Attributes {
+		required[a.Name] = a.Required
+	}
+	if want := map[string]bool{"id": false, "voice_connector_aws_region": true, Region: false}; !maps.Equal(required, want) {
+		t.Errorf("the attributes are %v, want %v", required, want)
+	}
+	if got := r.WireNames["voice_connector_aws_region"]; got == nil || got.Real != "AwsRegion" {
+		t.Errorf("AWS gets %+v for it, want AwsRegion", got)
 	}
 }

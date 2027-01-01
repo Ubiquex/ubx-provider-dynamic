@@ -260,10 +260,8 @@ func TestDiffLevel_NestedTypeAttribute_RealRegressionGuard(t *testing.T) {
 // GitHub's own Budget list) used to be compared by the WHOLE type's own
 // .String() form, so a purely additive field added anywhere inside that
 // Object changed the string and read as Major -- confirmed live:
-// github_ds's own budgets attribute reported Major for GitHub's Budget
-// object gaining one new, optional expires_at field, while the sibling
-// github (resource) member's own NestedType translation of the
-// identical change correctly read Minor. These cases prove a flat
+// GitHub's Budget object gained one new, optional expires_at field, and that
+// was Major, while a NestedType of the same was Minor. These cases prove a flat
 // List-of-Object (and a bare flat Object) are diffed with the same
 // real, granular precision NestedType already had, never by a coarse
 // "the type's own string changed" shortcut.

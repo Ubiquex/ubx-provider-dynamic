@@ -37,7 +37,7 @@ func findAttr(attrs []*tfprotov6.SchemaAttribute, name string) *tfprotov6.Schema
 // (Optional, not Computed, since create's own schema for it carries no
 // readOnly marker). Confirmed against the real bug shape, not a
 // hypothetical one.
-func TestMergeResourceAttributes_NestedReadOnlyChild(t *testing.T) {
+func TestMerge_NestedReadOnlyChild(t *testing.T) {
 	// create side: metadata accepts name and uid, neither marked readOnly
 	// in create's own schema (a real create request body can define the
 	// same field names as the response without repeating readOnly).
@@ -59,7 +59,7 @@ func TestMergeResourceAttributes_NestedReadOnlyChild(t *testing.T) {
 		)
 	})
 
-	merged := MergeResourceAttributes(
+	merged := (&Translator{}).Merge(
 		[]*tfprotov6.SchemaAttribute{createMeta},
 		[]*tfprotov6.SchemaAttribute{readMeta},
 	)
@@ -102,7 +102,7 @@ func TestMergeResourceAttributes_NestedReadOnlyChild(t *testing.T) {
 // unusual schema shape) must not attempt to recurse -- falls back to the
 // existing, pre-fix behavior of keeping create's own version wholesale,
 // rather than guessing at how to reconcile a shape mismatch.
-func TestMergeResourceAttributes_AsymmetricNestedType_NoRecursion(t *testing.T) {
+func TestMerge_AsymmetricNestedType_NoRecursion(t *testing.T) {
 	createField := attr("thing", func(a *tfprotov6.SchemaAttribute) {
 		a.Optional = true
 		a.NestedType = nested(attr("inner", func(a *tfprotov6.SchemaAttribute) { a.Optional = true }))
@@ -112,7 +112,7 @@ func TestMergeResourceAttributes_AsymmetricNestedType_NoRecursion(t *testing.T) 
 		// no NestedType on the read side -- shape mismatch
 	})
 
-	merged := MergeResourceAttributes(
+	merged := (&Translator{}).Merge(
 		[]*tfprotov6.SchemaAttribute{createField},
 		[]*tfprotov6.SchemaAttribute{readField},
 	)
@@ -137,14 +137,14 @@ func TestMergeResourceAttributes_AsymmetricNestedType_NoRecursion(t *testing.T) 
 // the correction and merged it to Optional+Computed instead of Computed
 // only. Create seeing the same marker off the same shared schema is not
 // independent confirmation -- it is the one real signal, read twice.
-func TestMergeResourceAttributes_SymmetricReadOnly_CreateSharesSameMarker(t *testing.T) {
+func TestMerge_SymmetricReadOnly_CreateSharesSameMarker(t *testing.T) {
 	// create side: self_link comes from the same shared Instance schema
 	// as read, so create's own translation already saw readOnly: true
 	// too -- Computed only, not Optional, exactly like read's own copy.
 	createSelfLink := attr("self_link", func(a *tfprotov6.SchemaAttribute) { a.Computed = true })
 	readSelfLink := attr("self_link", func(a *tfprotov6.SchemaAttribute) { a.Computed = true })
 
-	merged := MergeResourceAttributes(
+	merged := (&Translator{}).Merge(
 		[]*tfprotov6.SchemaAttribute{createSelfLink},
 		[]*tfprotov6.SchemaAttribute{readSelfLink},
 	)

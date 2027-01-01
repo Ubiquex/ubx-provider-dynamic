@@ -32,7 +32,7 @@ func TestWhoGivesTheID(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			types, _, from, err := snapshot.MergeOpenAPIGroup(snap)
+			types, from, err := snapshot.MergeOpenAPIGroup(snap)
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -14,8 +14,8 @@ import (
 // TestCreateResource_RealJSONRPCShape proves the real awsJson1_0 request
 // shape against a real, local httptest server (only the SERVER side is
 // local -- the actual restexec.Client/ccapi.Client code under test
-// performs a real HTTP round trip against it, mirroring wireexec's own
-// identical real test discipline): POST "/", X-Amz-Target:
+// performs a real HTTP round trip against it):
+// POST "/", X-Amz-Target:
 // "CloudApiService.CreateResource", DesiredState carried as a JSON
 // string (not a nested object).
 func TestCreateResource_RealJSONRPCShape(t *testing.T) {

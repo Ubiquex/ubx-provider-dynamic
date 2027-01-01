@@ -249,17 +249,9 @@ func choose(all []*spec, rules []Rule) *choice {
 	}
 
 	used := map[*spec]bool{}
-	for address, s := range c.owner {
-		if c.things[address] {
-			if c.left[address].Reason == "" {
-				used[s] = true
-			}
-			continue
-		}
-		// What can only be read is a data source. For those the newest version of a
-		// service counts, and not everything that it ever had.
-		if s.paths[address].has("get") && s.version == c.last[s.service] && match(rules, s.path, address) == nil {
-			used[s] = true
+	for address := range c.things {
+		if c.left[address].Reason == "" {
+			used[c.owner[address]] = true
 		}
 	}
 	c.used = slices.SortedFunc(maps.Keys(used), func(a, b *spec) int { return cmp.Compare(a.path, b.path) })

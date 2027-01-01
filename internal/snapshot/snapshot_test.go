@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
 
 	"github.com/ubiquex/ubx-provider-dynamic/internal/config"
@@ -55,7 +56,6 @@ func TestSaveLoad_RealRoundTrip(t *testing.T) {
 	rawSpec := json.RawMessage(`{"openapi":"3.0.0","paths":{"/widgets":{"get":{}}}}`)
 	member := &MemberSnapshot{
 		SchemaSource: SchemaSourceOpenAPI,
-		Mode:         ModeResource,
 		Auth: config.Auth{
 			Type:   "api_key_header",
 			Params: map[string]any{"name": "X-API-Key", "value_env": "WIDGETCO_API_KEY"},
@@ -89,7 +89,7 @@ func TestSaveLoad_RealRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Member(widgetco): %v", err)
 	}
-	if gotMember.SchemaSource != member.SchemaSource || gotMember.Mode != member.Mode {
+	if gotMember.SchemaSource != member.SchemaSource {
 		t.Errorf("member identity fields didn't round-trip: got %+v", gotMember)
 	}
 	if gotMember.BaseURL != member.BaseURL {
@@ -150,14 +150,12 @@ func TestSaveSplitLoadSplit_RealRoundTrip(t *testing.T) {
 		Members: map[string]*MemberSnapshot{
 			"widgetco": {
 				SchemaSource: SchemaSourceOpenAPI,
-				Mode:         ModeResource,
 				BaseURL:      "https://api.widgetco.example",
 				SchemaURL:    "https://raw.githubusercontent.com/widgetco/openapi/main/spec.yaml",
 				RawSpec:      json.RawMessage(`{"openapi":"3.0.0"}`),
 			},
-			"widgetco_ds": {
+			"widgetco_v2": {
 				SchemaSource: SchemaSourceOpenAPI,
-				Mode:         ModeDataSource,
 				BaseURL:      "https://api.widgetco.example",
 				SchemaURL:    "https://raw.githubusercontent.com/widgetco/openapi/main/spec.yaml",
 				RawSpec:      json.RawMessage(`{"openapi":"3.0.0"}`),
@@ -177,8 +175,8 @@ func TestSaveSplitLoadSplit_RealRoundTrip(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, "members", "widgetco.json")); err != nil {
 		t.Fatalf("no real members/widgetco.json written: %v", err)
 	}
-	if _, err := os.Stat(filepath.Join(dir, "members", "widgetco_ds.json")); err != nil {
-		t.Fatalf("no real members/widgetco_ds.json written: %v", err)
+	if _, err := os.Stat(filepath.Join(dir, "members", "widgetco_v2.json")); err != nil {
+		t.Fatalf("no real members/widgetco_v2.json written: %v", err)
 	}
 
 	// UBI-222: manifest.json's own real, on-disk schema_urls -- the one
@@ -198,7 +196,7 @@ func TestSaveSplitLoadSplit_RealRoundTrip(t *testing.T) {
 		t.Fatalf("parse manifest.json: %v", err)
 	}
 	wantURL := "https://raw.githubusercontent.com/widgetco/openapi/main/spec.yaml"
-	if manOnDisk.SchemaURLs["widgetco"] != wantURL || manOnDisk.SchemaURLs["widgetco_ds"] != wantURL {
+	if manOnDisk.SchemaURLs["widgetco"] != wantURL || manOnDisk.SchemaURLs["widgetco_v2"] != wantURL {
 		t.Errorf("manifest.json schema_urls = %+v, want both members mapped to %q", manOnDisk.SchemaURLs, wantURL)
 	}
 
@@ -216,18 +214,11 @@ func TestSaveSplitLoadSplit_RealRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Member(widgetco): %v", err)
 	}
-	if resourceMember.Mode != ModeResource {
-		t.Errorf("widgetco Mode = %q, want resource", resourceMember.Mode)
-	}
 	if resourceMember.SchemaURL != wantURL {
 		t.Errorf("widgetco SchemaURL = %q, want %q", resourceMember.SchemaURL, wantURL)
 	}
-	dsMember, err := got.Member("widgetco_ds")
-	if err != nil {
-		t.Fatalf("Member(widgetco_ds): %v", err)
-	}
-	if dsMember.Mode != ModeDataSource {
-		t.Errorf("widgetco_ds Mode = %q, want data_source", dsMember.Mode)
+	if _, err := got.Member("widgetco_v2"); err != nil {
+		t.Fatalf("Member(widgetco_v2): %v", err)
 	}
 
 	// Real, direct proof LoadSplit actually calls CheckFormat -- corrupt
@@ -308,5 +299,72 @@ func TestSaveSplit_WritesBothNames(t *testing.T) {
 	}
 	if raw["min_binary_version"] != "1.0.13" {
 		t.Fatalf("min_binary_version mirror = %v, want 1.0.13 (transitional, keeps pre-rename readers working)", raw["min_binary_version"])
+	}
+}
+
+// A snapshot from before UBI-391 has members with data sources. It is read, they
+// are left out, and nobody hears of them. The next snapshot is a major version,
+// because something is gone.
+func TestDataSourcesOfAnOldSnapshotAreLeftOut(t *testing.T) {
+	member, _, _, err := GenerateOpenAPIMember("widgetco", "widgetco", serveSpec(t, widgetSpecV1), config.Provider{BaseURL: "https://api.widgetco.example"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	members := map[string]*MemberSnapshot{"widgetco": member, "widgetco_ds": member}
+	dir := t.TempDir()
+	if err := SaveSplit(dir, &Snapshot{SchemaFormat: CurrentSchemaFormat, Provider: "widgetco", Version: "1.4.0", Members: members,
+		Exclude: map[string][]string{"widgetco_ds": {"widgetco_widget"}}, GeneratedByBinaryVersion: "1.0.0"}); err != nil {
+		t.Fatal(err)
+	}
+	mode := func(name, is string) {
+		file := filepath.Join(dir, "members", name+".json")
+		raw, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		fields := map[string]json.RawMessage{}
+		if err := json.Unmarshal(raw, &fields); err != nil {
+			t.Fatal(err)
+		}
+		if _, new := fields["mode"]; new && is == "resource" {
+			t.Error("a new snapshot has a mode")
+		}
+		fields["mode"] = json.RawMessage(strconv.Quote(is))
+		if raw, err = json.Marshal(fields); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(file, raw, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	mode("widgetco", "resource")
+	mode("widgetco_ds", "data_source")
+	old, err := LoadSplit(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(old.Members) != 1 || old.Members["widgetco"] == nil || old.Exclude != nil {
+		t.Errorf("the members are %v, and without some types %v", old.Members, old.Exclude)
+	}
+	if types, _, err := MergeOpenAPIGroup(old); err != nil || len(types) != 1 {
+		t.Errorf("the types are %v, %v", types, err)
+	}
+	next, err := AssembleGroup("widgetco", old, old.Members, map[string]ChangeLevel{"widgetco": NoChange}, nil)
+	if err != nil || next.Version != "2.0.0" {
+		t.Fatalf("the next version is %+v, %v", next, err)
+	}
+	after := t.TempDir()
+	if err := SaveSplit(after, next); err != nil {
+		t.Fatal(err)
+	}
+	if next, err = LoadSplit(after); err != nil {
+		t.Fatal(err)
+	}
+	if again, err := AssembleGroup("widgetco", next, next.Members, map[string]ChangeLevel{"widgetco": NoChange}, nil); err != nil || again.Version != "2.0.0" {
+		t.Errorf("the one after it is %+v, %v", again, err)
+	}
+	mode("widgetco_ds", "something")
+	if _, err := LoadSplit(dir); err == nil {
+		t.Error("a member with a mode that nobody knows is read")
 	}
 }

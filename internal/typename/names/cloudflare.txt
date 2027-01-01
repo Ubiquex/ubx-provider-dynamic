@@ -14,6 +14,8 @@ cloudflare_access_policy	/accounts/{}/access/policies/{}
 cloudflare_access_service_token	/accounts/{}/access/service_tokens/{}
 cloudflare_access_tag	/accounts/{}/access/tags/{}
 cloudflare_access_user	/accounts/{}/access/users/{}
+cloudflare_access_user_population	/accounts/{}/access/user_populations/{}
+cloudflare_access_user_population_user	/accounts/{}/access/user_populations/{}/users/{}
 cloudflare_account	/accounts/{}
 cloudflare_account_load_balancer	/accounts/{}/load_balancers/{}	trap
 cloudflare_account_logpush_job	/accounts/{}/logpush/jobs/{}	place
@@ -34,6 +36,10 @@ cloudflare_ai_gateway_custom_provider	/accounts/{}/ai-gateway/custom-providers/{
 cloudflare_ai_gateway_custom_provider_cost	/accounts/{}/ai-gateway/custom-providers/costs/{}
 cloudflare_ai_gateway_dataset	/accounts/{}/ai-gateway/gateways/{}/datasets/{}
 cloudflare_ai_gateway_evaluation	/accounts/{}/ai-gateway/gateways/{}/evaluations/{}
+cloudflare_ai_gateway_model_alias	/accounts/{}/ai-gateway/gateways/{}/model_aliases/{}
+cloudflare_ai_gateway_policy	/accounts/{}/ai-gateway/gateways/{}/policies/{}
+cloudflare_ai_gateway_policy_draft	/accounts/{}/ai-gateway/gateways/{}/policy_drafts/{}
+cloudflare_ai_gateway_provider_config	/accounts/{}/ai-gateway/gateways/{}/provider_configs/{}
 cloudflare_ai_gateway_route	/accounts/{}/ai-gateway/gateways/{}/routes/{}
 cloudflare_ai_search_instance	/accounts/{}/ai-search/instances/{}
 cloudflare_ai_search_namespace	/accounts/{}/ai-search/namespaces/{}
@@ -46,10 +52,17 @@ cloudflare_alerting_silence	/accounts/{}/alerting/v3/silences/{}
 cloudflare_api_gateway_operation	/zones/{}/api_gateway/operations/{}
 cloudflare_api_gateway_user_label	/zones/{}/api_gateway/labels/user/{}	clear
 cloudflare_api_gateway_user_schema	/zones/{}/api_gateway/user_schemas/{}
+cloudflare_artifact_namespace	/accounts/{}/artifacts/namespaces/{}
 cloudflare_artifact_namespace_repo	/accounts/{}/artifacts/namespaces/{}/repos/{}
+cloudflare_billing_spend_policy	/accounts/{}/billing/spend-policies/{}
 cloudflare_brand_protection_logo	/accounts/{}/brand-protection/logos/{}
+cloudflare_browser_isolation_watermark	/accounts/{}/browser-isolation/watermarks/{}
+cloudflare_browser_rendering_batch	/accounts/{}/browser-rendering/batch/{}
 cloudflare_browser_rendering_crawl	/accounts/{}/browser-rendering/crawl/{}
-cloudflare_browser_rendering_devtool_browser	/accounts/{}/browser-rendering/devtools/browser/{}
+cloudflare_browser_rendering_devtool_browser	/accounts/{}/browser-rendering/devtools/browser/{}	gone
+cloudflare_browser_run_batch	/accounts/{}/browser-run/batch/{}
+cloudflare_browser_run_crawl	/accounts/{}/browser-run/crawl/{}
+cloudflare_browser_watermark	/accounts/{}/browser/watermarks/{}
 cloudflare_build_worker	/accounts/{}/builds/workers/{}
 cloudflare_build_worker_deploy_hook	/accounts/{}/builds/workers/{}/deploy_hooks/{}
 cloudflare_cache_origin_cloud_region	/zones/{}/cache/origin_cloud_regions/{}
@@ -62,6 +75,7 @@ cloudflare_cloudforce_one_brand_protection_takedown_notice_letter	/accounts/{}/c
 cloudflare_cloudforce_one_collection	/accounts/{}/cloudforce-one/v2/collections/{}
 cloudflare_cloudforce_one_collection_item	/accounts/{}/cloudforce-one/v2/collections/{}/items/{}
 cloudflare_cloudforce_one_event_category	/accounts/{}/cloudforce-one/events/categories/{}
+cloudflare_cloudforce_one_event_category_by_id	/accounts/{}/cloudforce-one/events/event-categories/by-id/{}
 cloudflare_cloudforce_one_event_dataset	/accounts/{}/cloudforce-one/events/dataset/{}
 cloudflare_cloudforce_one_event_dataset_indicator	/accounts/{}/cloudforce-one/events/dataset/{}/indicators/{}
 cloudflare_cloudforce_one_event_group	/accounts/{}/cloudforce-one/events/dataset/-/groups/{}	clear
@@ -82,7 +96,19 @@ cloudflare_custom_certificate	/zones/{}/custom_certificates/{}
 cloudflare_custom_csr	/accounts/{}/custom_csrs/{}
 cloudflare_custom_hostname	/zones/{}/custom_hostnames/{}
 cloudflare_custom_page_asset	/accounts/{}/custom_pages/assets/{}
+cloudflare_cws_basic_auth_credential	/accounts/{}/cws/basic-auth-credentials/{}
+cloudflare_cws_basic_auth_credential_secret	/accounts/{}/cws/basic-auth-credentials/{}/secrets/{}
+cloudflare_cws_deployment	/accounts/{}/cws/deployments/{}
+cloudflare_cws_domain_acl	/accounts/{}/cws/domain-acls/{}
+cloudflare_cws_policy	/accounts/{}/cws/policies/{}
+cloudflare_cws_policy_set	/accounts/{}/cws/policy-sets/{}
+cloudflare_cws_rego_metadata	/accounts/{}/cws/rego-metadata/{}
+cloudflare_cws_rego_module	/accounts/{}/cws/rego-modules/{}
+cloudflare_cws_tenant_structure	/accounts/{}/cws/tenant-structures/{}
+cloudflare_cws_tenant_structure_node	/accounts/{}/cws/tenant-structures/{}/nodes/{}
+cloudflare_cws_workload	/accounts/{}/cws/workloads/{}
 cloudflare_d1_database	/accounts/{}/d1/database/{}
+cloudflare_data_security_posture_finding_type	/accounts/{}/data-security/posture/finding_types/{}
 cloudflare_data_security_posture_policy	/accounts/{}/data-security/posture/policies/{}
 cloudflare_data_security_posture_webhook	/accounts/{}/data-security/posture/webhooks/{}
 cloudflare_device_deployment_group	/accounts/{}/devices/deployment-groups/{}
@@ -106,13 +132,16 @@ cloudflare_dlp_entry	/accounts/{}/dlp/entries/{}
 cloudflare_dlp_predefined_profile	/accounts/{}/dlp/profiles/predefined/{}	clear
 cloudflare_dlp_sensitivity_group	/accounts/{}/dlp/sensitivity_groups/{}
 cloudflare_dlp_sensitivity_group_level	/accounts/{}/dlp/sensitivity_groups/{}/levels/{}
+cloudflare_dlp_validator_proximity_word	/accounts/{}/dlp/validators/proximity_words/{}
+cloudflare_dlp_validator_worker	/accounts/{}/dlp/validators/worker/{}
 cloudflare_dls_regional_service_prefix_binding	/accounts/{}/dls/regional_services/prefix_bindings/{}
 cloudflare_dns_firewall	/accounts/{}/dns_firewall/{}
 cloudflare_dns_record	/zones/{}/dns_records/{}
+cloudflare_dns_setting_nameserver_set	/accounts/{}/dns_settings/nameserver_sets/{}
 cloudflare_dns_setting_view	/accounts/{}/dns_settings/views/{}
 cloudflare_email_routing_address	/accounts/{}/email/routing/addresses/{}
 cloudflare_email_routing_rule	/zones/{}/email/routing/rules/{}
-cloudflare_email_routing_suppression	/accounts/{}/email/routing/suppression/{}
+cloudflare_email_routing_suppression	/accounts/{}/email/routing/suppression/{}	gone
 cloudflare_email_security_allow_policy	/accounts/{}/email-security/settings/allow_policies/{}
 cloudflare_email_security_block_sender	/accounts/{}/email-security/settings/block_senders/{}
 cloudflare_email_security_content_policy	/accounts/{}/email-security/settings/content_policies/{}
@@ -123,21 +152,22 @@ cloudflare_email_security_sending_domain_restriction	/accounts/{}/email-security
 cloudflare_email_security_trusted_domain	/accounts/{}/email-security/settings/trusted_domains/{}
 cloudflare_email_security_url_ignore_pattern	/accounts/{}/email-security/settings/url_ignore_patterns/{}
 cloudflare_email_sending_subdomain	/zones/{}/email/sending/subdomains/{}
-cloudflare_email_sending_suppression	/accounts/{}/email/sending/suppression/{}	same
 cloudflare_email_sending_suppression	/accounts/{}/email/sending/suppressions/{}
 cloudflare_event_subscription	/accounts/{}/event_subscriptions/subscriptions/{}
+cloudflare_field_extractor	/accounts/{}/field_extractors/{}
 cloudflare_filter	/zones/{}/filters/{}
 cloudflare_firewall_access_rule	/accounts/{}/firewall/access_rules/rules/{}
 cloudflare_firewall_lockdown	/zones/{}/firewall/lockdowns/{}
 cloudflare_firewall_rule	/zones/{}/firewall/rules/{}
 cloudflare_firewall_ua_rule	/zones/{}/firewall/ua_rules/{}
-cloudflare_firewall_waf_override	/zones/{}/firewall/waf/overrides/{}
+cloudflare_firewall_waf_override	/zones/{}/firewall/waf/overrides/{}	gone
 cloudflare_flagship_app	/accounts/{}/flagship/apps/{}
 cloudflare_flagship_app_flag	/accounts/{}/flagship/apps/{}/flags/{}
 cloudflare_gateway_certificate	/accounts/{}/gateway/certificates/{}
 cloudflare_gateway_list	/accounts/{}/gateway/lists/{}
 cloudflare_gateway_location	/accounts/{}/gateway/locations/{}
 cloudflare_gateway_pacfile	/accounts/{}/gateway/pacfiles/{}
+cloudflare_gateway_profile	/accounts/{}/gateway/profiles/{}
 cloudflare_gateway_proxy_endpoint	/accounts/{}/gateway/proxy_endpoints/{}
 cloudflare_gateway_rule	/accounts/{}/gateway/rules/{}
 cloudflare_healthcheck	/zones/{}/healthchecks/{}
@@ -148,13 +178,13 @@ cloudflare_iam_resource_group	/accounts/{}/iam/resource_groups/{}
 cloudflare_iam_user_group	/accounts/{}/iam/user_groups/{}
 cloudflare_iam_user_group_member	/accounts/{}/iam/user_groups/{}/members/{}
 cloudflare_image	/accounts/{}/images/v1/{}
-cloudflare_image	/accounts/{}/v1/images/{}	same
 cloudflare_image_sourcingkit_migration	/accounts/{}/images/v2/sourcingkit/migrations/{}
 cloudflare_image_sourcingkit_source	/accounts/{}/images/v2/sourcingkit/sources/{}
 cloudflare_image_variant	/accounts/{}/images/v1/variants/{}
 cloudflare_infrastructure_target	/accounts/{}/infrastructure/targets/{}
 cloudflare_intel_sinkhole	/accounts/{}/intel/sinkholes/{}
 cloudflare_intel_sinkhole_ingress	/zones/{}/intel/sinkholes/{}/ingresses/{}
+cloudflare_k2_stream	/accounts/{}/k2/streams/{}
 cloudflare_keyless_certificate	/zones/{}/keyless_certificates/{}
 cloudflare_leaked_credential_check_detection	/zones/{}/leaked-credential-checks/detections/{}
 cloudflare_legacy_pipeline	/accounts/{}/pipelines/{}	version
@@ -175,9 +205,9 @@ cloudflare_magic_advanced_tcp_protection_tcp_flow_protection_rule	/accounts/{}/m
 cloudflare_magic_bgp_filter_profile	/accounts/{}/magic/bgp/filter_profiles/{}
 cloudflare_magic_cf1_site	/accounts/{}/magic/cf1_sites/{}
 cloudflare_magic_cf1_site_ramp	/accounts/{}/magic/cf1_sites/{}/ramps/{}
-cloudflare_magic_cloud_catalog_sync	/accounts/{}/magic/cloud/catalog-syncs/{}
-cloudflare_magic_cloud_onramp	/accounts/{}/magic/cloud/onramps/{}
-cloudflare_magic_cloud_provider	/accounts/{}/magic/cloud/providers/{}
+cloudflare_magic_cloud_catalog_sync	/accounts/{}/magic/cloud/catalog-syncs/{}	gone
+cloudflare_magic_cloud_onramp	/accounts/{}/magic/cloud/onramps/{}	gone
+cloudflare_magic_cloud_provider	/accounts/{}/magic/cloud/providers/{}	gone
 cloudflare_magic_connector	/accounts/{}/magic/connectors/{}
 cloudflare_magic_gre_tunnel	/accounts/{}/magic/gre_tunnels/{}
 cloudflare_magic_ipsec_tunnel	/accounts/{}/magic/ipsec_tunnels/{}
@@ -188,9 +218,14 @@ cloudflare_magic_site	/accounts/{}/magic/sites/{}
 cloudflare_magic_site_acl	/accounts/{}/magic/sites/{}/acls/{}
 cloudflare_magic_site_lan	/accounts/{}/magic/sites/{}/lans/{}
 cloudflare_magic_site_wan	/accounts/{}/magic/sites/{}/wans/{}
+cloudflare_media	/accounts/{}/media/{}
+cloudflare_media_caption	/accounts/{}/media/{}/captions/{}
+cloudflare_media_live_input	/accounts/{}/media/live_inputs/{}
+cloudflare_media_watermark	/accounts/{}/media/watermarks/{}
 cloudflare_moq_relay	/accounts/{}/moq/relays/{}
 cloudflare_mtls_certificate	/accounts/{}/mtls_certificates/{}
 cloudflare_oauth_client	/accounts/{}/oauth_clients/{}
+cloudflare_observability_dataset	/accounts/{}/observability/config/datasets/{}
 cloudflare_one_integration	/accounts/{}/one/integrations/{}
 cloudflare_organization	/organizations/{}
 cloudflare_organization_member	/organizations/{}/members/{}	place
@@ -210,10 +245,12 @@ cloudflare_queue	/accounts/{}/queues/{}
 cloudflare_queue_consumer	/accounts/{}/queues/{}/consumers/{}
 cloudflare_r2_bucket	/accounts/{}/r2/buckets/{}
 cloudflare_r2_custom_domain	/accounts/{}/r2/buckets/{}/domains/custom/{}	known
-cloudflare_rate_limit	/zones/{}/rate_limits/{}
+cloudflare_rate_limit	/zones/{}/rate_limits/{}	gone
 cloudflare_realtime_kit_meeting_participant	/accounts/{}/realtime/kit/{}/meetings/{}/participants/{}
 cloudflare_realtime_kit_preset	/accounts/{}/realtime/kit/{}/presets/{}
 cloudflare_realtime_kit_webhook	/accounts/{}/realtime/kit/{}/webhooks/{}
+cloudflare_realtime_sfu_app	/accounts/{}/realtime/sfu_apps/{}
+cloudflare_realtime_turn_key	/accounts/{}/realtime/turn_keys/{}
 cloudflare_resource_library_application	/accounts/{}/resource-library/applications/{}
 cloudflare_schema_validation_schema	/zones/{}/schema_validation/schemas/{}
 cloudflare_scim_group	/accounts/{}/scim/v2/Groups/{}
@@ -236,6 +273,7 @@ cloudflare_stream	/accounts/{}/stream/{}
 cloudflare_stream_caption	/accounts/{}/stream/{}/captions/{}
 cloudflare_stream_live_input	/accounts/{}/stream/live_inputs/{}
 cloudflare_stream_watermark	/accounts/{}/stream/watermarks/{}
+cloudflare_subscription	/subscriptions/{}
 cloudflare_token_validation_config	/zones/{}/token_validation/config/{}
 cloudflare_token_validation_rule	/zones/{}/token_validation/rules/{}
 cloudflare_tunnel	/accounts/{}/cfd_tunnel/{}	clear
@@ -247,6 +285,7 @@ cloudflare_user_firewall_access_rule	/user/firewall/access_rules/rules/{}	place
 cloudflare_user_load_balancer_monitor	/user/load_balancers/monitors/{}	place
 cloudflare_user_load_balancer_pool	/user/load_balancers/pools/{}	place
 cloudflare_user_membership	/memberships/{}	clear
+cloudflare_user_subscription	/user/subscriptions/{}	place
 cloudflare_user_token	/user/tokens/{}	clear
 cloudflare_vectorize_index	/accounts/{}/vectorize/v2/indexes/{}
 cloudflare_vectorize_v1_index	/accounts/{}/vectorize/indexes/{}	version
@@ -256,18 +295,25 @@ cloudflare_vulnerability_scanner_scan	/accounts/{}/vuln_scanner/scans/{}
 cloudflare_vulnerability_scanner_target_environment	/accounts/{}/vuln_scanner/target_environments/{}
 cloudflare_waiting_room	/zones/{}/waiting_rooms/{}
 cloudflare_waiting_room_event	/zones/{}/waiting_rooms/{}/events/{}
+cloudflare_warp_connector_hostname	/accounts/{}/warp_connector/{}/hostnames/{}
+cloudflare_warp_hostname	/accounts/{}/warp/{}/hostnames/{}
 cloudflare_web3_hostname	/zones/{}/web3/hostnames/{}
 cloudflare_web3_hostname_ipfs_universal_path_content_list_entry	/zones/{}/web3/hostnames/{}/ipfs_universal_path/content_list/entries/{}
 cloudflare_web_analytics_site	/accounts/{}/rum/site_info/{}	known
 cloudflare_worker	/accounts/{}/workers/workers/{}
+cloudflare_worker_preview	/accounts/{}/workers/workers/{}/previews/{}
+cloudflare_worker_preview_deployment	/accounts/{}/workers/workers/{}/previews/{}/deployments/{}
 cloudflare_worker_version	/accounts/{}/workers/workers/{}/versions/{}
 cloudflare_workers_dispatch_namespace	/accounts/{}/workers/dispatch/namespaces/{}
 cloudflare_workers_kv_namespace	/accounts/{}/storage/kv/namespaces/{}	known
+cloudflare_workers_observability_destination	/accounts/{}/workers/observability/destinations/{}
+cloudflare_workers_observability_issue_automation	/accounts/{}/workers/observability/issues/automations/{}
 cloudflare_workers_observability_query	/accounts/{}/workers/observability/queries/{}
 cloudflare_workers_route	/zones/{}/workers/routes/{}
 cloudflare_workers_script_deployment	/accounts/{}/workers/scripts/{}/deployments/{}
 cloudflare_workers_script_triggers	/accounts/{}/triggers/{}	clear
 cloudflare_workflow	/accounts/{}/workflows/{}
+cloudflare_workflow_concurrency	/accounts/{}/workflows/concurrency/{}
 cloudflare_workflow_instance	/accounts/{}/workflows/{}/instances/{}
 cloudflare_zero_trust_hostname_route	/accounts/{}/zerotrust/routes/hostname/{}	clear
 cloudflare_zero_trust_risk_scoring_integration	/accounts/{}/zt_risk_scoring/integrations/{}
@@ -281,8 +327,8 @@ cloudflare_zone_access_identity_provider	/zones/{}/access/identity_providers/{}	
 cloudflare_zone_access_service_token	/zones/{}/access/service_tokens/{}	place
 cloudflare_zone_custom_csr	/zones/{}/custom_csrs/{}	place
 cloudflare_zone_custom_page_asset	/zones/{}/custom_pages/assets/{}	place
-cloudflare_zone_email_routing_suppression	/zones/{}/email/routing/suppression/{}	place
-cloudflare_zone_email_sending_suppression	/zones/{}/email/sending/suppression/{}	place
+cloudflare_zone_email_routing_suppression	/zones/{}/email/routing/suppression/{}	gone
+cloudflare_zone_email_sending_suppression	/zones/{}/email/sending/suppression/{}	gone
 cloudflare_zone_log_explorer_dataset	/zones/{}/logs/explorer/datasets/{}	place
 cloudflare_zone_logpush_job	/zones/{}/logpush/jobs/{}	place
 cloudflare_zone_ruleset	/zones/{}/rulesets/{}	place

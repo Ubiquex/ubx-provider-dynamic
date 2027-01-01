@@ -1,8 +1,8 @@
 # The specs that the provider google is made from. go run ./cmd/spec-list google writes this file.
-# 515 documents are in the repository. 263 are here, and 252 are in google-left-out.txt:
+# 515 documents are in the repository. 252 are here, and 263 are in google-left-out.txt:
 #   23 ads: it is for advertising, and for measuring what people do
 #   10 data: it holds the data of an application, and not what an application runs on
-#   152 nothing: there is nothing in it that can be made, read and deleted
+#   163 nothing: there is nothing in it that can be made, read and deleted
 #   4 only-there: another version of the API is used, and lacks something that this one has
 #   11 other-version: another version of the API is used, and has all that this one has
 #   5 preview: only a preview version has it
@@ -528,7 +528,6 @@ google_chromemanagement	discoveries/chromemanagement.v1.json
 google_cloudasset	discoveries/cloudasset.v1.json
 	//cloudasset.googleapis.com/v1/{}/{}/feeds/{}	delete get patch post	feedOutputConfig name
 	//cloudasset.googleapis.com/v1/{}/{}/savedQueries/{}	delete get patch post
-google_cloudbilling	discoveries/cloudbilling.v1.json
 google_cloudbuild	discoveries/cloudbuild.v2.json
 	//cloudbuild.googleapis.com/v2/projects/{}/locations/{}/connections/{}	delete get patch post
 	//cloudbuild.googleapis.com/v2/projects/{}/locations/{}/connections/{}/repositories/{}	delete get post	remoteUri
@@ -589,7 +588,6 @@ google_cloudnumberregistry	discoveries/cloudnumberregistry.v1alpha.json
 	//cloudnumberregistry.googleapis.com/v1alpha/projects/{}/locations/{}/ipamAdminScopes/{}	delete get patch post	enabledAddonPlatforms scopes
 	//cloudnumberregistry.googleapis.com/v1alpha/projects/{}/locations/{}/realms/{}	delete get patch post	registryBook trafficType
 	//cloudnumberregistry.googleapis.com/v1alpha/projects/{}/locations/{}/registryBooks/{}	delete get patch post
-google_cloudquotas	published
 google_cloudresourcemanager	discoveries/cloudresourcemanager.v3.json
 	//cloudresourcemanager.googleapis.com/v3/folders/{}	delete get patch post	parent
 	//cloudresourcemanager.googleapis.com/v3/folders/{}/boundaries/{}	delete get patch post
@@ -1199,7 +1197,6 @@ google_documentai_v1beta3	discoveries/documentai.v1beta3.json
 	//documentai.googleapis.com/v1beta3/projects/{}/locations/{}/processors/{}	delete get post
 	//documentai.googleapis.com/v1beta3/projects/{}/locations/{}/schemas/{}	delete get patch post	displayName
 	//documentai.googleapis.com/v1beta3/projects/{}/locations/{}/schemas/{}/schemaVersions/{}	delete get patch post	displayName schema
-google_domains	discoveries/domains.v1.json
 google_essentialcontacts	discoveries/essentialcontacts.v1.json
 	//essentialcontacts.googleapis.com/v1/folders/{}/contacts/{}	delete get patch post	email languageTag notificationCategorySubscriptions
 	//essentialcontacts.googleapis.com/v1/organizations/{}/contacts/{}	delete get patch post	email languageTag notificationCategorySubscriptions
@@ -1225,7 +1222,6 @@ google_file_v1beta1	discoveries/file.v1beta1.json
 	//file.googleapis.com/v1beta1/projects/{}/locations/{}/instances/{}/snapshots/{}	delete get patch post
 	//file.googleapis.com/v1beta1/projects/{}/locations/{}/volumePools/{}	delete get patch post	network
 	//file.googleapis.com/v1beta1/projects/{}/locations/{}/volumePools/{}/volumes/{}	delete get patch post
-google_firebase	discoveries/firebase.v1beta1.json
 google_firebaseappcheck	discoveries/firebaseappcheck.v1.json
 	//firebaseappcheck.googleapis.com/v1/projects/{}/apps/{}/debugTokens/{}	delete get patch post	displayName token
 	//firebaseappcheck.googleapis.com/v1/projects/{}/services/{}/resourcePolicies/{}	delete get patch post	enforcementMode targetResource
@@ -1726,8 +1722,6 @@ google_parametermanager	discoveries/parametermanager.v1.json
 	//parametermanager.googleapis.com/v1/projects/{}/locations/{}/parameters/{}/versions/{}	delete get patch post	payload
 	//parametermanager.googleapis.com/v1/projects/{}/locations/{}/templates/{}	delete get patch post
 	//parametermanager.googleapis.com/v1/projects/{}/locations/{}/templates/{}/versions/{}	delete get patch post	payload
-google_policysimulator	discoveries/policysimulator.v1.json
-google_policysimulator_v1beta	discoveries/policysimulator.v1beta.json
 google_privateca	discoveries/privateca.v1.json
 	//privateca.googleapis.com/v1/projects/{}/locations/{}/caPools/{}	delete get patch post	tier
 	//privateca.googleapis.com/v1/projects/{}/locations/{}/caPools/{}/certificateAuthorities/{}	delete get patch post	config keySpec lifetime type
@@ -1831,7 +1825,6 @@ google_securitycenter	discoveries/securitycenter.v1.json
 	//securitycenter.googleapis.com/v1/projects/{}/muteConfigs/{}	delete get patch post
 	//securitycenter.googleapis.com/v1/projects/{}/notificationConfigs/{}	delete get patch post
 	//securitycenter.googleapis.com/v1/projects/{}/securityHealthAnalyticsSettings/customModules/{}	delete get patch post
-google_securitycenter_v1beta1	discoveries/securitycenter.v1beta1.json
 google_securityposture	discoveries/securityposture.v1.json
 	//securityposture.googleapis.com/v1/organizations/{}/locations/{}/postureDeployments/{}	delete get patch post	postureId postureRevisionId targetResource
 	//securityposture.googleapis.com/v1/organizations/{}/locations/{}/postures/{}	delete get patch post	policySets state
@@ -1845,7 +1838,6 @@ google_servicedirectory_v1beta1	discoveries/servicedirectory.v1beta1.json
 	//servicedirectory.googleapis.com/v1beta1/projects/{}/locations/{}/namespaces/{}/services/{}/endpoints/{}	delete get patch post
 google_servicemanagement	discoveries/servicemanagement.v1.json
 	//servicemanagement.googleapis.com/v1/services/{}	delete get post
-google_servicenetworking	discoveries/servicenetworking.v1.json
 google_serviceusage	discoveries/serviceusage.v1.json
 	//serviceusage.googleapis.com/v1/projects/{}/services/{}	delete get put
 google_siteverification	discoveries/siteVerification.v1.json
@@ -1895,8 +1887,6 @@ google_storagebatchoperations	discoveries/storagebatchoperations.v1.json
 google_storagetransfer	discoveries/storagetransfer.v1.json
 	//storagetransfer.googleapis.com/v1/projects/{}/agentPools/{}	delete get patch post
 	//storagetransfer.googleapis.com/v1/transferJobs/{}	delete get patch post
-google_testing	discoveries/testing.v1.json
-google_toolresults	discoveries/toolresults.v1beta3.json
 google_tpu	discoveries/tpu.v2.json
 	//tpu.googleapis.com/v2/projects/{}/locations/{}/nodes/{}	delete get patch post	runtimeVersion
 	//tpu.googleapis.com/v2/projects/{}/locations/{}/queuedResources/{}	delete get post
@@ -1958,8 +1948,6 @@ google_websecurityscanner_v1alpha	discoveries/websecurityscanner.v1alpha.json
 	//websecurityscanner.googleapis.com/v1alpha/projects/{}/scanConfigs/{}	delete get patch post	displayName startingUrls
 google_websecurityscanner_v1beta	discoveries/websecurityscanner.v1beta.json
 	//websecurityscanner.googleapis.com/v1beta/projects/{}/scanConfigs/{}	delete get patch post	displayName startingUrls
-google_workflowexecutions	discoveries/workflowexecutions.v1.json
-google_workflowexecutions_v1beta	discoveries/workflowexecutions.v1beta.json
 google_workflows	discoveries/workflows.v1.json
 	//workflows.googleapis.com/v1/projects/{}/locations/{}/workflows/{}	delete get patch post
 google_workflows_v1beta	discoveries/workflows.v1beta.json

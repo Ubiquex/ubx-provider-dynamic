@@ -1,7 +1,7 @@
 // Package discoverydoc makes an OpenAPI document of a Discovery document of Google,
 // so the types, their names, the requests, the waiting and the errors are the same
 // code as for every other provider. What only Google has is in extensions at the
-// operations, see Own. The data sources are still made straight from the document.
+// operations, see Own.
 //
 // A Discovery document has no list of what is required, and what it has to say
 // about that is in the descriptions, see marks.go.
@@ -15,8 +15,6 @@ import (
 	"net/http"
 	"sort"
 	"strings"
-
-	"github.com/getkin/kin-openapi/openapi3"
 
 	"github.com/ubiquex/ubx-provider-dynamic/internal/fetchcache"
 )
@@ -265,90 +263,4 @@ func singularize(s string) string {
 	default:
 		return strings.TrimSuffix(s, "s")
 	}
-}
-
-// resolveRef resolves ref against doc.Schemas into a real
-// *openapi3.Schema tree, ready for internal/schema.Translator to
-// consume unchanged -- nil for an unresolvable or absent ref (a real,
-// honest "nothing to translate" case some real GCP methods have, e.g. a
-// request-body-less action-style POST; Translator's own BuildTopLevel
-// already handles a nil schema by returning no attributes, matching
-// resourcemap's own RequestBodySchema convention).
-func resolveRef(ref *rawRef, doc *Document) *openapi3.Schema {
-	if ref == nil || ref.Ref == "" {
-		return nil
-	}
-	return convertSchema(&rawSchema{Ref: ref.Ref}, doc.Schemas, map[string]bool{})
-}
-
-// convertSchema converts one real Discovery-Document schema node into a
-// real, already-resolved *openapi3.Schema -- $ref resolved directly
-// against all (a real, single-document, flat resolution; Discovery
-// Documents, unlike Azure's own multi-file OpenAPI specs, never
-// reference an external document), with a real cycle guard (active,
-// keyed by ref name) matching internal/schema.Translator's own real
-// object-identity cycle guard in spirit -- a real cycle here becomes a
-// real, honest DynamicPseudoType downstream (buildType's own existing
-// "no concrete type" fallback), never an infinite loop.
-func convertSchema(raw *rawSchema, all map[string]*rawSchema, active map[string]bool) *openapi3.Schema {
-	if raw == nil {
-		return openapi3.NewSchema()
-	}
-	if raw.Ref != "" {
-		if active[raw.Ref] {
-			return openapi3.NewSchema()
-		}
-		target, ok := all[raw.Ref]
-		if !ok {
-			return openapi3.NewSchema()
-		}
-		active[raw.Ref] = true
-		resolved := convertSchema(target, all, active)
-		delete(active, raw.Ref)
-		return resolved
-	}
-
-	var s *openapi3.Schema
-	switch raw.Type {
-	case "object":
-		s = openapi3.NewObjectSchema()
-		for _, name := range sortedSchemaKeys(raw.Properties) {
-			child := convertSchema(raw.Properties[name], all, active)
-			s.WithPropertyRef(name, openapi3.NewSchemaRef("", child))
-		}
-		if raw.AdditionalProperties != nil {
-			s.WithAdditionalProperties(convertSchema(raw.AdditionalProperties, all, active))
-		}
-	case "array":
-		s = openapi3.NewArraySchema()
-		s.Items = openapi3.NewSchemaRef("", convertSchema(raw.Items, all, active))
-	case "string":
-		s = openapi3.NewStringSchema()
-		for _, e := range raw.Enum {
-			s.Enum = append(s.Enum, e)
-		}
-	case "integer", "number":
-		s = openapi3.NewFloat64Schema()
-	case "boolean":
-		s = openapi3.NewBoolSchema()
-	default:
-		// Real, honest fallback -- a Discovery Document schema with no
-		// "type" at all (real, legal, e.g. "any") or a type this
-		// package has no real, confirmed case for yet (not invented
-		// speculatively; extend when a real, live document is found
-		// that needs it).
-		s = openapi3.NewSchema()
-	}
-	s.Description = raw.Description
-	s.ReadOnly = raw.ReadOnly
-	return s
-}
-
-func sortedSchemaKeys(m map[string]*rawSchema) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	return keys
 }

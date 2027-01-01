@@ -427,6 +427,8 @@ var elsewhere = map[string][]struct {
 	// "Upload videos from a URL" makes a video like any other:
 	// https://developers.cloudflare.com/api/resources/stream/subresources/copy/methods/create/
 	"/accounts/{account_id}/stream/copy": {{"/accounts/{account_id}/stream/{identifier}", nil}},
+	// The same under the name that it has since 2026, with the same words.
+	"/accounts/{account_id}/media/copy": {{"/accounts/{account_id}/media/{identifier}", nil}},
 	// "Create a web or API operation" is for one, and the path without item
 	// for many (Cloudflare's spec).
 	"/zones/{zone_id}/api_gateway/operations/item": {{"/zones/{zone_id}/api_gateway/operations/{operation_id}", nil}},

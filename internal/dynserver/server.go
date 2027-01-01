@@ -11,6 +11,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 
+	"github.com/ubiquex/ubx-provider-dynamic/internal/absent"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/names"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/restexec"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/settings"
@@ -41,25 +42,12 @@ func withOperationTimeout(ctx context.Context, d time.Duration) (context.Context
 // members genuinely differ on BaseURL or Auth, which both Azure's and
 // Google's own real, live groups do).
 type Server struct {
+	absent.DataSources
+
 	ProviderName string
 	Resources    map[string]*ResourceType
 	// Settings has what the stack says, from ConfigureProvider on.
 	Settings *settings.Chosen
-	// DataSources is UBI-186's own real data-source-serving field,
-	// populated only by a [dynamic_providers.<name>] entry with
-	// data_sources = true (main.go's own discoverydoc dispatch --
-	// shared unchanged by the openapi dispatch below it, both funnel
-	// through this same Server). Always nil/empty for an ordinary
-	// resource-serving entry. GetProviderSchema is the only real RPC
-	// this field is ever read by; every entry here is typically a
-	// zero-valued embedded resourcemap.Resource with only Schema set
-	// (mirroring how a real *ResourceType built for the RESOURCE branch
-	// already gets constructed the identical way, since that RPC reads
-	// ONLY .Schema, confirmed by direct inspection, nothing else) -- its
-	// own .Client is always nil too, matching real openapi/discoverydoc
-	// data sources needing no real wire execution at all.
-	DataSources map[string]*ResourceType
-
 	// NotOffered says of a type that isn't here why that is, or "". It can be nil.
 	NotOffered func(typeName string) string
 
@@ -159,17 +147,7 @@ func (s *Server) GetMetadata(context.Context, *tfprotov6.GetMetadataRequest) (*t
 		meta = append(meta, tfprotov6.ResourceMetadata{TypeName: name})
 	}
 
-	dsNames := make([]string, 0, len(s.DataSources))
-	for name := range s.DataSources {
-		dsNames = append(dsNames, name)
-	}
-	sort.Strings(dsNames)
-	dsMeta := make([]tfprotov6.DataSourceMetadata, 0, len(dsNames))
-	for _, name := range dsNames {
-		dsMeta = append(dsMeta, tfprotov6.DataSourceMetadata{TypeName: name})
-	}
-
-	return &tfprotov6.GetMetadataResponse{Resources: meta, DataSources: dsMeta}, nil
+	return &tfprotov6.GetMetadataResponse{Resources: meta}, nil
 }
 
 func (s *Server) GetProviderSchema(context.Context, *tfprotov6.GetProviderSchemaRequest) (*tfprotov6.GetProviderSchemaResponse, error) {
@@ -177,14 +155,9 @@ func (s *Server) GetProviderSchema(context.Context, *tfprotov6.GetProviderSchema
 	for name, rt := range s.Resources {
 		resourceSchemas[name] = rt.Schema
 	}
-	dataSourceSchemas := make(map[string]*tfprotov6.Schema, len(s.DataSources))
-	for name, rt := range s.DataSources {
-		dataSourceSchemas[name] = rt.Schema
-	}
 	return &tfprotov6.GetProviderSchemaResponse{
-		Provider:          settings.Schema(s.ProviderName),
-		ResourceSchemas:   resourceSchemas,
-		DataSourceSchemas: dataSourceSchemas,
+		Provider:        settings.Schema(s.ProviderName),
+		ResourceSchemas: resourceSchemas,
 	}, nil
 }
 
@@ -399,7 +372,13 @@ func (s *Server) PlanResourceChange(_ context.Context, req *tfprotov6.PlanResour
 	if err != nil {
 		return &tfprotov6.PlanResourceChangeResponse{Diagnostics: diagError("unknown resource type", err.Error())}, nil
 	}
-	fixed, err := names.Replaces(req.PriorState, req.ProposedNewState, rt.ObjectType, rt.Names, rt.fill)
+	fixed, err := names.Replaces(req.PriorState, req.ProposedNewState, rt.ObjectType, func(prior, planned tftypes.Value) ([][]string, error) {
+		prior, planned, err := rt.fill(prior, planned)
+		if err != nil {
+			return nil, err
+		}
+		return names.FixedChanges(prior, planned, rt.Names)
+	})
 	if err != nil {
 		return &tfprotov6.PlanResourceChangeResponse{Diagnostics: diagError("plan resource", err.Error())}, nil
 	}
@@ -792,24 +771,11 @@ func (s *Server) GenerateResourceConfig(context.Context, *tfprotov6.GenerateReso
 	return &tfprotov6.GenerateResourceConfigResponse{Diagnostics: diagError("not supported", "this provider does not support GenerateResourceConfig")}, nil
 }
 
-// --- Data sources / functions / ephemeral resources: genuinely out of
+// --- Functions / ephemeral resources: genuinely out of
 // scope (this provider advertises none in GetProviderSchema, so real
 // Terraform/ubx never calls these; a real caller reaching them anyway is
 // a caller bug, answered with a clear error rather than a silent empty
 // success). ---
-
-func (s *Server) ValidateDataResourceConfig(context.Context, *tfprotov6.ValidateDataResourceConfigRequest) (*tfprotov6.ValidateDataResourceConfigResponse, error) {
-	return &tfprotov6.ValidateDataResourceConfigResponse{Diagnostics: diagError("not supported", "this provider defines no data sources")}, nil
-}
-
-// ReadDataSource is deliberately never real, even once s.DataSources is
-// populated -- see smithy/server's own identical ReadDataSource doc
-// comment for the full account: a real, live data-source read goes
-// through ReadResource, keyed by the data source's own WireType, not
-// this RPC.
-func (s *Server) ReadDataSource(context.Context, *tfprotov6.ReadDataSourceRequest) (*tfprotov6.ReadDataSourceResponse, error) {
-	return &tfprotov6.ReadDataSourceResponse{Diagnostics: diagError("not supported", "data source reads go through ReadResource, keyed by WireType, not this RPC")}, nil
-}
 
 func (s *Server) CallFunction(context.Context, *tfprotov6.CallFunctionRequest) (*tfprotov6.CallFunctionResponse, error) {
 	return &tfprotov6.CallFunctionResponse{Error: &tfprotov6.FunctionError{Text: "this provider defines no functions"}}, nil

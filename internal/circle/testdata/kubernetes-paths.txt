@@ -1,4 +1,4 @@
-# kubernetes v3.0.3: 189 paths can be read and deleted. 92 have a type that is offered, and these 97 don't.
+# kubernetes after v3.0.3: 189 paths can be read and deleted. 92 have a type that is offered, and these 97 don't.
 # path, member, the name of the type if it has one, and why. go test ./internal/circle -run Paths -update writes this file.
 /api/v1/namespaces/{namespace}/configmaps	kubernetes		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
 /api/v1/namespaces/{namespace}/endpoints	kubernetes		its address doesn't end with an ID, so it is a whole list, or something that its parent has once

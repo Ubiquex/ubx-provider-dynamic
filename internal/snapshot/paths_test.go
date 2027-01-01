@@ -13,7 +13,7 @@ func groupOf(t *testing.T, specs map[string]string) (map[string]*MemberSnapshot,
 	t.Helper()
 	members, levels := map[string]*MemberSnapshot{}, map[string]ChangeLevel{}
 	for name, spec := range specs {
-		m, _, level, err := GenerateOpenAPIMember(name, "one", serveSpec(t, spec), ModeResource, config.Provider{BaseURL: "https://api.one.example"}, nil)
+		m, _, level, err := GenerateOpenAPIMember(name, "one", serveSpec(t, spec), config.Provider{BaseURL: "https://api.one.example"}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -36,7 +36,7 @@ func TestTheSameAddressInTwoSpecifications(t *testing.T) {
 		if specs["b"] == newer {
 			want = "b"
 		}
-		types, _, from, err := MergeOpenAPIGroup(snap)
+		types, from, err := MergeOpenAPIGroup(snap)
 		if err != nil {
 			t.Fatal(err)
 		}

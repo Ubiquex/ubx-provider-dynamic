@@ -43,7 +43,6 @@ azure_adhybridhealthservice	specification/adhybridhealthservice/resource-manager
 	/providers/Microsoft.ADHybridHealthService/services/{}/servicemembers/{}	get delete
 azure_advisor_openapi	specification/advisor/resource-manager/Microsoft.Advisor/Advisor/stable/2026-10-01/openapi.json
 	/{}/providers/Microsoft.Advisor/recommendations/{}/suppressions/{}	get put delete
-azure_alertsmanagement	specification/alertsmanagement/resource-manager/Microsoft.AlertsManagement/AlertsManagement/stable/2019-03-01/AlertsManagement.json
 azure_alertsmanagement_alertprocessingrules	specification/alertsmanagement/resource-manager/Microsoft.AlertsManagement/AlertProcessingRules/stable/2021-08-08/AlertProcessingRules.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.AlertsManagement/actionRules/{}	get put patch delete	location
 azure_alertsmanagement_prometheusrulegroups	specification/alertsmanagement/resource-manager/Microsoft.AlertsManagement/PrometheusRuleGroups/stable/2023-03-01/PrometheusRuleGroups.json
@@ -73,7 +72,6 @@ azure_apicenter	specification/apicenter/resource-manager/Microsoft.ApiCenter/Api
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.ApiCenter/services/{}/workspaces/{}/environments/{}	get put delete
 azure_apimanagement_apigateway	specification/apimanagement/resource-manager/Microsoft.ApiManagement/ApiManagement/stable/2024-05-01/apigateway.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.ApiManagement/gateways/{}	get put patch delete	location properties sku sku.name
-azure_apimanagement_apimallpolicies	specification/apimanagement/resource-manager/Microsoft.ApiManagement/ApiManagement/stable/2024-05-01/apimallpolicies.json
 azure_apimanagement_apimapis	specification/apimanagement/resource-manager/Microsoft.ApiManagement/ApiManagement/stable/2024-05-01/apimapis.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.ApiManagement/service/{}/apis/{}	get put patch delete
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.ApiManagement/service/{}/apis/{}/diagnostics/{}	get put patch delete
@@ -91,7 +89,6 @@ azure_apimanagement_apimapis	specification/apimanagement/resource-manager/Micros
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.ApiManagement/service/{}/apis/{}/tagDescriptions/{}	get put delete
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.ApiManagement/service/{}/apis/{}/tags/{}	get put delete
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.ApiManagement/service/{}/apis/{}/wikis/default	get put patch delete
-azure_apimanagement_apimapisbytags	specification/apimanagement/resource-manager/Microsoft.ApiManagement/ApiManagement/stable/2024-05-01/apimapisByTags.json
 azure_apimanagement_apimapiversionsets	specification/apimanagement/resource-manager/Microsoft.ApiManagement/ApiManagement/stable/2024-05-01/apimapiversionsets.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.ApiManagement/service/{}/apiVersionSets/{}	get put patch delete
 azure_apimanagement_apimauthorizationproviders	specification/apimanagement/resource-manager/Microsoft.ApiManagement/ApiManagement/stable/2024-05-01/apimauthorizationproviders.json
@@ -129,26 +126,18 @@ azure_apimanagement_apimgroups	specification/apimanagement/resource-manager/Micr
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.ApiManagement/service/{}/groups/{}	get put patch delete
 azure_apimanagement_apimidentityprovider	specification/apimanagement/resource-manager/Microsoft.ApiManagement/ApiManagement/stable/2024-05-01/apimidentityprovider.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.ApiManagement/service/{}/identityProviders/{}	get put patch delete
-azure_apimanagement_apimissues	specification/apimanagement/resource-manager/Microsoft.ApiManagement/ApiManagement/stable/2024-05-01/apimissues.json
 azure_apimanagement_apimloggers	specification/apimanagement/resource-manager/Microsoft.ApiManagement/ApiManagement/stable/2024-05-01/apimloggers.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.ApiManagement/service/{}/loggers/{}	get put patch delete
 azure_apimanagement_apimnamedvalues	specification/apimanagement/resource-manager/Microsoft.ApiManagement/ApiManagement/stable/2024-05-01/apimnamedvalues.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.ApiManagement/service/{}/namedValues/{}	get put patch delete
-azure_apimanagement_apimnetworkstatus	specification/apimanagement/resource-manager/Microsoft.ApiManagement/ApiManagement/stable/2024-05-01/apimnetworkstatus.json
-azure_apimanagement_apimnotifications	specification/apimanagement/resource-manager/Microsoft.ApiManagement/ApiManagement/stable/2024-05-01/apimnotifications.json
 azure_apimanagement_apimopenidconnectproviders	specification/apimanagement/resource-manager/Microsoft.ApiManagement/ApiManagement/stable/2024-05-01/apimopenidconnectproviders.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.ApiManagement/service/{}/openidConnectProviders/{}	get put patch delete
-azure_apimanagement_apimoutbounddependency	specification/apimanagement/resource-manager/Microsoft.ApiManagement/ApiManagement/stable/2024-05-01/apimoutbounddependency.json
 azure_apimanagement_apimpolicies	specification/apimanagement/resource-manager/Microsoft.ApiManagement/ApiManagement/stable/2024-05-01/apimpolicies.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.ApiManagement/service/{}/policies/{}	get put delete
-azure_apimanagement_apimpolicydescriptions	specification/apimanagement/resource-manager/Microsoft.ApiManagement/ApiManagement/stable/2024-05-01/apimpolicydescriptions.json
 azure_apimanagement_apimpolicyfragments	specification/apimanagement/resource-manager/Microsoft.ApiManagement/ApiManagement/stable/2024-05-01/apimpolicyfragments.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.ApiManagement/service/{}/policyFragments/{}	get put delete
 azure_apimanagement_apimpolicyrestrictions	specification/apimanagement/resource-manager/Microsoft.ApiManagement/ApiManagement/stable/2024-05-01/apimpolicyrestrictions.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.ApiManagement/service/{}/policyRestrictions/{}	get put patch delete
-azure_apimanagement_apimportalconfigs	specification/apimanagement/resource-manager/Microsoft.ApiManagement/ApiManagement/stable/2024-05-01/apimportalconfigs.json
-azure_apimanagement_apimportalrevisions	specification/apimanagement/resource-manager/Microsoft.ApiManagement/ApiManagement/stable/2024-05-01/apimportalrevisions.json
-azure_apimanagement_apimportalsettings	specification/apimanagement/resource-manager/Microsoft.ApiManagement/ApiManagement/stable/2024-05-01/apimportalsettings.json
 azure_apimanagement_apimprivatelink	specification/apimanagement/resource-manager/Microsoft.ApiManagement/ApiManagement/stable/2024-05-01/apimprivatelink.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.ApiManagement/service/{}/privateEndpointConnections/{}	get put delete
 azure_apimanagement_apimproducts	specification/apimanagement/resource-manager/Microsoft.ApiManagement/ApiManagement/stable/2024-05-01/apimproducts.json
@@ -158,23 +147,15 @@ azure_apimanagement_apimproducts	specification/apimanagement/resource-manager/Mi
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.ApiManagement/service/{}/products/{}/policies/{}	get put delete
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.ApiManagement/service/{}/products/{}/tags/{}	get put delete
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.ApiManagement/service/{}/products/{}/wikis/default	get put patch delete
-azure_apimanagement_apimproductsbytags	specification/apimanagement/resource-manager/Microsoft.ApiManagement/ApiManagement/stable/2024-05-01/apimproductsByTags.json
-azure_apimanagement_apimquotas	specification/apimanagement/resource-manager/Microsoft.ApiManagement/ApiManagement/stable/2024-05-01/apimquotas.json
-azure_apimanagement_apimregions	specification/apimanagement/resource-manager/Microsoft.ApiManagement/ApiManagement/stable/2024-05-01/apimregions.json
-azure_apimanagement_apimreports	specification/apimanagement/resource-manager/Microsoft.ApiManagement/ApiManagement/stable/2024-05-01/apimreports.json
 azure_apimanagement_apimschema	specification/apimanagement/resource-manager/Microsoft.ApiManagement/ApiManagement/stable/2024-05-01/apimschema.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.ApiManagement/service/{}/schemas/{}	get put delete
-azure_apimanagement_apimsettings	specification/apimanagement/resource-manager/Microsoft.ApiManagement/ApiManagement/stable/2024-05-01/apimsettings.json
-azure_apimanagement_apimskus	specification/apimanagement/resource-manager/Microsoft.ApiManagement/ApiManagement/stable/2024-05-01/apimskus.json
 azure_apimanagement_apimsubscriptions	specification/apimanagement/resource-manager/Microsoft.ApiManagement/ApiManagement/stable/2024-05-01/apimsubscriptions.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.ApiManagement/service/{}/subscriptions/{}	get put patch delete
-azure_apimanagement_apimtagresources	specification/apimanagement/resource-manager/Microsoft.ApiManagement/ApiManagement/stable/2024-05-01/apimtagresources.json
 azure_apimanagement_apimtags	specification/apimanagement/resource-manager/Microsoft.ApiManagement/ApiManagement/stable/2024-05-01/apimtags.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.ApiManagement/service/{}/tags/{}	get put patch delete
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.ApiManagement/service/{}/tags/{}/apiLinks/{}	get put delete
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.ApiManagement/service/{}/tags/{}/operationLinks/{}	get put delete
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.ApiManagement/service/{}/tags/{}/productLinks/{}	get put delete
-azure_apimanagement_apimtenant	specification/apimanagement/resource-manager/Microsoft.ApiManagement/ApiManagement/stable/2024-05-01/apimtenant.json
 azure_apimanagement_apimusers	specification/apimanagement/resource-manager/Microsoft.ApiManagement/ApiManagement/stable/2024-05-01/apimusers.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.ApiManagement/service/{}/users/{}	get put patch delete
 azure_apimanagement_apimworkspacebackends	specification/apimanagement/resource-manager/Microsoft.ApiManagement/ApiManagement/stable/2024-05-01/apimworkspacebackends.json
@@ -184,7 +165,6 @@ azure_apimanagement_apimworkspacecertificates	specification/apimanagement/resour
 azure_apimanagement_apimworkspacediagnostics	specification/apimanagement/resource-manager/Microsoft.ApiManagement/ApiManagement/stable/2024-05-01/apimworkspacediagnostics.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.ApiManagement/service/{}/workspaces/{}/apis/{}/diagnostics/{}	get put patch delete
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.ApiManagement/service/{}/workspaces/{}/diagnostics/{}	get put patch delete
-azure_apimanagement_apimworkspacelinks	specification/apimanagement/resource-manager/Microsoft.ApiManagement/ApiManagement/stable/2024-05-01/apimworkspacelinks.json
 azure_apimanagement_apimworkspaceloggers	specification/apimanagement/resource-manager/Microsoft.ApiManagement/ApiManagement/stable/2024-05-01/apimworkspaceloggers.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.ApiManagement/service/{}/workspaces/{}/loggers/{}	get put patch delete
 azure_apimanagement_apimworkspaces	specification/apimanagement/resource-manager/Microsoft.ApiManagement/ApiManagement/stable/2024-05-01/apimworkspaces.json
@@ -219,7 +199,6 @@ azure_apimanagement_openapi	specification/apimanagement/resource-manager/Microso
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.ApiManagement/aigateways/{}/workspaces/{}/modelProviders/{}/models/{}	get put patch delete
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.ApiManagement/aigateways/{}/workspaces/{}/telemetryExporters/{}	get put patch delete
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.ApiManagement/aigateways/{}/workspaces/{}/toolServers/{}	get put patch delete
-azure_apimanagement_operationstatuses	specification/apimanagement/resource-manager/Microsoft.ApiManagement/ApiManagement/stable/2024-05-01/operationStatuses.json
 azure_app_openapi	specification/app/resource-manager/Microsoft.App/ContainerApps/stable/2026-07-01/openapi.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.App/connectedEnvironments/{}	get put patch delete	location
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.App/connectedEnvironments/{}/certificates/{}	get put patch delete	location
@@ -308,8 +287,6 @@ azure_appplatform	specification/appplatform/resource-manager/Microsoft.AppPlatfo
 azure_attestation	specification/attestation/resource-manager/Microsoft.Attestation/Attestation/stable/2021-06-01/attestation.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Attestation/attestationProviders/{}	get put patch delete	location properties
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Attestation/attestationProviders/{}/privateEndpointConnections/{}	get put delete
-azure_authorization_authorizationdenyassignmentcalls	specification/authorization/resource-manager/Microsoft.Authorization/Authorization/stable/2022-04-01/authorization-DenyAssignmentCalls.json
-azure_authorization_authorizationprovideroperationscalls	specification/authorization/resource-manager/Microsoft.Authorization/Authorization/stable/2022-04-01/authorization-ProviderOperationsCalls.json
 azure_authorization_roleassignmentscalls	specification/authorization/resource-manager/Microsoft.Authorization/Authorization/stable/2022-04-01/authorization-RoleAssignmentsCalls.json
 	/{roleAssignmentId}	get put delete	properties properties.principalId properties.roleDefinitionId
 	/{}/providers/Microsoft.Authorization/roleAssignments/{}	get put delete	properties properties.principalId properties.roleDefinitionId
@@ -358,7 +335,6 @@ azure_azureactivedirectory_privateendpointconnections	specification/azureactived
 	/subscriptions/{}/resourceGroups/{}/providers/microsoft.aadiam/privateLinkForAzureAd/{}/privateEndpointConnections/{}	get put delete
 azure_azureactivedirectory_privatelinkforazuread	specification/azureactivedirectory/resource-manager/Microsoft.Aadiam/AzureActiveDirectory/stable/2020-03-01/privateLinkForAzureAD.json
 	/subscriptions/{}/resourcegroups/{}/providers/microsoft.aadiam/privateLinkForAzureAd/{}	get put patch delete
-azure_azureactivedirectory_privatelinkresources	specification/azureactivedirectory/resource-manager/Microsoft.Aadiam/AzureActiveDirectory/stable/2020-03-01/privateLinkResources.json
 azure_azurearcdata	specification/azurearcdata/resource-manager/Microsoft.AzureArcData/AzureArcData/stable/2026-01-01/azurearcdata.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.AzureArcData/dataControllers/{}	get put patch delete	location properties
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.AzureArcData/dataControllers/{}/activeDirectoryConnectors/{}	get put delete	properties properties.spec properties.spec.activeDirectory properties.spec.activeDirectory.realm properties.spec.dns properties.spec.dns.nameserverIPAddresses
@@ -379,17 +355,14 @@ azure_azuredatatransfer	specification/azuredatatransfer/resource-manager/Microso
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.AzureDataTransfer/pipelines/{}	get put patch delete	location
 azure_azurefleet	specification/azurefleet/resource-manager/Microsoft.AzureFleet/AzureFleet/stable/2026-08-01/azurefleet.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.AzureFleet/fleets/{}	get put patch delete	location
-azure_azurelargeinstance	specification/azurelargeinstance/resource-manager/Microsoft.AzureLargeInstance/AzureLargeInstance/stable/2024-04-10/azurelargeinstance.json
 azure_azureresiliencemanagement_openapi	specification/azureresiliencemanagement/resource-manager/Microsoft.AzureResilienceManagement/AzureResilienceManagement/stable/2026-10-01/openapi.json
 	/providers/Microsoft.Management/serviceGroups/{}/providers/Microsoft.AzureResilienceManagement/drills/{}	get put patch delete
 	/providers/Microsoft.Management/serviceGroups/{}/providers/Microsoft.AzureResilienceManagement/goalAssignments/{}	get put patch delete
 	/providers/Microsoft.Management/serviceGroups/{}/providers/Microsoft.AzureResilienceManagement/recoveryPlans/{}	get put patch delete
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.AzureResilienceManagement/usagePlans/{}	get put patch delete	location
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.AzureResilienceManagement/usagePlans/{}/enrollments/{}	get put delete
-azure_azurestack	specification/azurestack/resource-manager/Microsoft.AzureStack/AzureStack/stable/2022-06-01/AzureStack.json
 azure_azurestack_customersubscription	specification/azurestack/resource-manager/Microsoft.AzureStack/AzureStack/stable/2022-06-01/CustomerSubscription.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.AzureStack/registrations/{}/customerSubscriptions/{}	get put delete
-azure_azurestack_product	specification/azurestack/resource-manager/Microsoft.AzureStack/AzureStack/stable/2022-06-01/Product.json
 azure_azurestack_registration	specification/azurestack/resource-manager/Microsoft.AzureStack/AzureStack/stable/2022-06-01/Registration.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.AzureStack/registrations/{}	get put patch delete	location properties properties.registrationToken
 azure_azurestackhci_galleryimages	specification/azurestackhci/resource-manager/Microsoft.AzureStackHCI/StackHCIVM/stable/2024-01-01/galleryImages.json
@@ -463,7 +436,6 @@ azure_botservice	specification/botservice/resource-manager/Microsoft.BotService/
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.BotService/botServices/{}/channels/{}	get put patch delete
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.BotService/botServices/{}/connections/{}	get put patch delete
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.BotService/botServices/{}/privateEndpointConnections/{}	get put delete
-azure_carbon_main	specification/carbon/resource-manager/Microsoft.Carbon/Carbon/stable/2025-04-01/main.json
 azure_cdn_edgeactions_openapi	specification/cdn/resource-manager/Microsoft.Cdn/EdgeActions/stable/2026-10-01/openapi.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Cdn/edgeActions/{}	get put patch delete	location sku sku.name sku.tier
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Cdn/edgeActions/{}/executionFilters/{}	get put patch delete	location
@@ -545,7 +517,6 @@ azure_communication_openapi	specification/communication/resource-manager/Microso
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Communication/emailServices/{}/domains/{}/suppressionLists/{}/suppressionListAddresses/{}	get put delete
 azure_communitytraining_communitytrainings	specification/communitytraining/resource-manager/Microsoft.Community/Community/stable/2023-11-01/CommunityTrainings.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Community/communityTrainings/{}	get put patch delete	location
-azure_compute_bulkactions	specification/compute/resource-manager/Microsoft.Compute/Bulkactions/stable/2026-10-16/Bulkactions.json
 azure_compute_cloudservice	specification/compute/resource-manager/Microsoft.Compute/Compute/Cloudservice/stable/2024-11-04/cloudService.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Compute/cloudServices/{}	get put patch delete	location
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Compute/cloudServices/{}/roleInstances/{}	get delete
@@ -565,14 +536,12 @@ azure_compute_galleryrp	specification/compute/resource-manager/Microsoft.Compute
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Compute/galleries/{}/inVMAccessControlProfiles/{}/versions/{}	get put patch delete	location	older
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Compute/galleries/{}/scripts/{}	get put patch delete	location	older
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Compute/galleries/{}/scripts/{}/versions/{}	get put patch delete	location	older
-azure_compute_recommenderrp	specification/compute/resource-manager/Microsoft.Compute/Recommender/stable/2026-12-05/RecommenderRP.json
 azure_computelimit	specification/computelimit/resource-manager/Microsoft.ComputeLimit/ComputeLimit/stable/2026-07-31/ComputeLimit.json
 	/subscriptions/{}/providers/Microsoft.ComputeLimit/locations/{}/guestSubscriptions/{}	get put delete
 	/subscriptions/{}/providers/Microsoft.ComputeLimit/locations/{}/sharedLimitCaps/{}	get put delete
 	/subscriptions/{}/providers/Microsoft.ComputeLimit/locations/{}/sharedLimitCaps/{}/memberCapOverrides/{}	get put delete
 	/subscriptions/{}/providers/Microsoft.ComputeLimit/locations/{}/sharedLimits/{}	get put delete
 	/subscriptions/{}/providers/Microsoft.ComputeLimit/locations/{}/trustedHostSubscriptions/{}	get put delete
-azure_computeschedule	specification/computeschedule/resource-manager/Microsoft.ComputeSchedule/ComputeSchedule/stable/2025-05-01/computeschedule.json
 azure_confidentialledger_openapi	specification/confidentialledger/resource-manager/Microsoft.ConfidentialLedger/ConfidentialLedger/stable/2026-02-23/openapi.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.ConfidentialLedger/ledgers/{}	get put patch delete	location
 azure_confluent	specification/confluent/resource-manager/Microsoft.Confluent/Confluent/stable/2024-07-01/confluent.json
@@ -870,7 +839,6 @@ azure_dnc_controller	specification/dnc/resource-manager/Microsoft.DelegatedNetwo
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.DelegatedNetwork/controller/{}	get put patch delete
 azure_dnc_delegatedsubnets	specification/dnc/resource-manager/Microsoft.DelegatedNetwork/DelegatedNetwork/stable/2021-03-15/delegatedSubnets.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.DelegatedNetwork/delegatedSubnets/{}	get put patch delete
-azure_dnc_operations	specification/dnc/resource-manager/Microsoft.DelegatedNetwork/DelegatedNetwork/stable/2021-03-15/operations.json
 azure_dnc_orchestrators	specification/dnc/resource-manager/Microsoft.DelegatedNetwork/DelegatedNetwork/stable/2021-03-15/orchestrators.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.DelegatedNetwork/orchestrators/{}	get put patch delete	kind
 azure_dns	specification/dns/resource-manager/Microsoft.Network/Dns/stable/2018-05-01/dns.json
@@ -932,16 +900,13 @@ azure_edge_configurations	specification/edge/resource-manager/Microsoft.Edge/con
 azure_edge_disconnectedoperations	specification/edge/resource-manager/Microsoft.Edge/disconnectedOperations/stable/2026-03-15/disconnectedOperations.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Edge/disconnectedOperations/{}	get put patch delete	location
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Edge/disconnectedOperations/{}/hardwareSettings/{}	get put delete
-azure_edge_operations	specification/edge/resource-manager/Microsoft.Edge/edge/stable/2025-06-01/operations.json
 azure_edge_sites	specification/edge/resource-manager/Microsoft.Edge/sites/stable/2025-06-01/sites.json
 	/providers/Microsoft.Management/serviceGroups/{}/providers/Microsoft.Edge/sites/{}	get put patch delete
 	/subscriptions/{}/providers/Microsoft.Edge/sites/{}	get put patch delete
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Edge/sites/{}	get put patch delete
-azure_edgemarketplace	specification/edgemarketplace/resource-manager/Microsoft.EdgeMarketplace/EdgeMarketplace/stable/2024-10-01/edgemarketplace.json
 azure_edgeorder	specification/edgeorder/resource-manager/Microsoft.EdgeOrder/EdgeOrder/stable/2024-02-01/edgeorder.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.EdgeOrder/addresses/{}	get put patch delete	location properties
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.EdgeOrder/orderItems/{}	get put patch delete	location properties properties.orderId properties.orderItemDetails properties.orderItemDetails.orderItemType properties.orderItemDetails.productDetails properties.orderItemDetails.productDetails.hierarchyInformation
-azure_edgezones	specification/edgezones/resource-manager/Microsoft.EdgeZones/EdgeZones/stable/2026-10-01/edgezones.json
 azure_elastic	specification/elastic/resource-manager/Microsoft.Elastic/Elastic/stable/2025-06-01/elastic.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Elastic/monitors/{}	get put patch delete	location
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Elastic/monitors/{}/monitoredSubscriptions/{}	get put patch delete
@@ -1026,18 +991,12 @@ azure_hdinsight_applications	specification/hdinsight/resource-manager/Microsoft.
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.HDInsight/clusters/{}/applications/{}	get put delete
 azure_hdinsight_cluster	specification/hdinsight/resource-manager/Microsoft.HDInsight/HDInsight/stable/2021-06-01/cluster.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.HDInsight/clusters/{}	get put patch delete
-azure_hdinsight_configurations	specification/hdinsight/resource-manager/Microsoft.HDInsight/HDInsight/stable/2021-06-01/configurations.json
 azure_hdinsight_extensions	specification/hdinsight/resource-manager/Microsoft.HDInsight/HDInsight/stable/2021-06-01/extensions.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.HDInsight/clusters/{}/extensions/azureMonitor	get put delete
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.HDInsight/clusters/{}/extensions/clustermonitoring	get put delete
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.HDInsight/clusters/{}/extensions/{}	get put delete
-azure_hdinsight_locations	specification/hdinsight/resource-manager/Microsoft.HDInsight/HDInsight/stable/2021-06-01/locations.json
-azure_hdinsight_operations	specification/hdinsight/resource-manager/Microsoft.HDInsight/HDInsight/stable/2021-06-01/operations.json
 azure_hdinsight_privateendpointconnections	specification/hdinsight/resource-manager/Microsoft.HDInsight/HDInsight/stable/2021-06-01/privateEndpointConnections.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.HDInsight/clusters/{}/privateEndpointConnections/{}	get put delete	properties properties.privateLinkServiceConnectionState properties.privateLinkServiceConnectionState.status
-azure_hdinsight_privatelinkresources	specification/hdinsight/resource-manager/Microsoft.HDInsight/HDInsight/stable/2021-06-01/privateLinkResources.json
-azure_hdinsight_scriptactions	specification/hdinsight/resource-manager/Microsoft.HDInsight/HDInsight/stable/2021-06-01/scriptActions.json
-azure_hdinsight_virtualmachines	specification/hdinsight/resource-manager/Microsoft.HDInsight/HDInsight/stable/2021-06-01/virtualMachines.json
 azure_healthbot	specification/healthbot/resource-manager/Microsoft.HealthBot/HealthBot/stable/2025-11-01/healthbot.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.HealthBot/healthBots/{}	get put patch delete	location sku sku.name
 azure_healthcareapis_healthcare_apis	specification/healthcareapis/resource-manager/Microsoft.HealthcareApis/HealthcareApis/stable/2024-03-31/healthcare-apis.json
@@ -1052,7 +1011,6 @@ azure_healthcareapis_healthcare_apis	specification/healthcareapis/resource-manag
 azure_healthdataaiservices_openapi	specification/healthdataaiservices/resource-manager/Microsoft.HealthDataAIServices/HealthDataAIServices/stable/2024-09-20/openapi.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.HealthDataAIServices/deidServices/{}	get put patch delete	location
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.HealthDataAIServices/deidServices/{}/privateEndpointConnections/{}	get put delete
-azure_help	specification/help/resource-manager/Microsoft.Help/Help/stable/2023-06-01/help.json
 azure_hybridaks_provisionedclusterinstances	specification/hybridaks/resource-manager/Microsoft.HybridContainerService/HybridContainerService/stable/2024-01-01/provisionedClusterInstances.json
 	/{}/providers/Microsoft.HybridContainerService/kubernetesVersions/default	get put delete
 	/{}/providers/Microsoft.HybridContainerService/provisionedClusterInstances/default	get put delete
@@ -1090,12 +1048,10 @@ azure_hybridnetwork_networkfunctiondefinition	specification/hybridnetwork/resour
 azure_hybridnetwork_networkservicedesign	specification/hybridnetwork/resource-manager/Microsoft.HybridNetwork/HybridNetwork/stable/2024-04-15/networkServiceDesign.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.HybridNetwork/publishers/{}/networkServiceDesignGroups/{}	get put patch delete	location
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.HybridNetwork/publishers/{}/networkServiceDesignGroups/{}/networkServiceDesignVersions/{}	get put patch delete	location
-azure_hybridnetwork_operation	specification/hybridnetwork/resource-manager/Microsoft.HybridNetwork/HybridNetwork/stable/2024-04-15/operation.json
 azure_hybridnetwork_publisher	specification/hybridnetwork/resource-manager/Microsoft.HybridNetwork/HybridNetwork/stable/2024-04-15/publisher.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.HybridNetwork/publishers/{}	get put patch delete	location
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.HybridNetwork/publishers/{}/artifactStores/{}	get put patch delete	location
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.HybridNetwork/publishers/{}/artifactStores/{}/artifactManifests/{}	get put patch delete	location
-azure_hybridnetwork_pureproxyartifact	specification/hybridnetwork/resource-manager/Microsoft.HybridNetwork/HybridNetwork/stable/2024-04-15/pureProxyArtifact.json
 azure_hybridnetwork_site	specification/hybridnetwork/resource-manager/Microsoft.HybridNetwork/HybridNetwork/stable/2024-04-15/site.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.HybridNetwork/sites/{}	get put patch delete	location
 azure_hybridnetwork_sitenetworkservice	specification/hybridnetwork/resource-manager/Microsoft.HybridNetwork/HybridNetwork/stable/2024-04-15/siteNetworkService.json
@@ -1138,7 +1094,6 @@ azure_kubernetesconfiguration_extensions_extensions	specification/kubernetesconf
 	/subscriptions/{}/resourceGroups/{}/providers/{}/{}/{}/providers/Microsoft.KubernetesConfiguration/extensions/{}	get put patch delete
 azure_kubernetesconfiguration_fluxconfigurations_fluxconfiguration	specification/kubernetesconfiguration/resource-manager/Microsoft.KubernetesConfiguration/fluxConfigurations/stable/2025-04-01/fluxconfiguration.json
 	/subscriptions/{}/resourceGroups/{}/providers/{}/{}/{}/providers/Microsoft.KubernetesConfiguration/fluxConfigurations/{}	get put patch delete
-azure_kubernetesconfiguration_operations	specification/kubernetesconfiguration/resource-manager/Microsoft.KubernetesConfiguration/operations/stable/2025-04-01/operations.json
 azure_kubernetesruntime	specification/kubernetesruntime/resource-manager/Microsoft.KubernetesRuntime/KubernetesRuntime/stable/2024-03-01/kubernetesruntime.json
 	/{}/providers/Microsoft.KubernetesRuntime/bgpPeers/{}	get put delete
 	/{}/providers/Microsoft.KubernetesRuntime/loadBalancers/{}	get put delete
@@ -1155,8 +1110,6 @@ azure_kusto	specification/azure-kusto/resource-manager/Microsoft.Kusto/Kusto/sta
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Kusto/clusters/{}/principalAssignments/{}	get put delete
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Kusto/clusters/{}/privateEndpointConnections/{}	get put delete
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Kusto/clusters/{}/sandboxCustomImages/{}	get put patch delete
-azure_labservices	specification/labservices/resource-manager/Microsoft.LabServices/LabServices/stable/2023-06-07/LabServices.json
-azure_labservices_images	specification/labservices/resource-manager/Microsoft.LabServices/LabServices/stable/2023-06-07/Images.json
 azure_labservices_labplans	specification/labservices/resource-manager/Microsoft.LabServices/LabServices/stable/2023-06-07/LabPlans.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.LabServices/labPlans/{}	get put patch delete	location properties
 azure_labservices_labs	specification/labservices/resource-manager/Microsoft.LabServices/LabServices/stable/2023-06-07/Labs.json
@@ -1168,14 +1121,10 @@ azure_labservices_ml	specification/labservices/resource-manager/Microsoft.LabSer
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.LabServices/labaccounts/{}/labs/{}/environmentsettings/{}	get put patch delete		older
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.LabServices/labaccounts/{}/labs/{}/environmentsettings/{}/environments/{}	get put patch delete		older
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.LabServices/labaccounts/{}/labs/{}/users/{}	get put patch delete		older
-azure_labservices_operationresults	specification/labservices/resource-manager/Microsoft.LabServices/LabServices/stable/2023-06-07/OperationResults.json
 azure_labservices_schedules	specification/labservices/resource-manager/Microsoft.LabServices/LabServices/stable/2023-06-07/Schedules.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.LabServices/labs/{}/schedules/{}	get put patch delete	properties properties.stopAt properties.timeZoneId
-azure_labservices_skus	specification/labservices/resource-manager/Microsoft.LabServices/LabServices/stable/2023-06-07/Skus.json
-azure_labservices_usages	specification/labservices/resource-manager/Microsoft.LabServices/LabServices/stable/2023-06-07/Usages.json
 azure_labservices_users	specification/labservices/resource-manager/Microsoft.LabServices/LabServices/stable/2023-06-07/Users.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.LabServices/labs/{}/users/{}	get put patch delete	properties properties.email
-azure_labservices_virtualmachines	specification/labservices/resource-manager/Microsoft.LabServices/LabServices/stable/2023-06-07/VirtualMachines.json
 azure_liftrarize_openapi	specification/liftrarize/resource-manager/ArizeAi.ObservabilityEval/ObservabilityEval/stable/2024-10-01/openapi.json
 	/subscriptions/{}/resourceGroups/{}/providers/ArizeAi.ObservabilityEval/organizations/{}	get put patch delete	location
 azure_liftrcommvault_commvault	specification/liftrcommvault/resource-manager/Commvault.ContentStore/stable/2026-11-03/commvault.json
@@ -1299,12 +1248,6 @@ azure_marketplace	specification/marketplace/resource-manager/Microsoft.Marketpla
 	/providers/Microsoft.Marketplace/privateStores/{}	get put delete
 	/providers/Microsoft.Marketplace/privateStores/{}/collections/{}	get put post delete
 	/providers/Microsoft.Marketplace/privateStores/{}/collections/{}/offers/{}	get put post delete
-azure_marketplacecatalog	specification/marketplacecatalog/resource-manager/Microsoft.Marketplace/Marketplace/stable/2022-07-31/marketplacecatalog.json
-azure_marketplacecatalog_discoverykeys	specification/marketplacecatalog/resource-manager/Microsoft.Marketplace/Keys/stable/2023-01-01-preview/discoveryKeys.json
-azure_marketplacecatalog_openapi	specification/marketplacecatalog/resource-manager/Microsoft.Marketplace/Products/stable/2025-05-01/openapi.json
-azure_marketplacecatalog_skus_openapi	specification/marketplacecatalog/resource-manager/Microsoft.Marketplace/Skus/stable/2025-05-01/openapi.json
-azure_marketplacenotifications	specification/marketplacenotifications/resource-manager/Microsoft.MarketplaceNotifications/MarketplaceNotifications/stable/2021-03-03/MarketplaceNotifications.json
-azure_marketplaceordering_agreements	specification/marketplaceordering/resource-manager/Microsoft.MarketplaceOrdering/MarketplaceOrdering/stable/2021-01-01/Agreements.json
 azure_migrate	specification/migrate/resource-manager/Microsoft.Migrate/AssessmentProjects/stable/2024-01-15/migrate.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Migrate/assessmentProjects/{}	get put patch delete	location
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Migrate/assessmentProjects/{}/aksAssessments/{}	get put delete
@@ -1367,7 +1310,6 @@ azure_monitor_datacollection	specification/monitor/resource-manager/Microsoft.In
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Insights/dataCollectionEndpoints/{}	get put patch delete	location	older
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Insights/dataCollectionRules/{}	get put patch delete	location	older
 	/{}/providers/Microsoft.Insights/dataCollectionRuleAssociations/{}	get put delete		older
-azure_monitor_datacollectionruleconfigurationmetadata	specification/monitor/resource-manager/Microsoft.Insights/DataCollectionRuleConfigurationMetadata/stable/2025-01-01/dataCollectionRuleConfigurationMetadata.json
 azure_monitor_metricalert	specification/monitor/resource-manager/Microsoft.Insights/Insights/stable/2026-01-01/metricAlert.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Insights/metricAlerts/{}	get put patch delete	location properties properties.criteria properties.criteria.odata.type properties.enabled properties.evaluationFrequency properties.scopes properties.severity	older
 azure_monitor_privatelinkscopesapi	specification/monitor/resource-manager/Microsoft.Insights/Insights/stable/2021-09-01/privateLinkScopes_API.json
@@ -1413,7 +1355,6 @@ azure_network_applicationgateway	specification/network/resource-manager/Microsof
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Network/ApplicationGatewayWebApplicationFirewallPolicies/{}	get put delete
 azure_network_authenticationpolicy	specification/network/resource-manager/Microsoft.Network/Network/stable/2026-07-01/authenticationPolicy.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Network/authenticationPolicies/{}	get put patch delete
-azure_network_azurewebcategory	specification/network/resource-manager/Microsoft.Network/Network/stable/2026-07-01/azureWebCategory.json
 azure_network_expressroute	specification/network/resource-manager/Microsoft.Network/Network/stable/2026-07-01/expressRoute.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Network/expressRouteCircuits/{}	get put patch delete
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Network/expressRouteCircuits/{}/authorizations/{}	get put delete
@@ -1450,7 +1391,6 @@ azure_network_networkgateway	specification/network/resource-manager/Microsoft.Ne
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Network/virtualNetworkGateways/{}	get put patch delete	properties
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Network/virtualNetworkGateways/{}/natRules/{}	get put delete
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Network/virtualNetworkTaps/{}	get put patch delete
-azure_network_networkingoperations	specification/network/resource-manager/Microsoft.Network/Network/stable/2026-07-01/networkingOperations.json
 azure_network_networkmanager	specification/network/resource-manager/Microsoft.Network/Network/stable/2026-07-01/networkManager.json
 	/providers/Microsoft.Management/managementGroups/{}/providers/Microsoft.Network/networkManagerConnections/{}	get put delete
 	/subscriptions/{}/providers/Microsoft.Network/networkManagerConnections/{}	get put delete
@@ -1546,8 +1486,6 @@ azure_network_virtualwan	specification/network/resource-manager/Microsoft.Networ
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Network/vpnServerConfigurations/{}	get put patch delete
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Network/vpnServerConfigurations/{}/configurationPolicyGroups/{}	get put delete
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Network/vpnSites/{}	get put patch delete
-azure_network_vmssnetworkconfiguration	specification/network/resource-manager/Microsoft.Network/Network/stable/2026-07-01/vmssNetworkConfiguration.json
-azure_network_vmsspublicipaddress	specification/network/resource-manager/Microsoft.Network/Network/stable/2026-07-01/vmssPublicIpAddress.json
 azure_networkcloud	specification/networkcloud/resource-manager/Microsoft.NetworkCloud/NetworkCloud/stable/2026-07-01/networkcloud.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.NetworkCloud/accessBridges/{}	get put patch delete	extendedLocation extendedLocation.name extendedLocation.type location properties properties.networkId
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.NetworkCloud/bareMetalMachines/{}	get put patch delete	extendedLocation extendedLocation.name extendedLocation.type location properties properties.bmcConnectionString properties.bmcCredentials properties.bmcCredentials.password properties.bmcCredentials.username properties.bmcMacAddress properties.bootMacAddress properties.machineDetails properties.machineName properties.machineSkuId properties.rackId properties.rackSlot properties.serialNumber
@@ -1658,7 +1596,6 @@ azure_policyinsights_openapi	specification/policyinsights/resource-manager/Micro
 	/{}/providers/Microsoft.PolicyInsights/remediations/{}	get put delete
 azure_portalservices_copilotsettings	specification/portalservices/resource-manager/Microsoft.PortalServices/copilotSettings/stable/2024-04-01/copilotSettings.json
 	/providers/Microsoft.PortalServices/copilotSettings/default	get put patch delete
-azure_portalservices_extensions	specification/portalservices/resource-manager/Microsoft.PortalServices/extensions/stable/2025-11-01/extensions.json
 azure_postgresql_openapi	specification/postgresql/resource-manager/Microsoft.DBforPostgreSQL/PostgreSql/stable/2026-10-01/openapi.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.DBforPostgreSQL/flexibleServers/{}	get put patch delete	location
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.DBforPostgreSQL/flexibleServers/{}/administrators/{}	get put delete
@@ -1767,13 +1704,10 @@ azure_relay	specification/relay/resource-manager/Microsoft.Relay/Relay/stable/20
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Relay/namespaces/{}/privateEndpointConnections/{}	get put delete
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Relay/namespaces/{}/wcfRelays/{}	get put delete
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Relay/namespaces/{}/wcfRelays/{}/authorizationRules/{}	get put delete
-azure_reservations	specification/reservations/resource-manager/Microsoft.Capacity/Reservations/stable/2022-11-01/reservations.json
 azure_resourceconnector_appliances	specification/resourceconnector/resource-manager/Microsoft.ResourceConnector/ResourceConnector/stable/2022-10-27/appliances.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.ResourceConnector/appliances/{}	get put patch delete	location
-azure_resourcegraph	specification/resourcegraph/resource-manager/Microsoft.ResourceGraph/ResourceGraph/stable/2024-04-01/resourcegraph.json
 azure_resourcegraph_graphquery	specification/resourcegraph/resource-manager/Microsoft.ResourceGraph/ResourceGraph/stable/2024-04-01/graphquery.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.ResourceGraph/queries/{}	get put patch delete
-azure_resourcehealth	specification/resourcehealth/resource-manager/Microsoft.ResourceHealth/ResourceHealth/stable/2026-07-01/ResourceHealth.json
 azure_resourcemover_resourcemovercollection	specification/resourcemover/resource-manager/Microsoft.Migrate/ResourceMover/stable/2023-08-01/resourcemovercollection.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Migrate/moveCollections/{}	get put patch delete
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Migrate/moveCollections/{}/moveResources/{}	get put delete
@@ -1782,8 +1716,6 @@ azure_resources	specification/resources/resource-manager/Microsoft.Resources/res
 	/subscriptions/{}/resourcegroups/{}/providers/{}/{}/{}/{}	get put patch delete
 	/{resourceId}	get put patch delete
 	/{}/providers/Microsoft.Resources/tags/default	get put patch delete	properties
-azure_resources_changes	specification/resources/resource-manager/Microsoft.Resources/changes/stable/2022-05-01/changes.json
-azure_resources_databoundaries	specification/resources/resource-manager/Microsoft.Resources/databoundaries/stable/2024-08-01/dataBoundaries.json
 azure_resources_deployments	specification/resources/resource-manager/Microsoft.Resources/deployments/stable/2026-06-01/deployments.json
 	/providers/Microsoft.Management/managementGroups/{}/providers/Microsoft.Resources/deployments/{}	get put delete	location properties properties.mode
 	/providers/Microsoft.Resources/deployments/{}	get put delete	location properties properties.mode
@@ -1799,7 +1731,6 @@ azure_resources_deploymentstacks	specification/resources/resource-manager/Micros
 	/subscriptions/{}/providers/Microsoft.Resources/deploymentStacksWhatIfResults/{}	get put delete
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Resources/deploymentStacks/{}	get put delete
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Resources/deploymentStacksWhatIfResults/{}	get put delete
-azure_resources_features	specification/resources/resource-manager/Microsoft.Features/features/stable/2021-07-01/features.json
 azure_resources_links	specification/resources/resource-manager/Microsoft.Resources/links/stable/2016-09-01/links.json
 	/{linkId}	get put delete
 azure_resources_locks	specification/resources/resource-manager/Microsoft.Authorization/locks/stable/2020-05-01/locks.json
@@ -1824,7 +1755,6 @@ azure_resources_privatelinks	specification/resources/resource-manager/Microsoft.
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Authorization/resourceManagementPrivateLinks/{}	get put delete
 azure_resources_subscriptionfeatureregistration	specification/resources/resource-manager/Microsoft.Features/features/stable/2021-07-01/SubscriptionFeatureRegistration.json
 	/subscriptions/{}/providers/Microsoft.Features/featureProviders/{}/subscriptionFeatureRegistrations/{}	get put delete
-azure_resources_subscriptions	specification/resources/resource-manager/Microsoft.Resources/subscriptions/stable/2022-12-01/subscriptions.json
 azure_resources_templatespecs	specification/resources/resource-manager/Microsoft.Resources/templateSpecs/stable/2022-02-01/templateSpecs.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Resources/templateSpecs/{}	get put patch delete	location
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Resources/templateSpecs/{}/versions/{}	get put patch delete	location properties
@@ -1848,7 +1778,6 @@ azure_security_apicollections	specification/security/resource-manager/Microsoft.
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.ApiManagement/service/{}/providers/Microsoft.Security/apiCollections/{}	get put delete		older
 azure_security_datascanners	specification/security/resource-manager/Microsoft.Security/Security/stable/2026-08-01/datascanners.json
 	/{}/providers/Microsoft.Security/dataScanners/{}	get put delete		older
-azure_security_defenderforstoragesettings	specification/security/resource-manager/Microsoft.Security/Security/stable/2026-09-01/defenderForStorageSettings.json
 azure_security_pricings	specification/security/resource-manager/Microsoft.Security/Security/stable/2026-07-01/pricings.json
 	/{}/providers/Microsoft.Security/pricings/{}	get put delete		older
 azure_security_privatelinks	specification/security/resource-manager/Microsoft.Security/Security/stable/2026-01-01/privateLinks.json
@@ -1871,7 +1800,6 @@ azure_security_securitysecuritystandards	specification/security/resource-manager
 	/{}/providers/Microsoft.Security/standardAssignments/{}	get put delete		older
 azure_security_servervulnerabilityassessmentssettings	specification/security/resource-manager/Microsoft.Security/Security/stable/2023-05-01/ServerVulnerabilityAssessmentsSettings.json
 	/subscriptions/{}/providers/Microsoft.Security/serverVulnerabilityAssessmentsSettings/{}	get put delete	kind	older
-azure_securityandcompliance_commontypes	specification/securityandcompliance/resource-manager/Microsoft.SecurityAndCompliance/SecurityAndCompliance/stable/2021-03-08/common-types.json
 azure_securityandcompliance_privatelinkservicesforedmupload	specification/securityandcompliance/resource-manager/Microsoft.SecurityAndCompliance/SecurityAndCompliance/stable/2021-03-08/privateLinkServicesForEDMUpload.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.SecurityAndCompliance/privateLinkServicesForEDMUpload/{}	get put patch delete	kind location
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.SecurityAndCompliance/privateLinkServicesForEDMUpload/{}/privateEndpointConnections/{}	get put delete
@@ -1909,7 +1837,6 @@ azure_securityinsights_openapi	specification/securityinsights/resource-manager/M
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.OperationalInsights/workspaces/{}/providers/Microsoft.SecurityInsights/threatIntelligence/main/indicators/{}	get put delete	kind
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.OperationalInsights/workspaces/{}/providers/Microsoft.SecurityInsights/watchlists/{}	get put delete
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.OperationalInsights/workspaces/{}/providers/Microsoft.SecurityInsights/watchlists/{}/watchlistItems/{}	get put delete
-azure_serialconsole_openapi	specification/serialconsole/resource-manager/Microsoft.SerialConsole/SerialConsole/stable/2024-07-01/openapi.json
 azure_servicebus	specification/servicebus/resource-manager/Microsoft.ServiceBus/ServiceBus/stable/2026-01-01/servicebus.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.ServiceBus/namespaces/{}	get put patch delete	location
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.ServiceBus/namespaces/{}/AuthorizationRules/{}	get put delete
@@ -1968,51 +1895,24 @@ azure_sphere_azuresphere	specification/sphere/resource-manager/Microsoft.AzureSp
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.AzureSphere/catalogs/{}/products/{}/deviceGroups/{}	get put patch delete
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.AzureSphere/catalogs/{}/products/{}/deviceGroups/{}/deployments/{}	get put delete
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.AzureSphere/catalogs/{}/products/{}/deviceGroups/{}/devices/{}	get put patch delete
-azure_sql_backupshorttermretentionpolicies	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/backupShortTermRetentionPolicies.json
-azure_sql_blobauditing	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/blobAuditing.json
-azure_sql_databaseadvancedthreatprotectionsettings	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/databaseAdvancedThreatProtectionSettings.json
-azure_sql_databaseadvisors	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/databaseAdvisors.json
-azure_sql_databaseautomatictuning	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/databaseAutomaticTuning.json
-azure_sql_databasecolumns	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/databaseColumns.json
-azure_sql_databaseextensions	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/databaseExtensions.json
-azure_sql_databaseoperations	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/databaseOperations.json
-azure_sql_databaserecommendedactions	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/databaseRecommendedActions.json
 azure_sql_databases	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/databases.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Sql/servers/{}/databases/{}	get put patch delete	location
-azure_sql_databaseschemas	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/databaseSchemas.json
-azure_sql_databasesecurityalertpolicies	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/databaseSecurityAlertPolicies.json
-azure_sql_databasesqlvulnerabilityassessmentbaselines	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/databaseSqlVulnerabilityAssessmentBaselines.json
 azure_sql_databasesqlvulnerabilityassessmentrulebaselines	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/databaseSqlVulnerabilityAssessmentRuleBaselines.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Sql/servers/{}/databases/{}/sqlVulnerabilityAssessments/{}/baselines/{}/rules/{}	get put delete
-azure_sql_databasesqlvulnerabilityassessmentscanresult	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/databaseSqlVulnerabilityAssessmentScanResult.json
-azure_sql_databasesqlvulnerabilityassessmentscans	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/databaseSqlVulnerabilityAssessmentScans.json
-azure_sql_databasesqlvulnerabilityassessmentssettings	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/databaseSqlVulnerabilityAssessmentsSettings.json
-azure_sql_databasetables	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/databaseTables.json
-azure_sql_databaseusages	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/databaseUsages.json
 azure_sql_databasevulnerabilityassessmentrulebaselines	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/databaseVulnerabilityAssessmentRuleBaselines.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Sql/servers/{}/databases/{}/vulnerabilityAssessments/{}/rules/{}/baselines/{}	get put delete
 azure_sql_databasevulnerabilityassessments	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/databaseVulnerabilityAssessments.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Sql/servers/{}/databases/{}/vulnerabilityAssessments/{}	get put delete
-azure_sql_databasevulnerabilityassessmentscans	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/databaseVulnerabilityAssessmentScans.json
-azure_sql_datamaskingpolicies	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/dataMaskingPolicies.json
-azure_sql_datamaskingrules	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/dataMaskingRules.json
-azure_sql_datawarehouseuseractivities	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/dataWarehouseUserActivities.json
-azure_sql_deletedservers	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/deletedServers.json
 azure_sql_distributedavailabilitygroups	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/distributedAvailabilityGroups.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Sql/managedInstances/{}/distributedAvailabilityGroups/{}	get put patch delete
-azure_sql_elasticpooloperations	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/elasticPoolOperations.json
 azure_sql_elasticpools	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/elasticPools.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Sql/servers/{}/elasticPools/{}	get put patch delete	location
-azure_sql_encryptionprotectors	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/encryptionProtectors.json
-azure_sql_endpointcertificates	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/endpointCertificates.json
 azure_sql_failovergroups	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/failoverGroups.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Sql/servers/{}/failoverGroups/{}	get put patch delete
 azure_sql_firewallrules	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/firewallRules.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Sql/servers/{}/firewallRules/{}	get put delete
-azure_sql_geobackuppolicies	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/geoBackupPolicies.json
 azure_sql_instancefailovergroups	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/instanceFailoverGroups.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Sql/locations/{}/instanceFailoverGroups/{}	get put delete
-azure_sql_instancepooloperations	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/instancePoolOperations.json
 azure_sql_instancepools	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/instancePools.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Sql/instancePools/{}	get put patch delete	location
 azure_sql_ipv6firewallrules	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/iPv6FirewallRules.json
@@ -2021,139 +1921,84 @@ azure_sql_jobagents	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Sql/servers/{}/jobAgents/{}	get put patch delete	location
 azure_sql_jobcredentials	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/jobCredentials.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Sql/servers/{}/jobAgents/{}/credentials/{}	get put delete
-azure_sql_jobexecutions	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/jobExecutions.json
 azure_sql_jobprivateendpoints	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/jobPrivateEndpoints.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Sql/servers/{}/jobAgents/{}/privateEndpoints/{}	get put delete
 azure_sql_jobs	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/jobs.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Sql/servers/{}/jobAgents/{}/jobs/{}	get put delete
-azure_sql_jobstepexecutions	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/jobStepExecutions.json
 azure_sql_jobsteps	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/jobSteps.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Sql/servers/{}/jobAgents/{}/jobs/{}/steps/{}	get put delete
-azure_sql_jobtargetexecutions	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/jobTargetExecutions.json
 azure_sql_jobtargetgroups	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/jobTargetGroups.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Sql/servers/{}/jobAgents/{}/targetGroups/{}	get put delete
-azure_sql_jobversions	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/jobVersions.json
-azure_sql_ledgerdigestuploads	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/ledgerDigestUploads.json
-azure_sql_locationcapabilities	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/locationCapabilities.json
 azure_sql_longtermretentionbackups	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/longTermRetentionBackups.json
 	/subscriptions/{}/providers/Microsoft.Sql/locations/{}/longTermRetentionServers/{}/longTermRetentionDatabases/{}/longTermRetentionBackups/{}	get delete
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Sql/locations/{}/longTermRetentionServers/{}/longTermRetentionDatabases/{}/longTermRetentionBackups/{}	get delete
 azure_sql_longtermretentionmanagedinstancebackups	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/longTermRetentionManagedInstanceBackups.json
 	/subscriptions/{}/providers/Microsoft.Sql/locations/{}/longTermRetentionManagedInstances/{}/longTermRetentionDatabases/{}/longTermRetentionManagedInstanceBackups/{}	get delete
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Sql/locations/{}/longTermRetentionManagedInstances/{}/longTermRetentionDatabases/{}/longTermRetentionManagedInstanceBackups/{}	get delete
-azure_sql_longtermretentionpolicies	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/longTermRetentionPolicies.json
-azure_sql_maintenancewindowoptions	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/maintenanceWindowOptions.json
-azure_sql_maintenancewindows	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/maintenanceWindows.json
-azure_sql_managedbackupshorttermretentionpolicies	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/managedBackupShortTermRetentionPolicies.json
-azure_sql_manageddatabaseadvancedthreatprotectionsettings	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/managedDatabaseAdvancedThreatProtectionSettings.json
-azure_sql_manageddatabasecolumns	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/managedDatabaseColumns.json
-azure_sql_manageddatabasemoveoperations	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/managedDatabaseMoveOperations.json
-azure_sql_manageddatabasequeries	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/managedDatabaseQueries.json
-azure_sql_manageddatabaserestoredetails	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/managedDatabaseRestoreDetails.json
 azure_sql_manageddatabases	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/managedDatabases.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Sql/managedInstances/{}/databases/{}	get put patch delete	location
-azure_sql_manageddatabaseschemas	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/managedDatabaseSchemas.json
-azure_sql_manageddatabasesecurityalertpolicies	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/managedDatabaseSecurityAlertPolicies.json
-azure_sql_manageddatabasesecurityevents	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/managedDatabaseSecurityEvents.json
 azure_sql_manageddatabasesensitivitylabels	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/managedDatabaseSensitivityLabels.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Sql/managedInstances/{}/databases/{}/schemas/{}/tables/{}/columns/{}/sensitivityLabels/{}	get put delete
-azure_sql_manageddatabasetables	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/managedDatabaseTables.json
-azure_sql_manageddatabasetransparentdataencryption	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/managedDatabaseTransparentDataEncryption.json
 azure_sql_manageddatabasevulnerabilityassessmentrulebaselines	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/managedDatabaseVulnerabilityAssessmentRuleBaselines.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Sql/managedInstances/{}/databases/{}/vulnerabilityAssessments/{}/rules/{}/baselines/{}	get put delete
 azure_sql_manageddatabasevulnerabilityassessments	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/managedDatabaseVulnerabilityAssessments.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Sql/managedInstances/{}/databases/{}/vulnerabilityAssessments/{}	get put delete
-azure_sql_manageddatabasevulnerabilityassessmentscans	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/managedDatabaseVulnerabilityAssessmentScans.json
 azure_sql_managedinstanceadministrators	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/managedInstanceAdministrators.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Sql/managedInstances/{}/administrators/{}	get put delete
-azure_sql_managedinstanceadvancedthreatprotectionsettings	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/managedInstanceAdvancedThreatProtectionSettings.json
 azure_sql_managedinstanceazureadonlyauthentications	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/managedInstanceAzureAdOnlyAuthentications.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Sql/managedInstances/{}/azureADOnlyAuthentications/{}	get put delete
-azure_sql_managedinstancedtcs	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/managedInstanceDtcs.json
-azure_sql_managedinstanceencryptionprotectors	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/managedInstanceEncryptionProtectors.json
 azure_sql_managedinstancekeys	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/managedInstanceKeys.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Sql/managedInstances/{}/keys/{}	get put delete
 azure_sql_managedinstancelongtermretentionpolicies	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/managedInstanceLongTermRetentionPolicies.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Sql/managedInstances/{}/databases/{}/backupLongTermRetentionPolicies/{}	get put delete
-azure_sql_managedinstanceoperations	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/managedInstanceOperations.json
 azure_sql_managedinstanceprivateendpointconnections	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/managedInstancePrivateEndpointConnections.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Sql/managedInstances/{}/privateEndpointConnections/{}	get put delete
-azure_sql_managedinstanceprivatelinkresources	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/managedInstancePrivateLinkResources.json
 azure_sql_managedinstances	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/managedInstances.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Sql/managedInstances/{}	get put patch delete	location
 azure_sql_managedinstancevulnerabilityassessments	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/managedInstanceVulnerabilityAssessments.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Sql/managedInstances/{}/vulnerabilityAssessments/{}	get put delete
-azure_sql_managedledgerdigestuploads	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/managedLedgerDigestUploads.json
-azure_sql_managedrestorabledroppeddatabasebackupshorttermretentionpolicies	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/managedRestorableDroppedDatabaseBackupShortTermRetentionPolicies.json
 azure_sql_managedserverdnsaliases	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/managedServerDnsAliases.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Sql/managedInstances/{}/dnsAliases/{}	get put delete
-azure_sql_managedserversecurityalertpolicies	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/managedServerSecurityAlertPolicies.json
-azure_sql_networksecurityperimeterconfigurations	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/networkSecurityPerimeterConfigurations.json
-azure_sql_operations	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/operations.json
 azure_sql_outboundfirewallrules	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/outboundFirewallRules.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Sql/servers/{}/outboundFirewallRules/{}	get put delete
 azure_sql_privateendpointconnections	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/privateEndpointConnections.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Sql/servers/{}/privateEndpointConnections/{}	get put delete
-azure_sql_privatelinkresources	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/privateLinkResources.json
-azure_sql_recoverabledatabases	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/recoverableDatabases.json
-azure_sql_recoverablemanageddatabases	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/recoverableManagedDatabases.json
 azure_sql_replicationlinks	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/replicationLinks.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Sql/servers/{}/databases/{}/replicationLinks/{}	get put patch delete
-azure_sql_restorabledroppeddatabases	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/restorableDroppedDatabases.json
-azure_sql_restorabledroppedmanageddatabases	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/restorableDroppedManagedDatabases.json
 azure_sql_restorepoints	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/restorePoints.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Sql/servers/{}/databases/{}/restorePoints/{}	get delete
 azure_sql_sensitivitylabels	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/sensitivityLabels.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Sql/servers/{}/databases/{}/schemas/{}/tables/{}/columns/{}/sensitivityLabels/{}	get put delete
-azure_sql_serveradvancedthreatprotectionsettings	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/serverAdvancedThreatProtectionSettings.json
-azure_sql_serveradvisors	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/serverAdvisors.json
-azure_sql_serverautomatictuning	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/serverAutomaticTuning.json
 azure_sql_serverazureadadministrators	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/serverAzureAdAdministrators.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Sql/servers/{}/administrators/{}	get put delete
 azure_sql_serverazureadonlyauthentications	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/serverAzureAdOnlyAuthentications.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Sql/servers/{}/azureADOnlyAuthentications/{}	get put delete
 azure_sql_servercommunicationlinks	specification/sql/resource-manager/Microsoft.Sql/Legacy/stable/2014-04-01/serverCommunicationLinks.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Sql/servers/{}/communicationLinks/{}	get put delete		older
-azure_sql_serverconfigurationoptions	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/serverConfigurationOptions.json
-azure_sql_serverconnectionpolicies	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/serverConnectionPolicies.json
-azure_sql_serverdevopsaudit	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/serverDevOpsAudit.json
 azure_sql_serverdnsaliases	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/serverDnsAliases.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Sql/servers/{}/dnsAliases/{}	get put delete
 azure_sql_serverkeys	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/serverKeys.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Sql/servers/{}/keys/{}	get put delete
-azure_sql_serveroperations	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/serverOperations.json
 azure_sql_servers	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/servers.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Sql/servers/{}	get put patch delete	location
-azure_sql_serversecurityalertpolicies	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/serverSecurityAlertPolicies.json
 azure_sql_servertrustcertificates	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/serverTrustCertificates.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Sql/managedInstances/{}/serverTrustCertificates/{}	get put delete
 azure_sql_servertrustgroups	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/serverTrustGroups.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Sql/locations/{}/serverTrustGroups/{}	get put delete
-azure_sql_serverusages	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/serverUsages.json
 azure_sql_servervulnerabilityassessments	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/serverVulnerabilityAssessments.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Sql/servers/{}/vulnerabilityAssessments/{}	get put delete
-azure_sql_sqlagent	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/sqlAgent.json
-azure_sql_sqlcorelegacy	specification/sql/resource-manager/Microsoft.Sql/Legacy/stable/2014-04-01-legacy/sql.core_legacy.json
-azure_sql_sqlvulnerabilityassessmentbaseline	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/sqlVulnerabilityAssessmentBaseline.json
 azure_sql_sqlvulnerabilityassessmentrulebaseline	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/sqlVulnerabilityAssessmentRuleBaseline.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Sql/servers/{}/sqlVulnerabilityAssessments/{}/baselines/{}/rules/{}	get put delete
-azure_sql_sqlvulnerabilityassessmentscanresult	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/sqlVulnerabilityAssessmentScanResult.json
-azure_sql_sqlvulnerabilityassessmentscans	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/sqlVulnerabilityAssessmentScans.json
 azure_sql_sqlvulnerabilityassessmentssettings	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/sqlVulnerabilityAssessmentsSettings.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Sql/servers/{}/sqlVulnerabilityAssessments/{}	get put delete
 azure_sql_startstopmanagedinstanceschedules	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/startStopManagedInstanceSchedules.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Sql/managedInstances/{}/startStopSchedules/{}	get put delete
-azure_sql_subscriptionusages	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/subscriptionUsages.json
-azure_sql_synapselinkworkspaces	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/synapseLinkWorkspaces.json
 azure_sql_syncagents	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/syncAgents.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Sql/servers/{}/syncAgents/{}	get put delete
 azure_sql_syncgroups	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/syncGroups.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Sql/servers/{}/databases/{}/syncGroups/{}	get put patch delete
 azure_sql_syncmembers	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/syncMembers.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Sql/servers/{}/databases/{}/syncGroups/{}/syncMembers/{}	get put patch delete
-azure_sql_timezones	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/timeZones.json
-azure_sql_transparentdataencryptions	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/transparentDataEncryptions.json
-azure_sql_usages	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/usages.json
 azure_sql_virtualclusters	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/virtualClusters.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Sql/virtualClusters/{}	get put patch delete	location
 azure_sql_virtualnetworkrules	specification/sql/resource-manager/Microsoft.Sql/SQL/stable/2025-01-01/virtualNetworkRules.json
@@ -2230,12 +2075,8 @@ azure_streamanalytics_privateendpoints	specification/streamanalytics/resource-ma
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.StreamAnalytics/clusters/{}/privateEndpoints/{}	get put delete
 azure_streamanalytics_streamingjobs	specification/streamanalytics/resource-manager/Microsoft.StreamAnalytics/StreamAnalytics/stable/2020-03-01/streamingjobs.json
 	/subscriptions/{}/resourcegroups/{}/providers/Microsoft.StreamAnalytics/streamingjobs/{}	get put patch delete
-azure_streamanalytics_subscriptions	specification/streamanalytics/resource-manager/Microsoft.StreamAnalytics/StreamAnalytics/stable/2020-03-01/subscriptions.json
-azure_streamanalytics_transformations	specification/streamanalytics/resource-manager/Microsoft.StreamAnalytics/StreamAnalytics/stable/2020-03-01/transformations.json
 azure_subscription_subscriptions	specification/subscription/resource-manager/Microsoft.Subscription/Subscription/stable/2021-10-01/subscriptions.json
 	/providers/Microsoft.Subscription/aliases/{}	get put delete
-azure_support	specification/support/resource-manager/Microsoft.Support/Support/stable/2024-04-01/support.json
-azure_synapse_azureadonlyauthentication	specification/synapse/resource-manager/Microsoft.Synapse/Synapse/stable/2021-06-01/azureADOnlyAuthentication.json
 azure_synapse_bigdatapool	specification/synapse/resource-manager/Microsoft.Synapse/Synapse/stable/2021-06-01/bigDataPool.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Synapse/workspaces/{}/bigDataPools/{}	get put patch delete	location
 azure_synapse_firewallrule	specification/synapse/resource-manager/Microsoft.Synapse/Synapse/stable/2021-06-01/firewallRule.json
@@ -2245,13 +2086,10 @@ azure_synapse_integrationruntime	specification/synapse/resource-manager/Microsof
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Synapse/workspaces/{}/integrationRuntimes/{}/nodes/{}	get patch delete
 azure_synapse_keys	specification/synapse/resource-manager/Microsoft.Synapse/Synapse/stable/2021-06-01/keys.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Synapse/workspaces/{}/keys/{}	get put delete
-azure_synapse_library	specification/synapse/resource-manager/Microsoft.Synapse/Synapse/stable/2021-06-01/library.json
-azure_synapse_operations	specification/synapse/resource-manager/Microsoft.Synapse/Synapse/stable/2021-06-01/operations.json
 azure_synapse_privateendpointconnections	specification/synapse/resource-manager/Microsoft.Synapse/Synapse/stable/2021-06-01/privateEndpointConnections.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Synapse/workspaces/{}/privateEndpointConnections/{}	get put delete
 azure_synapse_privatelinkhub	specification/synapse/resource-manager/Microsoft.Synapse/Synapse/stable/2021-06-01/privatelinkhub.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Synapse/privateLinkHubs/{}	get put patch delete	location
-azure_synapse_privatelinkresources	specification/synapse/resource-manager/Microsoft.Synapse/Synapse/stable/2021-06-01/privateLinkResources.json
 azure_synapse_sqlpool	specification/synapse/resource-manager/Microsoft.Synapse/Synapse/stable/2021-06-01/sqlPool.json
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Synapse/workspaces/{}/sqlPools/{}	get put patch delete	location
 	/subscriptions/{}/resourceGroups/{}/providers/Microsoft.Synapse/workspaces/{}/sqlPools/{}/restorePoints/{}	get delete

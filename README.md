@@ -12,21 +12,19 @@ same tfplugin gRPC handshake) — zero special-casing in `ubx` core.
 
 Launched by [ubiquex](https://github.com/Ubiquex/ubiquex) as a real
 subprocess for every provider not hand-written directly against a real
-HashiCorp binary, currently all six real providers this org maintains
-(`aws`, `azure`, `google`, `kubernetes`, `github`, `datadog`). Nothing
+HashiCorp binary, currently the eight that this org maintains
+(`aws`, `azure`, `google`, `kubernetes`, `github`, `datadog`, `cloudflare`,
+`digitalocean`). Nothing
 depends on this repo; it is a binary `ubx` launches, not a library
 anything imports.
 
 ## What it contains, top level
 
 - `cmd/ubx-provider-dynamic/`: the real binary entry point
-- `internal/dynserver/`, `internal/smithy/server/`,
-  `internal/cloudformation/server/`: the real tfplugin gRPC surfaces,
-  one per execution model (see the numbered list below for why there
-  is more than one)
-- `internal/schema/`, `internal/smithy/`, `internal/discoverydoc/`,
-  `internal/cloudformation/`: real schema translation, one package per
-  real schema source
+- `internal/dynserver/`, `internal/cloudformation/server/`: the tfplugin
+  gRPC surfaces, one for APIs with a path for each thing and one for AWS
+- `internal/schema/`, `internal/discoverydoc/`, `internal/cloudformation/`:
+  schema translation, with a package for each kind of source
 - `internal/resourcemap/`: OpenAPI paths and operations into CRUD
   resources
 - `internal/names/`: the names that an API has, and what of a type is
@@ -39,52 +37,10 @@ anything imports.
   wire-format glue a Dynamic Provider needs that a real, hand-written
   provider never does
 
+ubx's own providers have no data sources yet (ADR 0026).
+
 The numbered list below walks the same layout in real architectural
 depth.
-
-## Status: Phase 5 (the conformance gate)
-
-All five UBI-158 phases now real and live-verified. Phases 1-4 built the
-engine (OpenAPI + Smithy schema sources, pluggable auth including real
-SigV4, execution semantics, real per-protocol wire execution). Phase 5
-applied `ubiquex`'s own existing, real adversarial conformance harness
-(`conformance/`, UBI-50/UBI-58) against this binary -- the same real,
-falsifiable probe suite (identity-shape, sensitive-echo, destroy-honesty,
-drift-detectability) every hand-written HashiCorp provider is held to, run
-against `github_repository` (OpenAPI-sourced) and `aws_sqs_queue`
-(Smithy-sourced), real create/destroy cycles included. That live run
-surfaced and fixed two genuine, structural bugs neither visible from
-schema inspection alone -- a path-parameter/response-attribute name
-collision, and a hard `terraform-plugin-go` library constraint
-(`tftypes.Object`'s `OptionalAttributes` cannot survive a real msgpack
-round trip) -- see `internal/dynserver/build.go` and
-`internal/schema/translate.go`'s own doc comments for the full, real
-findings. See `internal/smithy`'s own doc comments and
-`internal/smithy/wireexec`/`internal/smithy/server` for the real wire
-protocol and tfplugin-server implementations.
-
-Real protocol distribution across all 430 real AWS service models (direct
-sampling of every real model file, not GitHub code search -- see
-`internal/smithy/wireexec`'s own doc comment): `restJson1` 256 (59.5%),
-`awsJson1_1` 102 (23.7%), `awsJson1_0` 50 (11.6%), `awsQuery` 15 (3.5%),
-`restXml` 4 (0.9%, but includes S3), `ec2Query` 1 (0.2%, EC2 only). One
-real service (`partnercentral-revenue-measurement`) declares no protocol
-trait at all, and `cloudwatch` declares two (`awsJson1_0` + `awsQuery`).
-All six real, model-declared protocols are handled -- restJson1/restXml
-share one real REST-binding codec (httpLabel/httpQuery/httpHeader member
-traits), awsJson1_0/awsJson1_1 share one real JSON-RPC codec, awsQuery/
-ec2Query share one real form-encoded-Query codec -- dispatch is always
-driven by the model's own declared protocol, never guessed.
-
-Real, deliberate deviation from the original ticket's own assumption,
-confirmed this session (not guessed): AWS's own published Smithy models
-carry no field at all for awsJson1_0/awsJson1_1's real `X-Amz-Target`
-header prefix (confirmed by diffing real `aws-cli --debug` traces against
-the real model files -- SQS's real prefix is `AmazonSQS`, DynamoDB's is
-`DynamoDB_20120810`, neither derivable from the other or from the model).
-`target_prefix` is therefore required, explicit `.ubx/config` for any
-Smithy-sourced provider whose model resolves to awsJson1_0/awsJson1_1 --
-see `config.Provider.TargetPrefix`'s own doc comment.
 
 1. **tfplugin server** (`internal/dynserver`, `cmd/ubx-provider-dynamic`) —
    the real gRPC surface, served via `terraform-plugin-go`'s own
@@ -128,39 +84,7 @@ see `config.Provider.TargetPrefix`'s own doc comment.
    `classifyRESTError` doc comment for why this specific split is what lets
    `ubx` core's own reconcile-by-query (`docs/executor.md` in the
    `ubiquex` monorepo) do its job instead of this provider guessing.
-7. **Smithy schema source** (`internal/smithy`, UBI-158 Phase 4 Checkpoint 1)
-   — `schema_source = "smithy"`: AWS's own real, official, daily-published
-   service models (`github.com/aws/api-models-aws`, confirmed live). Real
-   findings, not assumed: AWS's own published models declare no Smithy
-   `resource` shapes in practice, so resources are grouped by a real,
-   AWS-wide verb+noun operation-naming convention instead
-   (`Create`/`Run` + `Get`/`Describe` + `Update`/`Modify`/`Put`/`Set` +
-   `Delete`); Smithy shapes convert into the *exact same* `openapi3.Schema`
-   tree Phase 1's translator already consumes, unchanged (`toschema.go`),
-   including Smithy's own `oneOf`-shaped tagged unions activating that
-   translator's existing lossy-union-collapse path for free. The naming
-   compatibility layer (`naming.go`) resolves a real HashiCorp-compatible
-   name via a formula (`aws_<endpointPrefix>_<noun>`) checked against a
-   real, embedded snapshot of `hashicorp/aws`'s own live resource names
-   (dumped via `ubx`'s own `provider.Acquire`/`Launch`) — with a documented,
-   confirmed-live exception: EC2's own naming is genuinely irregular
-   (`aws_instance`/`aws_vpc` drop the service prefix entirely; EBS gets its
-   own distinct prefix) and needs a bare-name fallback or an honestly
-   unresolved result, not a forced formula. See `internal/smithy`'s own
-   package doc comments for the full, real findings.
-8. **Wire protocols** (`internal/smithy/wireexec`, UBI-158 Phase 4
-   Checkpoint 2) -- real request/response execution for all six real
-   AWS wire protocols, dispatched on the Smithy model's own declared
-   protocol trait, sharing `restexec.Client`'s real retry/backoff/auth
-   logic via its `DoWithCodec` extension point rather than reimplementing
-   it per protocol. A real, load-bearing finding: the wire member name a
-   real AWS request/response body uses is the Smithy shape's own member
-   name (`QueueUrl`), never the schema's snake_case attribute name
-   (`queue_url`) -- re-derived at request/response time from the model via
-   the same `uschema.ToSnakeCase` the translator itself used, rather than
-   threading a parallel name map through `BuiltResource`.
-9. **SigV4 signing** (`internal/auth/sigv4.go`, UBI-158 Phase 4 Checkpoint
-   2) -- real AWS SigV4 via `aws-sdk-go-v2/aws/signer/v4`, all three real
+7. **SigV4 signing** (`internal/auth/sigv4.go`) -- real AWS SigV4 via `aws-sdk-go-v2/aws/signer/v4`, all three real
    credential sources (`env`/`profile`/`instance_role`) via
    `aws-sdk-go-v2/config`'s own real, standard credential chain, wrapped in
    `aws.CredentialsCache` for real, automatic refresh. Confirmed live: the
@@ -169,49 +93,48 @@ see `config.Provider.TargetPrefix`'s own doc comment.
    `*bytes.Reader`-backed request this repo builds, is exactly what a real
    signer needs to hash the body and restore it afterward.
 
-10. **CloudFormation schema source + Cloud Control API execution**
-    (`internal/cloudformation`, `internal/cloudformation/ccapi`,
-    `internal/cloudformation/server`) — `schema_source = "cloudformation"`:
-    AWS's own real, published CloudFormation resource-provider schema
-    registry (`schema.cloudformation.<region>.amazonaws.com`, one real
-    JSON-Schema-shaped file per real `AWS::<Namespace>::<Type>`), converted
-    into the identical `openapi3.Schema` tree Phase 1's translator already
-    consumes. Real, confirmed finding: unlike every other real source here,
-    a CFN schema is explicitly resource-shaped — no operation-name
-    inference or create/read-response merge needed at all.
+8. **CloudFormation schema source + Cloud Control API execution**
+   (`internal/cloudformation`, `internal/cloudformation/ccapi`,
+   `internal/cloudformation/server`), `schema_source = "cloudformation"`:
+   AWS's own real, published CloudFormation resource-provider schema
+   registry (`schema.cloudformation.<region>.amazonaws.com`, one real
+   JSON-Schema-shaped file per real `AWS::<Namespace>::<Type>`), converted
+   into the identical `openapi3.Schema` tree Phase 1's translator already
+   consumes. Real, confirmed finding: unlike every other real source here,
+   a CFN schema is explicitly resource-shaped, with no operation-name
+   inference or create/read-response merge needed at all.
 
-    A type is called after its service and its own name:
-    `AWS::RefactorSpaces::Route` is `aws_refactor_spaces_route`. A few go
-    without the service, such as `aws_instance` and `aws_route`, because
-    people know them that way from HashiCorp's provider. `naming.go` has the
-    list. If two types end up with one name, the snapshot isn't generated.
+   A type is called after its service and its own name:
+   `AWS::RefactorSpaces::Route` is `aws_refactor_spaces_route`. A few go
+   without the service, such as `aws_instance` and `aws_route`, because
+   people know them that way from HashiCorp's provider. `naming.go` has the
+   list. If two types end up with one name, the snapshot isn't generated.
 
-    AWS says which operations a type has (`handlers`). One without a create, a
-    read or a delete isn't offered. Who asks for `aws_sqs_queue_policy` or a few
-    others hears which type to take in its place.
+   AWS says which operations a type has (`handlers`). One without a create, a
+   read or a delete isn't offered. Who asks for `aws_sqs_queue_policy` or a few
+   others hears which type to take in its place.
 
-    AWS takes some properties and never shows them again
-    (`writeOnlyProperties`), most passwords among them. The state keeps the
-    value that was sent, so the same program gives no difference on the next
-    plan. It goes to AWS again only if it changed, or if something else in the
-    same attribute did. A password that somebody changed elsewhere can't be
-    seen. Snapshots up to v4.0.0 have neither of the two fields. With them all
-    types are offered, and such a value is a difference in each plan.
+   AWS takes some properties and never shows them again
+   (`writeOnlyProperties`), most passwords among them. The state keeps the
+   value that was sent, so the same program gives no difference on the next
+   plan. It goes to AWS again only if it changed, or if something else in the
+   same attribute did. A password that somebody changed elsewhere can't be
+   seen. Snapshots up to v4.0.0 have neither of the two fields. With them all
+   types are offered, and such a value is a difference in each plan.
 
-    Real execution goes through Cloud Control API's own real, fixed,
-    generic operation set (CreateResource/GetResource/UpdateResource/
-    DeleteResource/ListResources), never the per-resource-type Smithy/REST
-    paths above — a new, purpose-built `internal/cloudformation/ccapi`
-    client (real `awsJson1_0`, real target prefix `CloudApiService`,
-    confirmed against the real, locally-installed AWS CLI's own botocore
-    model, not guessed) reusing `restexec.Client` for SigV4/retry. Real,
-    confirmed-live finding: CCAPI's own real async contract is a
-    `RequestToken`, polled via a *separate* `GetResourceRequestStatus`
-    operation with its own fixed `OperationStatus` enum.
-    `internal/cloudformation/server` is a new, dedicated `tfprotov6.ProviderServer`, the identical real
-    precedent `internal/smithy/server` already set (a genuinely different
-    execution model gets its own small server, not retrofitted into
-    `dynserver.Server`'s REST-path-shaped CRUD).
+   Real execution goes through Cloud Control API's own real, fixed,
+   generic operation set (CreateResource/GetResource/UpdateResource/
+   DeleteResource/ListResources), never a path for each type, and it is a
+   purpose-built `internal/cloudformation/ccapi`
+   client (real `awsJson1_0`, real target prefix `CloudApiService`,
+   confirmed against the real, locally-installed AWS CLI's own botocore
+   model, not guessed) reusing `restexec.Client` for SigV4/retry. Real,
+   confirmed-live finding: CCAPI's own real async contract is a
+   `RequestToken`, polled via a *separate* `GetResourceRequestStatus`
+   operation with its own fixed `OperationStatus` enum.
+   `internal/cloudformation/server` is a `tfprotov6.ProviderServer` of its own,
+   because that is another way to work than the REST paths of
+   `dynserver.Server`.
 
 `internal/wire` (tftypes ↔ plain JSON) and `internal/restexec` (real HTTP
 CRUD execution) are the layer-4/6 glue a Dynamic Provider needs that a real
@@ -296,32 +219,8 @@ homepage = "lowercase"
 (e.g. `github_repository`) — run discovery once (any command, or the
 live validation tests) to see the real, derived names for a given spec.
 
-Smithy (`schema_url` points directly at one real AWS service's own model
-file; `target_prefix` is required for awsJson1_0/awsJson1_1-protocol
-services like SQS -- see item 7's own doc comment above):
-
-```toml
-[dynamic_providers.aws]
-schema_source = "smithy"
-schema_url = "https://raw.githubusercontent.com/aws/api-models-aws/main/models/sqs/service/2012-11-05/sqs-2012-11-05.json"
-base_url = "https://sqs.us-east-1.amazonaws.com"
-target_prefix = "AmazonSQS"
-
-[dynamic_providers.aws.auth]
-type = "aws_sigv4"
-[dynamic_providers.aws.auth.params]
-region = "us-east-1"
-service = "sqs"
-credential_source = "profile"
-```
-
-This now serves real CRUD requests (Checkpoint 2) -- prints real
-discovery/naming results to stderr, then actually reads/creates/updates/
-destroys against real AWS via the resolved real wire protocol.
-
 CloudFormation (`schema_url` points at the real, full registry zip --
-every real `AWS::` resource type in one config entry, unlike Smithy's own
-one-file-per-service split; `base_url` is CCAPI's own real, regional
+every real `AWS::` resource type in one config entry; `base_url` is CCAPI's own real, regional
 endpoint, a single fixed URL regardless of how many resource types this
 entry serves):
 
@@ -354,8 +253,7 @@ its full four-probe adversarial suite against this binary directly --
 `conformance/dynamic_provider_live_test.go`, requiring a local
 `ubx-provider-dynamic` checkout (`UBX_PROVIDER_DYNAMIC_REPO`, defaulting to
 a sibling directory) and real credentials for whichever target provider
-(`GITHUB_TOKEN` with `delete_repo` scope for the destroy-honesty probe;
-real AWS credentials for `aws_sqs_queue`). See that file's own doc comment
+(`GITHUB_TOKEN` with `delete_repo` scope for the destroy-honesty probe). See that file's own doc comment
 for the full real design, and the `ubiquex` monorepo's own STATE.md for
 real findings from the first live run.
 
@@ -385,10 +283,9 @@ UBX_LIVE_VALIDATION=1 go test ./internal/dynserver/... -run TestLive -v
 
 ### How a provider starts
 
-A provider makes its schema from the specs in the snapshot at every start. Four are
-read at a time, and each once, also if it has a member for the resources and one for
-the data sources. Azure is ready after about 9 s with 1.5 GB, Google after 5 s with
-1.0 GB, and AWS after 5 s with 0.8 GB, on four cores.
+A provider makes its schema from the specs in the snapshot at every start, and four
+are read at a time. Azure is ready after about 6 s with 1.0 GB, Cloudflare after 5 s with
+0.5 GB, Google after 3 s with 0.8 GB, and AWS after 2 s with 0.3 GB, on four cores.
 
 ### How far each type gets
 
@@ -478,28 +375,47 @@ is used all the same. A thing of Google that nobody has looked at is `new`, and 
 test fails until somebody has.
 
 The addresses in a snapshot have the commit in them and not `main`, so one list
-gives one snapshot:
+gives one snapshot.
+
+**The other six** have one spec each, and Datadog two, so there is nothing to
+choose. `sources.txt` has the address of the newest one and the commit that is
+used. AWS has its schemas only as a zip, without a version, so a copy of the zip is
+there. In the snapshot is the address of the newest one. A command writes down the
+newest commit, or fetches the newest zip:
+
+```
+go run ./cmd/spec-list cloudflare
+```
+
+DigitalOcean's spec is 2,000 files. Redocly puts them together, so making that
+snapshot needs `npx` and `git`.
+
+All eight are made in the same way, without anything else than the published
+snapshot, which has the address of the API and the login:
 
 ```
 ubx-provider-dynamic --generate-snapshot-group <dir> --group-repo-name azure \
   --group-list internal/specs --prev-snapshot <the published one>
 ```
 
-A line of `internal/published/snapshots.txt` with a digest at its end is a
-snapshot that isn't published yet. `scripts/fetch-schemas.sh` makes it from the
-list and compares the digest, and the tests use it. The digest is over the members,
-`identity.json` and `needs`, so the published one has to have the same. To publish it:
+A line of `internal/published/snapshots.txt` has the published snapshot, and the
+digest of the one that is made after it. `scripts/fetch-schemas.sh` makes that one
+from the fixed sources and compares the digest, and the tests use it. So a change that breaks
+the generation of one of the eight, or changes what comes out, fails in CI. The digest
+is over the members, `identity.json` and `needs`, so the published one has to have the
+same. To publish it:
 
 1. Release this provider.
 2. In the schema repository, let `hash-watch.yml` pass `--group-list` with the
-   `internal/specs` of the release that it builds. Without it the workflow reads
-   whole specs, and not the things of the list.
+   `internal/specs` of the release that it builds. Without it the workflow reads the
+   newest spec, and for Azure and Google whole specs, and not the things of the list.
 3. Run it, and compare `go run ./cmd/spec-list digest <the repository>` with the
    digest here before the tag.
-4. Write the new version and commit in `snapshots.txt`, take the digest out, and
-   run the circle with `-update`. Only the first line of each result file changes.
+4. Write the new version and commit in `snapshots.txt`. The digest stays, because
+   the same is made after it. Run the circle with `-update`: only the first line of
+   each result file changes.
 
-A weekly run then changes nothing until this repository has a new list.
+A weekly run then changes nothing until this repository has a new list or a new commit.
 
 ### What a type is called
 
@@ -550,8 +466,7 @@ thing is in more than one place, the short name is for the place that people
 mean most, and the others say theirs: `google_compute_address` is in a region,
 and there is a `google_compute_global_address`.
 
-AWS has a rule of its own (above). The names of data sources still come from the
-schema of the answer.
+AWS has a rule of its own (above).
 
 ### What a stack says to a provider
 
@@ -747,9 +662,7 @@ Cloudflare answers with the thing in `result`, and DigitalOcean with a droplet i
 `droplet`. A resource has the attributes of the thing, and none of what is around
 it. If the request has the same wrapper, it belongs to the resource and stays, as
 `data` does at Datadog. This comes from the spec (`internal/dynserver/thing.go`),
-and there is no list of providers. A data source has no request to compare with.
-There the wrapper is what has nothing beside it, or only `success`, `errors`,
-`messages` and the like.
+and there is no list of providers.
 
 An answer with `success: false` is an error with the text of the API, also with a
 200.
@@ -824,6 +737,12 @@ value. The state keeps what was sent, so somebody who changes a password
 elsewhere isn't seen. The same goes for what a request takes and the answer to a
 read doesn't have in its schema, like the password of a certificate in Azure or
 the value of a secret in GitHub, in the elements of a list too. If the API shows one all the same, that counts.
+
+AWS takes what it never shows only as a whole, and refuses a patch with something in it
+that is fixed at creation. If such a part is also required, as the queue of an ActiveMQ
+broker is for a pipe, no change of what it is in can be sent. The plan then names it as
+one that needs a new resource. The identifier of a type of AWS is always fixed, also
+where AWS doesn't list it as that.
 
 ### A create never makes two
 
@@ -972,8 +891,8 @@ where the API wants something for it that nobody can know:
 - a body for a read or a delete with something in it
 - a create that takes no JSON, or of which the spec doesn't say that it is an
   object
-- a create that takes a list and answers with something else, or a list that
-  replaces all there are
+- a create that takes a list and answers with something else, a list that
+  replaces all there are, or a list in the place where a read shows one thing
 - an ID or a key that the API makes up, and the spec has it in no answer
 - a secret beside the thing in the answer to the create, which no read shows
 

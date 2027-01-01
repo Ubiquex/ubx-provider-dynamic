@@ -1,9 +1,12 @@
 # The names of the types of github, each with its address, and why it isn't the shortest name of the rule if it isn't (Reasons in fixed.go).
 # A name that is here stays. UBX_SCHEMAS=<dir> go test ./internal/circle -run Names -update adds new ones, and changes none.
 github_actions_hosted_runner	/orgs/{}/actions/hosted-runners/{}
+github_actions_policy	/enterprises/{}/actions/policies/{}
 github_actions_runner_group	/orgs/{}/actions/runner-groups/{}
 github_actions_secret	/repos/{}/{}/actions/secrets/{}
 github_actions_variable	/repos/{}/{}/actions/variables/{}
+github_agents_repository_automation	/agents/repos/{}/{}/automations/{}
+github_agents_repository_automation_tag	/agents/repos/{}/{}/automation-tags/{}
 github_agents_secret	/repos/{}/{}/agents/secrets/{}
 github_agents_variable	/repos/{}/{}/agents/variables/{}
 github_app_installation	/app/installations/{}
@@ -42,10 +45,12 @@ github_environment_variable	/repos/{}/{}/environments/{}/variables/{}
 github_gist	/gists/{}
 github_gist_comment	/gists/{}/comments/{}
 github_gpg_key	/user/gpg_keys/{}
+github_issue_artifact	/repos/{}/{}/issues/{}/artifacts/{}
 github_issue_comment	/repos/{}/{}/issues/comments/{}
 github_label	/repos/{}/{}/labels/{}
 github_milestone	/repos/{}/{}/milestones/{}
 github_network_configuration	/orgs/{}/settings/network-configurations/{}
+github_organization_actions_policy	/orgs/{}/actions/policies/{}	place
 github_organization_actions_secret	/orgs/{}/actions/secrets/{}	place
 github_organization_actions_variable	/orgs/{}/actions/variables/{}	place
 github_organization_agents_secret	/orgs/{}/agents/secrets/{}	place
@@ -57,19 +62,24 @@ github_organization_membership	/orgs/{}/memberships/{}	clear
 github_organization_project_item	/orgs/{}/projectsV2/{}/items/{}	clear
 github_organization_role	/orgs/{}/organization-roles/{}
 github_organization_ruleset	/orgs/{}/rulesets/{}	place
+github_organization_secret_scanning_custom_pattern_dry_run	/orgs/{}/secret-scanning/custom-patterns/dry-runs/{}	place
 github_organization_webhook	/orgs/{}/hooks/{}	known
 github_private_registry	/orgs/{}/private-registries/{}
+github_pull_request_artifact	/repos/{}/{}/pulls/{}/artifacts/{}
 github_pull_request_review	/repos/{}/{}/pulls/{}/reviews/{}
 github_pull_request_review_comment	/repos/{}/{}/pulls/comments/{}	clear
 github_release	/repos/{}/{}/releases/{}
 github_release_asset	/repos/{}/{}/releases/assets/{}
 github_repository	/repos/{}/{}
+github_repository_actions_policy	/repos/{}/{}/actions/policies/{}	place
 github_repository_deploy_key	/repos/{}/{}/keys/{}	known
 github_repository_ruleset	/repos/{}/{}/rulesets/{}	place
+github_repository_secret_scanning_custom_pattern_dry_run	/repos/{}/{}/secret-scanning/custom-patterns/dry-runs/{}	place
 github_repository_webhook	/repos/{}/{}/hooks/{}	known
 github_scim_enterprise_group	/scim/v2/enterprises/{}/Groups/{}
 github_scim_enterprise_user	/scim/v2/enterprises/{}/Users/{}
 github_scim_organization_user	/scim/v2/organizations/{}/Users/{}
+github_secret_scanning_custom_pattern_dry_run	/enterprises/{}/secret-scanning/custom-patterns/dry-runs/{}
 github_ssh_signing_key	/user/ssh_signing_keys/{}
 github_team	/orgs/{}/teams/{}
 github_team	/teams/{}	same

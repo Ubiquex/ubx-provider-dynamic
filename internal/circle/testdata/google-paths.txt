@@ -1,4 +1,4 @@
-# google after v3.0.0: 2242 paths can be read and deleted. 1659 have a type that is offered, and these 583 don't.
+# google after v3.0.0: 2239 paths can be read and deleted. 1659 have a type that is offered, and these 580 don't.
 # path, member, the name of the type if it has one, and why. go test ./internal/circle -run Paths -update writes this file.
 /androidenterprise/v1/enterprises/{enterprise_id}/users/{user_id}/devices/{device_id}/installs/{install_id}	google_androidenterprise		nothing in the spec creates it
 /androidenterprise/v1/enterprises/{enterprise_id}/users/{user_id}/devices/{device_id}/managedConfigurationsForDevice/{managed_configuration_for_device_id}	google_androidenterprise		nothing in the spec creates it
@@ -81,7 +81,6 @@
 /v1/operations/{operation_id}	google_accesscontextmanager		nothing in the spec creates it
 /v1/operations/{operation_id}	google_aiplatform		nothing in the spec creates it
 /v1/operations/{operation_id}	google_cloudchannel		nothing in the spec creates it
-/v1/operations/{operation_id}	google_servicenetworking		nothing in the spec creates it
 /v1/operations/{operation_id}	google_serviceusage		nothing in the spec creates it
 /v1/operations/{operation_id}	google_vision		nothing in the spec creates it
 /v1/organizations/{organization}/analytics/datastores/{datastore_id}	google_apigee	google_apigee_analytics_datastore	the API gives it an ID when it is created, and the spec doesn't say where the answer has it
@@ -247,7 +246,6 @@
 /v1/projects/{project}/locations/{location}/reasoningEngines/{reasoning_engine_id}/sandboxEnvironmentTemplates/{sandbox_environment_template_id}/operations/{operation_id}	google_aiplatform		nothing in the spec creates it
 /v1/projects/{project}/locations/{location}/reasoningEngines/{reasoning_engine_id}/sandboxEnvironments/{sandbox_environment_id}/operations/{operation_id}	google_aiplatform		nothing in the spec creates it
 /v1/projects/{project}/locations/{location}/reasoningEngines/{reasoning_engine_id}/sessions/{session_id}/operations/{operation_id}	google_aiplatform		nothing in the spec creates it
-/v1/projects/{project}/locations/{location}/registrations/{registration_id}	google_domains		nothing in the spec creates it
 /v1/projects/{project}/locations/{location}/repositories/{repository_id}/files/{file_id}	google_artifactregistry		nothing in the spec creates it
 /v1/projects/{project}/locations/{location}/repositories/{repository_id}/packages/{package_id}	google_artifactregistry		nothing in the spec creates it
 /v1/projects/{project}/locations/{location}/repositories/{repository_id}/packages/{package_id}/versions/{version_id}	google_artifactregistry		nothing in the spec creates it
@@ -408,7 +406,6 @@
 /v1beta1/operations/{operation_id}	google_aiplatform_v1beta1		nothing in the spec creates it
 /v1beta1/organizations/{organization}/locations/global/operations/{operation_id}	google_networkmanagement_v1beta1		nothing in the spec creates it
 /v1beta1/organizations/{organization}/locations/{location}/operations/{operation_id}	google_networksecurity_v1beta1		nothing in the spec creates it
-/v1beta1/organizations/{organization}/operations/{operation_id}	google_securitycenter_v1beta1		nothing in the spec creates it
 /v1beta1/persistentResources/{persistent_resource_id}/operations/{operation_id}	google_aiplatform_v1beta1		nothing in the spec creates it
 /v1beta1/pipelineJobs/{pipeline_job_id}/operations/{operation_id}	google_aiplatform_v1beta1		nothing in the spec creates it
 /v1beta1/projects/{project_id}/zones/{zone}/clusters/{cluster_id}	google_container_v1beta1		it is google_container_v1beta1_cluster, and ubx uses its other address
