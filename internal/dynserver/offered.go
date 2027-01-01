@@ -34,6 +34,9 @@ func NotOffered(doc *openapi3.T, res resourcemap.Resource) string {
 	if len(lacks) > 0 {
 		return fmt.Sprintf("the API has no way to %s it", strings.Join(lacks, " or "))
 	}
+	if discoverydoc.OwnOf(res.ReadOperation).Policy != nil {
+		return "" // it has a code of its own, in member.go
+	}
 	if own := discoverydoc.OwnOf(res.ReadOperation); own.Method != "" {
 		return fmt.Sprintf("the API reads it with a %s to %s, and a read is only a GET here", own.Method, own.Path)
 	}

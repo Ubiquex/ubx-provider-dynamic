@@ -54,6 +54,9 @@ type Server struct {
 	// WaitLimit is how long a write can go on after its answer, wait.Limit if 0.
 	WaitLimit time.Duration
 
+	// policies has whose turn it is to change a policy of Google. See member.go.
+	policies turns
+
 	// PlannedPrivateMarker is echoed by PlanResourceChange and required
 	// (non-empty) by ApplyResourceChange on a destroy -- see
 	// PlanResourceChange's own doc comment. Not a real secret, just a
@@ -187,6 +190,9 @@ func (s *Server) ValidateResourceConfig(_ context.Context, req *tfprotov6.Valida
 	if err := rt.writable(req.Config); err != nil {
 		return &tfprotov6.ValidateResourceConfigResponse{Diagnostics: diagError("can't be set", err.Error())}, nil
 	}
+	if err := rt.notAMember(req.Config); err != nil {
+		return &tfprotov6.ValidateResourceConfigResponse{Diagnostics: diagError("can't be set", err.Error())}, nil
+	}
 	return &tfprotov6.ValidateResourceConfigResponse{}, nil
 }
 
@@ -223,6 +229,9 @@ func (s *Server) ImportResourceState(ctx context.Context, req *tfprotov6.ImportR
 	// order BuildPath expects them -- "owner/repo" for a resource read at
 	// /repos/{owner}/{repo}. A real, common shape for composite-key
 	// Terraform resources, not invented whole-cloth for this provider.
+	if rt.policy() != nil {
+		return &tfprotov6.ImportResourceStateResponse{Diagnostics: diagError("invalid import ID", "one of these has no ID. It is found by "+strings.Join(rt.IdentityAttrs(), ", "))}, nil
+	}
 	params, err := splitImportID(req.ID, rt.PathParams)
 	if err != nil {
 		return &tfprotov6.ImportResourceStateResponse{Diagnostics: diagError("invalid import ID", err.Error())}, nil
@@ -273,6 +282,18 @@ func (s *Server) ReadResource(ctx context.Context, req *tfprotov6.ReadResourceRe
 
 	if current, err = rt.placed(current); err != nil {
 		return &tfprotov6.ReadResourceResponse{Diagnostics: diagError("read resource", err.Error())}, nil
+	}
+
+	if rt.policy() != nil {
+		is, diags, ambiguous := s.readMember(ctx, rt, current)
+		if ambiguous != nil || diags != nil || is == nil {
+			return &tfprotov6.ReadResourceResponse{Diagnostics: diags}, ambiguous
+		}
+		dv, err := tfprotov6.NewDynamicValue(rt.ObjectType, *is)
+		if err != nil {
+			return &tfprotov6.ReadResourceResponse{Diagnostics: diagError("encode new state", err.Error())}, nil
+		}
+		return &tfprotov6.ReadResourceResponse{NewState: &dv}, nil
 	}
 
 	params, err := rt.whereIs(current)
@@ -382,6 +403,9 @@ func (s *Server) PlanResourceChange(_ context.Context, req *tfprotov6.PlanResour
 	if err := rt.writable(req.ProposedNewState); err != nil {
 		return &tfprotov6.PlanResourceChangeResponse{Diagnostics: diagError("can't be set", err.Error())}, nil
 	}
+	if err := rt.notAMember(req.ProposedNewState); err != nil {
+		return &tfprotov6.PlanResourceChangeResponse{Diagnostics: diagError("can't be set", err.Error())}, nil
+	}
 	fixed, err := names.Replaces(req.PriorState, req.ProposedNewState, rt.ObjectType, func(prior, planned tftypes.Value) ([][]string, error) {
 		prior, planned, err := rt.fill(prior, planned)
 		if err != nil {
@@ -454,6 +478,9 @@ func (s *Server) applyCreate(ctx context.Context, rt *ResourceType, req *tfproto
 
 	if planned, err = rt.chosen(planned, true); err != nil {
 		return unsent.Refuse("create resource", err.Error())
+	}
+	if rt.policy() != nil {
+		return s.changeMember(ctx, rt, planned, true)
 	}
 
 	params, err := extractStringAttrs(planned, rt.CreatePathParams, rt.CreatePathParamAttr)
@@ -704,6 +731,9 @@ func (s *Server) applyDestroy(ctx context.Context, rt *ResourceType, req *tfprot
 	}
 	if prior, err = rt.placed(prior); err != nil {
 		return unsent.Refuse("destroy resource", err.Error())
+	}
+	if rt.policy() != nil {
+		return s.changeMember(ctx, rt, prior, false)
 	}
 	params, err := rt.whereIs(prior)
 	if err != nil {

@@ -14,6 +14,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 
 	"github.com/ubiquex/ubx-provider-dynamic/internal/config"
+	"github.com/ubiquex/ubx-provider-dynamic/internal/discoverydoc"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/names"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/resourcemap"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/restexec"
@@ -159,6 +160,14 @@ func Build(doc *openapi3.T, providerName string, cfg config.Provider) (map[strin
 	for _, res := range resources {
 		if why := NotOffered(doc, res); why != "" {
 			notes = append(notes, fmt.Sprintf("[build] %s: not offered, because %s", res.TypeName, why))
+			continue
+		}
+		if discoverydoc.OwnOf(res.ReadOperation).Policy != nil {
+			rt, err := memberType(res)
+			if err != nil {
+				return nil, notes, err
+			}
+			rt.Timeouts, out[res.TypeName] = timeouts, rt
 			continue
 		}
 		tr := uschema.NewTranslator()

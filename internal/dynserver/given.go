@@ -343,6 +343,9 @@ func (rt *ResourceType) giveID(attrs []*tfprotov6.SchemaAttribute) {
 // takes a dot for "inside an object", and records an object with only that in it,
 // so a thing of Kubernetes is found by metadata.name and metadata.namespace.
 func (rt *ResourceType) IdentityAttrs() []string {
+	if rt.policy() != nil {
+		return rt.memberIdentity()
+	}
 	var out []string
 	for _, attr := range append(rt.Address(), rt.findsToo()...) {
 		if !slices.Contains(out, attr) {
