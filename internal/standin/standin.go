@@ -88,6 +88,7 @@ type Standin struct {
 
 	losing bool
 	makes  int
+	clock  int // goes on with every answer about a thing in Kubernetes
 	deny   Deny
 
 	// Forgive has the reasons that the stand-in doesn't insist on. It is for
@@ -133,6 +134,8 @@ type thing struct {
 	gone bool
 	// writes is how often it was written, which its ETag comes from.
 	writes int
+	// version is the resourceVersion of a thing in Kubernetes.
+	version *int
 }
 
 func (t *thing) etag() string { return fmt.Sprintf(`"%d"`, t.writes) }
@@ -172,7 +175,7 @@ func (s *Standin) Reset() {
 	s.things, s.homes = map[string]*thing{}, map[*route]bool{}
 	s.log, s.made, s.works, s.seen, s.place = nil, nil, nil, nil, nil
 	s.google, s.ops, s.asked = map[string]*oneOfGoogle{}, nil, map[string]*before{}
-	s.losing, s.makes, s.deny = false, 0, Deny{}
+	s.losing, s.makes, s.clock, s.deny = false, 0, 0, Deny{}
 }
 
 // Losing loses the answer to the next request that makes something: the thing is
@@ -326,6 +329,9 @@ func (s *Standin) serve(header http.Header, req *http.Request, raw []byte, e *Ex
 	if given := req.Header.Get("If-Match"); given != "" && given != "*" && t != nil && given != t.etag() {
 		return refuse(412, Header, "the ETag is %s, and If-Match has %s", t.etag(), given)
 	}
+	if why := outdated(sent, t); why != "" && req.Method != "GET" {
+		return refuse(409, Header, "%s", why)
+	}
 	if req.Header.Get("If-None-Match") == "*" && req.Method == "PUT" && t != nil {
 		return refuse(412, Header, "there is something at this address, and If-None-Match has *")
 	}
@@ -428,6 +434,9 @@ func (s *Standin) serve(header http.Header, req *http.Request, raw []byte, e *Ex
 		return refuse(404, Other, "there is nothing at this address, and this %s only changes what is there", o.method)
 	}
 	t = &thing{body: sent, create: s.spec.bodyOf(o)}
+	if s.nullIsUnset {
+		t.version = new(int)
+	}
 	fresh := true
 	if len(homes) == 0 {
 		s.made = append(s.made, fmt.Sprintf("%s %s makes nothing that is read at an address of its own.", o.method, r.template))
@@ -701,6 +710,7 @@ func (s *Standin) answer(o *operation, t *thing, e *Exchange) any {
 				}
 			}
 		}
+		s.lives(m, t)
 		if len(place) > 0 && s.Forgive[Wrapper] {
 			out = in
 		}

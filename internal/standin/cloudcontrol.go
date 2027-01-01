@@ -85,6 +85,9 @@ func NewCloudControl(raw []byte) (*CloudControl, error) {
 		t.schema = asMap(filled(t.schema))
 		t.spec = &Spec{doc: t.schema, shapes: map[string]*shape{}, marked: true}
 		t.readOnly, t.createOnly = pointers(t.schema["readOnlyProperties"]), pointers(t.schema["createOnlyProperties"])
+		for _, path := range byServer(name) {
+			t.readOnly[strings.ReplaceAll(path, ".", "/")] = true
+		}
 		t.writeOnly, t.handlers = pointers(t.schema["writeOnlyProperties"]), asMap(t.schema["handlers"])
 		for _, p := range list(t.schema["primaryIdentifier"]) {
 			t.identifier = append(t.identifier, strings.TrimPrefix(text(p), "/properties/"))
