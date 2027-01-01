@@ -258,7 +258,11 @@ func (what one) try(s *Snapshot, member string, def definition) error {
 		if err := step(map[string]any{}); err != nil {
 			return fmt.Errorf("without %s: %w", out, err)
 		}
-		if v := api.At(path(out)); v != nil {
+		v := api.At(path(out))
+		if all, ok := v.(map[string]any); ok && len(all) == 1 && all[standin.Applied] != nil {
+			continue // that one is from kubectl, and stays
+		}
+		if v != nil {
 			return fmt.Errorf("%s was taken out, and the API has %v", out, v)
 		}
 		if v, ok := valueAt(state, path(out)); ok && plain(v) != nil {

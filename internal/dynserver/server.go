@@ -180,8 +180,12 @@ func (s *Server) StopProvider(context.Context, *tfprotov6.StopProviderRequest) (
 // --- Resource RPCs ---
 
 func (s *Server) ValidateResourceConfig(_ context.Context, req *tfprotov6.ValidateResourceConfigRequest) (*tfprotov6.ValidateResourceConfigResponse, error) {
-	if _, err := s.resourceType(req.TypeName); err != nil {
+	rt, err := s.resourceType(req.TypeName)
+	if err != nil {
 		return &tfprotov6.ValidateResourceConfigResponse{Diagnostics: diagError("unknown resource type", err.Error())}, nil
+	}
+	if err := rt.writable(req.Config); err != nil {
+		return &tfprotov6.ValidateResourceConfigResponse{Diagnostics: diagError("can't be set", err.Error())}, nil
 	}
 	return &tfprotov6.ValidateResourceConfigResponse{}, nil
 }
@@ -375,6 +379,9 @@ func (s *Server) PlanResourceChange(_ context.Context, req *tfprotov6.PlanResour
 	if err != nil {
 		return &tfprotov6.PlanResourceChangeResponse{Diagnostics: diagError("unknown resource type", err.Error())}, nil
 	}
+	if err := rt.writable(req.ProposedNewState); err != nil {
+		return &tfprotov6.PlanResourceChangeResponse{Diagnostics: diagError("can't be set", err.Error())}, nil
+	}
 	fixed, err := names.Replaces(req.PriorState, req.ProposedNewState, rt.ObjectType, func(prior, planned tftypes.Value) ([][]string, error) {
 		prior, planned, err := rt.fill(prior, planned)
 		if err != nil {
@@ -427,14 +434,16 @@ func (s *Server) ApplyResourceChange(ctx context.Context, req *tfprotov6.ApplyRe
 		return unsent.Refuse("decode planned state", err.Error())
 	}
 
-	switch {
-	case plannedNull:
+	if plannedNull {
 		return s.applyDestroy(ctx, rt, req)
-	case priorNull:
-		return s.applyCreate(ctx, rt, req)
-	default:
-		return s.applyUpdate(ctx, rt, req)
 	}
+	if err := rt.writable(req.PlannedState); err != nil {
+		return unsent.Refuse("can't be set", err.Error())
+	}
+	if priorNull {
+		return s.applyCreate(ctx, rt, req)
+	}
+	return s.applyUpdate(ctx, rt, req)
 }
 
 func (s *Server) applyCreate(ctx context.Context, rt *ResourceType, req *tfprotov6.ApplyResourceChangeRequest) (*tfprotov6.ApplyResourceChangeResponse, error) {

@@ -754,6 +754,11 @@ back what the state has for these, and a value from now only where the state has
 What `ubx state` shows for a status is from the last create or change. The `uid` is the
 one of now, because another one means that somebody made the thing anew.
 
+`kubectl apply` keeps the whole thing once more in the annotation
+`kubectl.kubernetes.io/last-applied-configuration`, and for a Secret that is its data in
+clear. No state has this annotation, no change takes it away from the thing, and a config
+with it is refused.
+
 ### What a change sends
 
 This is about every provider but Google and AWS. Google has a part of its own

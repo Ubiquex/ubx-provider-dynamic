@@ -414,6 +414,9 @@ func (s *Standin) serve(header http.Header, req *http.Request, raw []byte, e *Ex
 		if at := s.fixed(t, t.body, next, sent); at != nil {
 			return refuse(409, Fixed, "%s can't be changed after the create", strings.Join(at, "."))
 		}
+		if why := s.unapplied(t.body, next); why != "" {
+			return refuse(409, Fixed, "%s", why)
+		}
 		was := *t
 		t.out = taken(t.body, next, sent, t.out)
 		t.body = next
@@ -435,7 +438,7 @@ func (s *Standin) serve(header http.Header, req *http.Request, raw []byte, e *Ex
 	}
 	t = &thing{body: sent, create: s.spec.bodyOf(o)}
 	if s.nullIsUnset {
-		t.version = new(int)
+		t.version, t.body = new(int), s.applies(sent)
 	}
 	fresh := true
 	if len(homes) == 0 {

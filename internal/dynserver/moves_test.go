@@ -17,7 +17,7 @@ func pod(t *testing.T) *api {
 	   "delete": {"x-kubernetes-action": "delete", "responses": {"200": {"description": ""}}}}},
 	 "components": {"schemas": {
 	  "Time": {"type": "string", "format": "date-time", "description": "Time is a wrapper around time.Time."},
-	  "Meta": {"type": "object", "properties": {"name": {"type": "string", "description": "Cannot be updated."}, "labels": {"type": "object", "additionalProperties": {"type": "string"}},
+	  "Meta": {"type": "object", "properties": {"name": {"type": "string", "description": "Cannot be updated."}, "labels": {"type": "object", "additionalProperties": {"type": "string"}}, "annotations": {"type": "object", "additionalProperties": {"type": "string"}},
 	   "uid": {"type": "string", "description": "Populated by the system. Read-only."}, "creationTimestamp": {"$ref": "#/components/schemas/Time"},
 	   "resourceVersion": {"type": "string", "description": "Populated by the system. Read-only."}, "generation": {"type": "integer", "description": "Populated by the system. Read-only."},
 	   "managedFields": {"type": "array", "items": {"type": "object", "properties": {"manager": {"type": "string"}, "time": {"$ref": "#/components/schemas/Time"}}}}}},
@@ -77,7 +77,7 @@ func TestNobodyCanSetWhatTheServerSets(t *testing.T) {
 			continue
 		}
 		for _, in := range a.NestedType.Attributes {
-			if sets := in.Optional || in.Required; sets != (in.Name == "name" || in.Name == "labels") {
+			if sets := in.Optional || in.Required; sets != (in.Name == "name" || in.Name == "labels" || in.Name == "annotations") {
 				t.Errorf("metadata.%s: it can be set: %v", in.Name, sets)
 			}
 		}

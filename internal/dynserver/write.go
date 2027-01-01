@@ -44,6 +44,9 @@ func (rt *ResourceType) nameAll(doc *openapi3.T) {
 			if !rt.usable(w.op) {
 				continue
 			}
+			if w.method == "PUT" && rt.inKubernetes() && len(rt.Updates) > 0 {
+				continue // it would take away what it doesn't say, see applied.go
+			}
 			w.azure = azure(doc)
 			w.partial = w.op.Extensions["x-kubernetes-action"] == "patch"
 			w.media = mediaOf(w.op)
