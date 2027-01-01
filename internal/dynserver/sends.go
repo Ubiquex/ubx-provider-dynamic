@@ -337,6 +337,7 @@ func (c *change) masked(w *write) (map[string]any, []string) {
 // doesn't know is in it too: it would be gone otherwise.
 func (c *change) replaced(w *write, raw map[string]any) map[string]any {
 	body := w.settable(clone(raw).(map[string]any))
+	withoutOwn(body, w.takes)
 	if own := discoverydoc.OwnOf(w.op); own.In == "" && w.takes != nil {
 		known := map[string]bool{}
 		for _, n := range w.takes {
@@ -366,6 +367,24 @@ func (c *change) replaced(w *write, raw map[string]any) map[string]any {
 	}
 	retag(body, raw, resourcemap.RequestBodySchema(w.op))
 	return body
+}
+
+// withoutOwn takes out what only the server sets and the document doesn't mark.
+func withoutOwn(v any, in names.Tree) {
+	switch v := v.(type) {
+	case []any:
+		for _, one := range v {
+			withoutOwn(one, in)
+		}
+	case map[string]any:
+		for _, n := range in.For(v) {
+			if n.ReadOnly {
+				delete(v, n.Real)
+			} else {
+				withoutOwn(v[n.Real], n.Children)
+			}
+		}
+	}
 }
 
 // retag puts the tags back that a body lost as something that only the API sets. The

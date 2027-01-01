@@ -1,0 +1,20 @@
+datadog_cost_budget	data.attributes.created_at
+datadog_cost_budget	data.attributes.created_by
+datadog_cost_budget	data.attributes.updated_at
+datadog_cost_budget	data.attributes.updated_by
+datadog_rum_replay_playlist	data.attributes.created_at
+datadog_rum_replay_playlist	data.attributes.created_by
+datadog_rum_replay_playlist	data.attributes.updated_at
+datadog_static_analysis_custom_ruleset	data.attributes.rules.created_at
+datadog_static_analysis_custom_ruleset	data.attributes.rules.created_by
+# "server-assigned and read-only", for these four
+datadog_static_analysis_custom_ruleset	data.attributes.rules.last_revision.version_id
+datadog_static_analysis_custom_ruleset	data.attributes.rules.last_revision.checksum
+datadog_static_analysis_custom_ruleset	data.attributes.rules.last_revision.created_at
+datadog_static_analysis_custom_ruleset	data.attributes.rules.last_revision.created_by
+datadog_static_analysis_custom_ruleset	data.attributes.rules.revisions.created_at
+datadog_static_analysis_custom_ruleset	data.attributes.rules.revisions.created_by
+# "Ignored in create/update requests"
+datadog_service_level_objective	monitor_tags
+datadog_service_level_objective	thresholds.target_display
+datadog_service_level_objective	thresholds.warning_display

@@ -1,0 +1,20 @@
+# The spec has no readOnly. What it says in fixed words is found by them, and this is
+# the rest, and what changes by itself.
+# https://kubernetes.io/docs/reference/using-api/api-concepts/#resource-versions
+*	**.metadata.resource_version	moves
+*	**.metadata.generation	moves
+# Who set which field, with the times. A scheduler or an autoscaler changes it.
+*	**.metadata.managed_fields	moves
+# The text that says it stands beside a reference to Time, and is lost there.
+*	**.metadata.creation_timestamp
+*	**.metadata.deletion_timestamp
+# "a legacy read-only field that is no longer populated by the system"
+*	**.metadata.self_link
+# A controller writes it, at /status. No type of ours needs it from a person.
+*	status	moves
+*	**.volume_claim_templates.status
+# "Populated by the API server on creation and immutable"
+kubernetes_certificate_signing_request	spec.extra
+kubernetes_certificate_signing_request	spec.groups
+kubernetes_certificate_signing_request	spec.uid
+kubernetes_certificate_signing_request	spec.username

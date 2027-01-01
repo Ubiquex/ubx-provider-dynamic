@@ -228,6 +228,7 @@ func Build(doc *openapi3.T, providerName string, cfg config.Provider) (map[strin
 		rt.Schema, rt.ObjectType, rt.Signals = schemaOut, objType, signals
 		rt.Timeouts, rt.Drift, rt.Needs = timeouts, drift, needsOf(doc, res)
 		rt.nameAll(doc)
+		rt.markOwned()
 		rt.lookFor(doc)
 		out[res.TypeName] = rt
 		notes = append(notes, queryNotes(rt)...)

@@ -1,0 +1,8 @@
+# Each of these is a time that AWS writes, and the registry doesn't have it among the
+# readOnlyProperties of the type.
+aws_game_lift_matchmaking_configuration	creation_time
+aws_io_t_command	created_at
+aws_io_t_command	last_updated_at
+aws_network_manager_global_network	created_at
+aws_xray_sampling_rule	sampling_rule_record.created_at
+aws_xray_sampling_rule	sampling_rule_record.modified_at

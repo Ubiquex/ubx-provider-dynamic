@@ -38,6 +38,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 
 	"github.com/ubiquex/ubx-provider-dynamic/internal/names"
+	"github.com/ubiquex/ubx-provider-dynamic/internal/owned"
 	uschema "github.com/ubiquex/ubx-provider-dynamic/internal/schema"
 )
 
@@ -260,6 +261,7 @@ func Build(files map[string]*ResourceSchema) (map[string]*BuiltResource, []Note,
 			attrs[slices.IndexFunc(attrs, func(a *tfprotov6.SchemaAttribute) bool { return a.Name == Region })].Name = name
 			wireNames[name] = own
 		}
+		attrs = owned.Mark(NameOf(typeName), attrs, nil, wireNames)
 		wireNames[Region] = &names.Name{CreateOnly: true}
 		attrs = append(attrs, &tfprotov6.SchemaAttribute{Name: Region, Type: tftypes.String, Optional: true, Computed: true,
 			Description: "The region that it is in, such as eu-central-1. It is the setting region of the provider if it is left out, and is fixed at creation"})

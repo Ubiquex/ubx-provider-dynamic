@@ -42,6 +42,10 @@ type Name struct {
 	// touch. Each is about this property and what is inside it, and not about
 	// the object that it is in. WriteOnly is what the API never shows again.
 	ReadOnly, CreateOnly, WriteOnly bool
+	// Moves is what the server gives another value without anybody having changed
+	// anything, and Tag is what says which state of the thing a change is for. Only
+	// the server sets either of them (internal/owned).
+	Moves, Tag bool
 	// When is what the spec says of a property in a request: create, read and
 	// update, or nothing.
 	When []string
@@ -60,6 +64,30 @@ type Name struct {
 	// Told is that the schema says what is in the object. If it has no names
 	// all the same, there is no attribute for any of it.
 	Told bool
+}
+
+// Called are the names that these objects have for an attribute.
+func Called(trees []Tree, attr string) []*Name {
+	var out []*Name
+	for _, t := range trees {
+		if n := t[attr]; n != nil {
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
+// Within are the names in these objects, and for a map those of its entries.
+func Within(all []*Name) []Tree {
+	var out []Tree
+	for _, n := range all {
+		in := n.Children
+		if each := in[every]; each != nil && len(in) == 1 {
+			in = each.Children
+		}
+		out = append(out, in)
+	}
+	return out
 }
 
 // Hides says whether the API never shows some of what the names are for.
