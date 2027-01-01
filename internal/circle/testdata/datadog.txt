@@ -1,4 +1,4 @@
-# datadog after v3.0.0: 208 types, 178 finish the circle, and 30 more work without a change
+# datadog after v3.0.0: 207 types, 177 finish the circle, and 30 more work without a change
 # type, the step it stops at, and why (Reasons in circle.go). go test ./internal/circle -update writes this file.
 datadog_action_connection	finished
 datadog_action_execution_policy	finished
@@ -195,7 +195,6 @@ datadog_team_link	finished
 datadog_team_notification_rule	finished
 datadog_usage_temporary_grant_request	change	no_change
 datadog_user	finished
-datadog_v1_api_key	finished
 datadog_v1_downtime	finished
 datadog_v1_user	finished
 datadog_web_integration_account	finished

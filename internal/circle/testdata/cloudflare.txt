@@ -1,4 +1,4 @@
-# cloudflare after v1.0.2: 310 types, 251 finish the circle, and 56 more work without a change
+# cloudflare after v1.0.2: 309 types, 249 finish the circle, and 57 more work without a change
 # type, the step it stops at, and why (Reasons in circle.go). go test ./internal/circle -update writes this file.
 cloudflare_access_ai_control_mcp_portal	finished
 cloudflare_access_ai_control_mcp_server	finished
@@ -12,7 +12,7 @@ cloudflare_access_identity_provider	finished
 cloudflare_access_idp_federation_grant	change	no_change
 cloudflare_access_policy	finished
 cloudflare_access_service_token	finished
-cloudflare_access_tag	finished
+cloudflare_access_tag	change	nothing_to_change
 cloudflare_access_user	finished
 cloudflare_access_user_population	finished
 cloudflare_access_user_population_user	finished
@@ -68,7 +68,6 @@ cloudflare_cloudforce_one_brand_protection_takedown_notice_letter	change	no_chan
 cloudflare_cloudforce_one_collection	finished
 cloudflare_cloudforce_one_collection_item	finished
 cloudflare_cloudforce_one_event_category	finished
-cloudflare_cloudforce_one_event_category_by_id	finished
 cloudflare_cloudforce_one_event_dataset	finished
 cloudflare_cloudforce_one_event_dataset_indicator	finished
 cloudflare_cloudforce_one_event_group	finished
