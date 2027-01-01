@@ -730,6 +730,8 @@ a connection string.
   and `format: password`. `writeOnly` alone says nothing.
 - The lists in `internal/sensitive/lists` have the rest. A line says `secret` or `none`, a
   type and a path.
+- A spec can be wrong, as Azure's is about the ID of a workspace. A `none` for one type and
+  one path with a reason, `# the ID of the workspace`, wins over its mark.
 - An attribute whose name sounds like a secret has to be on a list, and the generation of
   a snapshot fails until it is. The words are those of `core/secretnames.go` in `ubiquex`.
 

@@ -174,3 +174,14 @@ none * **.domain_verification_token
 # Microsoft says that neither this nor the instrumentation key in it is a secret: who has
 # it can send telemetry. Every program that is watched needs it in its settings.
 none azure_insights_component properties.connection_string
+
+# The spec marks these, and by mistake. Whoever has one can do nothing with it, and with the
+# mark nobody could refer to the workspace or the application.
+none azure_container_instance_container_group properties.diagnostics.log_analytics.workspace_resource_id # the ID of the workspace, and the key is beside it
+none azure_container_instance_container_group_profile properties.diagnostics.log_analytics.workspace_resource_id # the ID of the workspace, and the key is beside it
+none azure_app_container_app_source_control properties.github_action_configuration.azure_credentials.client_id # the ID of the application, and the secret is beside it
+none azure_app_container_app_source_control properties.github_action_configuration.azure_credentials.tenant_id # the ID of the directory
+none azure_cognitive_services_account_connection properties.credentials.client_id # the ID of the application, and the secret is beside it
+none azure_cognitive_services_account_connection properties.credentials.tenant_id # the ID of the directory
+none azure_cognitive_services_account_project_connection properties.credentials.client_id # the ID of the application, and the secret is beside it
+none azure_cognitive_services_account_project_connection properties.credentials.tenant_id # the ID of the directory
