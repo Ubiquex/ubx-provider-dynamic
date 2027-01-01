@@ -74,8 +74,8 @@ cloudflare_cloudforce_one_brand_protection_takedown_notice	/accounts/{}/cloudfor
 cloudflare_cloudforce_one_brand_protection_takedown_notice_letter	/accounts/{}/cloudforce-one/v2/brand-protection/takedown-notices/{}/letters/{}
 cloudflare_cloudforce_one_collection	/accounts/{}/cloudforce-one/v2/collections/{}
 cloudflare_cloudforce_one_collection_item	/accounts/{}/cloudforce-one/v2/collections/{}/items/{}
-cloudflare_cloudforce_one_event_category	/accounts/{}/cloudforce-one/events/categories/{}
-cloudflare_cloudforce_one_event_category_by_id	/accounts/{}/cloudforce-one/events/event-categories/by-id/{}
+cloudflare_cloudforce_one_event_category	/accounts/{}/cloudforce-one/events/event-categories/by-id/{}	clear
+cloudflare_cloudforce_one_event_category	/accounts/{}/cloudforce-one/events/categories/{}	same
 cloudflare_cloudforce_one_event_dataset	/accounts/{}/cloudforce-one/events/dataset/{}
 cloudflare_cloudforce_one_event_dataset_indicator	/accounts/{}/cloudforce-one/events/dataset/{}/indicators/{}
 cloudflare_cloudforce_one_event_group	/accounts/{}/cloudforce-one/events/dataset/-/groups/{}	clear
