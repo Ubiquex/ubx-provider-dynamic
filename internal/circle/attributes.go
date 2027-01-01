@@ -23,6 +23,9 @@ type Tally struct {
 	Properties, Attributes, Open int
 	// Unsaid are the attributes for which the schema doesn't say who sets them.
 	Unsaid int
+	// Plain are the ones that the spec calls a secret, where neither the attribute nor
+	// one around it is sensitive.
+	Plain []string
 	// Lost are the ones without an attribute, by why. The words are in Losses.
 	Lost map[string]int
 	// Types has how many each type loses, and Example the path of one.
@@ -56,6 +59,9 @@ type place struct {
 	typ  tftypes.Type
 	in   []attribute // what the schema says of what is inside
 	lost string      // why there is no place
+	// safe is that a value here is in something sensitive, and must that the spec calls
+	// something around it a secret.
+	safe, must bool
 }
 
 // Tally compares the schemas with the specs.
@@ -97,6 +103,7 @@ func (s *Snapshot) Tally() (Tally, error) {
 func (t *Tally) join(o Tally) {
 	t.Properties, t.Attributes, t.Open = t.Properties+o.Properties, t.Attributes+o.Attributes, t.Open+o.Open
 	t.Unsaid += o.Unsaid
+	t.Plain = append(t.Plain, o.Plain...)
 	for why, n := range o.Lost {
 		t.Lost[why] += n
 	}
@@ -109,11 +116,16 @@ func (t *Tally) add(name string, spec counted, p standin.Property, above []strin
 	inside, above := spec.Inside(p, above)
 	for _, q := range inside {
 		if q.Name == "" {
-			t.add(name, spec, q, above, at.element())
+			next := at.element()
+			next.must = at.must || q.Secret
+			t.plain(name, q, next)
+			t.add(name, spec, q, above, next)
 			continue
 		}
 		t.Properties++
 		next, said := at.property(p, q)
+		next.must = at.must || q.Secret
+		t.plain(name, q, next)
 		switch {
 		case next.lost != "":
 			t.Lost[next.lost]++
@@ -132,15 +144,24 @@ func (t *Tally) add(name string, spec counted, p standin.Property, above []strin
 	}
 }
 
+// plain notes a value that should be a secret and isn't. A number, a flag or
+// one of a few words is none, and for an object it is what is in it that counts.
+func (t *Tally) plain(name string, q standin.Property, at place) {
+	_, isObject := at.typ.(tftypes.Object)
+	if at.must && !at.safe && !q.Listed && at.lost == "" && !isObject && !at.typ.Is(tftypes.Bool) && !at.typ.Is(tftypes.Number) && len(at.in) == 0 {
+		t.Plain = append(t.Plain, name+" "+q.Path)
+	}
+}
+
 func (at place) open() bool { return at.typ != nil && at.typ.Is(tftypes.DynamicPseudoType) }
 
 // element is the place of an element of a list or a map.
 func (at place) element() place {
 	switch t := at.typ.(type) {
 	case tftypes.List:
-		return place{typ: t.ElementType, in: at.in, lost: at.lost}
+		return place{typ: t.ElementType, in: at.in, lost: at.lost, safe: at.safe}
 	case tftypes.Map:
-		return place{typ: t.ElementType, in: at.in, lost: at.lost}
+		return place{typ: t.ElementType, in: at.in, lost: at.lost, safe: at.safe}
 	}
 	return at
 }
@@ -159,9 +180,9 @@ func (at place) property(p, q standin.Property) (next place, said bool) {
 	if _, ok := obj.AttributeTypes[attr]; !ok {
 		return place{lost: whyLost(p, q)}, false
 	}
-	next.typ = obj.AttributeTypes[attr]
+	next.typ, next.safe = obj.AttributeTypes[attr], at.safe
 	if i := slices.IndexFunc(at.in, func(a attribute) bool { return a.name == attr }); i >= 0 {
-		next.in, said = at.in[i].in, true
+		next.in, next.safe, said = at.in[i].in, at.safe || at.in[i].sensitive, true
 	}
 	if nothing(next.typ) {
 		return place{lost: hollow}, false

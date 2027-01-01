@@ -7,6 +7,7 @@ import (
 
 	"github.com/ubiquex/ubx-provider-dynamic/internal/names"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/owned"
+	"github.com/ubiquex/ubx-provider-dynamic/internal/sensitive"
 )
 
 // markOwned makes what only the server sets one that nobody can set, where the
@@ -17,6 +18,11 @@ func (rt *ResourceType) markOwned() {
 		except = append(except, s.attr)
 	}
 	rt.Schema.Block.Attributes = owned.Mark(rt.TypeName, rt.Schema.Block.Attributes, except, rt.Trees()...)
+}
+
+// markSecrets says which attributes are secrets.
+func (rt *ResourceType) markSecrets() {
+	rt.Schema.Block.Attributes, rt.Undecided = sensitive.Mark(rt.TypeName, rt.Schema.Block.Attributes, rt.Trees()...)
 }
 
 // Trees are the names in what a read shows and in what each request takes.

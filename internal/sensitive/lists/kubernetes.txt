@@ -1,0 +1,10 @@
+# The spec has no mark. That string_data is write-only is in its description alone.
+# Each key of these can be a declared secret of its own.
+secret kubernetes_core_secret data
+secret kubernetes_core_secret string_data
+
+# What a group managed service account may do on Windows, in JSON. Microsoft: "credential
+# specs do not contain any secrets".
+none * **.gmsa_credential_spec
+# The namespace that a Secret is in.
+none * **.secret_namespace

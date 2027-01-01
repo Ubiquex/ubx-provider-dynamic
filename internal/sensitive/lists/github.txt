@@ -1,0 +1,11 @@
+# The spec has no mark. A secret is given encrypted with the public key of the
+# repository or the organization, and only GitHub can open it. It stays a secret here:
+# who gets to see it can put it into another place of the same key.
+secret * **.encrypted_*
+secret * **.temp_clone_token
+
+# What an installation of an app may do: read, write.
+none * **.permissions.*
+# Whether the scanning for secrets is on.
+none * **.secret_scanning*
+none * **.secret_protection

@@ -62,7 +62,8 @@ func TestCircle(t *testing.T) {
 			defer s.Close()
 			checkOpen(t, s)
 			checkTwice(t, s)
-			checkTally(t, s)
+			checkSecrets(t, s, checkTally(t, s))
+			checkLists(t, s)
 			checkWho(t, s)
 			var withTags, byName atomic.Int32
 			got := s.Run(Options{Then: func(member string, def definition) {

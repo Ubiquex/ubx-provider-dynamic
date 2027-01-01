@@ -19,6 +19,7 @@ import (
 	"github.com/ubiquex/ubx-provider-dynamic/internal/discoverydoc"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/dynserver"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/openapi"
+	"github.com/ubiquex/ubx-provider-dynamic/internal/sensitive"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/settings"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/typename"
 )
@@ -107,7 +108,7 @@ func AssembleGroup(repoName string, prev *Snapshot, members map[string]*MemberSn
 		return nil, fmt.Errorf("what %q needs: %w", repoName, err)
 	}
 	if snap.Identity, err = collectIdentity(snap); err != nil {
-		return nil, fmt.Errorf("what identifies the resources of %q: %w", repoName, err)
+		return nil, fmt.Errorf("the types of %q: %w", repoName, err)
 	}
 
 	var version string
@@ -217,13 +218,14 @@ func AssembleGroup(repoName string, prev *Snapshot, members map[string]*MemberSn
 // its guess for that. For OpenAPI the guess is wrong wherever the API gives the
 // ID, so there it is an error.
 func collectIdentity(snap *Snapshot) (map[string][]string, error) {
-	out := map[string][]string{}
+	out, undecided := map[string][]string{}, map[string][]string{}
 	if src, err := snap.GroupSchemaSource(); err == nil && (src == SchemaSourceOpenAPI || src == SchemaSourceDiscoveryDoc) {
 		types, _, err := MergeOpenAPIGroup(snap)
 		if err != nil {
 			return nil, err
 		}
 		for typeName, rt := range types {
+			undecided[typeName] = rt.Undecided
 			if ident := rt.IdentityAttrs(); len(ident) > 0 {
 				out[typeName] = ident
 			}
@@ -238,10 +240,14 @@ func collectIdentity(snap *Snapshot) (map[string][]string, error) {
 			continue
 		}
 		for typeName, rt := range resources {
+			undecided[typeName] = rt.Undecided
 			if ident := rt.IdentityAttrs(); len(ident) > 0 {
 				out[typeName] = ident
 			}
 		}
+	}
+	if err := sensitive.Undecided(undecided); err != nil {
+		return nil, err
 	}
 	if len(out) == 0 {
 		return nil, nil

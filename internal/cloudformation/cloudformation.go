@@ -40,6 +40,7 @@ import (
 	"github.com/ubiquex/ubx-provider-dynamic/internal/names"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/owned"
 	uschema "github.com/ubiquex/ubx-provider-dynamic/internal/schema"
+	"github.com/ubiquex/ubx-provider-dynamic/internal/sensitive"
 )
 
 // rawSchema is one real CFN JSON-Schema-shaped node -- the real,
@@ -183,6 +184,9 @@ type BuiltResource struct {
 	PrimaryIdentifier [][]string
 	// WireNames has AWS's own name for each attribute.
 	WireNames names.Tree
+	// Undecided are the attributes that sound like a secret and are on no list of
+	// internal/sensitive.
+	Undecided []string
 }
 
 // Note mirrors every other real schema-source package's identical real
@@ -262,6 +266,7 @@ func Build(files map[string]*ResourceSchema) (map[string]*BuiltResource, []Note,
 			wireNames[name] = own
 		}
 		attrs = owned.Mark(NameOf(typeName), attrs, nil, wireNames)
+		attrs, undecided := sensitive.Mark(NameOf(typeName), attrs, wireNames)
 		wireNames[Region] = &names.Name{CreateOnly: true}
 		attrs = append(attrs, &tfprotov6.SchemaAttribute{Name: Region, Type: tftypes.String, Optional: true, Computed: true,
 			Description: "The region that it is in, such as eu-central-1. It is the setting region of the provider if it is left out, and is fixed at creation"})
@@ -290,6 +295,7 @@ func Build(files map[string]*ResourceSchema) (map[string]*BuiltResource, []Note,
 			ObjectType:        objType,
 			PrimaryIdentifier: primaryID,
 			WireNames:         wireNames,
+			Undecided:         undecided,
 		}
 	}
 

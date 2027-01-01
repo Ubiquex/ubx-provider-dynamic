@@ -1,0 +1,32 @@
+# The spec has the format "password" in three places.
+secret * **.registry_credentials
+# The value of an environment variable of an app can be of the type SECRET, and there is
+# no other way to give one to an app.
+secret digitalocean_app **.envs.value
+# "Do not put secrets here; use environment instead", it says of the entrypoint.
+secret digitalocean_microvm environment
+# It has the user and the password in it.
+secret digitalocean_database_* *connection.uri
+# A header of the logs that are sent out. It is the login of most destinations.
+secret digitalocean_insights_log_export_destination **.headers.value
+secret digitalocean_gen_ai_agent **.mcp_servers.headers
+secret digitalocean_gen_ai_workspace **.mcp_servers.headers
+# Whoever has the address of a webhook of Slack can write into the channel.
+secret * **.slack.webhook_url
+secret * **.slack.url
+
+# The address of the key is made from it. The secret is in secret_key.
+none digitalocean_spaces_key access_key
+# The name of a secret that is declared elsewhere.
+none digitalocean_sandbox agent.tools.auth.secret
+none * **.credential_ref
+none * **.*_key_ref
+none * **.secret_ref
+none * **.credential_kind
+# "Non-secret parameters"
+none * **.credential_parameters
+none * **.model_access_key_uuid
+# The IDs or the fingerprints of public keys.
+none * **.ssh_keys
+# The word that a model stops at, and how many it used.
+none * **.stop_token

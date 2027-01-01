@@ -11,6 +11,8 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"sync"
+	"weak"
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
@@ -49,6 +51,13 @@ type Name struct {
 	// anything, and Tag is what says which state of the thing a change is for. Only
 	// the server sets either of them (internal/owned).
 	Moves, Tag bool
+	// Secret is that the spec calls it one. Open is what can be in a value that the
+	// schema leaves open, where no attribute can say it: each property that the spec
+	// calls a secret or that could be one by its name, by its path.
+	Secret bool
+	Open   []Inside
+	// Listed is that the spec lists the values that it can have.
+	Listed bool
 	// When is what the spec says of a property in a request: create, read and
 	// update, or nothing.
 	When []string
@@ -91,6 +100,12 @@ func Within(all []*Name) []Tree {
 		out = append(out, in)
 	}
 	return out
+}
+
+// Inside is a property in a value that the schema leaves open.
+type Inside struct {
+	Path   string
+	Secret bool // the spec says so
 }
 
 // Hides says whether the API never shows some of what the names are for.
@@ -172,6 +187,10 @@ func Of(s *openapi3.Schema, t tftypes.Type, answer bool, about func(*openapi3.Sc
 		}
 		if at, ok := obj.AttributeTypes[attr]; ok && p.Value != nil {
 			out[attr] = &Name{Real: name, Required: slices.Contains(o.Required, name), Children: Of(p.Value, at, answer, about)}
+			out[attr].Secret, out[attr].Listed = uschema.Secret(p), uschema.Listed(p.Value)
+			if at.Is(tftypes.DynamicPseudoType) {
+				out[attr].Open = open(p.Value)
+			}
 			about(p, out[attr])
 			if twice {
 				out[attr].ReadOnly, out[attr].WriteOnly = answer, !answer
@@ -181,6 +200,26 @@ func Of(s *openapi3.Schema, t tftypes.Type, answer bool, about func(*openapi3.Sc
 			}
 		}
 	}
+	return out
+}
+
+// opened has what open found. Azure's activities of a pipeline are in many types, and in
+// each of their requests. A weak key keeps no document in memory.
+var opened sync.Map
+
+func open(s *openapi3.Schema) (out []Inside) {
+	key := weak.Make(s)
+	if had, ok := opened.Load(key); ok {
+		return had.([]Inside)
+	}
+	defer func() { opened.Store(key, out) }()
+	uschema.SecretInside(s, func(path []string, p *openapi3.SchemaRef, marked bool) {
+		if p != nil && p.Value != nil && len(p.Value.Properties) == 0 && !p.Value.Type.Is("boolean") && !p.Value.Type.Is("integer") && !p.Value.Type.Is("number") || marked {
+			if marked || uschema.SoundsSecret(path...) {
+				out = append(out, Inside{strings.Join(path, "."), marked})
+			}
+		}
+	})
 	return out
 }
 
