@@ -4,6 +4,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/ubiquex/ubx-provider-dynamic/internal/sensitive"
 )
 
 // secrets are some that people use, where most of the specs say nothing.
@@ -23,7 +25,6 @@ var secrets = map[string][]string{
 
 	"google_sql_instance":                  {"root_password"},
 	"google_sql_instance_user":             {"password"},
-	"google_iam_service_account_key":       {"private_key_data"},
 	"google_secret_manager_secret_version": {"payload.data"},
 	"google_compute_ssl_certificate":       {"private_key", "self_managed.private_key"},
 
@@ -58,7 +59,23 @@ func (s schema) at(where string) *attribute {
 // is in the tally, read by the stand-in.
 func checkSecrets(t *testing.T, s *Snapshot, got Tally) {
 	t.Helper()
-	for _, at := range slices.Compact(slices.Sorted(slices.Values(got.Plain))) {
+	named := func(at string) string { // the tally has the names of the API
+		name, path, _ := strings.Cut(at, " ")
+		return name + " " + strings.Join(snaked(strings.Split(path, ".")), ".")
+	}
+	plain := slices.Compact(slices.Sorted(slices.Values(got.Plain)))
+	for _, l := range sensitive.List(s.name) {
+		if l.Why == "" {
+			continue
+		}
+		i := slices.IndexFunc(plain, func(at string) bool { return named(at) == l.Type+" "+l.Path })
+		if i < 0 {
+			t.Errorf("the spec has no mark for %s %s, so the line needs no reason", l.Type, l.Path)
+			continue
+		}
+		plain = slices.Delete(plain, i, i+1)
+	}
+	for _, at := range plain {
 		t.Errorf("the spec calls %s a secret, and the attribute isn't sensitive", at)
 	}
 	for name, paths := range secrets {

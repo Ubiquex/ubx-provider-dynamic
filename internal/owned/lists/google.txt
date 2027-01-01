@@ -52,6 +52,10 @@ google_integrations_auth_config	last_modifier_email
 google_integrations_product_auth_config	last_modifier_email
 google_integrations_product_integration_version	last_modifier_email
 google_integrations_template	**.last_modifier_email
+# "A hash identifying the version of this policy". GKE makes it. An undo has the one of
+# before, and that isn't something that a person changes.
+google_container_cluster	maintenance_policy.resource_version
+google_container_v1beta1_cluster	maintenance_policy.resource_version
 # "Assigned automatically when the Policy is created."
 google_iam_deny_policy	uid
 google_iam_v2beta_deny_policy	uid

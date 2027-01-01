@@ -730,6 +730,8 @@ a connection string.
   and `format: password`. `writeOnly` alone says nothing.
 - The lists in `internal/sensitive/lists` have the rest. A line says `secret` or `none`, a
   type and a path.
+- A spec can be wrong, as Azure's is about the ID of a workspace. A `none` for one type and
+  one path with a reason, `# the ID of the workspace`, wins over its mark.
 - An attribute whose name sounds like a secret has to be on a list, and the generation of
   a snapshot fails until it is. The words are those of `core/secretnames.go` in `ubiquex`.
 
@@ -738,7 +740,7 @@ flag or one of a few words that the spec lists never does. Nothing can be said o
 in an open value, so if there is a secret in it, all of it is one.
 
 What an address is made from can't be a secret, because a read gets no secret from `ubx`.
-`datadog_dashboard_secure_embed.token` is such a one. The variables of a function, a
+`datadog_shared_dashboard.token` is such a one. The variables of a function, a
 container or a virtual machine are none either. Every ordinary one would need a declared
 secret, and these services can name one from a secret store.
 
@@ -753,6 +755,11 @@ Some of it changes with nobody doing anything: the `resourceVersion` of Kubernet
 back what the state has for these, and a value from now only where the state has none.
 What `ubx state` shows for a status is from the last create or change. The `uid` is the
 one of now, because another one means that somebody made the thing anew.
+
+`kubectl apply` keeps the whole thing once more in the annotation
+`kubectl.kubernetes.io/last-applied-configuration`, and for a Secret that is its data in
+clear. No state has this annotation, no change takes it away from the thing, and a config
+with it is refused.
 
 ### What a change sends
 
@@ -918,6 +925,35 @@ The engine removes the key of a value that is taken out, and the provider hears 
 an unknown value for it. For Google that means taken out (`takenOut` in
 `sends.go`). For the other providers it means that the value stays.
 
+### Who may do what at Google
+
+Google keeps the rights to a thing in a policy on the thing itself. The policy is always
+there, it is read whole and written whole, and everybody's rights are in it. `ubx` has a type
+for one member with one role: `google_storage_bucket_iam_member` is a right to a bucket,
+and `google_resource_manager_project_iam_member` one to a project. There is none for a
+whole policy or a whole role, because one mistake with it locks everybody out.
+
+`internal/discoverydoc/policy.go` finds the things that have a policy, and
+`internal/dynserver/member.go` reads and writes it. All of a right is fixed at creation,
+and all of it together finds it, so one that is there can be adopted.
+
+- **A create** reads the policy, puts the member in and writes it with the `etag` of the
+  read. **A delete** takes only that member out, and a binding that has nobody left.
+  Everything else goes back as it came, also what this program doesn't know.
+- If the member has the role already, the create is refused, because a destroy later would
+  take away a right that somebody else has given. The answer has the lookup to adopt it.
+- Changes of one policy go one after the other. If somebody else was faster, Google refuses
+  the write, and all of it begins again with a new read, up to 12 times with a pause. If a
+  write got no answer, the next read says whether it was done.
+- Every read asks for version 3 of the policy. Without that the conditions of others are
+  missing in the answer, and the write would take them away. An API that can't be asked, as for an
+  object in a bucket, has no `condition`, and a write is refused if somebody's right there has one.
+- Google writes an email in small letters, and a scan doesn't call that drift. A member that
+  begins with `deleted:` isn't the account that has the email now.
+
+An API of which the list has nothing but a policy, like the one of billing accounts, is in it
+for that (`keep` in `internal/specs/google-rules.txt`).
+
 ### What isn't offered
 
 A type that the API can't create, read or delete isn't offered. Without a delete
@@ -932,10 +968,12 @@ where the API wants something for it that nobody can know:
 - a create that takes a list and answers with something else, a list that
   replaces all there are, or a list in the place where a read shows one thing
 - an ID or a key that the API makes up, and the spec has it in no answer
-- a secret beside the thing in the answer to the create, which no read shows
+- a secret that only the answer to the create has, like the one of a
+  `digitalocean_spaces_key`. No read shows it, and `ubx` has no place for it yet
 
 These are rules in `internal/dynserver/offered.go`, and there is no list of
-types. If a later spec says more, the type is there. The generator notes each
+types. The one exception is a secret that a type is of use without, and those types
+are in `internal/dynserver/once.go` with the reason. If a later spec says more, the type is there. The generator notes each
 one, and the provider says the reason to whoever asks: "the API has no way to
 delete it". A thing whose read isn't JSON, like the script of a Worker, is no
 type at all.

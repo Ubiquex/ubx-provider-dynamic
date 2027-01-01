@@ -34,6 +34,7 @@ func (rt *ResourceType) difference(prior, planned tftypes.Value) (*change, error
 	if err != nil {
 		return nil, fmt.Errorf("encode planned state: %w", err)
 	}
+	rt.withoutApplied(was)
 	c := &change{rt: rt, had: was, was: names.Settable(was, rt.Names).(map[string]any), is: names.Settable(is, rt.Names).(map[string]any)}
 	c.compare(c.was, c.is, rt.Names, nil)
 	return c, nil
@@ -92,6 +93,7 @@ func (c *change) request() (w *write, body map[string]any, cannot []string) {
 		}
 		if len(not) == 0 {
 			finish(body, w.takes, c.was, c.is)
+			c.keepApplied(body)
 			return w, body, nil
 		}
 		if cannot == nil || len(not) < len(cannot) {

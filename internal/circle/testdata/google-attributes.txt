@@ -1,7 +1,7 @@
 # google: the properties in the requests and answers of its types, and the attributes for them (Losses in attributes.go).
 # Below the numbers is each type that loses some, how many, and the first of them. go test ./internal/circle -update writes this file.
-properties	132225
-with an attribute	132213
+properties	132200
+with an attribute	132188
 inside an open attribute	0
 doesn't say who sets it	0
 without an attribute: own	12

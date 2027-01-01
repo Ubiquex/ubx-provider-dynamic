@@ -83,6 +83,13 @@ type Standin struct {
 	ops    []*working
 	asked  map[string]*before
 
+	// policies has who may do what, by the address of the thing. Meddles is how many
+	// writes somebody else comes before. Made is that only a thing that was made here has
+	// a policy. Without it every address has one.
+	policies map[string]*policy
+	meddles  int
+	Made     bool
+
 	nullIsUnset bool
 	merging     bool // the request on its way is a merge patch
 
@@ -175,6 +182,7 @@ func (s *Standin) Reset() {
 	s.things, s.homes = map[string]*thing{}, map[*route]bool{}
 	s.log, s.made, s.works, s.seen, s.place = nil, nil, nil, nil, nil
 	s.google, s.ops, s.asked = map[string]*oneOfGoogle{}, nil, map[string]*before{}
+	s.policies, s.meddles = map[string]*policy{}, 0
 	s.losing, s.makes, s.clock, s.deny = false, 0, 0, Deny{}
 }
 
@@ -414,6 +422,9 @@ func (s *Standin) serve(header http.Header, req *http.Request, raw []byte, e *Ex
 		if at := s.fixed(t, t.body, next, sent); at != nil {
 			return refuse(409, Fixed, "%s can't be changed after the create", strings.Join(at, "."))
 		}
+		if why := s.unapplied(t.body, next); why != "" {
+			return refuse(409, Fixed, "%s", why)
+		}
 		was := *t
 		t.out = taken(t.body, next, sent, t.out)
 		t.body = next
@@ -435,7 +446,7 @@ func (s *Standin) serve(header http.Header, req *http.Request, raw []byte, e *Ex
 	}
 	t = &thing{body: sent, create: s.spec.bodyOf(o)}
 	if s.nullIsUnset {
-		t.version = new(int)
+		t.version, t.body = new(int), s.applies(sent)
 	}
 	fresh := true
 	if len(homes) == 0 {

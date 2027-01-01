@@ -9,18 +9,18 @@ permissions:
   contents: read
 
 jobs:
-  # AWS, Azure and Google are most of the circle, so they have a machine of
-  # their own. The second part skips what the first one runs, by the same pattern,
-  # so a test is always in one of them.
+  # The circle takes two machines. AWS, Azure and Google are on the first, which
+  # also has the other packages, because it is done sooner. The second one skips what the
+  # first one runs, by the same pattern, so a test is always in one of them.
   test:
     strategy:
       fail-fast: false
       matrix:
         include:
-          - part: the circle of aws, azure and google
-            test: go test ./internal/circle -timeout 20m -run '/^(aws|azure|google)$'
-          - part: everything else
-            test: go test $(go list ./... | grep -v /internal/circle$) && go test ./internal/circle -timeout 20m -skip '/^(aws|azure|google)$'
+          - part: the circle of aws, azure and google, and the other packages
+            test: go test $(go list ./... | grep -v /internal/circle$) && go test ./internal/circle -timeout 20m -run '/^(aws|azure|google)$'
+          - part: the rest of the circle
+            test: go test ./internal/circle -timeout 20m -skip '/^(aws|azure|google)$'
     name: ${{ matrix.part }}
     runs-on: ubuntu-latest
     steps:

@@ -1,4 +1,4 @@
-# cloudflare after v1.0.2: 309 types, 249 finish the circle, and 57 more work without a change
+# cloudflare after v1.0.2: 300 types, 240 finish the circle, and 57 more work without a change
 # type, the step it stops at, and why (Reasons in circle.go). go test ./internal/circle -update writes this file.
 cloudflare_access_ai_control_mcp_portal	finished
 cloudflare_access_ai_control_mcp_server	finished
@@ -11,7 +11,6 @@ cloudflare_access_group	finished
 cloudflare_access_identity_provider	finished
 cloudflare_access_idp_federation_grant	change	no_change
 cloudflare_access_policy	finished
-cloudflare_access_service_token	finished
 cloudflare_access_tag	change	nothing_to_change
 cloudflare_access_user	finished
 cloudflare_access_user_population	finished
@@ -22,7 +21,6 @@ cloudflare_account_logpush_job	finished
 cloudflare_account_member	change	nothing_to_change
 cloudflare_account_ruleset	finished
 cloudflare_account_subscription	finished
-cloudflare_account_token	finished
 cloudflare_acm_custom_trust_store	change	no_change
 cloudflare_addressing_address_map	finished
 cloudflare_addressing_prefix	finished
@@ -59,8 +57,6 @@ cloudflare_browser_run_crawl	change	no_change
 cloudflare_build_worker	finished
 cloudflare_build_worker_deploy_hook	finished
 cloudflare_cache_origin_cloud_region	change	no_change
-cloudflare_calls_sfu_app	finished
-cloudflare_calls_turn_key	finished
 cloudflare_client_certificate	change	nothing_to_change
 cloudflare_cloudforce_one_brand_protection_letter_template	finished
 cloudflare_cloudforce_one_brand_protection_takedown_notice	finished
@@ -229,11 +225,8 @@ cloudflare_queue	finished
 cloudflare_queue_consumer	finished
 cloudflare_r2_bucket	change	nothing_to_change
 cloudflare_r2_custom_domain	finished
-cloudflare_realtime_kit_meeting_participant	finished
 cloudflare_realtime_kit_preset	finished
 cloudflare_realtime_kit_webhook	finished
-cloudflare_realtime_sfu_app	finished
-cloudflare_realtime_turn_key	finished
 cloudflare_resource_library_application	finished
 cloudflare_schema_validation_schema	finished
 cloudflare_scim_group	finished
@@ -267,7 +260,6 @@ cloudflare_user_firewall_access_rule	finished
 cloudflare_user_load_balancer_monitor	finished
 cloudflare_user_load_balancer_pool	finished
 cloudflare_user_membership	finished
-cloudflare_user_token	finished
 cloudflare_vectorize_index	change	no_change
 cloudflare_vectorize_v1_index	finished
 cloudflare_vulnerability_scanner_credential_set	finished
@@ -303,7 +295,6 @@ cloudflare_zone_access_app_policy	finished
 cloudflare_zone_access_certificate	finished
 cloudflare_zone_access_group	finished
 cloudflare_zone_access_identity_provider	finished
-cloudflare_zone_access_service_token	finished
 cloudflare_zone_custom_csr	change	no_change
 cloudflare_zone_custom_page_asset	finished
 cloudflare_zone_log_explorer_dataset	finished

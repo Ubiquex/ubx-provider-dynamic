@@ -104,6 +104,9 @@ func key(address string) string { return strings.ToLower(address) }
 // At is the given name of an address, or "".
 func (f *Fixed) At(address string) string { return f.byAddr[key(address)] }
 
+// Of is the address that a given name belongs to, or "".
+func (f *Fixed) Of(name string) string { return f.byName[name] }
+
 // Same is the name of the type that an address is a second one of, or "".
 func (f *Fixed) Same(address string) string { return f.same[key(address)] }
 

@@ -3,18 +3,29 @@
 google_access_context_manager_access_policy	//accesscontextmanager.googleapis.com/v1/accessPolicies/{}
 google_access_context_manager_access_policy_access_level	//accesscontextmanager.googleapis.com/v1/accessPolicies/{}/accessLevels/{}
 google_access_context_manager_access_policy_authorized_orgs_desc	//accesscontextmanager.googleapis.com/v1/accessPolicies/{}/authorizedOrgsDescs/{}
+google_access_context_manager_access_policy_iam_member	//accesscontextmanager.googleapis.com/v1/accessPolicies/{}:getIamPolicy
 google_access_context_manager_access_policy_service_perimeter	//accesscontextmanager.googleapis.com/v1/accessPolicies/{}/servicePerimeters/{}
 google_access_context_manager_gcp_user_access_binding	//accesscontextmanager.googleapis.com/v1/organizations/{}/gcpUserAccessBindings/{}
 google_agent_identity_auth_provider	//agentidentity.googleapis.com/v1/projects/{}/locations/{}/authProviders/{}
+google_agent_identity_auth_provider_authorization_iam_member	//agentidentity.googleapis.com/v1/projects/{}/locations/{}/authProviders/{}/authorizations/{}:getIamPolicy
+google_agent_identity_auth_provider_iam_member	//agentidentity.googleapis.com/v1/projects/{}/locations/{}/authProviders/{}:getIamPolicy
 google_agent_identity_v1alpha_auth_provider	//agentidentity.googleapis.com/v1alpha/projects/{}/locations/{}/authProviders/{}
+google_agent_identity_v1alpha_auth_provider_authorization_iam_member	//agentidentity.googleapis.com/v1alpha/projects/{}/locations/{}/authProviders/{}/authorizations/{}:getIamPolicy
+google_agent_identity_v1alpha_auth_provider_iam_member	//agentidentity.googleapis.com/v1alpha/projects/{}/locations/{}/authProviders/{}:getIamPolicy
 google_agent_identity_v1beta_auth_provider	//agentidentity.googleapis.com/v1beta/projects/{}/locations/{}/authProviders/{}
+google_agent_identity_v1beta_auth_provider_authorization_iam_member	//agentidentity.googleapis.com/v1beta/projects/{}/locations/{}/authProviders/{}/authorizations/{}:getIamPolicy
+google_agent_identity_v1beta_auth_provider_iam_member	//agentidentity.googleapis.com/v1beta/projects/{}/locations/{}/authProviders/{}:getIamPolicy
+google_agent_registry_ai_application_iam_member	//agentregistry.googleapis.com/v1/projects/{}/locations/{}/aiApplications/{}:getIamPolicy
 google_agent_registry_binding	//agentregistry.googleapis.com/v1/projects/{}/locations/{}/bindings/{}
 google_agent_registry_service	//agentregistry.googleapis.com/v1/projects/{}/locations/{}/services/{}
 google_agent_registry_skill	//agentregistry.googleapis.com/v1/projects/{}/locations/{}/skills/{}
+google_agent_registry_skill_iam_member	//agentregistry.googleapis.com/v1/projects/{}/locations/{}/skills/{}:getIamPolicy
 google_agent_registry_skill_revision	//agentregistry.googleapis.com/v1/projects/{}/locations/{}/skills/{}/revisions/{}
+google_agent_registry_v1alpha_ai_application_iam_member	//agentregistry.googleapis.com/v1alpha/projects/{}/locations/{}/aiApplications/{}:getIamPolicy
 google_agent_registry_v1alpha_binding	//agentregistry.googleapis.com/v1alpha/projects/{}/locations/{}/bindings/{}
 google_agent_registry_v1alpha_service	//agentregistry.googleapis.com/v1alpha/projects/{}/locations/{}/services/{}
 google_agent_registry_v1alpha_skill	//agentregistry.googleapis.com/v1alpha/projects/{}/locations/{}/skills/{}
+google_agent_registry_v1alpha_skill_iam_member	//agentregistry.googleapis.com/v1alpha/projects/{}/locations/{}/skills/{}:getIamPolicy
 google_agent_registry_v1alpha_skill_revision	//agentregistry.googleapis.com/v1alpha/projects/{}/locations/{}/skills/{}/revisions/{}
 google_alloydb_backup	//alloydb.googleapis.com/v1/projects/{}/locations/{}/backups/{}
 google_alloydb_cluster	//alloydb.googleapis.com/v1/projects/{}/locations/{}/clusters/{}
@@ -31,10 +42,15 @@ google_alloydb_v1beta_cluster_instance	//alloydb.googleapis.com/v1beta/projects/
 google_alloydb_v1beta_cluster_user	//alloydb.googleapis.com/v1beta/projects/{}/locations/{}/clusters/{}/users/{}
 google_alloydb_v1beta_endpoint	//alloydb.googleapis.com/v1beta/projects/{}/locations/{}/endpoints/{}
 google_analytics_hub_data_exchange	//analyticshub.googleapis.com/v1/projects/{}/locations/{}/dataExchanges/{}
+google_analytics_hub_data_exchange_iam_member	//analyticshub.googleapis.com/v1/projects/{}/locations/{}/dataExchanges/{}:getIamPolicy
 google_analytics_hub_data_exchange_listing	//analyticshub.googleapis.com/v1/projects/{}/locations/{}/dataExchanges/{}/listings/{}
+google_analytics_hub_data_exchange_listing_iam_member	//analyticshub.googleapis.com/v1/projects/{}/locations/{}/dataExchanges/{}/listings/{}:getIamPolicy
 google_analytics_hub_data_exchange_query_template	//analyticshub.googleapis.com/v1/projects/{}/locations/{}/dataExchanges/{}/queryTemplates/{}
+google_analytics_hub_subscription_iam_member	//analyticshub.googleapis.com/v1/projects/{}/locations/{}/subscriptions/{}:getIamPolicy
 google_analytics_hub_v1beta1_data_exchange	//analyticshub.googleapis.com/v1beta1/projects/{}/locations/{}/dataExchanges/{}
+google_analytics_hub_v1beta1_data_exchange_iam_member	//analyticshub.googleapis.com/v1beta1/projects/{}/locations/{}/dataExchanges/{}:getIamPolicy
 google_analytics_hub_v1beta1_data_exchange_listing	//analyticshub.googleapis.com/v1beta1/projects/{}/locations/{}/dataExchanges/{}/listings/{}
+google_analytics_hub_v1beta1_data_exchange_listing_iam_member	//analyticshub.googleapis.com/v1beta1/projects/{}/locations/{}/dataExchanges/{}/listings/{}:getIamPolicy
 google_android_device_provisioning_customer_configuration	//androiddeviceprovisioning.googleapis.com/v1/customers/{}/configurations/{}
 google_android_enterprise_store_layout_page	//androidenterprise.googleapis.com/androidenterprise/v1/enterprises/{}/storeLayout/pages/{}
 google_android_enterprise_store_layout_page_cluster	//androidenterprise.googleapis.com/androidenterprise/v1/enterprises/{}/storeLayout/pages/{}/clusters/{}
@@ -46,9 +62,15 @@ google_android_management_enterprise_web_app	//androidmanagement.googleapis.com/
 google_api_gateway	//apigateway.googleapis.com/v1/projects/{}/locations/{}/gateways/{}
 google_api_gateway_api	//apigateway.googleapis.com/v1/projects/{}/locations/{}/apis/{}
 google_api_gateway_api_config	//apigateway.googleapis.com/v1/projects/{}/locations/{}/apis/{}/configs/{}
+google_api_gateway_api_config_iam_member	//apigateway.googleapis.com/v1/projects/{}/locations/{}/apis/{}/configs/{}:getIamPolicy
+google_api_gateway_api_iam_member	//apigateway.googleapis.com/v1/projects/{}/locations/{}/apis/{}:getIamPolicy
+google_api_gateway_iam_member	//apigateway.googleapis.com/v1/projects/{}/locations/{}/gateways/{}:getIamPolicy
 google_api_gateway_v1beta_api	//apigateway.googleapis.com/v1beta/projects/{}/locations/{}/apis/{}
 google_api_gateway_v1beta_api_config	//apigateway.googleapis.com/v1beta/projects/{}/locations/{}/apis/{}/configs/{}
+google_api_gateway_v1beta_api_config_iam_member	//apigateway.googleapis.com/v1beta/projects/{}/locations/{}/apis/{}/configs/{}:getIamPolicy
+google_api_gateway_v1beta_api_iam_member	//apigateway.googleapis.com/v1beta/projects/{}/locations/{}/apis/{}:getIamPolicy
 google_api_gateway_v1beta_gateway	//apigateway.googleapis.com/v1beta/projects/{}/locations/{}/gateways/{}
+google_api_gateway_v1beta_gateway_iam_member	//apigateway.googleapis.com/v1beta/projects/{}/locations/{}/gateways/{}:getIamPolicy
 google_api_hub_api	//apihub.googleapis.com/v1/projects/{}/locations/{}/apis/{}
 google_api_hub_api_version	//apihub.googleapis.com/v1/projects/{}/locations/{}/apis/{}/versions/{}
 google_api_hub_api_version_operation	//apihub.googleapis.com/v1/projects/{}/locations/{}/apis/{}/versions/{}/operations/{}
@@ -85,6 +107,8 @@ google_apigee_envgroup	//apigee.googleapis.com/v1/organizations/{}/envgroups/{}
 google_apigee_envgroup_attachment	//apigee.googleapis.com/v1/organizations/{}/envgroups/{}/attachments/{}
 google_apigee_environment	//apigee.googleapis.com/v1/organizations/{}/environments/{}
 google_apigee_environment_archive_deployment	//apigee.googleapis.com/v1/organizations/{}/environments/{}/archiveDeployments/{}
+google_apigee_environment_deployment_iam_member	//apigee.googleapis.com/v1/organizations/{}/environments/{}/deployments/{}:getIamPolicy
+google_apigee_environment_iam_member	//apigee.googleapis.com/v1/organizations/{}/environments/{}:getIamPolicy
 google_apigee_environment_key_value_map	//apigee.googleapis.com/v1/organizations/{}/environments/{}/keyvaluemaps/{}
 google_apigee_environment_key_value_map_entry	//apigee.googleapis.com/v1/organizations/{}/environments/{}/keyvaluemaps/{}/entries/{}
 google_apigee_environment_keystore	//apigee.googleapis.com/v1/organizations/{}/environments/{}/keystores/{}
@@ -109,6 +133,7 @@ google_apigee_sharedflow	//apigee.googleapis.com/v1/organizations/{}/sharedflows
 google_apigee_site_api_category	//apigee.googleapis.com/v1/organizations/{}/sites/{}/apicategories/{}
 google_apigee_site_api_doc	//apigee.googleapis.com/v1/organizations/{}/sites/{}/apidocs/{}
 google_apigee_space	//apigee.googleapis.com/v1/organizations/{}/spaces/{}
+google_apigee_space_iam_member	//apigee.googleapis.com/v1/organizations/{}/spaces/{}:getIamPolicy
 google_apim_v1alpha_observation_job	//apim.googleapis.com/v1alpha/projects/{}/locations/{}/observationJobs/{}
 google_apim_v1alpha_observation_source	//apim.googleapis.com/v1alpha/projects/{}/locations/{}/observationSources/{}
 google_app_engine_app_authorized_certificate	//appengine.googleapis.com/v1/apps/{}/authorizedCertificates/{}
@@ -128,20 +153,25 @@ google_app_engine_v1beta_app_service_version	//appengine.googleapis.com/v1beta/a
 google_app_engine_v1beta_application_authorized_certificate	//appengine.googleapis.com/v1beta/projects/{}/locations/{}/applications/{}/authorizedCertificates/{}
 google_app_engine_v1beta_application_domain_mapping	//appengine.googleapis.com/v1beta/projects/{}/locations/{}/applications/{}/domainMappings/{}
 google_app_hub_application	//apphub.googleapis.com/v1/projects/{}/locations/{}/applications/{}
+google_app_hub_application_iam_member	//apphub.googleapis.com/v1/projects/{}/locations/{}/applications/{}:getIamPolicy
 google_app_hub_application_service	//apphub.googleapis.com/v1/projects/{}/locations/{}/applications/{}/services/{}
 google_app_hub_application_workload	//apphub.googleapis.com/v1/projects/{}/locations/{}/applications/{}/workloads/{}
 google_app_hub_service_project_attachment	//apphub.googleapis.com/v1/projects/{}/locations/{}/serviceProjectAttachments/{}
 google_app_hub_v1alpha_application	//apphub.googleapis.com/v1alpha/projects/{}/locations/{}/applications/{}
+google_app_hub_v1alpha_application_iam_member	//apphub.googleapis.com/v1alpha/projects/{}/locations/{}/applications/{}:getIamPolicy
 google_app_hub_v1alpha_application_service	//apphub.googleapis.com/v1alpha/projects/{}/locations/{}/applications/{}/services/{}
 google_app_hub_v1alpha_application_workload	//apphub.googleapis.com/v1alpha/projects/{}/locations/{}/applications/{}/workloads/{}
 google_app_hub_v1alpha_service_project_attachment	//apphub.googleapis.com/v1alpha/projects/{}/locations/{}/serviceProjectAttachments/{}
 google_artifact_registry_repository	//artifactregistry.googleapis.com/v1/projects/{}/locations/{}/repositories/{}
 google_artifact_registry_repository_attachment	//artifactregistry.googleapis.com/v1/projects/{}/locations/{}/repositories/{}/attachments/{}
+google_artifact_registry_repository_iam_member	//artifactregistry.googleapis.com/v1/projects/{}/locations/{}/repositories/{}:getIamPolicy
 google_artifact_registry_repository_package_tag	//artifactregistry.googleapis.com/v1/projects/{}/locations/{}/repositories/{}/packages/{}/tags/{}
 google_artifact_registry_repository_rule	//artifactregistry.googleapis.com/v1/projects/{}/locations/{}/repositories/{}/rules/{}
 google_artifact_registry_v1beta1_repository	//artifactregistry.googleapis.com/v1beta1/projects/{}/locations/{}/repositories/{}
+google_artifact_registry_v1beta1_repository_iam_member	//artifactregistry.googleapis.com/v1beta1/projects/{}/locations/{}/repositories/{}:getIamPolicy
 google_artifact_registry_v1beta1_repository_package_tag	//artifactregistry.googleapis.com/v1beta1/projects/{}/locations/{}/repositories/{}/packages/{}/tags/{}
 google_artifact_registry_v1beta2_repository	//artifactregistry.googleapis.com/v1beta2/projects/{}/locations/{}/repositories/{}
+google_artifact_registry_v1beta2_repository_iam_member	//artifactregistry.googleapis.com/v1beta2/projects/{}/locations/{}/repositories/{}:getIamPolicy
 google_artifact_registry_v1beta2_repository_package_tag	//artifactregistry.googleapis.com/v1beta2/projects/{}/locations/{}/repositories/{}/packages/{}/tags/{}
 google_assured_workload	//assuredworkloads.googleapis.com/v1/organizations/{}/locations/{}/workloads/{}
 google_assured_workloads_v1beta1_workload	//assuredworkloads.googleapis.com/v1beta1/organizations/{}/locations/{}/workloads/{}
@@ -150,6 +180,7 @@ google_backup_dr_backup_plan	//backupdr.googleapis.com/v1/projects/{}/locations/
 google_backup_dr_backup_plan_association	//backupdr.googleapis.com/v1/projects/{}/locations/{}/backupPlanAssociations/{}
 google_backup_dr_backup_vault	//backupdr.googleapis.com/v1/projects/{}/locations/{}/backupVaults/{}
 google_backup_dr_management_server	//backupdr.googleapis.com/v1/projects/{}/locations/{}/managementServers/{}
+google_backup_dr_management_server_iam_member	//backupdr.googleapis.com/v1/projects/{}/locations/{}/managementServers/{}:getIamPolicy
 google_backup_dr_restore_template	//backupdr.googleapis.com/v1/projects/{}/locations/{}/restoreTemplates/{}
 google_backup_dr_restore_verification_plan	//backupdr.googleapis.com/v1/projects/{}/locations/{}/restoreVerificationPlans/{}
 google_backup_dr_restore_verification_plan_association	//backupdr.googleapis.com/v1/projects/{}/locations/{}/restoreVerificationPlans/{}/associations/{}
@@ -161,6 +192,8 @@ google_beyondcorp_app_connector	//beyondcorp.googleapis.com/v1/projects/{}/locat
 google_beyondcorp_app_gateway	//beyondcorp.googleapis.com/v1/projects/{}/locations/{}/appGateways/{}	gone
 google_beyondcorp_security_gateway	//beyondcorp.googleapis.com/v1/projects/{}/locations/{}/securityGateways/{}
 google_beyondcorp_security_gateway_application	//beyondcorp.googleapis.com/v1/projects/{}/locations/{}/securityGateways/{}/applications/{}
+google_beyondcorp_security_gateway_application_iam_member	//beyondcorp.googleapis.com/v1/projects/{}/locations/{}/securityGateways/{}/applications/{}:getIamPolicy
+google_beyondcorp_security_gateway_iam_member	//beyondcorp.googleapis.com/v1/projects/{}/locations/{}/securityGateways/{}:getIamPolicy
 google_beyondcorp_v1alpha_app_connection	//beyondcorp.googleapis.com/v1alpha/projects/{}/locations/{}/appConnections/{}	gone
 google_beyondcorp_v1alpha_app_connector	//beyondcorp.googleapis.com/v1alpha/projects/{}/locations/{}/appConnectors/{}	gone
 google_beyondcorp_v1alpha_app_gateway	//beyondcorp.googleapis.com/v1alpha/projects/{}/locations/{}/appGateways/{}	gone
@@ -168,37 +201,62 @@ google_beyondcorp_v1alpha_connection	//beyondcorp.googleapis.com/v1alpha/project
 google_beyondcorp_v1alpha_connector	//beyondcorp.googleapis.com/v1alpha/projects/{}/locations/{}/connectors/{}	gone
 google_beyondcorp_v1alpha_security_gateway	//beyondcorp.googleapis.com/v1alpha/projects/{}/locations/{}/securityGateways/{}
 google_beyondcorp_v1alpha_security_gateway_application	//beyondcorp.googleapis.com/v1alpha/projects/{}/locations/{}/securityGateways/{}/applications/{}
+google_beyondcorp_v1alpha_security_gateway_application_iam_member	//beyondcorp.googleapis.com/v1alpha/projects/{}/locations/{}/securityGateways/{}/applications/{}:getIamPolicy
+google_beyondcorp_v1alpha_security_gateway_iam_member	//beyondcorp.googleapis.com/v1alpha/projects/{}/locations/{}/securityGateways/{}:getIamPolicy
 google_biglake_catalog	//biglake.googleapis.com/v1/projects/{}/locations/{}/catalogs/{}
 google_biglake_catalog_database	//biglake.googleapis.com/v1/projects/{}/locations/{}/catalogs/{}/databases/{}
 google_biglake_catalog_database_table	//biglake.googleapis.com/v1/projects/{}/locations/{}/catalogs/{}/databases/{}/tables/{}
+google_biglake_catalog_namespace_iam_member	//biglake.googleapis.com/v1/projects/{}/catalogs/{}/namespaces/{}:getIamPolicy
+google_biglake_catalog_namespace_table_iam_member	//biglake.googleapis.com/v1/projects/{}/catalogs/{}/namespaces/{}/tables/{}:getIamPolicy
+google_biglake_catalog_namespace_view_iam_member	//biglake.googleapis.com/v1/projects/{}/catalogs/{}/namespaces/{}/views/{}:getIamPolicy
+google_biglake_project_catalog_iam_member	//biglake.googleapis.com/v1/projects/{}/catalogs/{}:getIamPolicy
 google_bigquery_connection	//bigqueryconnection.googleapis.com/v1/projects/{}/locations/{}/connections/{}
+google_bigquery_connection_iam_member	//bigqueryconnection.googleapis.com/v1/projects/{}/locations/{}/connections/{}:getIamPolicy
 google_bigquery_connection_v1beta1_connection	//bigqueryconnection.googleapis.com/v1beta1/projects/{}/locations/{}/connections/{}
+google_bigquery_connection_v1beta1_connection_iam_member	//bigqueryconnection.googleapis.com/v1beta1/projects/{}/locations/{}/connections/{}:getIamPolicy
 google_bigquery_data_policy	//bigquerydatapolicy.googleapis.com/v2/projects/{}/locations/{}/dataPolicies/{}
+google_bigquery_data_policy_iam_member	//bigquerydatapolicy.googleapis.com/v2/projects/{}/locations/{}/dataPolicies/{}:getIamPolicy
 google_bigquery_data_transfer_config	//bigquerydatatransfer.googleapis.com/v1/projects/{}/locations/{}/transferConfigs/{}
 google_bigquery_data_transfer_project_transfer_config	//bigquerydatatransfer.googleapis.com/v1/projects/{}/transferConfigs/{}	place
 google_bigquery_dataset	//bigquery.googleapis.com/bigquery/v2/projects/{}/datasets/{}
 google_bigquery_dataset_routine	//bigquery.googleapis.com/bigquery/v2/projects/{}/datasets/{}/routines/{}
+google_bigquery_dataset_routine_iam_member	//bigquery.googleapis.com/bigquery/v2/projects/{}/datasets/{}/routines/{}:getIamPolicy
 google_bigquery_dataset_table	//bigquery.googleapis.com/bigquery/v2/projects/{}/datasets/{}/tables/{}
+google_bigquery_dataset_table_iam_member	//bigquery.googleapis.com/bigquery/v2/projects/{}/datasets/{}/tables/{}:getIamPolicy
 google_bigquery_dataset_table_row_access_policy	//bigquery.googleapis.com/bigquery/v2/projects/{}/datasets/{}/tables/{}/rowAccessPolicies/{}
 google_bigquery_job	//bigquery.googleapis.com/bigquery/v2/projects/{}/jobs/{}
 google_bigquery_reservation	//bigqueryreservation.googleapis.com/v1/projects/{}/locations/{}/reservations/{}
+google_bigquery_reservation_assignment_iam_member	//bigqueryreservation.googleapis.com/v1/projects/{}/locations/{}/reservations/{}/assignments/{}:getIamPolicy
 google_bigquery_reservation_capacity_commitment	//bigqueryreservation.googleapis.com/v1/projects/{}/locations/{}/capacityCommitments/{}
 google_bigquery_reservation_group	//bigqueryreservation.googleapis.com/v1/projects/{}/locations/{}/reservationGroups/{}
+google_bigquery_reservation_iam_member	//bigqueryreservation.googleapis.com/v1/projects/{}/locations/{}/reservations/{}:getIamPolicy
 google_bigtable_instance	//bigtableadmin.googleapis.com/v2/projects/{}/instances/{}
 google_bigtable_instance_app_profile	//bigtableadmin.googleapis.com/v2/projects/{}/instances/{}/appProfiles/{}
 google_bigtable_instance_cluster	//bigtableadmin.googleapis.com/v2/projects/{}/instances/{}/clusters/{}
 google_bigtable_instance_cluster_backup	//bigtableadmin.googleapis.com/v2/projects/{}/instances/{}/clusters/{}/backups/{}
+google_bigtable_instance_cluster_backup_iam_member	//bigtableadmin.googleapis.com/v2/projects/{}/instances/{}/clusters/{}/backups/{}:getIamPolicy
+google_bigtable_instance_iam_member	//bigtableadmin.googleapis.com/v2/projects/{}/instances/{}:getIamPolicy
 google_bigtable_instance_logical_view	//bigtableadmin.googleapis.com/v2/projects/{}/instances/{}/logicalViews/{}
+google_bigtable_instance_logical_view_iam_member	//bigtableadmin.googleapis.com/v2/projects/{}/instances/{}/logicalViews/{}:getIamPolicy
 google_bigtable_instance_materialized_view	//bigtableadmin.googleapis.com/v2/projects/{}/instances/{}/materializedViews/{}
+google_bigtable_instance_materialized_view_iam_member	//bigtableadmin.googleapis.com/v2/projects/{}/instances/{}/materializedViews/{}:getIamPolicy
 google_bigtable_instance_table	//bigtableadmin.googleapis.com/v2/projects/{}/instances/{}/tables/{}
 google_bigtable_instance_table_authorized_view	//bigtableadmin.googleapis.com/v2/projects/{}/instances/{}/tables/{}/authorizedViews/{}
+google_bigtable_instance_table_authorized_view_iam_member	//bigtableadmin.googleapis.com/v2/projects/{}/instances/{}/tables/{}/authorizedViews/{}:getIamPolicy
+google_bigtable_instance_table_iam_member	//bigtableadmin.googleapis.com/v2/projects/{}/instances/{}/tables/{}:getIamPolicy
 google_bigtable_instance_table_schema_bundle	//bigtableadmin.googleapis.com/v2/projects/{}/instances/{}/tables/{}/schemaBundles/{}
+google_bigtable_instance_table_schema_bundle_iam_member	//bigtableadmin.googleapis.com/v2/projects/{}/instances/{}/tables/{}/schemaBundles/{}:getIamPolicy
+google_billing_account_iam_member	//cloudbilling.googleapis.com/v1/billingAccounts/{}:getIamPolicy
 google_billing_budget	//billingbudgets.googleapis.com/v1/billingAccounts/{}/budgets/{}
 google_billing_budgets_v1beta1_budget	//billingbudgets.googleapis.com/v1beta1/billingAccounts/{}/budgets/{}
 google_billing_task_push_notification_config	//cloudbilling.googleapis.com/v1/tasks/{}/pushNotificationConfigs/{}	gone
 google_binary_authorization_attestor	//binaryauthorization.googleapis.com/v1/projects/{}/attestors/{}
+google_binary_authorization_attestor_iam_member	//binaryauthorization.googleapis.com/v1/projects/{}/attestors/{}:getIamPolicy
 google_binary_authorization_platform_policy	//binaryauthorization.googleapis.com/v1/projects/{}/platforms/{}/policies/{}
+google_binary_authorization_policy_iam_member	//binaryauthorization.googleapis.com/v1/projects/{}/policy:getIamPolicy
 google_binary_authorization_v1beta1_attestor	//binaryauthorization.googleapis.com/v1beta1/projects/{}/attestors/{}
+google_binary_authorization_v1beta1_attestor_iam_member	//binaryauthorization.googleapis.com/v1beta1/projects/{}/attestors/{}:getIamPolicy
+google_binary_authorization_v1beta1_policy_iam_member	//binaryauthorization.googleapis.com/v1beta1/projects/{}/policy:getIamPolicy
 google_blockchain_node_engine_blockchain_node	//blockchainnodeengine.googleapis.com/v1/projects/{}/locations/{}/blockchainNodes/{}
 google_certificate_manager_certificate	//certificatemanager.googleapis.com/v1/projects/{}/locations/{}/certificates/{}
 google_certificate_manager_certificate_issuance_config	//certificatemanager.googleapis.com/v1/projects/{}/locations/{}/certificateIssuanceConfigs/{}
@@ -233,6 +291,7 @@ google_cloud_asset_feed	//cloudasset.googleapis.com/v1/{}/{}/feeds/{}
 google_cloud_asset_saved_query	//cloudasset.googleapis.com/v1/{}/{}/savedQueries/{}
 google_cloud_build_bitbucket_server_config	//cloudbuild.googleapis.com/v1/projects/{}/locations/{}/bitbucketServerConfigs/{}
 google_cloud_build_connection	//cloudbuild.googleapis.com/v2/projects/{}/locations/{}/connections/{}
+google_cloud_build_connection_iam_member	//cloudbuild.googleapis.com/v2/projects/{}/locations/{}/connections/{}:getIamPolicy
 google_cloud_build_connection_repository	//cloudbuild.googleapis.com/v2/projects/{}/locations/{}/connections/{}/repositories/{}
 google_cloud_build_github_enterprise_config	//cloudbuild.googleapis.com/v1/projects/{}/githubEnterpriseConfigs/{}
 google_cloud_build_location_github_enterprise_config	//cloudbuild.googleapis.com/v1/projects/{}/locations/{}/githubEnterpriseConfigs/{}	place
@@ -246,13 +305,20 @@ google_cloud_channel_account_customer_repricing_config	//cloudchannel.googleapis
 google_cloud_controls_partner_customer	//cloudcontrolspartner.googleapis.com/v1/organizations/{}/locations/{}/customers/{}
 google_cloud_controls_partner_v1beta_customer	//cloudcontrolspartner.googleapis.com/v1beta/organizations/{}/locations/{}/customers/{}
 google_cloud_deploy_custom_target_type	//clouddeploy.googleapis.com/v1/projects/{}/locations/{}/customTargetTypes/{}
+google_cloud_deploy_custom_target_type_iam_member	//clouddeploy.googleapis.com/v1/projects/{}/locations/{}/customTargetTypes/{}:getIamPolicy
 google_cloud_deploy_delivery_pipeline	//clouddeploy.googleapis.com/v1/projects/{}/locations/{}/deliveryPipelines/{}
 google_cloud_deploy_delivery_pipeline_automation	//clouddeploy.googleapis.com/v1/projects/{}/locations/{}/deliveryPipelines/{}/automations/{}
+google_cloud_deploy_delivery_pipeline_iam_member	//clouddeploy.googleapis.com/v1/projects/{}/locations/{}/deliveryPipelines/{}:getIamPolicy
 google_cloud_deploy_policy	//clouddeploy.googleapis.com/v1/projects/{}/locations/{}/deployPolicies/{}
+google_cloud_deploy_policy_iam_member	//clouddeploy.googleapis.com/v1/projects/{}/locations/{}/deployPolicies/{}:getIamPolicy
 google_cloud_deploy_target	//clouddeploy.googleapis.com/v1/projects/{}/locations/{}/targets/{}
+google_cloud_deploy_target_iam_member	//clouddeploy.googleapis.com/v1/projects/{}/locations/{}/targets/{}:getIamPolicy
 google_cloud_function	//cloudfunctions.googleapis.com/v2/projects/{}/locations/{}/functions/{}
+google_cloud_function_iam_member	//cloudfunctions.googleapis.com/v2/projects/{}/locations/{}/functions/{}:getIamPolicy
 google_cloud_functions_v2alpha_function	//cloudfunctions.googleapis.com/v2alpha/projects/{}/locations/{}/functions/{}
+google_cloud_functions_v2alpha_function_iam_member	//cloudfunctions.googleapis.com/v2alpha/projects/{}/locations/{}/functions/{}:getIamPolicy
 google_cloud_functions_v2beta_function	//cloudfunctions.googleapis.com/v2beta/projects/{}/locations/{}/functions/{}
+google_cloud_functions_v2beta_function_iam_member	//cloudfunctions.googleapis.com/v2beta/projects/{}/locations/{}/functions/{}:getIamPolicy
 google_cloud_identity_allowlisted_domain	//cloudidentity.googleapis.com/v1/allowlistedDomains/{}
 google_cloud_identity_device	//cloudidentity.googleapis.com/v1/devices/{}
 google_cloud_identity_group	//cloudidentity.googleapis.com/v1/groups/{}
@@ -279,10 +345,13 @@ google_cloud_scheduler_v1beta1_job	//cloudscheduler.googleapis.com/v1beta1/proje
 google_cloud_support_event_subscription	//cloudsupport.googleapis.com/v2/organizations/{}/supportEventSubscriptions/{}
 google_cloud_support_v2beta_support_event_subscription	//cloudsupport.googleapis.com/v2beta/organizations/{}/supportEventSubscriptions/{}
 google_cloud_tasks_queue	//cloudtasks.googleapis.com/v2/projects/{}/locations/{}/queues/{}
+google_cloud_tasks_queue_iam_member	//cloudtasks.googleapis.com/v2/projects/{}/locations/{}/queues/{}:getIamPolicy
 google_cloud_tasks_queue_task	//cloudtasks.googleapis.com/v2/projects/{}/locations/{}/queues/{}/tasks/{}
 google_cloud_tasks_v2beta2_queue	//cloudtasks.googleapis.com/v2beta2/projects/{}/locations/{}/queues/{}
+google_cloud_tasks_v2beta2_queue_iam_member	//cloudtasks.googleapis.com/v2beta2/projects/{}/locations/{}/queues/{}:getIamPolicy
 google_cloud_tasks_v2beta2_queue_task	//cloudtasks.googleapis.com/v2beta2/projects/{}/locations/{}/queues/{}/tasks/{}
 google_cloud_tasks_v2beta3_queue	//cloudtasks.googleapis.com/v2beta3/projects/{}/locations/{}/queues/{}
+google_cloud_tasks_v2beta3_queue_iam_member	//cloudtasks.googleapis.com/v2beta3/projects/{}/locations/{}/queues/{}:getIamPolicy
 google_cloud_tasks_v2beta3_queue_task	//cloudtasks.googleapis.com/v2beta3/projects/{}/locations/{}/queues/{}/tasks/{}
 google_composer_environment	//composer.googleapis.com/v1/projects/{}/locations/{}/environments/{}
 google_composer_environment_user_workloads_config_map	//composer.googleapis.com/v1/projects/{}/locations/{}/environments/{}/userWorkloadsConfigMaps/{}
@@ -295,15 +364,19 @@ google_compute_alpha_accelerator_pod_controller	//compute.googleapis.com/compute
 google_compute_alpha_address	//compute.googleapis.com/compute/alpha/projects/{}/regions/{}/addresses/{}
 google_compute_alpha_autoscaler	//compute.googleapis.com/compute/alpha/projects/{}/zones/{}/autoscalers/{}
 google_compute_alpha_backend_bucket	//compute.googleapis.com/compute/alpha/projects/{}/global/backendBuckets/{}
+google_compute_alpha_backend_bucket_iam_member	//compute.googleapis.com/compute/alpha/projects/{}/global/backendBuckets/{}/getIamPolicy
 google_compute_alpha_backend_service	//compute.googleapis.com/compute/alpha/projects/{}/global/backendServices/{}
+google_compute_alpha_backend_service_iam_member	//compute.googleapis.com/compute/alpha/projects/{}/global/backendServices/{}/getIamPolicy
 google_compute_alpha_composite_health_check	//compute.googleapis.com/compute/alpha/projects/{}/regions/{}/compositeHealthChecks/{}
 google_compute_alpha_cross_site_network	//compute.googleapis.com/compute/alpha/projects/{}/global/crossSiteNetworks/{}
 google_compute_alpha_cross_site_network_wire_group	//compute.googleapis.com/compute/alpha/projects/{}/global/crossSiteNetworks/{}/wireGroups/{}
 google_compute_alpha_dhcp_options_config	//compute.googleapis.com/compute/alpha/projects/{}/regions/{}/dhcpOptionsConfigs/{}
 google_compute_alpha_disk	//compute.googleapis.com/compute/alpha/projects/{}/zones/{}/disks/{}
+google_compute_alpha_disk_iam_member	//compute.googleapis.com/compute/alpha/projects/{}/zones/{}/disks/{}/getIamPolicy
 google_compute_alpha_external_vpn_gateway	//compute.googleapis.com/compute/alpha/projects/{}/global/externalVpnGateways/{}
 google_compute_alpha_firewall	//compute.googleapis.com/compute/alpha/projects/{}/global/firewalls/{}
 google_compute_alpha_firewall_policy	//compute.googleapis.com/compute/alpha/locations/global/firewallPolicies/{}
+google_compute_alpha_firewall_policy_iam_member	//compute.googleapis.com/compute/alpha/locations/global/firewallPolicies/{}/getIamPolicy
 google_compute_alpha_folder_vm_extension_policy	//compute.googleapis.com/compute/alpha/folders/{}/global/vmExtensionPolicies/{}	place
 google_compute_alpha_folder_zone_vm_extension_policy	//compute.googleapis.com/compute/alpha/folders/{}/zones/{}/vmExtensionPolicies/{}	place
 google_compute_alpha_forwarding_rule	//compute.googleapis.com/compute/alpha/projects/{}/regions/{}/forwardingRules/{}
@@ -322,28 +395,44 @@ google_compute_alpha_health_source	//compute.googleapis.com/compute/alpha/projec
 google_compute_alpha_http_health_check	//compute.googleapis.com/compute/alpha/projects/{}/global/httpHealthChecks/{}
 google_compute_alpha_https_health_check	//compute.googleapis.com/compute/alpha/projects/{}/global/httpsHealthChecks/{}
 google_compute_alpha_image	//compute.googleapis.com/compute/alpha/projects/{}/global/images/{}
+google_compute_alpha_image_iam_member	//compute.googleapis.com/compute/alpha/projects/{}/global/images/{}/getIamPolicy
 google_compute_alpha_instance	//compute.googleapis.com/compute/alpha/projects/{}/zones/{}/instances/{}
 google_compute_alpha_instance_group	//compute.googleapis.com/compute/alpha/projects/{}/zones/{}/instanceGroups/{}
 google_compute_alpha_instance_group_manager	//compute.googleapis.com/compute/alpha/projects/{}/zones/{}/instanceGroupManagers/{}
 google_compute_alpha_instance_group_manager_resize_request	//compute.googleapis.com/compute/alpha/projects/{}/zones/{}/instanceGroupManagers/{}/resizeRequests/{}
+google_compute_alpha_instance_iam_member	//compute.googleapis.com/compute/alpha/projects/{}/zones/{}/instances/{}/getIamPolicy
 google_compute_alpha_instance_template	//compute.googleapis.com/compute/alpha/projects/{}/global/instanceTemplates/{}
+google_compute_alpha_instance_template_iam_member	//compute.googleapis.com/compute/alpha/projects/{}/global/instanceTemplates/{}/getIamPolicy
 google_compute_alpha_instant_snapshot	//compute.googleapis.com/compute/alpha/projects/{}/zones/{}/instantSnapshots/{}
 google_compute_alpha_instant_snapshot_group	//compute.googleapis.com/compute/alpha/projects/{}/zones/{}/instantSnapshotGroups/{}
+google_compute_alpha_instant_snapshot_group_iam_member	//compute.googleapis.com/compute/alpha/projects/{}/zones/{}/instantSnapshotGroups/{}/getIamPolicy
+google_compute_alpha_instant_snapshot_iam_member	//compute.googleapis.com/compute/alpha/projects/{}/zones/{}/instantSnapshots/{}/getIamPolicy
 google_compute_alpha_interconnect	//compute.googleapis.com/compute/alpha/projects/{}/global/interconnects/{}
 google_compute_alpha_interconnect_attachment	//compute.googleapis.com/compute/alpha/projects/{}/regions/{}/interconnectAttachments/{}
 google_compute_alpha_interconnect_attachment_group	//compute.googleapis.com/compute/alpha/projects/{}/global/interconnectAttachmentGroups/{}
+google_compute_alpha_interconnect_attachment_group_iam_member	//compute.googleapis.com/compute/alpha/projects/{}/global/interconnectAttachmentGroups/{}/getIamPolicy
+google_compute_alpha_interconnect_attachment_iam_member	//compute.googleapis.com/compute/alpha/projects/{}/regions/{}/interconnectAttachments/{}/getIamPolicy
 google_compute_alpha_interconnect_group	//compute.googleapis.com/compute/alpha/projects/{}/global/interconnectGroups/{}
+google_compute_alpha_interconnect_group_iam_member	//compute.googleapis.com/compute/alpha/projects/{}/global/interconnectGroups/{}/getIamPolicy
+google_compute_alpha_interconnect_iam_member	//compute.googleapis.com/compute/alpha/projects/{}/global/interconnects/{}/getIamPolicy
 google_compute_alpha_license	//compute.googleapis.com/compute/alpha/projects/{}/global/licenses/{}
+google_compute_alpha_license_code_iam_member	//compute.googleapis.com/compute/alpha/projects/{}/global/licenseCodes/{}/getIamPolicy
+google_compute_alpha_license_iam_member	//compute.googleapis.com/compute/alpha/projects/{}/global/licenses/{}/getIamPolicy
 google_compute_alpha_machine_image	//compute.googleapis.com/compute/alpha/projects/{}/global/machineImages/{}
+google_compute_alpha_machine_image_iam_member	//compute.googleapis.com/compute/alpha/projects/{}/global/machineImages/{}/getIamPolicy
 google_compute_alpha_multi_mig	//compute.googleapis.com/compute/alpha/projects/{}/regions/{}/multiMigs/{}
 google_compute_alpha_network	//compute.googleapis.com/compute/alpha/projects/{}/global/networks/{}
 google_compute_alpha_network_attachment	//compute.googleapis.com/compute/alpha/projects/{}/regions/{}/networkAttachments/{}
+google_compute_alpha_network_attachment_iam_member	//compute.googleapis.com/compute/alpha/projects/{}/regions/{}/networkAttachments/{}/getIamPolicy
 google_compute_alpha_network_edge_security_service	//compute.googleapis.com/compute/alpha/projects/{}/regions/{}/networkEdgeSecurityServices/{}
 google_compute_alpha_network_endpoint_group	//compute.googleapis.com/compute/alpha/projects/{}/zones/{}/networkEndpointGroups/{}
 google_compute_alpha_network_firewall_policy	//compute.googleapis.com/compute/alpha/projects/{}/global/firewallPolicies/{}	trap
+google_compute_alpha_network_firewall_policy_iam_member	//compute.googleapis.com/compute/alpha/projects/{}/global/firewallPolicies/{}/getIamPolicy
 google_compute_alpha_network_policy	//compute.googleapis.com/compute/alpha/projects/{}/regions/{}/networkPolicies/{}
 google_compute_alpha_node_group	//compute.googleapis.com/compute/alpha/projects/{}/zones/{}/nodeGroups/{}
+google_compute_alpha_node_group_iam_member	//compute.googleapis.com/compute/alpha/projects/{}/zones/{}/nodeGroups/{}/getIamPolicy
 google_compute_alpha_node_template	//compute.googleapis.com/compute/alpha/projects/{}/regions/{}/nodeTemplates/{}
+google_compute_alpha_node_template_iam_member	//compute.googleapis.com/compute/alpha/projects/{}/regions/{}/nodeTemplates/{}/getIamPolicy
 google_compute_alpha_notification_endpoint	//compute.googleapis.com/compute/alpha/projects/{}/regions/{}/notificationEndpoints/{}
 google_compute_alpha_organization_rollout_plan	//compute.googleapis.com/compute/alpha/organizations/{}/global/rolloutPlans/{}	place
 google_compute_alpha_organization_security_policy	//compute.googleapis.com/compute/alpha/locations/global/securityPolicies/{}	known
@@ -353,39 +442,57 @@ google_compute_alpha_packet_mirroring	//compute.googleapis.com/compute/alpha/pro
 google_compute_alpha_public_advertised_prefix	//compute.googleapis.com/compute/alpha/projects/{}/global/publicAdvertisedPrefixes/{}
 google_compute_alpha_public_delegated_prefix	//compute.googleapis.com/compute/alpha/projects/{}/regions/{}/publicDelegatedPrefixes/{}
 google_compute_alpha_queued_resource	//compute.googleapis.com/compute/alpha/projects/{}/zones/{}/queuedResources/{}
+google_compute_alpha_recoverable_snapshot_iam_member	//compute.googleapis.com/compute/alpha/projects/{}/global/recoverableSnapshots/{}/getIamPolicy
 google_compute_alpha_region_autoscaler	//compute.googleapis.com/compute/alpha/projects/{}/regions/{}/autoscalers/{}	place
 google_compute_alpha_region_backend_bucket	//compute.googleapis.com/compute/alpha/projects/{}/regions/{}/backendBuckets/{}	place
+google_compute_alpha_region_backend_bucket_iam_member	//compute.googleapis.com/compute/alpha/projects/{}/regions/{}/backendBuckets/{}/getIamPolicy
 google_compute_alpha_region_backend_service	//compute.googleapis.com/compute/alpha/projects/{}/regions/{}/backendServices/{}	place
+google_compute_alpha_region_backend_service_iam_member	//compute.googleapis.com/compute/alpha/projects/{}/regions/{}/backendServices/{}/getIamPolicy
 google_compute_alpha_region_disk	//compute.googleapis.com/compute/alpha/projects/{}/regions/{}/disks/{}	place
+google_compute_alpha_region_disk_iam_member	//compute.googleapis.com/compute/alpha/projects/{}/regions/{}/disks/{}/getIamPolicy
 google_compute_alpha_region_health_check	//compute.googleapis.com/compute/alpha/projects/{}/regions/{}/healthChecks/{}	place
 google_compute_alpha_region_instance_group_manager	//compute.googleapis.com/compute/alpha/projects/{}/regions/{}/instanceGroupManagers/{}	place
 google_compute_alpha_region_instance_group_manager_resize_request	//compute.googleapis.com/compute/alpha/projects/{}/regions/{}/instanceGroupManagers/{}/resizeRequests/{}	place
 google_compute_alpha_region_instance_template	//compute.googleapis.com/compute/alpha/projects/{}/regions/{}/instanceTemplates/{}	place
 google_compute_alpha_region_instant_snapshot	//compute.googleapis.com/compute/alpha/projects/{}/regions/{}/instantSnapshots/{}	place
 google_compute_alpha_region_instant_snapshot_group	//compute.googleapis.com/compute/alpha/projects/{}/regions/{}/instantSnapshotGroups/{}	place
+google_compute_alpha_region_instant_snapshot_group_iam_member	//compute.googleapis.com/compute/alpha/projects/{}/regions/{}/instantSnapshotGroups/{}/getIamPolicy
+google_compute_alpha_region_instant_snapshot_iam_member	//compute.googleapis.com/compute/alpha/projects/{}/regions/{}/instantSnapshots/{}/getIamPolicy
 google_compute_alpha_region_network_endpoint_group	//compute.googleapis.com/compute/alpha/projects/{}/regions/{}/networkEndpointGroups/{}	place
 google_compute_alpha_region_network_firewall_policy	//compute.googleapis.com/compute/alpha/projects/{}/regions/{}/firewallPolicies/{}	trap
+google_compute_alpha_region_network_firewall_policy_iam_member	//compute.googleapis.com/compute/alpha/projects/{}/regions/{}/firewallPolicies/{}/getIamPolicy
+google_compute_alpha_region_recoverable_snapshot_iam_member	//compute.googleapis.com/compute/alpha/projects/{}/regions/{}/recoverableSnapshots/{}/getIamPolicy	version
 google_compute_alpha_region_security_policy	//compute.googleapis.com/compute/alpha/projects/{}/regions/{}/securityPolicies/{}	place
 google_compute_alpha_region_snapshot	//compute.googleapis.com/compute/alpha/projects/{}/regions/{}/snapshots/{}	place
+google_compute_alpha_region_snapshot_iam_member	//compute.googleapis.com/compute/alpha/projects/{}/regions/{}/snapshots/{}/getIamPolicy
 google_compute_alpha_region_ssl_certificate	//compute.googleapis.com/compute/alpha/projects/{}/regions/{}/sslCertificates/{}	place
 google_compute_alpha_region_ssl_policy	//compute.googleapis.com/compute/alpha/projects/{}/regions/{}/sslPolicies/{}	place
+google_compute_alpha_region_ssl_policy_iam_member	//compute.googleapis.com/compute/alpha/projects/{}/regions/{}/sslPolicies/{}/getIamPolicy
 google_compute_alpha_region_target_http_proxy	//compute.googleapis.com/compute/alpha/projects/{}/regions/{}/targetHttpProxies/{}	place
 google_compute_alpha_region_target_https_proxy	//compute.googleapis.com/compute/alpha/projects/{}/regions/{}/targetHttpsProxies/{}	place
 google_compute_alpha_region_target_tcp_proxy	//compute.googleapis.com/compute/alpha/projects/{}/regions/{}/targetTcpProxies/{}	place
 google_compute_alpha_region_url_map	//compute.googleapis.com/compute/alpha/projects/{}/regions/{}/urlMaps/{}	place
 google_compute_alpha_reservation	//compute.googleapis.com/compute/alpha/projects/{}/zones/{}/reservations/{}
+google_compute_alpha_reservation_iam_member	//compute.googleapis.com/compute/alpha/projects/{}/zones/{}/reservations/{}/getIamPolicy
 google_compute_alpha_resource_policy	//compute.googleapis.com/compute/alpha/projects/{}/regions/{}/resourcePolicies/{}
+google_compute_alpha_resource_policy_iam_member	//compute.googleapis.com/compute/alpha/projects/{}/regions/{}/resourcePolicies/{}/getIamPolicy
 google_compute_alpha_rollout_plan	//compute.googleapis.com/compute/alpha/projects/{}/global/rolloutPlans/{}
 google_compute_alpha_route	//compute.googleapis.com/compute/alpha/projects/{}/global/routes/{}
 google_compute_alpha_router	//compute.googleapis.com/compute/alpha/projects/{}/regions/{}/routers/{}
 google_compute_alpha_security_policy	//compute.googleapis.com/compute/alpha/projects/{}/global/securityPolicies/{}
 google_compute_alpha_service_attachment	//compute.googleapis.com/compute/alpha/projects/{}/regions/{}/serviceAttachments/{}
+google_compute_alpha_service_attachment_iam_member	//compute.googleapis.com/compute/alpha/projects/{}/regions/{}/serviceAttachments/{}/getIamPolicy
 google_compute_alpha_snapshot	//compute.googleapis.com/compute/alpha/projects/{}/global/snapshots/{}
 google_compute_alpha_snapshot_group	//compute.googleapis.com/compute/alpha/projects/{}/global/snapshotGroups/{}
+google_compute_alpha_snapshot_group_iam_member	//compute.googleapis.com/compute/alpha/projects/{}/global/snapshotGroups/{}/getIamPolicy
+google_compute_alpha_snapshot_iam_member	//compute.googleapis.com/compute/alpha/projects/{}/global/snapshots/{}/getIamPolicy
 google_compute_alpha_ssl_certificate	//compute.googleapis.com/compute/alpha/projects/{}/global/sslCertificates/{}
 google_compute_alpha_ssl_policy	//compute.googleapis.com/compute/alpha/projects/{}/global/sslPolicies/{}
+google_compute_alpha_ssl_policy_iam_member	//compute.googleapis.com/compute/alpha/projects/{}/global/sslPolicies/{}/getIamPolicy
 google_compute_alpha_storage_pool	//compute.googleapis.com/compute/alpha/projects/{}/zones/{}/storagePools/{}
+google_compute_alpha_storage_pool_iam_member	//compute.googleapis.com/compute/alpha/projects/{}/zones/{}/storagePools/{}/getIamPolicy
 google_compute_alpha_subnetwork	//compute.googleapis.com/compute/alpha/projects/{}/regions/{}/subnetworks/{}
+google_compute_alpha_subnetwork_iam_member	//compute.googleapis.com/compute/alpha/projects/{}/regions/{}/subnetworks/{}/getIamPolicy
 google_compute_alpha_target_grpc_proxy	//compute.googleapis.com/compute/alpha/projects/{}/global/targetGrpcProxies/{}
 google_compute_alpha_target_http_proxy	//compute.googleapis.com/compute/alpha/projects/{}/global/targetHttpProxies/{}
 google_compute_alpha_target_https_proxy	//compute.googleapis.com/compute/alpha/projects/{}/global/targetHttpsProxies/{}
@@ -399,19 +506,25 @@ google_compute_alpha_vm_extension_policy	//compute.googleapis.com/compute/alpha/
 google_compute_alpha_vpn_tunnel	//compute.googleapis.com/compute/alpha/projects/{}/regions/{}/vpnTunnels/{}
 google_compute_autoscaler	//compute.googleapis.com/compute/v1/projects/{}/zones/{}/autoscalers/{}
 google_compute_backend_bucket	//compute.googleapis.com/compute/v1/projects/{}/global/backendBuckets/{}
+google_compute_backend_bucket_iam_member	//compute.googleapis.com/compute/v1/projects/{}/global/backendBuckets/{}/getIamPolicy
 google_compute_backend_service	//compute.googleapis.com/compute/v1/projects/{}/global/backendServices/{}
+google_compute_backend_service_iam_member	//compute.googleapis.com/compute/v1/projects/{}/global/backendServices/{}/getIamPolicy
 google_compute_beta_address	//compute.googleapis.com/compute/beta/projects/{}/regions/{}/addresses/{}
 google_compute_beta_autoscaler	//compute.googleapis.com/compute/beta/projects/{}/zones/{}/autoscalers/{}
 google_compute_beta_backend_bucket	//compute.googleapis.com/compute/beta/projects/{}/global/backendBuckets/{}
+google_compute_beta_backend_bucket_iam_member	//compute.googleapis.com/compute/beta/projects/{}/global/backendBuckets/{}/getIamPolicy
 google_compute_beta_backend_service	//compute.googleapis.com/compute/beta/projects/{}/global/backendServices/{}
+google_compute_beta_backend_service_iam_member	//compute.googleapis.com/compute/beta/projects/{}/global/backendServices/{}/getIamPolicy
 google_compute_beta_composite_health_check	//compute.googleapis.com/compute/beta/projects/{}/regions/{}/compositeHealthChecks/{}
 google_compute_beta_cross_site_network	//compute.googleapis.com/compute/beta/projects/{}/global/crossSiteNetworks/{}
 google_compute_beta_cross_site_network_wire_group	//compute.googleapis.com/compute/beta/projects/{}/global/crossSiteNetworks/{}/wireGroups/{}
 google_compute_beta_dhcp_options_config	//compute.googleapis.com/compute/beta/projects/{}/regions/{}/dhcpOptionsConfigs/{}
 google_compute_beta_disk	//compute.googleapis.com/compute/beta/projects/{}/zones/{}/disks/{}
+google_compute_beta_disk_iam_member	//compute.googleapis.com/compute/beta/projects/{}/zones/{}/disks/{}/getIamPolicy
 google_compute_beta_external_vpn_gateway	//compute.googleapis.com/compute/beta/projects/{}/global/externalVpnGateways/{}
 google_compute_beta_firewall	//compute.googleapis.com/compute/beta/projects/{}/global/firewalls/{}
 google_compute_beta_firewall_policy	//compute.googleapis.com/compute/beta/locations/global/firewallPolicies/{}
+google_compute_beta_firewall_policy_iam_member	//compute.googleapis.com/compute/beta/locations/global/firewallPolicies/{}/getIamPolicy
 google_compute_beta_forwarding_rule	//compute.googleapis.com/compute/beta/projects/{}/regions/{}/forwardingRules/{}
 google_compute_beta_future_reservation	//compute.googleapis.com/compute/beta/projects/{}/zones/{}/futureReservations/{}
 google_compute_beta_global_address	//compute.googleapis.com/compute/beta/projects/{}/global/addresses/{}	place
@@ -427,67 +540,100 @@ google_compute_beta_health_source	//compute.googleapis.com/compute/beta/projects
 google_compute_beta_http_health_check	//compute.googleapis.com/compute/beta/projects/{}/global/httpHealthChecks/{}
 google_compute_beta_https_health_check	//compute.googleapis.com/compute/beta/projects/{}/global/httpsHealthChecks/{}
 google_compute_beta_image	//compute.googleapis.com/compute/beta/projects/{}/global/images/{}
+google_compute_beta_image_iam_member	//compute.googleapis.com/compute/beta/projects/{}/global/images/{}/getIamPolicy
 google_compute_beta_instance	//compute.googleapis.com/compute/beta/projects/{}/zones/{}/instances/{}
 google_compute_beta_instance_group	//compute.googleapis.com/compute/beta/projects/{}/zones/{}/instanceGroups/{}
 google_compute_beta_instance_group_manager	//compute.googleapis.com/compute/beta/projects/{}/zones/{}/instanceGroupManagers/{}
 google_compute_beta_instance_group_manager_resize_request	//compute.googleapis.com/compute/beta/projects/{}/zones/{}/instanceGroupManagers/{}/resizeRequests/{}
+google_compute_beta_instance_iam_member	//compute.googleapis.com/compute/beta/projects/{}/zones/{}/instances/{}/getIamPolicy
 google_compute_beta_instance_template	//compute.googleapis.com/compute/beta/projects/{}/global/instanceTemplates/{}
+google_compute_beta_instance_template_iam_member	//compute.googleapis.com/compute/beta/projects/{}/global/instanceTemplates/{}/getIamPolicy
 google_compute_beta_instant_snapshot	//compute.googleapis.com/compute/beta/projects/{}/zones/{}/instantSnapshots/{}
 google_compute_beta_instant_snapshot_group	//compute.googleapis.com/compute/beta/projects/{}/zones/{}/instantSnapshotGroups/{}
+google_compute_beta_instant_snapshot_group_iam_member	//compute.googleapis.com/compute/beta/projects/{}/zones/{}/instantSnapshotGroups/{}/getIamPolicy
+google_compute_beta_instant_snapshot_iam_member	//compute.googleapis.com/compute/beta/projects/{}/zones/{}/instantSnapshots/{}/getIamPolicy
 google_compute_beta_interconnect	//compute.googleapis.com/compute/beta/projects/{}/global/interconnects/{}
 google_compute_beta_interconnect_attachment	//compute.googleapis.com/compute/beta/projects/{}/regions/{}/interconnectAttachments/{}
 google_compute_beta_interconnect_attachment_group	//compute.googleapis.com/compute/beta/projects/{}/global/interconnectAttachmentGroups/{}
+google_compute_beta_interconnect_attachment_group_iam_member	//compute.googleapis.com/compute/beta/projects/{}/global/interconnectAttachmentGroups/{}/getIamPolicy
 google_compute_beta_interconnect_group	//compute.googleapis.com/compute/beta/projects/{}/global/interconnectGroups/{}
+google_compute_beta_interconnect_group_iam_member	//compute.googleapis.com/compute/beta/projects/{}/global/interconnectGroups/{}/getIamPolicy
 google_compute_beta_license	//compute.googleapis.com/compute/beta/projects/{}/global/licenses/{}
+google_compute_beta_license_code_iam_member	//compute.googleapis.com/compute/beta/projects/{}/global/licenseCodes/{}/getIamPolicy
+google_compute_beta_license_iam_member	//compute.googleapis.com/compute/beta/projects/{}/global/licenses/{}/getIamPolicy
 google_compute_beta_machine_image	//compute.googleapis.com/compute/beta/projects/{}/global/machineImages/{}
+google_compute_beta_machine_image_iam_member	//compute.googleapis.com/compute/beta/projects/{}/global/machineImages/{}/getIamPolicy
 google_compute_beta_multi_mig	//compute.googleapis.com/compute/beta/projects/{}/regions/{}/multiMigs/{}
 google_compute_beta_network	//compute.googleapis.com/compute/beta/projects/{}/global/networks/{}
 google_compute_beta_network_attachment	//compute.googleapis.com/compute/beta/projects/{}/regions/{}/networkAttachments/{}
+google_compute_beta_network_attachment_iam_member	//compute.googleapis.com/compute/beta/projects/{}/regions/{}/networkAttachments/{}/getIamPolicy
 google_compute_beta_network_edge_security_service	//compute.googleapis.com/compute/beta/projects/{}/regions/{}/networkEdgeSecurityServices/{}
 google_compute_beta_network_endpoint_group	//compute.googleapis.com/compute/beta/projects/{}/zones/{}/networkEndpointGroups/{}
 google_compute_beta_network_firewall_policy	//compute.googleapis.com/compute/beta/projects/{}/global/firewallPolicies/{}	trap
+google_compute_beta_network_firewall_policy_iam_member	//compute.googleapis.com/compute/beta/projects/{}/global/firewallPolicies/{}/getIamPolicy
 google_compute_beta_network_policy	//compute.googleapis.com/compute/beta/projects/{}/regions/{}/networkPolicies/{}
 google_compute_beta_node_group	//compute.googleapis.com/compute/beta/projects/{}/zones/{}/nodeGroups/{}
+google_compute_beta_node_group_iam_member	//compute.googleapis.com/compute/beta/projects/{}/zones/{}/nodeGroups/{}/getIamPolicy
 google_compute_beta_node_template	//compute.googleapis.com/compute/beta/projects/{}/regions/{}/nodeTemplates/{}
+google_compute_beta_node_template_iam_member	//compute.googleapis.com/compute/beta/projects/{}/regions/{}/nodeTemplates/{}/getIamPolicy
 google_compute_beta_notification_endpoint	//compute.googleapis.com/compute/beta/projects/{}/regions/{}/notificationEndpoints/{}
 google_compute_beta_organization_rollout_plan	//compute.googleapis.com/compute/beta/organizations/{}/global/rolloutPlans/{}	place
 google_compute_beta_organization_security_policy	//compute.googleapis.com/compute/beta/locations/global/securityPolicies/{}	known
 google_compute_beta_packet_mirroring	//compute.googleapis.com/compute/beta/projects/{}/regions/{}/packetMirrorings/{}
 google_compute_beta_public_advertised_prefix	//compute.googleapis.com/compute/beta/projects/{}/global/publicAdvertisedPrefixes/{}
 google_compute_beta_public_delegated_prefix	//compute.googleapis.com/compute/beta/projects/{}/regions/{}/publicDelegatedPrefixes/{}
+google_compute_beta_recoverable_snapshot_iam_member	//compute.googleapis.com/compute/beta/projects/{}/global/recoverableSnapshots/{}/getIamPolicy
 google_compute_beta_region_autoscaler	//compute.googleapis.com/compute/beta/projects/{}/regions/{}/autoscalers/{}	place
 google_compute_beta_region_backend_bucket	//compute.googleapis.com/compute/beta/projects/{}/regions/{}/backendBuckets/{}	place
+google_compute_beta_region_backend_bucket_iam_member	//compute.googleapis.com/compute/beta/projects/{}/regions/{}/backendBuckets/{}/getIamPolicy
 google_compute_beta_region_backend_service	//compute.googleapis.com/compute/beta/projects/{}/regions/{}/backendServices/{}	place
+google_compute_beta_region_backend_service_iam_member	//compute.googleapis.com/compute/beta/projects/{}/regions/{}/backendServices/{}/getIamPolicy
 google_compute_beta_region_disk	//compute.googleapis.com/compute/beta/projects/{}/regions/{}/disks/{}	place
+google_compute_beta_region_disk_iam_member	//compute.googleapis.com/compute/beta/projects/{}/regions/{}/disks/{}/getIamPolicy
 google_compute_beta_region_health_check	//compute.googleapis.com/compute/beta/projects/{}/regions/{}/healthChecks/{}	place
 google_compute_beta_region_instance_group_manager	//compute.googleapis.com/compute/beta/projects/{}/regions/{}/instanceGroupManagers/{}	place
 google_compute_beta_region_instance_group_manager_resize_request	//compute.googleapis.com/compute/beta/projects/{}/regions/{}/instanceGroupManagers/{}/resizeRequests/{}	place
 google_compute_beta_region_instance_template	//compute.googleapis.com/compute/beta/projects/{}/regions/{}/instanceTemplates/{}	place
 google_compute_beta_region_instant_snapshot	//compute.googleapis.com/compute/beta/projects/{}/regions/{}/instantSnapshots/{}	place
 google_compute_beta_region_instant_snapshot_group	//compute.googleapis.com/compute/beta/projects/{}/regions/{}/instantSnapshotGroups/{}	place
+google_compute_beta_region_instant_snapshot_group_iam_member	//compute.googleapis.com/compute/beta/projects/{}/regions/{}/instantSnapshotGroups/{}/getIamPolicy
+google_compute_beta_region_instant_snapshot_iam_member	//compute.googleapis.com/compute/beta/projects/{}/regions/{}/instantSnapshots/{}/getIamPolicy
 google_compute_beta_region_network_endpoint_group	//compute.googleapis.com/compute/beta/projects/{}/regions/{}/networkEndpointGroups/{}	place
 google_compute_beta_region_network_firewall_policy	//compute.googleapis.com/compute/beta/projects/{}/regions/{}/firewallPolicies/{}	trap
+google_compute_beta_region_network_firewall_policy_iam_member	//compute.googleapis.com/compute/beta/projects/{}/regions/{}/firewallPolicies/{}/getIamPolicy
 google_compute_beta_region_security_policy	//compute.googleapis.com/compute/beta/projects/{}/regions/{}/securityPolicies/{}	place
 google_compute_beta_region_snapshot	//compute.googleapis.com/compute/beta/projects/{}/regions/{}/snapshots/{}	place
+google_compute_beta_region_snapshot_iam_member	//compute.googleapis.com/compute/beta/projects/{}/regions/{}/snapshots/{}/getIamPolicy
 google_compute_beta_region_ssl_certificate	//compute.googleapis.com/compute/beta/projects/{}/regions/{}/sslCertificates/{}	place
 google_compute_beta_region_ssl_policy	//compute.googleapis.com/compute/beta/projects/{}/regions/{}/sslPolicies/{}	place
+google_compute_beta_region_ssl_policy_iam_member	//compute.googleapis.com/compute/beta/projects/{}/regions/{}/sslPolicies/{}/getIamPolicy
 google_compute_beta_region_target_http_proxy	//compute.googleapis.com/compute/beta/projects/{}/regions/{}/targetHttpProxies/{}	place
 google_compute_beta_region_target_https_proxy	//compute.googleapis.com/compute/beta/projects/{}/regions/{}/targetHttpsProxies/{}	place
 google_compute_beta_region_target_tcp_proxy	//compute.googleapis.com/compute/beta/projects/{}/regions/{}/targetTcpProxies/{}	place
 google_compute_beta_region_url_map	//compute.googleapis.com/compute/beta/projects/{}/regions/{}/urlMaps/{}	place
 google_compute_beta_reservation	//compute.googleapis.com/compute/beta/projects/{}/zones/{}/reservations/{}
+google_compute_beta_reservation_block_iam_member	//compute.googleapis.com/compute/beta/projects/{}/zones/{}/reservations/{}/reservationBlocks/{}/getIamPolicy
+google_compute_beta_reservation_block_reservation_sub_block_iam_member	//compute.googleapis.com/compute/beta/projects/{}/zones/{}/reservations/{}/reservationBlocks/{}/reservationSubBlocks/{}/getIamPolicy
+google_compute_beta_reservation_iam_member	//compute.googleapis.com/compute/beta/projects/{}/zones/{}/reservations/{}/getIamPolicy
 google_compute_beta_resource_policy	//compute.googleapis.com/compute/beta/projects/{}/regions/{}/resourcePolicies/{}
+google_compute_beta_resource_policy_iam_member	//compute.googleapis.com/compute/beta/projects/{}/regions/{}/resourcePolicies/{}/getIamPolicy
 google_compute_beta_rollout_plan	//compute.googleapis.com/compute/beta/projects/{}/global/rolloutPlans/{}
 google_compute_beta_route	//compute.googleapis.com/compute/beta/projects/{}/global/routes/{}
 google_compute_beta_router	//compute.googleapis.com/compute/beta/projects/{}/regions/{}/routers/{}
 google_compute_beta_security_policy	//compute.googleapis.com/compute/beta/projects/{}/global/securityPolicies/{}
 google_compute_beta_service_attachment	//compute.googleapis.com/compute/beta/projects/{}/regions/{}/serviceAttachments/{}
+google_compute_beta_service_attachment_iam_member	//compute.googleapis.com/compute/beta/projects/{}/regions/{}/serviceAttachments/{}/getIamPolicy
 google_compute_beta_snapshot	//compute.googleapis.com/compute/beta/projects/{}/global/snapshots/{}
 google_compute_beta_snapshot_group	//compute.googleapis.com/compute/beta/projects/{}/global/snapshotGroups/{}
+google_compute_beta_snapshot_group_iam_member	//compute.googleapis.com/compute/beta/projects/{}/global/snapshotGroups/{}/getIamPolicy
+google_compute_beta_snapshot_iam_member	//compute.googleapis.com/compute/beta/projects/{}/global/snapshots/{}/getIamPolicy
 google_compute_beta_ssl_certificate	//compute.googleapis.com/compute/beta/projects/{}/global/sslCertificates/{}
 google_compute_beta_ssl_policy	//compute.googleapis.com/compute/beta/projects/{}/global/sslPolicies/{}
+google_compute_beta_ssl_policy_iam_member	//compute.googleapis.com/compute/beta/projects/{}/global/sslPolicies/{}/getIamPolicy
 google_compute_beta_storage_pool	//compute.googleapis.com/compute/beta/projects/{}/zones/{}/storagePools/{}
+google_compute_beta_storage_pool_iam_member	//compute.googleapis.com/compute/beta/projects/{}/zones/{}/storagePools/{}/getIamPolicy
 google_compute_beta_subnetwork	//compute.googleapis.com/compute/beta/projects/{}/regions/{}/subnetworks/{}
+google_compute_beta_subnetwork_iam_member	//compute.googleapis.com/compute/beta/projects/{}/regions/{}/subnetworks/{}/getIamPolicy
 google_compute_beta_target_grpc_proxy	//compute.googleapis.com/compute/beta/projects/{}/global/targetGrpcProxies/{}
 google_compute_beta_target_http_proxy	//compute.googleapis.com/compute/beta/projects/{}/global/targetHttpProxies/{}
 google_compute_beta_target_https_proxy	//compute.googleapis.com/compute/beta/projects/{}/global/targetHttpsProxies/{}
@@ -503,9 +649,11 @@ google_compute_composite_health_check	//compute.googleapis.com/compute/v1/projec
 google_compute_cross_site_network	//compute.googleapis.com/compute/v1/projects/{}/global/crossSiteNetworks/{}
 google_compute_cross_site_network_wire_group	//compute.googleapis.com/compute/v1/projects/{}/global/crossSiteNetworks/{}/wireGroups/{}
 google_compute_disk	//compute.googleapis.com/compute/v1/projects/{}/zones/{}/disks/{}
+google_compute_disk_iam_member	//compute.googleapis.com/compute/v1/projects/{}/zones/{}/disks/{}/getIamPolicy
 google_compute_external_vpn_gateway	//compute.googleapis.com/compute/v1/projects/{}/global/externalVpnGateways/{}
 google_compute_firewall	//compute.googleapis.com/compute/v1/projects/{}/global/firewalls/{}
 google_compute_firewall_policy	//compute.googleapis.com/compute/v1/locations/global/firewallPolicies/{}
+google_compute_firewall_policy_iam_member	//compute.googleapis.com/compute/v1/locations/global/firewallPolicies/{}/getIamPolicy
 google_compute_forwarding_rule	//compute.googleapis.com/compute/v1/projects/{}/regions/{}/forwardingRules/{}
 google_compute_future_reservation	//compute.googleapis.com/compute/v1/projects/{}/zones/{}/futureReservations/{}
 google_compute_global_address	//compute.googleapis.com/compute/v1/projects/{}/global/addresses/{}	place
@@ -521,26 +669,40 @@ google_compute_health_source	//compute.googleapis.com/compute/v1/projects/{}/reg
 google_compute_http_health_check	//compute.googleapis.com/compute/v1/projects/{}/global/httpHealthChecks/{}
 google_compute_https_health_check	//compute.googleapis.com/compute/v1/projects/{}/global/httpsHealthChecks/{}
 google_compute_image	//compute.googleapis.com/compute/v1/projects/{}/global/images/{}
+google_compute_image_iam_member	//compute.googleapis.com/compute/v1/projects/{}/global/images/{}/getIamPolicy
 google_compute_instance	//compute.googleapis.com/compute/v1/projects/{}/zones/{}/instances/{}
 google_compute_instance_group	//compute.googleapis.com/compute/v1/projects/{}/zones/{}/instanceGroups/{}
 google_compute_instance_group_manager	//compute.googleapis.com/compute/v1/projects/{}/zones/{}/instanceGroupManagers/{}
 google_compute_instance_group_manager_resize_request	//compute.googleapis.com/compute/v1/projects/{}/zones/{}/instanceGroupManagers/{}/resizeRequests/{}
+google_compute_instance_iam_member	//compute.googleapis.com/compute/v1/projects/{}/zones/{}/instances/{}/getIamPolicy
 google_compute_instance_template	//compute.googleapis.com/compute/v1/projects/{}/global/instanceTemplates/{}
+google_compute_instance_template_iam_member	//compute.googleapis.com/compute/v1/projects/{}/global/instanceTemplates/{}/getIamPolicy
 google_compute_instant_snapshot	//compute.googleapis.com/compute/v1/projects/{}/zones/{}/instantSnapshots/{}
 google_compute_instant_snapshot_group	//compute.googleapis.com/compute/v1/projects/{}/zones/{}/instantSnapshotGroups/{}
+google_compute_instant_snapshot_group_iam_member	//compute.googleapis.com/compute/v1/projects/{}/zones/{}/instantSnapshotGroups/{}/getIamPolicy
+google_compute_instant_snapshot_iam_member	//compute.googleapis.com/compute/v1/projects/{}/zones/{}/instantSnapshots/{}/getIamPolicy
 google_compute_interconnect	//compute.googleapis.com/compute/v1/projects/{}/global/interconnects/{}
 google_compute_interconnect_attachment	//compute.googleapis.com/compute/v1/projects/{}/regions/{}/interconnectAttachments/{}
 google_compute_interconnect_attachment_group	//compute.googleapis.com/compute/v1/projects/{}/global/interconnectAttachmentGroups/{}
+google_compute_interconnect_attachment_group_iam_member	//compute.googleapis.com/compute/v1/projects/{}/global/interconnectAttachmentGroups/{}/getIamPolicy
 google_compute_interconnect_group	//compute.googleapis.com/compute/v1/projects/{}/global/interconnectGroups/{}
+google_compute_interconnect_group_iam_member	//compute.googleapis.com/compute/v1/projects/{}/global/interconnectGroups/{}/getIamPolicy
 google_compute_license	//compute.googleapis.com/compute/v1/projects/{}/global/licenses/{}
+google_compute_license_code_iam_member	//compute.googleapis.com/compute/v1/projects/{}/global/licenseCodes/{}/getIamPolicy
+google_compute_license_iam_member	//compute.googleapis.com/compute/v1/projects/{}/global/licenses/{}/getIamPolicy
 google_compute_machine_image	//compute.googleapis.com/compute/v1/projects/{}/global/machineImages/{}
+google_compute_machine_image_iam_member	//compute.googleapis.com/compute/v1/projects/{}/global/machineImages/{}/getIamPolicy
 google_compute_network	//compute.googleapis.com/compute/v1/projects/{}/global/networks/{}
 google_compute_network_attachment	//compute.googleapis.com/compute/v1/projects/{}/regions/{}/networkAttachments/{}
+google_compute_network_attachment_iam_member	//compute.googleapis.com/compute/v1/projects/{}/regions/{}/networkAttachments/{}/getIamPolicy
 google_compute_network_edge_security_service	//compute.googleapis.com/compute/v1/projects/{}/regions/{}/networkEdgeSecurityServices/{}
 google_compute_network_endpoint_group	//compute.googleapis.com/compute/v1/projects/{}/zones/{}/networkEndpointGroups/{}
 google_compute_network_firewall_policy	//compute.googleapis.com/compute/v1/projects/{}/global/firewallPolicies/{}	trap
+google_compute_network_firewall_policy_iam_member	//compute.googleapis.com/compute/v1/projects/{}/global/firewallPolicies/{}/getIamPolicy
 google_compute_node_group	//compute.googleapis.com/compute/v1/projects/{}/zones/{}/nodeGroups/{}
+google_compute_node_group_iam_member	//compute.googleapis.com/compute/v1/projects/{}/zones/{}/nodeGroups/{}/getIamPolicy
 google_compute_node_template	//compute.googleapis.com/compute/v1/projects/{}/regions/{}/nodeTemplates/{}
+google_compute_node_template_iam_member	//compute.googleapis.com/compute/v1/projects/{}/regions/{}/nodeTemplates/{}/getIamPolicy
 google_compute_notification_endpoint	//compute.googleapis.com/compute/v1/projects/{}/regions/{}/notificationEndpoints/{}
 google_compute_organization_security_policy	//compute.googleapis.com/compute/v1/locations/global/securityPolicies/{}	known
 google_compute_packet_mirroring	//compute.googleapis.com/compute/v1/projects/{}/regions/{}/packetMirrorings/{}
@@ -548,36 +710,53 @@ google_compute_public_advertised_prefix	//compute.googleapis.com/compute/v1/proj
 google_compute_public_delegated_prefix	//compute.googleapis.com/compute/v1/projects/{}/regions/{}/publicDelegatedPrefixes/{}
 google_compute_region_autoscaler	//compute.googleapis.com/compute/v1/projects/{}/regions/{}/autoscalers/{}	place
 google_compute_region_backend_bucket	//compute.googleapis.com/compute/v1/projects/{}/regions/{}/backendBuckets/{}	place
+google_compute_region_backend_bucket_iam_member	//compute.googleapis.com/compute/v1/projects/{}/regions/{}/backendBuckets/{}/getIamPolicy
 google_compute_region_backend_service	//compute.googleapis.com/compute/v1/projects/{}/regions/{}/backendServices/{}	place
+google_compute_region_backend_service_iam_member	//compute.googleapis.com/compute/v1/projects/{}/regions/{}/backendServices/{}/getIamPolicy
 google_compute_region_disk	//compute.googleapis.com/compute/v1/projects/{}/regions/{}/disks/{}	place
+google_compute_region_disk_iam_member	//compute.googleapis.com/compute/v1/projects/{}/regions/{}/disks/{}/getIamPolicy
 google_compute_region_health_check	//compute.googleapis.com/compute/v1/projects/{}/regions/{}/healthChecks/{}	place
 google_compute_region_instance_group_manager	//compute.googleapis.com/compute/v1/projects/{}/regions/{}/instanceGroupManagers/{}	place
 google_compute_region_instance_group_manager_resize_request	//compute.googleapis.com/compute/v1/projects/{}/regions/{}/instanceGroupManagers/{}/resizeRequests/{}	place
 google_compute_region_instance_template	//compute.googleapis.com/compute/v1/projects/{}/regions/{}/instanceTemplates/{}	place
 google_compute_region_instant_snapshot	//compute.googleapis.com/compute/v1/projects/{}/regions/{}/instantSnapshots/{}	place
 google_compute_region_instant_snapshot_group	//compute.googleapis.com/compute/v1/projects/{}/regions/{}/instantSnapshotGroups/{}	place
+google_compute_region_instant_snapshot_group_iam_member	//compute.googleapis.com/compute/v1/projects/{}/regions/{}/instantSnapshotGroups/{}/getIamPolicy
+google_compute_region_instant_snapshot_iam_member	//compute.googleapis.com/compute/v1/projects/{}/regions/{}/instantSnapshots/{}/getIamPolicy
 google_compute_region_network_endpoint_group	//compute.googleapis.com/compute/v1/projects/{}/regions/{}/networkEndpointGroups/{}	place
 google_compute_region_network_firewall_policy	//compute.googleapis.com/compute/v1/projects/{}/regions/{}/firewallPolicies/{}	trap
+google_compute_region_network_firewall_policy_iam_member	//compute.googleapis.com/compute/v1/projects/{}/regions/{}/firewallPolicies/{}/getIamPolicy
 google_compute_region_security_policy	//compute.googleapis.com/compute/v1/projects/{}/regions/{}/securityPolicies/{}	place
 google_compute_region_snapshot	//compute.googleapis.com/compute/v1/projects/{}/regions/{}/snapshots/{}	place
+google_compute_region_snapshot_iam_member	//compute.googleapis.com/compute/v1/projects/{}/regions/{}/snapshots/{}/getIamPolicy
 google_compute_region_ssl_certificate	//compute.googleapis.com/compute/v1/projects/{}/regions/{}/sslCertificates/{}	place
 google_compute_region_ssl_policy	//compute.googleapis.com/compute/v1/projects/{}/regions/{}/sslPolicies/{}	place
+google_compute_region_ssl_policy_iam_member	//compute.googleapis.com/compute/v1/projects/{}/regions/{}/sslPolicies/{}/getIamPolicy
 google_compute_region_target_http_proxy	//compute.googleapis.com/compute/v1/projects/{}/regions/{}/targetHttpProxies/{}	place
 google_compute_region_target_https_proxy	//compute.googleapis.com/compute/v1/projects/{}/regions/{}/targetHttpsProxies/{}	place
 google_compute_region_target_tcp_proxy	//compute.googleapis.com/compute/v1/projects/{}/regions/{}/targetTcpProxies/{}	place
 google_compute_region_url_map	//compute.googleapis.com/compute/v1/projects/{}/regions/{}/urlMaps/{}	place
 google_compute_reservation	//compute.googleapis.com/compute/v1/projects/{}/zones/{}/reservations/{}
+google_compute_reservation_block_iam_member	//compute.googleapis.com/compute/v1/projects/{}/zones/{}/reservations/{}/reservationBlocks/{}/getIamPolicy
+google_compute_reservation_block_reservation_sub_block_iam_member	//compute.googleapis.com/compute/v1/projects/{}/zones/{}/reservations/{}/reservationBlocks/{}/reservationSubBlocks/{}/getIamPolicy
+google_compute_reservation_iam_member	//compute.googleapis.com/compute/v1/projects/{}/zones/{}/reservations/{}/getIamPolicy
 google_compute_resource_policy	//compute.googleapis.com/compute/v1/projects/{}/regions/{}/resourcePolicies/{}
+google_compute_resource_policy_iam_member	//compute.googleapis.com/compute/v1/projects/{}/regions/{}/resourcePolicies/{}/getIamPolicy
 google_compute_rollout_plan	//compute.googleapis.com/compute/v1/projects/{}/global/rolloutPlans/{}
 google_compute_route	//compute.googleapis.com/compute/v1/projects/{}/global/routes/{}
 google_compute_router	//compute.googleapis.com/compute/v1/projects/{}/regions/{}/routers/{}
 google_compute_security_policy	//compute.googleapis.com/compute/v1/projects/{}/global/securityPolicies/{}
 google_compute_service_attachment	//compute.googleapis.com/compute/v1/projects/{}/regions/{}/serviceAttachments/{}
+google_compute_service_attachment_iam_member	//compute.googleapis.com/compute/v1/projects/{}/regions/{}/serviceAttachments/{}/getIamPolicy
 google_compute_snapshot	//compute.googleapis.com/compute/v1/projects/{}/global/snapshots/{}
+google_compute_snapshot_iam_member	//compute.googleapis.com/compute/v1/projects/{}/global/snapshots/{}/getIamPolicy
 google_compute_ssl_certificate	//compute.googleapis.com/compute/v1/projects/{}/global/sslCertificates/{}
 google_compute_ssl_policy	//compute.googleapis.com/compute/v1/projects/{}/global/sslPolicies/{}
+google_compute_ssl_policy_iam_member	//compute.googleapis.com/compute/v1/projects/{}/global/sslPolicies/{}/getIamPolicy
 google_compute_storage_pool	//compute.googleapis.com/compute/v1/projects/{}/zones/{}/storagePools/{}
+google_compute_storage_pool_iam_member	//compute.googleapis.com/compute/v1/projects/{}/zones/{}/storagePools/{}/getIamPolicy
 google_compute_subnetwork	//compute.googleapis.com/compute/v1/projects/{}/regions/{}/subnetworks/{}
+google_compute_subnetwork_iam_member	//compute.googleapis.com/compute/v1/projects/{}/regions/{}/subnetworks/{}/getIamPolicy
 google_compute_target_grpc_proxy	//compute.googleapis.com/compute/v1/projects/{}/global/targetGrpcProxies/{}
 google_compute_target_http_proxy	//compute.googleapis.com/compute/v1/projects/{}/global/targetHttpProxies/{}
 google_compute_target_https_proxy	//compute.googleapis.com/compute/v1/projects/{}/global/targetHttpsProxies/{}
@@ -592,9 +771,11 @@ google_compute_vpn_tunnel	//compute.googleapis.com/compute/v1/projects/{}/region
 google_connectors_connection	//connectors.googleapis.com/v1/projects/{}/locations/{}/connections/{}
 google_connectors_connection_end_user_authentication	//connectors.googleapis.com/v1/projects/{}/locations/{}/connections/{}/endUserAuthentications/{}
 google_connectors_connection_event_subscription	//connectors.googleapis.com/v1/projects/{}/locations/{}/connections/{}/eventSubscriptions/{}
+google_connectors_connection_iam_member	//connectors.googleapis.com/v1/projects/{}/locations/{}/connections/{}:getIamPolicy
 google_connectors_custom_connector	//connectors.googleapis.com/v1/projects/{}/locations/global/customConnectors/{}
 google_connectors_endpoint_attachment	//connectors.googleapis.com/v1/projects/{}/locations/{}/endpointAttachments/{}
 google_connectors_managed_zone	//connectors.googleapis.com/v1/projects/{}/locations/global/managedZones/{}
+google_connectors_provider_iam_member	//connectors.googleapis.com/v1/projects/{}/locations/{}/providers/{}:getIamPolicy
 google_contact_center_ai_platform_v1alpha1_contact_center	//contactcenteraiplatform.googleapis.com/v1alpha1/projects/{}/locations/{}/contactCenters/{}
 google_contact_center_insights_analysis_rule	//contactcenterinsights.googleapis.com/v1/projects/{}/locations/{}/analysisRules/{}
 google_contact_center_insights_assessment_rule	//contactcenterinsights.googleapis.com/v1/projects/{}/locations/{}/assessmentRules/{}
@@ -602,6 +783,7 @@ google_contact_center_insights_authorized_view_set	//contactcenterinsights.googl
 google_contact_center_insights_authorized_view_set_authorized_view	//contactcenterinsights.googleapis.com/v1/projects/{}/locations/{}/authorizedViewSets/{}/authorizedViews/{}
 google_contact_center_insights_authorized_view_set_authorized_view_conversation_assessment	//contactcenterinsights.googleapis.com/v1/projects/{}/locations/{}/authorizedViewSets/{}/authorizedViews/{}/conversations/{}/assessments/{}
 google_contact_center_insights_authorized_view_set_authorized_view_conversation_feedback_label	//contactcenterinsights.googleapis.com/v1/projects/{}/locations/{}/authorizedViewSets/{}/authorizedViews/{}/conversations/{}/feedbackLabels/{}
+google_contact_center_insights_authorized_view_set_authorized_view_iam_member	//contactcenterinsights.googleapis.com/v1/projects/{}/locations/{}/authorizedViewSets/{}/authorizedViews/{}:getIamPolicy
 google_contact_center_insights_auto_labeling_rule	//contactcenterinsights.googleapis.com/v1/projects/{}/locations/{}/autoLabelingRules/{}
 google_contact_center_insights_conversation	//contactcenterinsights.googleapis.com/v1/projects/{}/locations/{}/conversations/{}
 google_contact_center_insights_conversation_analysis	//contactcenterinsights.googleapis.com/v1/projects/{}/locations/{}/conversations/{}/analyses/{}
@@ -620,16 +802,27 @@ google_contact_center_insights_qa_scorecard_revision	//contactcenterinsights.goo
 google_contact_center_insights_qa_scorecard_revision_qa_question	//contactcenterinsights.googleapis.com/v1/projects/{}/locations/{}/qaScorecards/{}/revisions/{}/qaQuestions/{}
 google_contact_center_insights_view	//contactcenterinsights.googleapis.com/v1/projects/{}/locations/{}/views/{}
 google_container_analysis_location_note	//containeranalysis.googleapis.com/v1/projects/{}/locations/{}/notes/{}	place
+google_container_analysis_location_note_iam_member	//containeranalysis.googleapis.com/v1/projects/{}/locations/{}/notes/{}:getIamPolicy
 google_container_analysis_location_occurrence	//containeranalysis.googleapis.com/v1/projects/{}/locations/{}/occurrences/{}	place
+google_container_analysis_location_occurrence_iam_member	//containeranalysis.googleapis.com/v1/projects/{}/locations/{}/occurrences/{}:getIamPolicy
 google_container_analysis_note	//containeranalysis.googleapis.com/v1/projects/{}/notes/{}
+google_container_analysis_note_iam_member	//containeranalysis.googleapis.com/v1/projects/{}/notes/{}:getIamPolicy
 google_container_analysis_occurrence	//containeranalysis.googleapis.com/v1/projects/{}/occurrences/{}
+google_container_analysis_occurrence_iam_member	//containeranalysis.googleapis.com/v1/projects/{}/occurrences/{}:getIamPolicy
 google_container_analysis_v1alpha1_note	//containeranalysis.googleapis.com/v1alpha1/projects/{}/notes/{}
+google_container_analysis_v1alpha1_note_iam_member	//containeranalysis.googleapis.com/v1alpha1/projects/{}/notes/{}:getIamPolicy
 google_container_analysis_v1alpha1_occurrence	//containeranalysis.googleapis.com/v1alpha1/projects/{}/occurrences/{}
+google_container_analysis_v1alpha1_occurrence_iam_member	//containeranalysis.googleapis.com/v1alpha1/projects/{}/occurrences/{}:getIamPolicy
 google_container_analysis_v1alpha1_provider_note	//containeranalysis.googleapis.com/v1alpha1/providers/{}/notes/{}
+google_container_analysis_v1alpha1_provider_note_iam_member	//containeranalysis.googleapis.com/v1alpha1/providers/{}/notes/{}:getIamPolicy
 google_container_analysis_v1beta1_location_note	//containeranalysis.googleapis.com/v1beta1/projects/{}/locations/{}/notes/{}	place
+google_container_analysis_v1beta1_location_note_iam_member	//containeranalysis.googleapis.com/v1beta1/projects/{}/locations/{}/notes/{}:getIamPolicy
 google_container_analysis_v1beta1_location_occurrence	//containeranalysis.googleapis.com/v1beta1/projects/{}/locations/{}/occurrences/{}	place
+google_container_analysis_v1beta1_location_occurrence_iam_member	//containeranalysis.googleapis.com/v1beta1/projects/{}/locations/{}/occurrences/{}:getIamPolicy
 google_container_analysis_v1beta1_note	//containeranalysis.googleapis.com/v1beta1/projects/{}/notes/{}
+google_container_analysis_v1beta1_note_iam_member	//containeranalysis.googleapis.com/v1beta1/projects/{}/notes/{}:getIamPolicy
 google_container_analysis_v1beta1_occurrence	//containeranalysis.googleapis.com/v1beta1/projects/{}/occurrences/{}
+google_container_analysis_v1beta1_occurrence_iam_member	//containeranalysis.googleapis.com/v1beta1/projects/{}/occurrences/{}:getIamPolicy
 google_container_cluster	//container.googleapis.com/v1/projects/{}/locations/{}/clusters/{}
 google_container_cluster	//container.googleapis.com/v1/projects/{}/zones/{}/clusters/{}	same
 google_container_cluster_node_pool	//container.googleapis.com/v1/projects/{}/locations/{}/clusters/{}/nodePools/{}
@@ -646,75 +839,125 @@ google_data_catalog_entry_group	//datacatalog.googleapis.com/v1/projects/{}/loca
 google_data_catalog_entry_group_entry	//datacatalog.googleapis.com/v1/projects/{}/locations/{}/entryGroups/{}/entries/{}	gone
 google_data_catalog_tag_template	//datacatalog.googleapis.com/v1/projects/{}/locations/{}/tagTemplates/{}	gone
 google_data_catalog_taxonomy	//datacatalog.googleapis.com/v1/projects/{}/locations/{}/taxonomies/{}
+google_data_catalog_taxonomy_iam_member	//datacatalog.googleapis.com/v1/projects/{}/locations/{}/taxonomies/{}:getIamPolicy
 google_data_catalog_taxonomy_policy_tag	//datacatalog.googleapis.com/v1/projects/{}/locations/{}/taxonomies/{}/policyTags/{}
+google_data_catalog_taxonomy_policy_tag_iam_member	//datacatalog.googleapis.com/v1/projects/{}/locations/{}/taxonomies/{}/policyTags/{}:getIamPolicy
 google_data_catalog_v1beta1_entry_group	//datacatalog.googleapis.com/v1beta1/projects/{}/locations/{}/entryGroups/{}	gone
 google_data_catalog_v1beta1_entry_group_entry	//datacatalog.googleapis.com/v1beta1/projects/{}/locations/{}/entryGroups/{}/entries/{}	gone
 google_data_catalog_v1beta1_tag_template	//datacatalog.googleapis.com/v1beta1/projects/{}/locations/{}/tagTemplates/{}	gone
 google_data_catalog_v1beta1_taxonomy	//datacatalog.googleapis.com/v1beta1/projects/{}/locations/{}/taxonomies/{}
+google_data_catalog_v1beta1_taxonomy_iam_member	//datacatalog.googleapis.com/v1beta1/projects/{}/locations/{}/taxonomies/{}:getIamPolicy
 google_data_catalog_v1beta1_taxonomy_policy_tag	//datacatalog.googleapis.com/v1beta1/projects/{}/locations/{}/taxonomies/{}/policyTags/{}
+google_data_catalog_v1beta1_taxonomy_policy_tag_iam_member	//datacatalog.googleapis.com/v1beta1/projects/{}/locations/{}/taxonomies/{}/policyTags/{}:getIamPolicy
 google_data_fusion_instance	//datafusion.googleapis.com/v1/projects/{}/locations/{}/instances/{}
+google_data_fusion_instance_iam_member	//datafusion.googleapis.com/v1/projects/{}/locations/{}/instances/{}:getIamPolicy
 google_data_fusion_v1beta1_instance	//datafusion.googleapis.com/v1beta1/projects/{}/locations/{}/instances/{}
+google_data_fusion_v1beta1_instance_iam_member	//datafusion.googleapis.com/v1beta1/projects/{}/locations/{}/instances/{}:getIamPolicy
+google_data_fusion_v1beta1_instance_namespace_iam_member	//datafusion.googleapis.com/v1beta1/projects/{}/locations/{}/instances/{}/namespaces/{}:getIamPolicy
 google_data_lineage_process	//datalineage.googleapis.com/v1/projects/{}/locations/{}/processes/{}
 google_data_lineage_process_run	//datalineage.googleapis.com/v1/projects/{}/locations/{}/processes/{}/runs/{}
 google_data_lineage_process_run_lineage_event	//datalineage.googleapis.com/v1/projects/{}/locations/{}/processes/{}/runs/{}/lineageEvents/{}
 google_data_migration_connection_profile	//datamigration.googleapis.com/v1/projects/{}/locations/{}/connectionProfiles/{}
+google_data_migration_connection_profile_iam_member	//datamigration.googleapis.com/v1/projects/{}/locations/{}/connectionProfiles/{}:getIamPolicy
 google_data_migration_conversion_workspace	//datamigration.googleapis.com/v1/projects/{}/locations/{}/conversionWorkspaces/{}
+google_data_migration_conversion_workspace_iam_member	//datamigration.googleapis.com/v1/projects/{}/locations/{}/conversionWorkspaces/{}:getIamPolicy
 google_data_migration_conversion_workspace_mapping_rule	//datamigration.googleapis.com/v1/projects/{}/locations/{}/conversionWorkspaces/{}/mappingRules/{}
 google_data_migration_job	//datamigration.googleapis.com/v1/projects/{}/locations/{}/migrationJobs/{}
+google_data_migration_job_iam_member	//datamigration.googleapis.com/v1/projects/{}/locations/{}/migrationJobs/{}:getIamPolicy
+google_data_migration_job_object_iam_member	//datamigration.googleapis.com/v1/projects/{}/locations/{}/migrationJobs/{}/objects/{}:getIamPolicy
 google_data_migration_private_connection	//datamigration.googleapis.com/v1/projects/{}/locations/{}/privateConnections/{}
+google_data_migration_private_connection_iam_member	//datamigration.googleapis.com/v1/projects/{}/locations/{}/privateConnections/{}:getIamPolicy
 google_data_migration_v1beta1_connection_profile	//datamigration.googleapis.com/v1beta1/projects/{}/locations/{}/connectionProfiles/{}
+google_data_migration_v1beta1_connection_profile_iam_member	//datamigration.googleapis.com/v1beta1/projects/{}/locations/{}/connectionProfiles/{}:getIamPolicy
 google_data_migration_v1beta1_migration_job	//datamigration.googleapis.com/v1beta1/projects/{}/locations/{}/migrationJobs/{}
+google_data_migration_v1beta1_migration_job_iam_member	//datamigration.googleapis.com/v1beta1/projects/{}/locations/{}/migrationJobs/{}:getIamPolicy
 google_data_pipeline	//datapipelines.googleapis.com/v1/projects/{}/locations/{}/pipelines/{}
 google_dataflow_config_store_setting	//dataflow.googleapis.com/v1b3/projects/{}/locations/{}/configStoreSettings/{}
 google_dataflow_folder_config_store_setting	//dataflow.googleapis.com/v1b3/folders/{}/locations/{}/configStoreSettings/{}	place
 google_dataflow_organization_config_store_setting	//dataflow.googleapis.com/v1b3/organizations/{}/locations/{}/configStoreSettings/{}	place
 google_dataform_folder	//dataform.googleapis.com/v1/projects/{}/locations/{}/folders/{}
+google_dataform_folder_iam_member	//dataform.googleapis.com/v1/projects/{}/locations/{}/folders/{}:getIamPolicy
 google_dataform_repository	//dataform.googleapis.com/v1/projects/{}/locations/{}/repositories/{}
+google_dataform_repository_iam_member	//dataform.googleapis.com/v1/projects/{}/locations/{}/repositories/{}:getIamPolicy
 google_dataform_repository_release_config	//dataform.googleapis.com/v1/projects/{}/locations/{}/repositories/{}/releaseConfigs/{}
 google_dataform_repository_workflow_config	//dataform.googleapis.com/v1/projects/{}/locations/{}/repositories/{}/workflowConfigs/{}
 google_dataform_repository_workflow_invocation	//dataform.googleapis.com/v1/projects/{}/locations/{}/repositories/{}/workflowInvocations/{}
 google_dataform_repository_workspace	//dataform.googleapis.com/v1/projects/{}/locations/{}/repositories/{}/workspaces/{}
+google_dataform_repository_workspace_iam_member	//dataform.googleapis.com/v1/projects/{}/locations/{}/repositories/{}/workspaces/{}:getIamPolicy
 google_dataform_team_folder	//dataform.googleapis.com/v1/projects/{}/locations/{}/teamFolders/{}
+google_dataform_team_folder_iam_member	//dataform.googleapis.com/v1/projects/{}/locations/{}/teamFolders/{}:getIamPolicy
 google_dataform_v1beta1_folder	//dataform.googleapis.com/v1beta1/projects/{}/locations/{}/folders/{}
+google_dataform_v1beta1_folder_iam_member	//dataform.googleapis.com/v1beta1/projects/{}/locations/{}/folders/{}:getIamPolicy
 google_dataform_v1beta1_repository	//dataform.googleapis.com/v1beta1/projects/{}/locations/{}/repositories/{}
+google_dataform_v1beta1_repository_iam_member	//dataform.googleapis.com/v1beta1/projects/{}/locations/{}/repositories/{}:getIamPolicy
 google_dataform_v1beta1_repository_release_config	//dataform.googleapis.com/v1beta1/projects/{}/locations/{}/repositories/{}/releaseConfigs/{}
 google_dataform_v1beta1_repository_workflow_config	//dataform.googleapis.com/v1beta1/projects/{}/locations/{}/repositories/{}/workflowConfigs/{}
 google_dataform_v1beta1_repository_workflow_invocation	//dataform.googleapis.com/v1beta1/projects/{}/locations/{}/repositories/{}/workflowInvocations/{}
 google_dataform_v1beta1_repository_workspace	//dataform.googleapis.com/v1beta1/projects/{}/locations/{}/repositories/{}/workspaces/{}
+google_dataform_v1beta1_repository_workspace_iam_member	//dataform.googleapis.com/v1beta1/projects/{}/locations/{}/repositories/{}/workspaces/{}:getIamPolicy
 google_dataform_v1beta1_team_folder	//dataform.googleapis.com/v1beta1/projects/{}/locations/{}/teamFolders/{}
+google_dataform_v1beta1_team_folder_iam_member	//dataform.googleapis.com/v1beta1/projects/{}/locations/{}/teamFolders/{}:getIamPolicy
+google_dataplex_agent_task_iam_member	//dataplex.googleapis.com/v1/projects/{}/locations/{}/agentTasks/{}:getIamPolicy
 google_dataplex_aspect_type	//dataplex.googleapis.com/v1/projects/{}/locations/{}/aspectTypes/{}
+google_dataplex_aspect_type_iam_member	//dataplex.googleapis.com/v1/projects/{}/locations/{}/aspectTypes/{}:getIamPolicy
+google_dataplex_change_request_iam_member	//dataplex.googleapis.com/v1/projects/{}/locations/{}/changeRequests/{}:getIamPolicy
 google_dataplex_data_attribute_binding	//dataplex.googleapis.com/v1/projects/{}/locations/{}/dataAttributeBindings/{}	gone
+google_dataplex_data_attribute_binding_iam_member	//dataplex.googleapis.com/v1/projects/{}/locations/{}/dataAttributeBindings/{}:getIamPolicy
 google_dataplex_data_domain	//dataplex.googleapis.com/v1/projects/{}/locations/{}/dataDomains/{}
 google_dataplex_data_domain_binding	//dataplex.googleapis.com/v1/projects/{}/locations/{}/dataDomains/{}/bindings/{}
+google_dataplex_data_domain_iam_member	//dataplex.googleapis.com/v1/projects/{}/locations/{}/dataDomains/{}:getIamPolicy
 google_dataplex_data_product	//dataplex.googleapis.com/v1/projects/{}/locations/{}/dataProducts/{}
 google_dataplex_data_product_data_asset	//dataplex.googleapis.com/v1/projects/{}/locations/{}/dataProducts/{}/dataAssets/{}
+google_dataplex_data_product_iam_member	//dataplex.googleapis.com/v1/projects/{}/locations/{}/dataProducts/{}:getIamPolicy
 google_dataplex_data_scan	//dataplex.googleapis.com/v1/projects/{}/locations/{}/dataScans/{}
+google_dataplex_data_scan_iam_member	//dataplex.googleapis.com/v1/projects/{}/locations/{}/dataScans/{}:getIamPolicy
 google_dataplex_data_taxonomy	//dataplex.googleapis.com/v1/projects/{}/locations/{}/dataTaxonomies/{}	gone
 google_dataplex_data_taxonomy_attribute	//dataplex.googleapis.com/v1/projects/{}/locations/{}/dataTaxonomies/{}/attributes/{}	gone
+google_dataplex_data_taxonomy_attribute_iam_member	//dataplex.googleapis.com/v1/projects/{}/locations/{}/dataTaxonomies/{}/attributes/{}:getIamPolicy
+google_dataplex_data_taxonomy_iam_member	//dataplex.googleapis.com/v1/projects/{}/locations/{}/dataTaxonomies/{}:getIamPolicy
 google_dataplex_encryption_config	//dataplex.googleapis.com/v1/organizations/{}/locations/{}/encryptionConfigs/{}
+google_dataplex_encryption_config_iam_member	//dataplex.googleapis.com/v1/organizations/{}/locations/{}/encryptionConfigs/{}:getIamPolicy
 google_dataplex_entry_group	//dataplex.googleapis.com/v1/projects/{}/locations/{}/entryGroups/{}
 google_dataplex_entry_group_entry	//dataplex.googleapis.com/v1/projects/{}/locations/{}/entryGroups/{}/entries/{}
 google_dataplex_entry_group_entry_link	//dataplex.googleapis.com/v1/projects/{}/locations/{}/entryGroups/{}/entryLinks/{}
+google_dataplex_entry_group_iam_member	//dataplex.googleapis.com/v1/projects/{}/locations/{}/entryGroups/{}:getIamPolicy
 google_dataplex_entry_link_type	//dataplex.googleapis.com/v1/projects/{}/locations/{}/entryLinkTypes/{}
+google_dataplex_entry_link_type_iam_member	//dataplex.googleapis.com/v1/projects/{}/locations/{}/entryLinkTypes/{}:getIamPolicy
 google_dataplex_entry_type	//dataplex.googleapis.com/v1/projects/{}/locations/{}/entryTypes/{}
+google_dataplex_entry_type_iam_member	//dataplex.googleapis.com/v1/projects/{}/locations/{}/entryTypes/{}:getIamPolicy
 google_dataplex_glossary	//dataplex.googleapis.com/v1/projects/{}/locations/{}/glossaries/{}
 google_dataplex_glossary_category	//dataplex.googleapis.com/v1/projects/{}/locations/{}/glossaries/{}/categories/{}
+google_dataplex_glossary_category_iam_member	//dataplex.googleapis.com/v1/projects/{}/locations/{}/glossaries/{}/categories/{}:getIamPolicy
+google_dataplex_glossary_iam_member	//dataplex.googleapis.com/v1/projects/{}/locations/{}/glossaries/{}:getIamPolicy
 google_dataplex_glossary_term	//dataplex.googleapis.com/v1/projects/{}/locations/{}/glossaries/{}/terms/{}
+google_dataplex_glossary_term_iam_member	//dataplex.googleapis.com/v1/projects/{}/locations/{}/glossaries/{}/terms/{}:getIamPolicy
+google_dataplex_governance_rule_iam_member	//dataplex.googleapis.com/v1/projects/{}/locations/{}/governanceRules/{}:getIamPolicy
 google_dataplex_lake	//dataplex.googleapis.com/v1/projects/{}/locations/{}/lakes/{}
+google_dataplex_lake_iam_member	//dataplex.googleapis.com/v1/projects/{}/locations/{}/lakes/{}:getIamPolicy
 google_dataplex_lake_task	//dataplex.googleapis.com/v1/projects/{}/locations/{}/lakes/{}/tasks/{}
+google_dataplex_lake_task_iam_member	//dataplex.googleapis.com/v1/projects/{}/locations/{}/lakes/{}/tasks/{}:getIamPolicy
 google_dataplex_lake_zone	//dataplex.googleapis.com/v1/projects/{}/locations/{}/lakes/{}/zones/{}
 google_dataplex_lake_zone_asset	//dataplex.googleapis.com/v1/projects/{}/locations/{}/lakes/{}/zones/{}/assets/{}
+google_dataplex_lake_zone_asset_iam_member	//dataplex.googleapis.com/v1/projects/{}/locations/{}/lakes/{}/zones/{}/assets/{}:getIamPolicy
 google_dataplex_lake_zone_entity	//dataplex.googleapis.com/v1/projects/{}/locations/{}/lakes/{}/zones/{}/entities/{}
 google_dataplex_lake_zone_entity_partition	//dataplex.googleapis.com/v1/projects/{}/locations/{}/lakes/{}/zones/{}/entities/{}/partitions/{}
+google_dataplex_lake_zone_iam_member	//dataplex.googleapis.com/v1/projects/{}/locations/{}/lakes/{}/zones/{}:getIamPolicy
 google_dataplex_metadata_feed	//dataplex.googleapis.com/v1/projects/{}/locations/{}/metadataFeeds/{}
 google_dataproc_autoscaling_policy	//dataproc.googleapis.com/v1/projects/{}/regions/{}/autoscalingPolicies/{}
+google_dataproc_autoscaling_policy_iam_member	//dataproc.googleapis.com/v1/projects/{}/regions/{}/autoscalingPolicies/{}:getIamPolicy
 google_dataproc_batch	//dataproc.googleapis.com/v1/projects/{}/locations/{}/batches/{}
 google_dataproc_cluster	//dataproc.googleapis.com/v1/projects/{}/regions/{}/clusters/{}
+google_dataproc_cluster_iam_member	//dataproc.googleapis.com/v1/projects/{}/regions/{}/clusters/{}:getIamPolicy
+google_dataproc_job_iam_member	//dataproc.googleapis.com/v1/projects/{}/regions/{}/jobs/{}:getIamPolicy
 google_dataproc_location_autoscaling_policy	//dataproc.googleapis.com/v1/projects/{}/locations/{}/autoscalingPolicies/{}	place
+google_dataproc_location_autoscaling_policy_iam_member	//dataproc.googleapis.com/v1/projects/{}/locations/{}/autoscalingPolicies/{}:getIamPolicy
 google_dataproc_location_workflow_template	//dataproc.googleapis.com/v1/projects/{}/locations/{}/workflowTemplates/{}	place
+google_dataproc_location_workflow_template_iam_member	//dataproc.googleapis.com/v1/projects/{}/locations/{}/workflowTemplates/{}:getIamPolicy
+google_dataproc_operation_iam_member	//dataproc.googleapis.com/v1/projects/{}/regions/{}/operations/{}:getIamPolicy
 google_dataproc_session	//dataproc.googleapis.com/v1/projects/{}/locations/{}/sessions/{}
 google_dataproc_session_template	//dataproc.googleapis.com/v1/projects/{}/locations/{}/sessionTemplates/{}
 google_dataproc_workflow_template	//dataproc.googleapis.com/v1/projects/{}/regions/{}/workflowTemplates/{}
+google_dataproc_workflow_template_iam_member	//dataproc.googleapis.com/v1/projects/{}/regions/{}/workflowTemplates/{}:getIamPolicy
 google_datastore_index	//datastore.googleapis.com/v1/projects/{}/indexes/{}
 google_datastream_connection_profile	//datastream.googleapis.com/v1/projects/{}/locations/{}/connectionProfiles/{}
 google_datastream_private_connection	//datastream.googleapis.com/v1/projects/{}/locations/{}/privateConnections/{}
@@ -726,10 +969,13 @@ google_datastream_v1alpha1_private_connection_route	//datastream.googleapis.com/
 google_datastream_v1alpha1_stream	//datastream.googleapis.com/v1alpha1/projects/{}/locations/{}/streams/{}
 google_deployment_manager_alpha_composite_type	//deploymentmanager.googleapis.com/deploymentmanager/alpha/projects/{}/global/compositeTypes/{}
 google_deployment_manager_alpha_deployment	//deploymentmanager.googleapis.com/deploymentmanager/alpha/projects/{}/global/deployments/{}
+google_deployment_manager_alpha_deployment_iam_member	//deploymentmanager.googleapis.com/deploymentmanager/alpha/projects/{}/global/deployments/{}/getIamPolicy
 google_deployment_manager_alpha_type_provider	//deploymentmanager.googleapis.com/deploymentmanager/alpha/projects/{}/global/typeProviders/{}
 google_deployment_manager_deployment	//deploymentmanager.googleapis.com/deploymentmanager/v2/projects/{}/global/deployments/{}
+google_deployment_manager_deployment_iam_member	//deploymentmanager.googleapis.com/deploymentmanager/v2/projects/{}/global/deployments/{}/getIamPolicy
 google_deployment_manager_v2beta_composite_type	//deploymentmanager.googleapis.com/deploymentmanager/v2beta/projects/{}/global/compositeTypes/{}
 google_deployment_manager_v2beta_deployment	//deploymentmanager.googleapis.com/deploymentmanager/v2beta/projects/{}/global/deployments/{}
+google_deployment_manager_v2beta_deployment_iam_member	//deploymentmanager.googleapis.com/deploymentmanager/v2beta/projects/{}/global/deployments/{}/getIamPolicy
 google_deployment_manager_v2beta_type_provider	//deploymentmanager.googleapis.com/deploymentmanager/v2beta/projects/{}/global/typeProviders/{}
 google_developer_connect_account_connector	//developerconnect.googleapis.com/v1/projects/{}/locations/{}/accountConnectors/{}
 google_developer_connect_connection	//developerconnect.googleapis.com/v1/projects/{}/locations/{}/connections/{}
@@ -808,6 +1054,7 @@ google_discovery_engine_collection_data_store	//discoveryengine.googleapis.com/v
 google_discovery_engine_collection_data_store_branch_document	//discoveryengine.googleapis.com/v1/projects/{}/locations/{}/collections/{}/dataStores/{}/branches/{}/documents/{}
 google_discovery_engine_collection_data_store_control	//discoveryengine.googleapis.com/v1/projects/{}/locations/{}/collections/{}/dataStores/{}/controls/{}
 google_discovery_engine_collection_data_store_conversation	//discoveryengine.googleapis.com/v1/projects/{}/locations/{}/collections/{}/dataStores/{}/conversations/{}
+google_discovery_engine_collection_data_store_iam_member	//discoveryengine.googleapis.com/v1/projects/{}/locations/{}/collections/{}/dataStores/{}:getIamPolicy
 google_discovery_engine_collection_data_store_schema	//discoveryengine.googleapis.com/v1/projects/{}/locations/{}/collections/{}/dataStores/{}/schemas/{}
 google_discovery_engine_collection_data_store_serving_config	//discoveryengine.googleapis.com/v1/projects/{}/locations/{}/collections/{}/dataStores/{}/servingConfigs/{}
 google_discovery_engine_collection_data_store_session	//discoveryengine.googleapis.com/v1/projects/{}/locations/{}/collections/{}/dataStores/{}/sessions/{}
@@ -817,12 +1064,15 @@ google_discovery_engine_collection_engine_assistant	//discoveryengine.googleapis
 google_discovery_engine_collection_engine_assistant_agent_a2a_v1_task_push_notification_config	//discoveryengine.googleapis.com/v1/projects/{}/locations/{}/collections/{}/engines/{}/assistants/{}/agents/{}/a2a/v1/tasks/{}/pushNotificationConfigs/{}
 google_discovery_engine_collection_engine_control	//discoveryengine.googleapis.com/v1/projects/{}/locations/{}/collections/{}/engines/{}/controls/{}
 google_discovery_engine_collection_engine_conversation	//discoveryengine.googleapis.com/v1/projects/{}/locations/{}/collections/{}/engines/{}/conversations/{}
+google_discovery_engine_collection_engine_iam_member	//discoveryengine.googleapis.com/v1/projects/{}/locations/{}/collections/{}/engines/{}:getIamPolicy
 google_discovery_engine_collection_engine_serving_config	//discoveryengine.googleapis.com/v1/projects/{}/locations/{}/collections/{}/engines/{}/servingConfigs/{}
 google_discovery_engine_collection_engine_session	//discoveryengine.googleapis.com/v1/projects/{}/locations/{}/collections/{}/engines/{}/sessions/{}
+google_discovery_engine_collection_iam_member	//discoveryengine.googleapis.com/v1/projects/{}/locations/{}/collections/{}:getIamPolicy
 google_discovery_engine_data_store	//discoveryengine.googleapis.com/v1/projects/{}/locations/{}/dataStores/{}
 google_discovery_engine_data_store_branch_document	//discoveryengine.googleapis.com/v1/projects/{}/locations/{}/dataStores/{}/branches/{}/documents/{}
 google_discovery_engine_data_store_control	//discoveryengine.googleapis.com/v1/projects/{}/locations/{}/dataStores/{}/controls/{}
 google_discovery_engine_data_store_conversation	//discoveryengine.googleapis.com/v1/projects/{}/locations/{}/dataStores/{}/conversations/{}
+google_discovery_engine_data_store_iam_member	//discoveryengine.googleapis.com/v1/projects/{}/locations/{}/dataStores/{}:getIamPolicy
 google_discovery_engine_data_store_schema	//discoveryengine.googleapis.com/v1/projects/{}/locations/{}/dataStores/{}/schemas/{}
 google_discovery_engine_data_store_serving_config	//discoveryengine.googleapis.com/v1/projects/{}/locations/{}/dataStores/{}/servingConfigs/{}
 google_discovery_engine_data_store_session	//discoveryengine.googleapis.com/v1/projects/{}/locations/{}/dataStores/{}/sessions/{}
@@ -833,6 +1083,7 @@ google_discovery_engine_v1alpha_collection_data_store	//discoveryengine.googleap
 google_discovery_engine_v1alpha_collection_data_store_branch_document	//discoveryengine.googleapis.com/v1alpha/projects/{}/locations/{}/collections/{}/dataStores/{}/branches/{}/documents/{}
 google_discovery_engine_v1alpha_collection_data_store_control	//discoveryengine.googleapis.com/v1alpha/projects/{}/locations/{}/collections/{}/dataStores/{}/controls/{}
 google_discovery_engine_v1alpha_collection_data_store_conversation	//discoveryengine.googleapis.com/v1alpha/projects/{}/locations/{}/collections/{}/dataStores/{}/conversations/{}
+google_discovery_engine_v1alpha_collection_data_store_iam_member	//discoveryengine.googleapis.com/v1alpha/projects/{}/locations/{}/collections/{}/dataStores/{}:getIamPolicy
 google_discovery_engine_v1alpha_collection_data_store_schema	//discoveryengine.googleapis.com/v1alpha/projects/{}/locations/{}/collections/{}/dataStores/{}/schemas/{}
 google_discovery_engine_v1alpha_collection_data_store_serving_config	//discoveryengine.googleapis.com/v1alpha/projects/{}/locations/{}/collections/{}/dataStores/{}/servingConfigs/{}
 google_discovery_engine_v1alpha_collection_data_store_session	//discoveryengine.googleapis.com/v1alpha/projects/{}/locations/{}/collections/{}/dataStores/{}/sessions/{}
@@ -843,13 +1094,16 @@ google_discovery_engine_v1alpha_collection_engine_assistant_agent	//discoveryeng
 google_discovery_engine_v1alpha_collection_engine_assistant_canned_query	//discoveryengine.googleapis.com/v1alpha/projects/{}/locations/{}/collections/{}/engines/{}/assistants/{}/cannedQueries/{}
 google_discovery_engine_v1alpha_collection_engine_control	//discoveryengine.googleapis.com/v1alpha/projects/{}/locations/{}/collections/{}/engines/{}/controls/{}
 google_discovery_engine_v1alpha_collection_engine_conversation	//discoveryengine.googleapis.com/v1alpha/projects/{}/locations/{}/collections/{}/engines/{}/conversations/{}
+google_discovery_engine_v1alpha_collection_engine_iam_member	//discoveryengine.googleapis.com/v1alpha/projects/{}/locations/{}/collections/{}/engines/{}:getIamPolicy
 google_discovery_engine_v1alpha_collection_engine_serving_config	//discoveryengine.googleapis.com/v1alpha/projects/{}/locations/{}/collections/{}/engines/{}/servingConfigs/{}
 google_discovery_engine_v1alpha_collection_engine_session	//discoveryengine.googleapis.com/v1alpha/projects/{}/locations/{}/collections/{}/engines/{}/sessions/{}
 google_discovery_engine_v1alpha_collection_engine_session_alpha_evolve_experiment	//discoveryengine.googleapis.com/v1alpha/projects/{}/locations/{}/collections/{}/engines/{}/sessions/{}/alphaEvolveExperiments/{}
+google_discovery_engine_v1alpha_collection_iam_member	//discoveryengine.googleapis.com/v1alpha/projects/{}/locations/{}/collections/{}:getIamPolicy
 google_discovery_engine_v1alpha_data_store	//discoveryengine.googleapis.com/v1alpha/projects/{}/locations/{}/dataStores/{}
 google_discovery_engine_v1alpha_data_store_branch_document	//discoveryengine.googleapis.com/v1alpha/projects/{}/locations/{}/dataStores/{}/branches/{}/documents/{}
 google_discovery_engine_v1alpha_data_store_control	//discoveryengine.googleapis.com/v1alpha/projects/{}/locations/{}/dataStores/{}/controls/{}
 google_discovery_engine_v1alpha_data_store_conversation	//discoveryengine.googleapis.com/v1alpha/projects/{}/locations/{}/dataStores/{}/conversations/{}
+google_discovery_engine_v1alpha_data_store_iam_member	//discoveryengine.googleapis.com/v1alpha/projects/{}/locations/{}/dataStores/{}:getIamPolicy
 google_discovery_engine_v1alpha_data_store_schema	//discoveryengine.googleapis.com/v1alpha/projects/{}/locations/{}/dataStores/{}/schemas/{}
 google_discovery_engine_v1alpha_data_store_serving_config	//discoveryengine.googleapis.com/v1alpha/projects/{}/locations/{}/dataStores/{}/servingConfigs/{}
 google_discovery_engine_v1alpha_data_store_session	//discoveryengine.googleapis.com/v1alpha/projects/{}/locations/{}/dataStores/{}/sessions/{}
@@ -861,6 +1115,7 @@ google_discovery_engine_v1beta_collection_data_store	//discoveryengine.googleapi
 google_discovery_engine_v1beta_collection_data_store_branch_document	//discoveryengine.googleapis.com/v1beta/projects/{}/locations/{}/collections/{}/dataStores/{}/branches/{}/documents/{}
 google_discovery_engine_v1beta_collection_data_store_control	//discoveryengine.googleapis.com/v1beta/projects/{}/locations/{}/collections/{}/dataStores/{}/controls/{}
 google_discovery_engine_v1beta_collection_data_store_conversation	//discoveryengine.googleapis.com/v1beta/projects/{}/locations/{}/collections/{}/dataStores/{}/conversations/{}
+google_discovery_engine_v1beta_collection_data_store_iam_member	//discoveryengine.googleapis.com/v1beta/projects/{}/locations/{}/collections/{}/dataStores/{}:getIamPolicy
 google_discovery_engine_v1beta_collection_data_store_schema	//discoveryengine.googleapis.com/v1beta/projects/{}/locations/{}/collections/{}/dataStores/{}/schemas/{}
 google_discovery_engine_v1beta_collection_data_store_serving_config	//discoveryengine.googleapis.com/v1beta/projects/{}/locations/{}/collections/{}/dataStores/{}/servingConfigs/{}
 google_discovery_engine_v1beta_collection_data_store_session	//discoveryengine.googleapis.com/v1beta/projects/{}/locations/{}/collections/{}/dataStores/{}/sessions/{}
@@ -869,12 +1124,14 @@ google_discovery_engine_v1beta_collection_engine	//discoveryengine.googleapis.co
 google_discovery_engine_v1beta_collection_engine_assistant	//discoveryengine.googleapis.com/v1beta/projects/{}/locations/{}/collections/{}/engines/{}/assistants/{}
 google_discovery_engine_v1beta_collection_engine_control	//discoveryengine.googleapis.com/v1beta/projects/{}/locations/{}/collections/{}/engines/{}/controls/{}
 google_discovery_engine_v1beta_collection_engine_conversation	//discoveryengine.googleapis.com/v1beta/projects/{}/locations/{}/collections/{}/engines/{}/conversations/{}
+google_discovery_engine_v1beta_collection_engine_iam_member	//discoveryengine.googleapis.com/v1beta/projects/{}/locations/{}/collections/{}/engines/{}:getIamPolicy
 google_discovery_engine_v1beta_collection_engine_serving_config	//discoveryengine.googleapis.com/v1beta/projects/{}/locations/{}/collections/{}/engines/{}/servingConfigs/{}
 google_discovery_engine_v1beta_collection_engine_session	//discoveryengine.googleapis.com/v1beta/projects/{}/locations/{}/collections/{}/engines/{}/sessions/{}
 google_discovery_engine_v1beta_data_store	//discoveryengine.googleapis.com/v1beta/projects/{}/locations/{}/dataStores/{}
 google_discovery_engine_v1beta_data_store_branch_document	//discoveryengine.googleapis.com/v1beta/projects/{}/locations/{}/dataStores/{}/branches/{}/documents/{}
 google_discovery_engine_v1beta_data_store_control	//discoveryengine.googleapis.com/v1beta/projects/{}/locations/{}/dataStores/{}/controls/{}
 google_discovery_engine_v1beta_data_store_conversation	//discoveryengine.googleapis.com/v1beta/projects/{}/locations/{}/dataStores/{}/conversations/{}
+google_discovery_engine_v1beta_data_store_iam_member	//discoveryengine.googleapis.com/v1beta/projects/{}/locations/{}/dataStores/{}:getIamPolicy
 google_discovery_engine_v1beta_data_store_schema	//discoveryengine.googleapis.com/v1beta/projects/{}/locations/{}/dataStores/{}/schemas/{}
 google_discovery_engine_v1beta_data_store_serving_config	//discoveryengine.googleapis.com/v1beta/projects/{}/locations/{}/dataStores/{}/servingConfigs/{}
 google_discovery_engine_v1beta_data_store_session	//discoveryengine.googleapis.com/v1beta/projects/{}/locations/{}/dataStores/{}/sessions/{}
@@ -905,12 +1162,14 @@ google_dlp_project_job_trigger	//dlp.googleapis.com/v2/projects/{}/jobTriggers/{
 google_dlp_project_stored_info_type	//dlp.googleapis.com/v2/projects/{}/storedInfoTypes/{}	place
 google_dlp_stored_info_type	//dlp.googleapis.com/v2/projects/{}/locations/{}/storedInfoTypes/{}
 google_dns_managed_zone	//dns.googleapis.com/dns/v1/projects/{}/managedZones/{}
+google_dns_managed_zone_iam_member	//dns.googleapis.com/dns/v1/projects/{}/managedZones/{}:getIamPolicy
 google_dns_outbound_endpoint	//dns.googleapis.com/dns/v1/projects/{}/locations/{}/outboundEndpoints/{}
 google_dns_policy	//dns.googleapis.com/dns/v1/projects/{}/policies/{}
 google_dns_record_set	//dns.googleapis.com/dns/v1/projects/{}/managedZones/{}/rrsets/{}/{}	known
 google_dns_response_policy	//dns.googleapis.com/dns/v1/projects/{}/responsePolicies/{}
 google_dns_response_policy_rule	//dns.googleapis.com/dns/v1/projects/{}/responsePolicies/{}/rules/{}
 google_dns_v1beta2_managed_zone	//dns.googleapis.com/dns/v1beta2/projects/{}/managedZones/{}
+google_dns_v1beta2_managed_zone_iam_member	//dns.googleapis.com/dns/v1beta2/projects/{}/managedZones/{}:getIamPolicy
 google_dns_v1beta2_outbound_endpoint	//dns.googleapis.com/dns/v1beta2/projects/{}/locations/{}/outboundEndpoints/{}
 google_dns_v1beta2_policy	//dns.googleapis.com/dns/v1beta2/projects/{}/policies/{}
 google_dns_v1beta2_record_set	//dns.googleapis.com/dns/v1beta2/projects/{}/managedZones/{}/rrsets/{}/{}	known
@@ -927,11 +1186,18 @@ google_essential_contacts_folder_contact	//essentialcontacts.googleapis.com/v1/f
 google_essential_contacts_organization_contact	//essentialcontacts.googleapis.com/v1/organizations/{}/contacts/{}	place
 google_eventarc_channel	//eventarc.googleapis.com/v1/projects/{}/locations/{}/channels/{}
 google_eventarc_channel_connection	//eventarc.googleapis.com/v1/projects/{}/locations/{}/channelConnections/{}
+google_eventarc_channel_connection_iam_member	//eventarc.googleapis.com/v1/projects/{}/locations/{}/channelConnections/{}:getIamPolicy
+google_eventarc_channel_iam_member	//eventarc.googleapis.com/v1/projects/{}/locations/{}/channels/{}:getIamPolicy
 google_eventarc_enrollment	//eventarc.googleapis.com/v1/projects/{}/locations/{}/enrollments/{}
+google_eventarc_enrollment_iam_member	//eventarc.googleapis.com/v1/projects/{}/locations/{}/enrollments/{}:getIamPolicy
 google_eventarc_google_api_source	//eventarc.googleapis.com/v1/projects/{}/locations/{}/googleApiSources/{}
+google_eventarc_google_api_source_iam_member	//eventarc.googleapis.com/v1/projects/{}/locations/{}/googleApiSources/{}:getIamPolicy
 google_eventarc_message_bus	//eventarc.googleapis.com/v1/projects/{}/locations/{}/messageBuses/{}
+google_eventarc_message_bus_iam_member	//eventarc.googleapis.com/v1/projects/{}/locations/{}/messageBuses/{}:getIamPolicy
 google_eventarc_pipeline	//eventarc.googleapis.com/v1/projects/{}/locations/{}/pipelines/{}
+google_eventarc_pipeline_iam_member	//eventarc.googleapis.com/v1/projects/{}/locations/{}/pipelines/{}:getIamPolicy
 google_eventarc_trigger	//eventarc.googleapis.com/v1/projects/{}/locations/{}/triggers/{}
+google_eventarc_trigger_iam_member	//eventarc.googleapis.com/v1/projects/{}/locations/{}/triggers/{}:getIamPolicy
 google_filestore_backup	//file.googleapis.com/v1/projects/{}/locations/{}/backups/{}
 google_filestore_instance	//file.googleapis.com/v1/projects/{}/locations/{}/instances/{}
 google_filestore_instance_snapshot	//file.googleapis.com/v1/projects/{}/locations/{}/instances/{}/snapshots/{}
@@ -987,55 +1253,86 @@ google_ftp_v1alpha_server_user	//ftp.googleapis.com/v1alpha/projects/{}/location
 google_gke_backup_channel	//gkebackup.googleapis.com/v1/projects/{}/locations/{}/backupChannels/{}
 google_gke_backup_plan	//gkebackup.googleapis.com/v1/projects/{}/locations/{}/backupPlans/{}
 google_gke_backup_plan_backup	//gkebackup.googleapis.com/v1/projects/{}/locations/{}/backupPlans/{}/backups/{}
+google_gke_backup_plan_backup_iam_member	//gkebackup.googleapis.com/v1/projects/{}/locations/{}/backupPlans/{}/backups/{}:getIamPolicy
+google_gke_backup_plan_backup_volume_backup_iam_member	//gkebackup.googleapis.com/v1/projects/{}/locations/{}/backupPlans/{}/backups/{}/volumeBackups/{}:getIamPolicy
+google_gke_backup_plan_iam_member	//gkebackup.googleapis.com/v1/projects/{}/locations/{}/backupPlans/{}:getIamPolicy
 google_gke_backup_restore_channel	//gkebackup.googleapis.com/v1/projects/{}/locations/{}/restoreChannels/{}
 google_gke_backup_restore_plan	//gkebackup.googleapis.com/v1/projects/{}/locations/{}/restorePlans/{}
+google_gke_backup_restore_plan_iam_member	//gkebackup.googleapis.com/v1/projects/{}/locations/{}/restorePlans/{}:getIamPolicy
 google_gke_backup_restore_plan_restore	//gkebackup.googleapis.com/v1/projects/{}/locations/{}/restorePlans/{}/restores/{}
+google_gke_backup_restore_plan_restore_iam_member	//gkebackup.googleapis.com/v1/projects/{}/locations/{}/restorePlans/{}/restores/{}:getIamPolicy
+google_gke_backup_restore_plan_restore_volume_restore_iam_member	//gkebackup.googleapis.com/v1/projects/{}/locations/{}/restorePlans/{}/restores/{}/volumeRestores/{}:getIamPolicy
 google_gke_hub_membership_feature	//gkehub.googleapis.com/v2/projects/{}/locations/{}/memberships/{}/features/{}
 google_gke_hub_v1alpha_feature	//gkehub.googleapis.com/v1alpha/projects/{}/locations/{}/features/{}
+google_gke_hub_v1alpha_feature_iam_member	//gkehub.googleapis.com/v1alpha/projects/{}/locations/{}/features/{}:getIamPolicy
 google_gke_hub_v1alpha_fleet	//gkehub.googleapis.com/v1alpha/projects/{}/locations/{}/fleets/{}
 google_gke_hub_v1alpha_membership	//gkehub.googleapis.com/v1alpha/projects/{}/locations/{}/memberships/{}
 google_gke_hub_v1alpha_membership_binding	//gkehub.googleapis.com/v1alpha/projects/{}/locations/{}/memberships/{}/bindings/{}
+google_gke_hub_v1alpha_membership_iam_member	//gkehub.googleapis.com/v1alpha/projects/{}/locations/{}/memberships/{}:getIamPolicy
 google_gke_hub_v1alpha_membership_rbacrolebinding	//gkehub.googleapis.com/v1alpha/projects/{}/locations/{}/memberships/{}/rbacrolebindings/{}
 google_gke_hub_v1alpha_rollout_sequence	//gkehub.googleapis.com/v1alpha/projects/{}/locations/{}/rolloutSequences/{}
 google_gke_hub_v1alpha_scope	//gkehub.googleapis.com/v1alpha/projects/{}/locations/{}/scopes/{}
+google_gke_hub_v1alpha_scope_iam_member	//gkehub.googleapis.com/v1alpha/projects/{}/locations/{}/scopes/{}:getIamPolicy
 google_gke_hub_v1alpha_scope_namespace	//gkehub.googleapis.com/v1alpha/projects/{}/locations/{}/scopes/{}/namespaces/{}
 google_gke_hub_v1alpha_scope_rbacrolebinding	//gkehub.googleapis.com/v1alpha/projects/{}/locations/{}/scopes/{}/rbacrolebindings/{}
 google_gke_hub_v1beta1_membership	//gkehub.googleapis.com/v1beta1/projects/{}/locations/{}/memberships/{}
+google_gke_hub_v1beta1_membership_iam_member	//gkehub.googleapis.com/v1beta1/projects/{}/locations/{}/memberships/{}:getIamPolicy
 google_gke_hub_v1beta_feature	//gkehub.googleapis.com/v1beta/projects/{}/locations/{}/features/{}
+google_gke_hub_v1beta_feature_iam_member	//gkehub.googleapis.com/v1beta/projects/{}/locations/{}/features/{}:getIamPolicy
 google_gke_hub_v1beta_fleet	//gkehub.googleapis.com/v1beta/projects/{}/locations/{}/fleets/{}
 google_gke_hub_v1beta_membership	//gkehub.googleapis.com/v1beta/projects/{}/locations/{}/memberships/{}
 google_gke_hub_v1beta_membership_binding	//gkehub.googleapis.com/v1beta/projects/{}/locations/{}/memberships/{}/bindings/{}
+google_gke_hub_v1beta_membership_iam_member	//gkehub.googleapis.com/v1beta/projects/{}/locations/{}/memberships/{}:getIamPolicy
 google_gke_hub_v1beta_membership_rbacrolebinding	//gkehub.googleapis.com/v1beta/projects/{}/locations/{}/memberships/{}/rbacrolebindings/{}
 google_gke_hub_v1beta_rollout_sequence	//gkehub.googleapis.com/v1beta/projects/{}/locations/{}/rolloutSequences/{}
 google_gke_hub_v1beta_scope	//gkehub.googleapis.com/v1beta/projects/{}/locations/{}/scopes/{}
+google_gke_hub_v1beta_scope_iam_member	//gkehub.googleapis.com/v1beta/projects/{}/locations/{}/scopes/{}:getIamPolicy
 google_gke_hub_v1beta_scope_namespace	//gkehub.googleapis.com/v1beta/projects/{}/locations/{}/scopes/{}/namespaces/{}
 google_gke_hub_v1beta_scope_rbacrolebinding	//gkehub.googleapis.com/v1beta/projects/{}/locations/{}/scopes/{}/rbacrolebindings/{}
 google_gke_hub_v2alpha_membership_feature	//gkehub.googleapis.com/v2alpha/projects/{}/locations/{}/memberships/{}/features/{}
 google_gke_hub_v2beta_membership_feature	//gkehub.googleapis.com/v2beta/projects/{}/locations/{}/memberships/{}/features/{}
+google_gke_on_prem_bare_metal_admin_cluster_iam_member	//gkeonprem.googleapis.com/v1/projects/{}/locations/{}/bareMetalAdminClusters/{}:getIamPolicy
 google_gke_on_prem_bare_metal_cluster	//gkeonprem.googleapis.com/v1/projects/{}/locations/{}/bareMetalClusters/{}
 google_gke_on_prem_bare_metal_cluster_bare_metal_node_pool	//gkeonprem.googleapis.com/v1/projects/{}/locations/{}/bareMetalClusters/{}/bareMetalNodePools/{}
+google_gke_on_prem_bare_metal_cluster_bare_metal_node_pool_iam_member	//gkeonprem.googleapis.com/v1/projects/{}/locations/{}/bareMetalClusters/{}/bareMetalNodePools/{}:getIamPolicy
+google_gke_on_prem_bare_metal_cluster_iam_member	//gkeonprem.googleapis.com/v1/projects/{}/locations/{}/bareMetalClusters/{}:getIamPolicy
+google_gke_on_prem_vmware_admin_cluster_iam_member	//gkeonprem.googleapis.com/v1/projects/{}/locations/{}/vmwareAdminClusters/{}:getIamPolicy
 google_gke_on_prem_vmware_cluster	//gkeonprem.googleapis.com/v1/projects/{}/locations/{}/vmwareClusters/{}
+google_gke_on_prem_vmware_cluster_iam_member	//gkeonprem.googleapis.com/v1/projects/{}/locations/{}/vmwareClusters/{}:getIamPolicy
 google_gke_on_prem_vmware_cluster_vmware_node_pool	//gkeonprem.googleapis.com/v1/projects/{}/locations/{}/vmwareClusters/{}/vmwareNodePools/{}
+google_gke_on_prem_vmware_cluster_vmware_node_pool_iam_member	//gkeonprem.googleapis.com/v1/projects/{}/locations/{}/vmwareClusters/{}/vmwareNodePools/{}:getIamPolicy
 google_healthcare_dataset	//healthcare.googleapis.com/v1/projects/{}/locations/{}/datasets/{}
 google_healthcare_dataset_consent_store	//healthcare.googleapis.com/v1/projects/{}/locations/{}/datasets/{}/consentStores/{}
 google_healthcare_dataset_consent_store_attribute_definition	//healthcare.googleapis.com/v1/projects/{}/locations/{}/datasets/{}/consentStores/{}/attributeDefinitions/{}
 google_healthcare_dataset_consent_store_consent	//healthcare.googleapis.com/v1/projects/{}/locations/{}/datasets/{}/consentStores/{}/consents/{}
 google_healthcare_dataset_consent_store_consent_artifact	//healthcare.googleapis.com/v1/projects/{}/locations/{}/datasets/{}/consentStores/{}/consentArtifacts/{}
+google_healthcare_dataset_consent_store_iam_member	//healthcare.googleapis.com/v1/projects/{}/locations/{}/datasets/{}/consentStores/{}:getIamPolicy
 google_healthcare_dataset_consent_store_user_data_mapping	//healthcare.googleapis.com/v1/projects/{}/locations/{}/datasets/{}/consentStores/{}/userDataMappings/{}
+google_healthcare_dataset_data_mapper_workspace_iam_member	//healthcare.googleapis.com/v1/projects/{}/locations/{}/datasets/{}/dataMapperWorkspaces/{}:getIamPolicy
 google_healthcare_dataset_dicom_store	//healthcare.googleapis.com/v1/projects/{}/locations/{}/datasets/{}/dicomStores/{}
+google_healthcare_dataset_dicom_store_iam_member	//healthcare.googleapis.com/v1/projects/{}/locations/{}/datasets/{}/dicomStores/{}:getIamPolicy
 google_healthcare_dataset_fhir_store	//healthcare.googleapis.com/v1/projects/{}/locations/{}/datasets/{}/fhirStores/{}
+google_healthcare_dataset_fhir_store_iam_member	//healthcare.googleapis.com/v1/projects/{}/locations/{}/datasets/{}/fhirStores/{}:getIamPolicy
 google_healthcare_dataset_hl7_v2_store	//healthcare.googleapis.com/v1/projects/{}/locations/{}/datasets/{}/hl7V2Stores/{}
+google_healthcare_dataset_hl7_v2_store_iam_member	//healthcare.googleapis.com/v1/projects/{}/locations/{}/datasets/{}/hl7V2Stores/{}:getIamPolicy
 google_healthcare_dataset_hl7_v2_store_message	//healthcare.googleapis.com/v1/projects/{}/locations/{}/datasets/{}/hl7V2Stores/{}/messages/{}
+google_healthcare_dataset_iam_member	//healthcare.googleapis.com/v1/projects/{}/locations/{}/datasets/{}:getIamPolicy
 google_healthcare_v1beta1_dataset	//healthcare.googleapis.com/v1beta1/projects/{}/locations/{}/datasets/{}
 google_healthcare_v1beta1_dataset_consent_store	//healthcare.googleapis.com/v1beta1/projects/{}/locations/{}/datasets/{}/consentStores/{}
 google_healthcare_v1beta1_dataset_consent_store_attribute_definition	//healthcare.googleapis.com/v1beta1/projects/{}/locations/{}/datasets/{}/consentStores/{}/attributeDefinitions/{}
 google_healthcare_v1beta1_dataset_consent_store_consent	//healthcare.googleapis.com/v1beta1/projects/{}/locations/{}/datasets/{}/consentStores/{}/consents/{}
 google_healthcare_v1beta1_dataset_consent_store_consent_artifact	//healthcare.googleapis.com/v1beta1/projects/{}/locations/{}/datasets/{}/consentStores/{}/consentArtifacts/{}
+google_healthcare_v1beta1_dataset_consent_store_iam_member	//healthcare.googleapis.com/v1beta1/projects/{}/locations/{}/datasets/{}/consentStores/{}:getIamPolicy
 google_healthcare_v1beta1_dataset_consent_store_user_data_mapping	//healthcare.googleapis.com/v1beta1/projects/{}/locations/{}/datasets/{}/consentStores/{}/userDataMappings/{}
+google_healthcare_v1beta1_dataset_data_mapper_workspace_iam_member	//healthcare.googleapis.com/v1beta1/projects/{}/locations/{}/datasets/{}/dataMapperWorkspaces/{}:getIamPolicy
 google_healthcare_v1beta1_dataset_dicom_store	//healthcare.googleapis.com/v1beta1/projects/{}/locations/{}/datasets/{}/dicomStores/{}
+google_healthcare_v1beta1_dataset_dicom_store_iam_member	//healthcare.googleapis.com/v1beta1/projects/{}/locations/{}/datasets/{}/dicomStores/{}:getIamPolicy
 google_healthcare_v1beta1_dataset_fhir_store	//healthcare.googleapis.com/v1beta1/projects/{}/locations/{}/datasets/{}/fhirStores/{}
+google_healthcare_v1beta1_dataset_fhir_store_iam_member	//healthcare.googleapis.com/v1beta1/projects/{}/locations/{}/datasets/{}/fhirStores/{}:getIamPolicy
 google_healthcare_v1beta1_dataset_hl7_v2_store	//healthcare.googleapis.com/v1beta1/projects/{}/locations/{}/datasets/{}/hl7V2Stores/{}
+google_healthcare_v1beta1_dataset_hl7_v2_store_iam_member	//healthcare.googleapis.com/v1beta1/projects/{}/locations/{}/datasets/{}/hl7V2Stores/{}:getIamPolicy
 google_healthcare_v1beta1_dataset_hl7_v2_store_message	//healthcare.googleapis.com/v1beta1/projects/{}/locations/{}/datasets/{}/hl7V2Stores/{}/messages/{}
+google_healthcare_v1beta1_dataset_iam_member	//healthcare.googleapis.com/v1beta1/projects/{}/locations/{}/datasets/{}:getIamPolicy
 google_hypercompute_cluster	//hypercomputecluster.googleapis.com/v1/projects/{}/locations/{}/clusters/{}
 google_iam_deny_policy	//iam.googleapis.com/v2/policies/{}/{}/{}	trap
 google_iam_oauth_client	//iam.googleapis.com/v1/projects/{}/locations/{}/oauthClients/{}
@@ -1043,31 +1340,38 @@ google_iam_oauth_client_credential	//iam.googleapis.com/v1/projects/{}/locations
 google_iam_organization_role	//iam.googleapis.com/v1/organizations/{}/roles/{}	place
 google_iam_role	//iam.googleapis.com/v1/projects/{}/roles/{}
 google_iam_service_account	//iam.googleapis.com/v1/projects/{}/serviceAccounts/{}
+google_iam_service_account_iam_member	//iam.googleapis.com/v1/projects/{}/serviceAccounts/{}:getIamPolicy
 google_iam_service_account_key	//iam.googleapis.com/v1/projects/{}/serviceAccounts/{}/keys/{}
 google_iam_v2beta_deny_policy	//iam.googleapis.com/v2beta/policies/{}/{}/{}	trap
 google_iam_workforce_pool	//iam.googleapis.com/v1/locations/{}/workforcePools/{}
+google_iam_workforce_pool_iam_member	//iam.googleapis.com/v1/locations/{}/workforcePools/{}:getIamPolicy
 google_iam_workforce_pool_installed_app	//iam.googleapis.com/v1/locations/{}/workforcePools/{}/installedApps/{}
 google_iam_workforce_pool_provider	//iam.googleapis.com/v1/locations/{}/workforcePools/{}/providers/{}
 google_iam_workforce_pool_provider_key	//iam.googleapis.com/v1/locations/{}/workforcePools/{}/providers/{}/keys/{}
 google_iam_workforce_pool_provider_scim_tenant	//iam.googleapis.com/v1/locations/{}/workforcePools/{}/providers/{}/scimTenants/{}
+google_iam_workforce_pool_provider_scim_tenant_iam_member	//iam.googleapis.com/v1/locations/{}/workforcePools/{}/providers/{}/scimTenants/{}:getIamPolicy
 google_iam_workforce_pool_provider_scim_tenant_token	//iam.googleapis.com/v1/locations/{}/workforcePools/{}/providers/{}/scimTenants/{}/tokens/{}
 google_iam_workload_identity_pool	//iam.googleapis.com/v1/projects/{}/locations/{}/workloadIdentityPools/{}
+google_iam_workload_identity_pool_iam_member	//iam.googleapis.com/v1/projects/{}/locations/{}/workloadIdentityPools/{}:getIamPolicy
 google_iam_workload_identity_pool_namespace	//iam.googleapis.com/v1/projects/{}/locations/{}/workloadIdentityPools/{}/namespaces/{}
 google_iam_workload_identity_pool_namespace_managed_identity	//iam.googleapis.com/v1/projects/{}/locations/{}/workloadIdentityPools/{}/namespaces/{}/managedIdentities/{}
 google_iam_workload_identity_pool_provider	//iam.googleapis.com/v1/projects/{}/locations/{}/workloadIdentityPools/{}/providers/{}
 google_iam_workload_identity_pool_provider_key	//iam.googleapis.com/v1/projects/{}/locations/{}/workloadIdentityPools/{}/providers/{}/keys/{}
 google_iap_brand_identity_aware_proxy_client	//iap.googleapis.com/v1/projects/{}/brands/{}/identityAwareProxyClients/{}
+google_iap_iam_member	//iap.googleapis.com/v1/{}:getIamPolicy
 google_iap_tunnel_dest_group	//iap.googleapis.com/v1/projects/{}/iap_tunnel/locations/{}/destGroups/{}	known
 google_identity_toolkit_default_supported_idp_config	//identitytoolkit.googleapis.com/v2/projects/{}/defaultSupportedIdpConfigs/{}
 google_identity_toolkit_inbound_saml_config	//identitytoolkit.googleapis.com/v2/projects/{}/inboundSamlConfigs/{}
 google_identity_toolkit_oauth_idp_config	//identitytoolkit.googleapis.com/v2/projects/{}/oauthIdpConfigs/{}
 google_identity_toolkit_tenant	//identitytoolkit.googleapis.com/v2/projects/{}/tenants/{}
 google_identity_toolkit_tenant_default_supported_idp_config	//identitytoolkit.googleapis.com/v2/projects/{}/tenants/{}/defaultSupportedIdpConfigs/{}
+google_identity_toolkit_tenant_iam_member	//identitytoolkit.googleapis.com/v2/projects/{}/tenants/{}:getIamPolicy
 google_identity_toolkit_tenant_inbound_saml_config	//identitytoolkit.googleapis.com/v2/projects/{}/tenants/{}/inboundSamlConfigs/{}
 google_identity_toolkit_tenant_oauth_idp_config	//identitytoolkit.googleapis.com/v2/projects/{}/tenants/{}/oauthIdpConfigs/{}
 google_ids_endpoint	//ids.googleapis.com/v1/projects/{}/locations/{}/endpoints/{}
 google_infra_manager_deployment	//config.googleapis.com/v1/projects/{}/locations/{}/deployments/{}
 google_infra_manager_deployment_group	//config.googleapis.com/v1/projects/{}/locations/{}/deploymentGroups/{}
+google_infra_manager_deployment_iam_member	//config.googleapis.com/v1/projects/{}/locations/{}/deployments/{}:getIamPolicy
 google_infra_manager_preview	//config.googleapis.com/v1/projects/{}/locations/{}/previews/{}
 google_integration_version	//integrations.googleapis.com/v1/projects/{}/locations/{}/integrations/{}/versions/{}
 google_integration_version_test_case	//integrations.googleapis.com/v1/projects/{}/locations/{}/integrations/{}/versions/{}/testCases/{}
@@ -1081,9 +1385,14 @@ google_integrations_product_sfdc_instance_sfdc_channel	//integrations.googleapis
 google_integrations_sfdc_instance	//integrations.googleapis.com/v1/projects/{}/locations/{}/sfdcInstances/{}
 google_integrations_sfdc_instance_sfdc_channel	//integrations.googleapis.com/v1/projects/{}/locations/{}/sfdcInstances/{}/sfdcChannels/{}
 google_integrations_template	//integrations.googleapis.com/v1/projects/{}/locations/{}/templates/{}
+google_kms_ekm_config_iam_member	//cloudkms.googleapis.com/v1/projects/{}/locations/{}/ekmConfig:getIamPolicy
+google_kms_ekm_connection_iam_member	//cloudkms.googleapis.com/v1/projects/{}/locations/{}/ekmConnections/{}:getIamPolicy
 google_kms_key_ring	//cloudkms.googleapis.com/v1/projects/{}/locations/{}/keyRings/{}
 google_kms_key_ring_crypto_key	//cloudkms.googleapis.com/v1/projects/{}/locations/{}/keyRings/{}/cryptoKeys/{}
+google_kms_key_ring_crypto_key_iam_member	//cloudkms.googleapis.com/v1/projects/{}/locations/{}/keyRings/{}/cryptoKeys/{}:getIamPolicy
 google_kms_key_ring_crypto_key_version	//cloudkms.googleapis.com/v1/projects/{}/locations/{}/keyRings/{}/cryptoKeys/{}/cryptoKeyVersions/{}
+google_kms_key_ring_iam_member	//cloudkms.googleapis.com/v1/projects/{}/locations/{}/keyRings/{}:getIamPolicy
+google_kms_key_ring_import_job_iam_member	//cloudkms.googleapis.com/v1/projects/{}/locations/{}/keyRings/{}/importJobs/{}:getIamPolicy
 google_kms_single_tenant_hsm_instance_proposal	//cloudkms.googleapis.com/v1/projects/{}/locations/{}/singleTenantHsmInstances/{}/proposals/{}
 google_logging_billing_account_bucket	//logging.googleapis.com/v2/billingAccounts/{}/locations/{}/buckets/{}	place
 google_logging_billing_account_bucket_link	//logging.googleapis.com/v2/billingAccounts/{}/locations/{}/buckets/{}/links/{}	place
@@ -1097,11 +1406,13 @@ google_logging_bucket_link	//logging.googleapis.com/v2/projects/{}/locations/{}/
 google_logging_bucket_link	//logging.googleapis.com/v2/{}/{}/locations/{}/buckets/{}/links/{}	same
 google_logging_bucket_view	//logging.googleapis.com/v2/projects/{}/locations/{}/buckets/{}/views/{}
 google_logging_bucket_view	//logging.googleapis.com/v2/{}/{}/locations/{}/buckets/{}/views/{}	same
+google_logging_bucket_view_iam_member	//logging.googleapis.com/v2/projects/{}/locations/{}/buckets/{}/views/{}:getIamPolicy
 google_logging_exclusion	//logging.googleapis.com/v2/projects/{}/exclusions/{}
 google_logging_exclusion	//logging.googleapis.com/v2/{}/{}/exclusions/{}	same
 google_logging_folder_bucket	//logging.googleapis.com/v2/folders/{}/locations/{}/buckets/{}	place
 google_logging_folder_bucket_link	//logging.googleapis.com/v2/folders/{}/locations/{}/buckets/{}/links/{}	place
 google_logging_folder_bucket_view	//logging.googleapis.com/v2/folders/{}/locations/{}/buckets/{}/views/{}	place
+google_logging_folder_bucket_view_iam_member	//logging.googleapis.com/v2/folders/{}/locations/{}/buckets/{}/views/{}:getIamPolicy
 google_logging_folder_exclusion	//logging.googleapis.com/v2/folders/{}/exclusions/{}	place
 google_logging_folder_log_scope	//logging.googleapis.com/v2/folders/{}/locations/{}/logScopes/{}	place
 google_logging_folder_saved_query	//logging.googleapis.com/v2/folders/{}/locations/{}/savedQueries/{}	place
@@ -1111,6 +1422,7 @@ google_logging_metric	//logging.googleapis.com/v2/projects/{}/metrics/{}
 google_logging_organization_bucket	//logging.googleapis.com/v2/organizations/{}/locations/{}/buckets/{}	place
 google_logging_organization_bucket_link	//logging.googleapis.com/v2/organizations/{}/locations/{}/buckets/{}/links/{}	place
 google_logging_organization_bucket_view	//logging.googleapis.com/v2/organizations/{}/locations/{}/buckets/{}/views/{}	place
+google_logging_organization_bucket_view_iam_member	//logging.googleapis.com/v2/organizations/{}/locations/{}/buckets/{}/views/{}:getIamPolicy
 google_logging_organization_exclusion	//logging.googleapis.com/v2/organizations/{}/exclusions/{}	place
 google_logging_organization_log_scope	//logging.googleapis.com/v2/organizations/{}/locations/{}/logScopes/{}	place
 google_logging_organization_saved_query	//logging.googleapis.com/v2/organizations/{}/locations/{}/savedQueries/{}	place
@@ -1123,13 +1435,22 @@ google_looker_instance_backup	//looker.googleapis.com/v1/projects/{}/locations/{
 google_lustre_instance	//lustre.googleapis.com/v1/projects/{}/locations/{}/instances/{}
 google_managed_identities_domain	//managedidentities.googleapis.com/v1/projects/{}/locations/global/domains/{}
 google_managed_identities_domain_backup	//managedidentities.googleapis.com/v1/projects/{}/locations/global/domains/{}/backups/{}
+google_managed_identities_domain_backup_iam_member	//managedidentities.googleapis.com/v1/projects/{}/locations/global/domains/{}/backups/{}:getIamPolicy
+google_managed_identities_domain_iam_member	//managedidentities.googleapis.com/v1/projects/{}/locations/global/domains/{}:getIamPolicy
 google_managed_identities_peering	//managedidentities.googleapis.com/v1/projects/{}/locations/global/peerings/{}
+google_managed_identities_peering_iam_member	//managedidentities.googleapis.com/v1/projects/{}/locations/global/peerings/{}:getIamPolicy
 google_managed_identities_v1alpha1_domain	//managedidentities.googleapis.com/v1alpha1/projects/{}/locations/global/domains/{}
 google_managed_identities_v1alpha1_domain_backup	//managedidentities.googleapis.com/v1alpha1/projects/{}/locations/global/domains/{}/backups/{}
+google_managed_identities_v1alpha1_domain_backup_iam_member	//managedidentities.googleapis.com/v1alpha1/projects/{}/locations/global/domains/{}/backups/{}:getIamPolicy
+google_managed_identities_v1alpha1_domain_iam_member	//managedidentities.googleapis.com/v1alpha1/projects/{}/locations/global/domains/{}:getIamPolicy
 google_managed_identities_v1alpha1_peering	//managedidentities.googleapis.com/v1alpha1/projects/{}/locations/global/peerings/{}
+google_managed_identities_v1alpha1_peering_iam_member	//managedidentities.googleapis.com/v1alpha1/projects/{}/locations/global/peerings/{}:getIamPolicy
 google_managed_identities_v1beta1_domain	//managedidentities.googleapis.com/v1beta1/projects/{}/locations/global/domains/{}
 google_managed_identities_v1beta1_domain_backup	//managedidentities.googleapis.com/v1beta1/projects/{}/locations/global/domains/{}/backups/{}
+google_managed_identities_v1beta1_domain_backup_iam_member	//managedidentities.googleapis.com/v1beta1/projects/{}/locations/global/domains/{}/backups/{}:getIamPolicy
+google_managed_identities_v1beta1_domain_iam_member	//managedidentities.googleapis.com/v1beta1/projects/{}/locations/global/domains/{}:getIamPolicy
 google_managed_identities_v1beta1_peering	//managedidentities.googleapis.com/v1beta1/projects/{}/locations/global/peerings/{}
+google_managed_identities_v1beta1_peering_iam_member	//managedidentities.googleapis.com/v1beta1/projects/{}/locations/global/peerings/{}:getIamPolicy
 google_managed_kafka_cluster	//managedkafka.googleapis.com/v1/projects/{}/locations/{}/clusters/{}
 google_managed_kafka_cluster_acl	//managedkafka.googleapis.com/v1/projects/{}/locations/{}/clusters/{}/acls/{}
 google_managed_kafka_cluster_topic	//managedkafka.googleapis.com/v1/projects/{}/locations/{}/clusters/{}/topics/{}
@@ -1141,14 +1462,29 @@ google_managed_kafka_schema_registry_subject_version	//managedkafka.googleapis.c
 google_memcache_instance	//memcache.googleapis.com/v1/projects/{}/locations/{}/instances/{}
 google_memcache_v1beta2_instance	//memcache.googleapis.com/v1beta2/projects/{}/locations/{}/instances/{}
 google_metastore_federation	//metastore.googleapis.com/v1/projects/{}/locations/{}/federations/{}
+google_metastore_federation_iam_member	//metastore.googleapis.com/v1/projects/{}/locations/{}/federations/{}:getIamPolicy
 google_metastore_service	//metastore.googleapis.com/v1/projects/{}/locations/{}/services/{}
 google_metastore_service_backup	//metastore.googleapis.com/v1/projects/{}/locations/{}/services/{}/backups/{}
+google_metastore_service_backup_iam_member	//metastore.googleapis.com/v1/projects/{}/locations/{}/services/{}/backups/{}:getIamPolicy
+google_metastore_service_database_iam_member	//metastore.googleapis.com/v1/projects/{}/locations/{}/services/{}/databases/{}:getIamPolicy
+google_metastore_service_database_table_iam_member	//metastore.googleapis.com/v1/projects/{}/locations/{}/services/{}/databases/{}/tables/{}:getIamPolicy
+google_metastore_service_iam_member	//metastore.googleapis.com/v1/projects/{}/locations/{}/services/{}:getIamPolicy
 google_metastore_v1alpha_federation	//metastore.googleapis.com/v1alpha/projects/{}/locations/{}/federations/{}
+google_metastore_v1alpha_federation_iam_member	//metastore.googleapis.com/v1alpha/projects/{}/locations/{}/federations/{}:getIamPolicy
 google_metastore_v1alpha_service	//metastore.googleapis.com/v1alpha/projects/{}/locations/{}/services/{}
 google_metastore_v1alpha_service_backup	//metastore.googleapis.com/v1alpha/projects/{}/locations/{}/services/{}/backups/{}
+google_metastore_v1alpha_service_backup_iam_member	//metastore.googleapis.com/v1alpha/projects/{}/locations/{}/services/{}/backups/{}:getIamPolicy
+google_metastore_v1alpha_service_database_iam_member	//metastore.googleapis.com/v1alpha/projects/{}/locations/{}/services/{}/databases/{}:getIamPolicy
+google_metastore_v1alpha_service_database_table_iam_member	//metastore.googleapis.com/v1alpha/projects/{}/locations/{}/services/{}/databases/{}/tables/{}:getIamPolicy
+google_metastore_v1alpha_service_iam_member	//metastore.googleapis.com/v1alpha/projects/{}/locations/{}/services/{}:getIamPolicy
 google_metastore_v1beta_federation	//metastore.googleapis.com/v1beta/projects/{}/locations/{}/federations/{}
+google_metastore_v1beta_federation_iam_member	//metastore.googleapis.com/v1beta/projects/{}/locations/{}/federations/{}:getIamPolicy
 google_metastore_v1beta_service	//metastore.googleapis.com/v1beta/projects/{}/locations/{}/services/{}
 google_metastore_v1beta_service_backup	//metastore.googleapis.com/v1beta/projects/{}/locations/{}/services/{}/backups/{}
+google_metastore_v1beta_service_backup_iam_member	//metastore.googleapis.com/v1beta/projects/{}/locations/{}/services/{}/backups/{}:getIamPolicy
+google_metastore_v1beta_service_database_iam_member	//metastore.googleapis.com/v1beta/projects/{}/locations/{}/services/{}/databases/{}:getIamPolicy
+google_metastore_v1beta_service_database_table_iam_member	//metastore.googleapis.com/v1beta/projects/{}/locations/{}/services/{}/databases/{}/tables/{}:getIamPolicy
+google_metastore_v1beta_service_iam_member	//metastore.googleapis.com/v1beta/projects/{}/locations/{}/services/{}:getIamPolicy
 google_migration_center_assets_export_job	//migrationcenter.googleapis.com/v1/projects/{}/locations/{}/assetsExportJobs/{}
 google_migration_center_discovery_client	//migrationcenter.googleapis.com/v1/projects/{}/locations/{}/discoveryClients/{}
 google_migration_center_group	//migrationcenter.googleapis.com/v1/projects/{}/locations/{}/groups/{}
@@ -1168,7 +1504,9 @@ google_migration_center_v1alpha1_report_config	//migrationcenter.googleapis.com/
 google_migration_center_v1alpha1_report_config_report	//migrationcenter.googleapis.com/v1alpha1/projects/{}/locations/{}/reportConfigs/{}/reports/{}
 google_migration_center_v1alpha1_report_config_report_export_job	//migrationcenter.googleapis.com/v1alpha1/projects/{}/locations/{}/reportConfigs/{}/reports/{}/reportExportJobs/{}
 google_migration_center_v1alpha1_source	//migrationcenter.googleapis.com/v1alpha1/projects/{}/locations/{}/sources/{}
+google_ml_job_iam_member	//ml.googleapis.com/v1/projects/{}/jobs/{}:getIamPolicy
 google_ml_model	//ml.googleapis.com/v1/projects/{}/models/{}
+google_ml_model_iam_member	//ml.googleapis.com/v1/projects/{}/models/{}:getIamPolicy
 google_ml_model_version	//ml.googleapis.com/v1/projects/{}/models/{}/versions/{}
 google_ml_study	//ml.googleapis.com/v1/projects/{}/locations/{}/studies/{}
 google_ml_study_trial	//ml.googleapis.com/v1/projects/{}/locations/{}/studies/{}/trials/{}
@@ -1205,10 +1543,14 @@ google_netapp_volume_replication	//netapp.googleapis.com/v1/projects/{}/location
 google_netapp_volume_snapshot	//netapp.googleapis.com/v1/projects/{}/locations/{}/volumes/{}/snapshots/{}
 google_network_connectivity_automated_dns_record	//networkconnectivity.googleapis.com/v1/projects/{}/locations/{}/automatedDnsRecords/{}
 google_network_connectivity_hub	//networkconnectivity.googleapis.com/v1/projects/{}/locations/global/hubs/{}
+google_network_connectivity_hub_group_iam_member	//networkconnectivity.googleapis.com/v1/projects/{}/locations/global/hubs/{}/groups/{}:getIamPolicy
+google_network_connectivity_hub_iam_member	//networkconnectivity.googleapis.com/v1/projects/{}/locations/global/hubs/{}:getIamPolicy
 google_network_connectivity_internal_range	//networkconnectivity.googleapis.com/v1/projects/{}/locations/{}/internalRanges/{}
+google_network_connectivity_internal_range_iam_member	//networkconnectivity.googleapis.com/v1/projects/{}/locations/{}/internalRanges/{}:getIamPolicy
 google_network_connectivity_multicloud_data_transfer_config	//networkconnectivity.googleapis.com/v1/projects/{}/locations/{}/multicloudDataTransferConfigs/{}
 google_network_connectivity_multicloud_data_transfer_config_destination	//networkconnectivity.googleapis.com/v1/projects/{}/locations/{}/multicloudDataTransferConfigs/{}/destinations/{}
 google_network_connectivity_policy_based_route	//networkconnectivity.googleapis.com/v1/projects/{}/locations/global/policyBasedRoutes/{}
+google_network_connectivity_policy_based_route_iam_member	//networkconnectivity.googleapis.com/v1/projects/{}/locations/global/policyBasedRoutes/{}:getIamPolicy
 google_network_connectivity_psc_authorization_policy	//networkconnectivity.googleapis.com/v1/projects/{}/locations/{}/pscAuthorizationPolicies/{}
 google_network_connectivity_regional_endpoint	//networkconnectivity.googleapis.com/v1/projects/{}/locations/{}/regionalEndpoints/{}
 google_network_connectivity_service_connection_map	//networkconnectivity.googleapis.com/v1/projects/{}/locations/{}/serviceConnectionMaps/{}
@@ -1216,22 +1558,32 @@ google_network_connectivity_service_connection_policy	//networkconnectivity.goog
 google_network_connectivity_service_connection_token	//networkconnectivity.googleapis.com/v1/projects/{}/locations/{}/serviceConnectionTokens/{}
 google_network_connectivity_spoke	//networkconnectivity.googleapis.com/v1/projects/{}/locations/{}/spokes/{}
 google_network_connectivity_spoke_gateway_advertised_route	//networkconnectivity.googleapis.com/v1/projects/{}/locations/{}/spokes/{}/gatewayAdvertisedRoutes/{}
+google_network_connectivity_spoke_iam_member	//networkconnectivity.googleapis.com/v1/projects/{}/locations/{}/spokes/{}:getIamPolicy
 google_network_connectivity_transport	//networkconnectivity.googleapis.com/v1/projects/{}/locations/{}/transports/{}
 google_network_connectivity_v1alpha1_hub	//networkconnectivity.googleapis.com/v1alpha1/projects/{}/locations/global/hubs/{}
+google_network_connectivity_v1alpha1_hub_iam_member	//networkconnectivity.googleapis.com/v1alpha1/projects/{}/locations/global/hubs/{}:getIamPolicy
 google_network_connectivity_v1alpha1_internal_range	//networkconnectivity.googleapis.com/v1alpha1/projects/{}/locations/{}/internalRanges/{}
+google_network_connectivity_v1alpha1_internal_range_iam_member	//networkconnectivity.googleapis.com/v1alpha1/projects/{}/locations/{}/internalRanges/{}:getIamPolicy
 google_network_connectivity_v1alpha1_spoke	//networkconnectivity.googleapis.com/v1alpha1/projects/{}/locations/{}/spokes/{}
+google_network_connectivity_v1alpha1_spoke_iam_member	//networkconnectivity.googleapis.com/v1alpha1/projects/{}/locations/{}/spokes/{}:getIamPolicy
 google_network_management_connectivity_test	//networkmanagement.googleapis.com/v1/projects/{}/locations/global/connectivityTests/{}
+google_network_management_connectivity_test_iam_member	//networkmanagement.googleapis.com/v1/projects/{}/locations/global/connectivityTests/{}:getIamPolicy
 google_network_management_network_monitoring_provider	//networkmanagement.googleapis.com/v1/projects/{}/locations/{}/networkMonitoringProviders/{}
 google_network_management_organization_vpc_flow_logs_config	//networkmanagement.googleapis.com/v1/organizations/{}/locations/{}/vpcFlowLogsConfigs/{}	place
 google_network_management_v1beta1_connectivity_test	//networkmanagement.googleapis.com/v1beta1/projects/{}/locations/global/connectivityTests/{}
+google_network_management_v1beta1_connectivity_test_iam_member	//networkmanagement.googleapis.com/v1beta1/projects/{}/locations/global/connectivityTests/{}:getIamPolicy
 google_network_management_v1beta1_organization_vpc_flow_logs_config	//networkmanagement.googleapis.com/v1beta1/organizations/{}/locations/{}/vpcFlowLogsConfigs/{}	place
 google_network_management_v1beta1_vpc_flow_logs_config	//networkmanagement.googleapis.com/v1beta1/projects/{}/locations/{}/vpcFlowLogsConfigs/{}
 google_network_management_vpc_flow_logs_config	//networkmanagement.googleapis.com/v1/projects/{}/locations/{}/vpcFlowLogsConfigs/{}
 google_network_security_address_group	//networksecurity.googleapis.com/v1/projects/{}/locations/{}/addressGroups/{}
+google_network_security_address_group_iam_member	//networksecurity.googleapis.com/v1/projects/{}/locations/{}/addressGroups/{}:getIamPolicy
 google_network_security_authorization_policy	//networksecurity.googleapis.com/v1/projects/{}/locations/{}/authorizationPolicies/{}
+google_network_security_authorization_policy_iam_member	//networksecurity.googleapis.com/v1/projects/{}/locations/{}/authorizationPolicies/{}:getIamPolicy
 google_network_security_authz_policy	//networksecurity.googleapis.com/v1/projects/{}/locations/{}/authzPolicies/{}
+google_network_security_authz_policy_iam_member	//networksecurity.googleapis.com/v1/projects/{}/locations/{}/authzPolicies/{}:getIamPolicy
 google_network_security_backend_authentication_config	//networksecurity.googleapis.com/v1/projects/{}/locations/{}/backendAuthenticationConfigs/{}
 google_network_security_client_tls_policy	//networksecurity.googleapis.com/v1/projects/{}/locations/{}/clientTlsPolicies/{}
+google_network_security_client_tls_policy_iam_member	//networksecurity.googleapis.com/v1/projects/{}/locations/{}/clientTlsPolicies/{}:getIamPolicy
 google_network_security_dns_threat_detector	//networksecurity.googleapis.com/v1/projects/{}/locations/{}/dnsThreatDetectors/{}
 google_network_security_firewall_endpoint	//networksecurity.googleapis.com/v1/organizations/{}/locations/{}/firewallEndpoints/{}
 google_network_security_firewall_endpoint_association	//networksecurity.googleapis.com/v1/projects/{}/locations/{}/firewallEndpointAssociations/{}
@@ -1254,13 +1606,18 @@ google_network_security_project_security_profile_group	//networksecurity.googlea
 google_network_security_sac_attachment	//networksecurity.googleapis.com/v1/projects/{}/locations/{}/sacAttachments/{}
 google_network_security_sac_realm	//networksecurity.googleapis.com/v1/projects/{}/locations/{}/sacRealms/{}
 google_network_security_server_tls_policy	//networksecurity.googleapis.com/v1/projects/{}/locations/{}/serverTlsPolicies/{}
+google_network_security_server_tls_policy_iam_member	//networksecurity.googleapis.com/v1/projects/{}/locations/{}/serverTlsPolicies/{}:getIamPolicy
 google_network_security_tls_inspection_policy	//networksecurity.googleapis.com/v1/projects/{}/locations/{}/tlsInspectionPolicies/{}
 google_network_security_url_list	//networksecurity.googleapis.com/v1/projects/{}/locations/{}/urlLists/{}
 google_network_security_v1beta1_address_group	//networksecurity.googleapis.com/v1beta1/projects/{}/locations/{}/addressGroups/{}
+google_network_security_v1beta1_address_group_iam_member	//networksecurity.googleapis.com/v1beta1/projects/{}/locations/{}/addressGroups/{}:getIamPolicy
 google_network_security_v1beta1_authorization_policy	//networksecurity.googleapis.com/v1beta1/projects/{}/locations/{}/authorizationPolicies/{}
+google_network_security_v1beta1_authorization_policy_iam_member	//networksecurity.googleapis.com/v1beta1/projects/{}/locations/{}/authorizationPolicies/{}:getIamPolicy
 google_network_security_v1beta1_authz_policy	//networksecurity.googleapis.com/v1beta1/projects/{}/locations/{}/authzPolicies/{}
+google_network_security_v1beta1_authz_policy_iam_member	//networksecurity.googleapis.com/v1beta1/projects/{}/locations/{}/authzPolicies/{}:getIamPolicy
 google_network_security_v1beta1_backend_authentication_config	//networksecurity.googleapis.com/v1beta1/projects/{}/locations/{}/backendAuthenticationConfigs/{}
 google_network_security_v1beta1_client_tls_policy	//networksecurity.googleapis.com/v1beta1/projects/{}/locations/{}/clientTlsPolicies/{}
+google_network_security_v1beta1_client_tls_policy_iam_member	//networksecurity.googleapis.com/v1beta1/projects/{}/locations/{}/clientTlsPolicies/{}:getIamPolicy
 google_network_security_v1beta1_dns_threat_detector	//networksecurity.googleapis.com/v1beta1/projects/{}/locations/{}/dnsThreatDetectors/{}
 google_network_security_v1beta1_firewall_endpoint	//networksecurity.googleapis.com/v1beta1/organizations/{}/locations/{}/firewallEndpoints/{}
 google_network_security_v1beta1_firewall_endpoint_association	//networksecurity.googleapis.com/v1beta1/projects/{}/locations/{}/firewallEndpointAssociations/{}
@@ -1284,12 +1641,16 @@ google_network_security_v1beta1_sac_realm	//networksecurity.googleapis.com/v1bet
 google_network_security_v1beta1_security_profile	//networksecurity.googleapis.com/v1beta1/organizations/{}/locations/{}/securityProfiles/{}
 google_network_security_v1beta1_security_profile_group	//networksecurity.googleapis.com/v1beta1/organizations/{}/locations/{}/securityProfileGroups/{}
 google_network_security_v1beta1_server_tls_policy	//networksecurity.googleapis.com/v1beta1/projects/{}/locations/{}/serverTlsPolicies/{}
+google_network_security_v1beta1_server_tls_policy_iam_member	//networksecurity.googleapis.com/v1beta1/projects/{}/locations/{}/serverTlsPolicies/{}:getIamPolicy
 google_network_security_v1beta1_tls_inspection_policy	//networksecurity.googleapis.com/v1beta1/projects/{}/locations/{}/tlsInspectionPolicies/{}
 google_network_security_v1beta1_url_list	//networksecurity.googleapis.com/v1beta1/projects/{}/locations/{}/urlLists/{}
 google_network_services_agent_connectivity_template	//networkservices.googleapis.com/v1/projects/{}/locations/{}/agentConnectivityTemplates/{}
 google_network_services_agent_gateway	//networkservices.googleapis.com/v1/projects/{}/locations/{}/agentGateways/{}
 google_network_services_authz_extension	//networkservices.googleapis.com/v1/projects/{}/locations/{}/authzExtensions/{}
 google_network_services_cdn_edge_extension	//networkservices.googleapis.com/v1/projects/{}/locations/{}/cdnEdgeExtensions/{}
+google_network_services_edge_cache_keyset_iam_member	//networkservices.googleapis.com/v1/projects/{}/locations/{}/edgeCacheKeysets/{}:getIamPolicy
+google_network_services_edge_cache_origin_iam_member	//networkservices.googleapis.com/v1/projects/{}/locations/{}/edgeCacheOrigins/{}:getIamPolicy
+google_network_services_edge_cache_service_iam_member	//networkservices.googleapis.com/v1/projects/{}/locations/{}/edgeCacheServices/{}:getIamPolicy
 google_network_services_endpoint_policy	//networkservices.googleapis.com/v1/projects/{}/locations/{}/endpointPolicies/{}
 google_network_services_extension_binding	//networkservices.googleapis.com/v1/projects/{}/locations/{}/extensionBindings/{}
 google_network_services_gateway	//networkservices.googleapis.com/v1/projects/{}/locations/{}/gateways/{}
@@ -1333,6 +1694,7 @@ google_network_services_v1beta1_wasm_plugin_version	//networkservices.googleapis
 google_network_services_wasm_plugin	//networkservices.googleapis.com/v1/projects/{}/locations/{}/wasmPlugins/{}
 google_network_services_wasm_plugin_version	//networkservices.googleapis.com/v1/projects/{}/locations/{}/wasmPlugins/{}/versions/{}
 google_notebooks_workbench_instance	//notebooks.googleapis.com/v2/projects/{}/locations/{}/instances/{}	trap
+google_notebooks_workbench_instance_iam_member	//notebooks.googleapis.com/v2/projects/{}/locations/{}/instances/{}:getIamPolicy
 google_observability_bucket_dataset_link	//observability.googleapis.com/v1/projects/{}/locations/{}/buckets/{}/datasets/{}/links/{}
 google_observability_report	//observability.googleapis.com/v1/projects/{}/locations/{}/reports/{}
 google_observability_trace_scope	//observability.googleapis.com/v1/projects/{}/locations/{}/traceScopes/{}
@@ -1372,8 +1734,11 @@ google_parameter_manager_parameter_version	//parametermanager.googleapis.com/v1/
 google_parameter_manager_template	//parametermanager.googleapis.com/v1/projects/{}/locations/{}/templates/{}
 google_parameter_manager_template_version	//parametermanager.googleapis.com/v1/projects/{}/locations/{}/templates/{}/versions/{}
 google_private_ca_certificate_template	//privateca.googleapis.com/v1/projects/{}/locations/{}/certificateTemplates/{}
+google_private_ca_certificate_template_iam_member	//privateca.googleapis.com/v1/projects/{}/locations/{}/certificateTemplates/{}:getIamPolicy
 google_private_ca_pool	//privateca.googleapis.com/v1/projects/{}/locations/{}/caPools/{}
 google_private_ca_pool_certificate_authority	//privateca.googleapis.com/v1/projects/{}/locations/{}/caPools/{}/certificateAuthorities/{}
+google_private_ca_pool_certificate_authority_certificate_revocation_list_iam_member	//privateca.googleapis.com/v1/projects/{}/locations/{}/caPools/{}/certificateAuthorities/{}/certificateRevocationLists/{}:getIamPolicy
+google_private_ca_pool_iam_member	//privateca.googleapis.com/v1/projects/{}/locations/{}/caPools/{}:getIamPolicy
 google_privileged_access_manager_entitlement	//privilegedaccessmanager.googleapis.com/v1/projects/{}/locations/{}/entitlements/{}
 google_privileged_access_manager_folder_entitlement	//privilegedaccessmanager.googleapis.com/v1/folders/{}/locations/{}/entitlements/{}	place
 google_privileged_access_manager_organization_entitlement	//privilegedaccessmanager.googleapis.com/v1/organizations/{}/locations/{}/entitlements/{}	place
@@ -1381,13 +1746,19 @@ google_pubsub_lite_reservation	//pubsublite.googleapis.com/v1/admin/projects/{}/
 google_pubsub_lite_subscription	//pubsublite.googleapis.com/v1/admin/projects/{}/locations/{}/subscriptions/{}	known
 google_pubsub_lite_topic	//pubsublite.googleapis.com/v1/admin/projects/{}/locations/{}/topics/{}	known
 google_pubsub_schema	//pubsub.googleapis.com/v1/projects/{}/schemas/{}
+google_pubsub_schema_iam_member	//pubsub.googleapis.com/v1/projects/{}/schemas/{}:getIamPolicy
 google_pubsub_snapshot	//pubsub.googleapis.com/v1/projects/{}/snapshots/{}
+google_pubsub_snapshot_iam_member	//pubsub.googleapis.com/v1/projects/{}/snapshots/{}:getIamPolicy
 google_pubsub_subscription	//pubsub.googleapis.com/v1/projects/{}/subscriptions/{}
+google_pubsub_subscription_iam_member	//pubsub.googleapis.com/v1/projects/{}/subscriptions/{}:getIamPolicy
 google_pubsub_topic	//pubsub.googleapis.com/v1/projects/{}/topics/{}
+google_pubsub_topic_iam_member	//pubsub.googleapis.com/v1/projects/{}/topics/{}:getIamPolicy
 google_pubsub_v1beta1a_subscription	//pubsub.googleapis.com/v1beta1a/subscriptions/{}
 google_pubsub_v1beta1a_topic	//pubsub.googleapis.com/v1beta1a/topics/{}
 google_pubsub_v1beta2_subscription	//pubsub.googleapis.com/v1beta2/projects/{}/subscriptions/{}
+google_pubsub_v1beta2_subscription_iam_member	//pubsub.googleapis.com/v1beta2/projects/{}/subscriptions/{}:getIamPolicy
 google_pubsub_v1beta2_topic	//pubsub.googleapis.com/v1beta2/projects/{}/topics/{}
+google_pubsub_v1beta2_topic_iam_member	//pubsub.googleapis.com/v1beta2/projects/{}/topics/{}:getIamPolicy
 google_rapid_migration_assessment_collector	//rapidmigrationassessment.googleapis.com/v1/projects/{}/locations/{}/collectors/{}
 google_recaptcha_enterprise_firewall_policy	//recaptchaenterprise.googleapis.com/v1/projects/{}/firewallpolicies/{}
 google_recaptcha_enterprise_key	//recaptchaenterprise.googleapis.com/v1/projects/{}/keys/{}
@@ -1401,18 +1772,30 @@ google_resource_manager_boundary	//cloudresourcemanager.googleapis.com/v3/folder
 google_resource_manager_capability_config	//cloudresourcemanager.googleapis.com/v3/projects/{}/capabilityConfigs/{}
 google_resource_manager_folder	//cloudresourcemanager.googleapis.com/v3/folders/{}
 google_resource_manager_folder_capability_config	//cloudresourcemanager.googleapis.com/v3/folders/{}/capabilityConfigs/{}	place
+google_resource_manager_folder_iam_member	//cloudresourcemanager.googleapis.com/v3/folders/{}:getIamPolicy
 google_resource_manager_lien	//cloudresourcemanager.googleapis.com/v3/liens/{}
 google_resource_manager_organization_boundary	//cloudresourcemanager.googleapis.com/v3/organizations/{}/boundaries/{}	place
 google_resource_manager_organization_capability_config	//cloudresourcemanager.googleapis.com/v3/organizations/{}/capabilityConfigs/{}	place
+google_resource_manager_organization_iam_member	//cloudresourcemanager.googleapis.com/v3/organizations/{}:getIamPolicy
 google_resource_manager_project	//cloudresourcemanager.googleapis.com/v3/projects/{}
+google_resource_manager_project_iam_member	//cloudresourcemanager.googleapis.com/v3/projects/{}:getIamPolicy
 google_resource_manager_tag_key	//cloudresourcemanager.googleapis.com/v3/tagKeys/{}
+google_resource_manager_tag_key_iam_member	//cloudresourcemanager.googleapis.com/v3/tagKeys/{}:getIamPolicy
 google_resource_manager_tag_value	//cloudresourcemanager.googleapis.com/v3/tagValues/{}
+google_resource_manager_tag_value_iam_member	//cloudresourcemanager.googleapis.com/v3/tagValues/{}:getIamPolicy
+google_resource_manager_v1beta1_organization_iam_member	//cloudresourcemanager.googleapis.com/v1beta1/organizations/{}:getIamPolicy
 google_resource_manager_v1beta1_project	//cloudresourcemanager.googleapis.com/v1beta1/projects/{}
+google_resource_manager_v1beta1_project_iam_member	//cloudresourcemanager.googleapis.com/v1beta1/projects/{}:getIamPolicy
 google_resource_manager_v2_folder	//cloudresourcemanager.googleapis.com/v2/folders/{}	version
+google_resource_manager_v2_folder_iam_member	//cloudresourcemanager.googleapis.com/v2/folders/{}:getIamPolicy
 google_run_instance	//run.googleapis.com/v2/projects/{}/locations/{}/instances/{}
+google_run_instance_iam_member	//run.googleapis.com/v2/projects/{}/locations/{}/instances/{}:getIamPolicy
 google_run_job	//run.googleapis.com/v2/projects/{}/locations/{}/jobs/{}
+google_run_job_iam_member	//run.googleapis.com/v2/projects/{}/locations/{}/jobs/{}:getIamPolicy
 google_run_service	//run.googleapis.com/v2/projects/{}/locations/{}/services/{}
+google_run_service_iam_member	//run.googleapis.com/v2/projects/{}/locations/{}/services/{}:getIamPolicy
 google_run_worker_pool	//run.googleapis.com/v2/projects/{}/locations/{}/workerPools/{}
+google_run_worker_pool_iam_member	//run.googleapis.com/v2/projects/{}/locations/{}/workerPools/{}:getIamPolicy
 google_saas_service_management_release	//saasservicemgmt.googleapis.com/v1/projects/{}/locations/{}/releases/{}
 google_saas_service_management_rollout	//saasservicemgmt.googleapis.com/v1/projects/{}/locations/{}/rollouts/{}
 google_saas_service_management_rollout_kind	//saasservicemgmt.googleapis.com/v1/projects/{}/locations/{}/rolloutKinds/{}
@@ -1443,19 +1826,26 @@ google_sas_portal_v1alpha1_node	//sasportal.googleapis.com/v1alpha1/nodes/{}/nod
 google_sas_portal_v1alpha1_node_device	//sasportal.googleapis.com/v1alpha1/nodes/{}/devices/{}
 google_secret_manager_backup	//secretmanager.googleapis.com/v1/projects/{}/locations/{}/backups/{}
 google_secret_manager_location_secret	//secretmanager.googleapis.com/v1/projects/{}/locations/{}/secrets/{}	place
+google_secret_manager_location_secret_iam_member	//secretmanager.googleapis.com/v1/projects/{}/locations/{}/secrets/{}:getIamPolicy
 google_secret_manager_location_secret_version	//secretmanager.googleapis.com/v1/projects/{}/locations/{}/secrets/{}/versions/{}	place
 google_secret_manager_secret	//secretmanager.googleapis.com/v1/projects/{}/secrets/{}
+google_secret_manager_secret_iam_member	//secretmanager.googleapis.com/v1/projects/{}/secrets/{}:getIamPolicy
 google_secret_manager_secret_version	//secretmanager.googleapis.com/v1/projects/{}/secrets/{}/versions/{}
 google_secret_manager_v1beta1_secret	//secretmanager.googleapis.com/v1beta1/projects/{}/secrets/{}
+google_secret_manager_v1beta1_secret_iam_member	//secretmanager.googleapis.com/v1beta1/projects/{}/secrets/{}:getIamPolicy
 google_secret_manager_v1beta1_secret_version	//secretmanager.googleapis.com/v1beta1/projects/{}/secrets/{}/versions/{}
 google_secret_manager_v1beta2_location_secret	//secretmanager.googleapis.com/v1beta2/projects/{}/locations/{}/secrets/{}	place
+google_secret_manager_v1beta2_location_secret_iam_member	//secretmanager.googleapis.com/v1beta2/projects/{}/locations/{}/secrets/{}:getIamPolicy
 google_secret_manager_v1beta2_location_secret_version	//secretmanager.googleapis.com/v1beta2/projects/{}/locations/{}/secrets/{}/versions/{}	place
 google_secret_manager_v1beta2_secret	//secretmanager.googleapis.com/v1beta2/projects/{}/secrets/{}
+google_secret_manager_v1beta2_secret_iam_member	//secretmanager.googleapis.com/v1beta2/projects/{}/secrets/{}:getIamPolicy
 google_secret_manager_v1beta2_secret_version	//secretmanager.googleapis.com/v1beta2/projects/{}/secrets/{}/versions/{}
 google_secure_source_manager_instance	//securesourcemanager.googleapis.com/v1/projects/{}/locations/{}/instances/{}
+google_secure_source_manager_instance_iam_member	//securesourcemanager.googleapis.com/v1/projects/{}/locations/{}/instances/{}:getIamPolicy
 google_secure_source_manager_repository	//securesourcemanager.googleapis.com/v1/projects/{}/locations/{}/repositories/{}
 google_secure_source_manager_repository_branch_rule	//securesourcemanager.googleapis.com/v1/projects/{}/locations/{}/repositories/{}/branchRules/{}
 google_secure_source_manager_repository_hook	//securesourcemanager.googleapis.com/v1/projects/{}/locations/{}/repositories/{}/hooks/{}
+google_secure_source_manager_repository_iam_member	//securesourcemanager.googleapis.com/v1/projects/{}/locations/{}/repositories/{}:getIamPolicy
 google_secure_source_manager_repository_issue	//securesourcemanager.googleapis.com/v1/projects/{}/locations/{}/repositories/{}/issues/{}
 google_secure_source_manager_repository_issue_comment	//securesourcemanager.googleapis.com/v1/projects/{}/locations/{}/repositories/{}/issues/{}/issueComments/{}
 google_secure_source_manager_repository_pull_request_comment	//securesourcemanager.googleapis.com/v1/projects/{}/locations/{}/repositories/{}/pullRequests/{}/pullRequestComments/{}
@@ -1474,24 +1864,37 @@ google_security_center_project_mute_config	//securitycenter.googleapis.com/v1/pr
 google_security_center_project_notification_config	//securitycenter.googleapis.com/v1/projects/{}/notificationConfigs/{}	place
 google_security_center_project_security_health_analytics_setting_custom_module	//securitycenter.googleapis.com/v1/projects/{}/securityHealthAnalyticsSettings/customModules/{}	place
 google_security_center_security_health_analytics_setting_custom_module	//securitycenter.googleapis.com/v1/organizations/{}/securityHealthAnalyticsSettings/customModules/{}
+google_security_center_source_iam_member	//securitycenter.googleapis.com/v1/organizations/{}/sources/{}:getIamPolicy
 google_security_posture	//securityposture.googleapis.com/v1/organizations/{}/locations/{}/postures/{}
 google_security_posture_deployment	//securityposture.googleapis.com/v1/organizations/{}/locations/{}/postureDeployments/{}
 google_service_directory_namespace	//servicedirectory.googleapis.com/v1/projects/{}/locations/{}/namespaces/{}
+google_service_directory_namespace_iam_member	//servicedirectory.googleapis.com/v1/projects/{}/locations/{}/namespaces/{}:getIamPolicy
 google_service_directory_namespace_service	//servicedirectory.googleapis.com/v1/projects/{}/locations/{}/namespaces/{}/services/{}
 google_service_directory_namespace_service_endpoint	//servicedirectory.googleapis.com/v1/projects/{}/locations/{}/namespaces/{}/services/{}/endpoints/{}
+google_service_directory_namespace_service_iam_member	//servicedirectory.googleapis.com/v1/projects/{}/locations/{}/namespaces/{}/services/{}:getIamPolicy
 google_service_directory_v1beta1_namespace	//servicedirectory.googleapis.com/v1beta1/projects/{}/locations/{}/namespaces/{}
+google_service_directory_v1beta1_namespace_iam_member	//servicedirectory.googleapis.com/v1beta1/projects/{}/locations/{}/namespaces/{}:getIamPolicy
 google_service_directory_v1beta1_namespace_service	//servicedirectory.googleapis.com/v1beta1/projects/{}/locations/{}/namespaces/{}/services/{}
 google_service_directory_v1beta1_namespace_service_endpoint	//servicedirectory.googleapis.com/v1beta1/projects/{}/locations/{}/namespaces/{}/services/{}/endpoints/{}
+google_service_directory_v1beta1_namespace_service_iam_member	//servicedirectory.googleapis.com/v1beta1/projects/{}/locations/{}/namespaces/{}/services/{}:getIamPolicy
+google_service_directory_v1beta1_namespace_workload_iam_member	//servicedirectory.googleapis.com/v1beta1/projects/{}/locations/{}/namespaces/{}/workloads/{}:getIamPolicy
 google_service_management_service	//servicemanagement.googleapis.com/v1/services/{}
+google_service_management_service_consumer_iam_member	//servicemanagement.googleapis.com/v1/services/{}/consumers/{}:getIamPolicy
+google_service_management_service_iam_member	//servicemanagement.googleapis.com/v1/services/{}:getIamPolicy
 google_service_usage_service	//serviceusage.googleapis.com/v1/projects/{}/services/{}
 google_site_verification_web_resource	//www.googleapis.com/siteVerification/v1/webResource/{}
 google_source_repo	//sourcerepo.googleapis.com/v1/projects/{}/repos/{}
+google_source_repo_iam_member	//sourcerepo.googleapis.com/v1/projects/{}/repos/{}:getIamPolicy
 google_spanner_instance	//spanner.googleapis.com/v1/projects/{}/instances/{}
 google_spanner_instance_backup	//spanner.googleapis.com/v1/projects/{}/instances/{}/backups/{}
+google_spanner_instance_backup_iam_member	//spanner.googleapis.com/v1/projects/{}/instances/{}/backups/{}:getIamPolicy
 google_spanner_instance_config	//spanner.googleapis.com/v1/projects/{}/instanceConfigs/{}
 google_spanner_instance_database	//spanner.googleapis.com/v1/projects/{}/instances/{}/databases/{}
 google_spanner_instance_database_backup_schedule	//spanner.googleapis.com/v1/projects/{}/instances/{}/databases/{}/backupSchedules/{}
+google_spanner_instance_database_backup_schedule_iam_member	//spanner.googleapis.com/v1/projects/{}/instances/{}/databases/{}/backupSchedules/{}:getIamPolicy
+google_spanner_instance_database_iam_member	//spanner.googleapis.com/v1/projects/{}/instances/{}/databases/{}:getIamPolicy
 google_spanner_instance_database_session	//spanner.googleapis.com/v1/projects/{}/instances/{}/databases/{}/sessions/{}
+google_spanner_instance_iam_member	//spanner.googleapis.com/v1/projects/{}/instances/{}:getIamPolicy
 google_spanner_instance_partition	//spanner.googleapis.com/v1/projects/{}/instances/{}/instancePartitions/{}
 google_speech_custom_class	//speech.googleapis.com/v1/projects/{}/locations/{}/customClasses/{}
 google_speech_phrase_set	//speech.googleapis.com/v1/projects/{}/locations/{}/phraseSets/{}
@@ -1514,9 +1917,12 @@ google_storage_batch_operations_job	//storagebatchoperations.googleapis.com/v1/p
 google_storage_bucket	//storage.googleapis.com/storage/v1/b/{}
 google_storage_bucket_access_control	//storage.googleapis.com/storage/v1/b/{}/acl/{}	trap
 google_storage_bucket_folder	//storage.googleapis.com/storage/v1/b/{}/folders/{}
+google_storage_bucket_iam_member	//storage.googleapis.com/storage/v1/b/{}/iam
 google_storage_bucket_managed_folder	//storage.googleapis.com/storage/v1/b/{}/managedFolders/{}
+google_storage_bucket_managed_folder_iam_member	//storage.googleapis.com/storage/v1/b/{}/managedFolders/{}/iam
 google_storage_bucket_notification_config	//storage.googleapis.com/storage/v1/b/{}/notificationConfigs/{}
 google_storage_bucket_object	//storage.googleapis.com/storage/v1/b/{}/o/{}
+google_storage_bucket_object_iam_member	//storage.googleapis.com/storage/v1/b/{}/o/{}/iam
 google_storage_default_object_access_control	//storage.googleapis.com/storage/v1/b/{}/defaultObjectAcl/{}	trap
 google_storage_hmac_key	//storage.googleapis.com/storage/v1/projects/{}/hmacKeys/{}
 google_storage_object_access_control	//storage.googleapis.com/storage/v1/b/{}/o/{}/acl/{}	trap
@@ -1536,12 +1942,14 @@ google_translation_glossary_entry	//translation.googleapis.com/v3/projects/{}/lo
 google_translation_model	//translation.googleapis.com/v3/projects/{}/locations/{}/models/{}
 google_vertex_ai_agent	//aiplatform.googleapis.com/v1/projects/{}/locations/{}/agents/{}
 google_vertex_ai_agent_anomaly_detection_scope	//aiplatform.googleapis.com/v1/projects/{}/locations/{}/agentAnomalyDetectionScopes/{}
+google_vertex_ai_agent_iam_member	//aiplatform.googleapis.com/v1/projects/{}/locations/{}/agents/{}:getIamPolicy
 google_vertex_ai_batch_prediction_job	//aiplatform.googleapis.com/v1/projects/{}/locations/{}/batchPredictionJobs/{}
 google_vertex_ai_cached_content	//aiplatform.googleapis.com/v1/projects/{}/locations/{}/cachedContents/{}
 google_vertex_ai_custom_job	//aiplatform.googleapis.com/v1/projects/{}/locations/{}/customJobs/{}
 google_vertex_ai_data_labeling_job	//aiplatform.googleapis.com/v1/projects/{}/locations/{}/dataLabelingJobs/{}
 google_vertex_ai_dataset	//aiplatform.googleapis.com/v1/datasets/{}	same
 google_vertex_ai_dataset	//aiplatform.googleapis.com/v1/projects/{}/locations/{}/datasets/{}
+google_vertex_ai_dataset_iam_member	//aiplatform.googleapis.com/v1/projects/{}/locations/{}/datasets/{}:getIamPolicy
 google_vertex_ai_dataset_version	//aiplatform.googleapis.com/v1/datasets/{}/datasetVersions/{}	same
 google_vertex_ai_dataset_version	//aiplatform.googleapis.com/v1/projects/{}/locations/{}/datasets/{}/datasetVersions/{}
 google_vertex_ai_deployment_resource_pool	//aiplatform.googleapis.com/v1/projects/{}/locations/{}/deploymentResourcePools/{}
@@ -1553,11 +1961,16 @@ google_vertex_ai_evaluation_run	//aiplatform.googleapis.com/v1/projects/{}/locat
 google_vertex_ai_evaluation_set	//aiplatform.googleapis.com/v1/projects/{}/locations/{}/evaluationSets/{}
 google_vertex_ai_feature_group	//aiplatform.googleapis.com/v1/projects/{}/locations/{}/featureGroups/{}
 google_vertex_ai_feature_group_feature	//aiplatform.googleapis.com/v1/projects/{}/locations/{}/featureGroups/{}/features/{}
+google_vertex_ai_feature_group_iam_member	//aiplatform.googleapis.com/v1/projects/{}/locations/{}/featureGroups/{}:getIamPolicy
 google_vertex_ai_feature_online_store	//aiplatform.googleapis.com/v1/projects/{}/locations/{}/featureOnlineStores/{}
 google_vertex_ai_feature_online_store_feature_view	//aiplatform.googleapis.com/v1/projects/{}/locations/{}/featureOnlineStores/{}/featureViews/{}
+google_vertex_ai_feature_online_store_feature_view_iam_member	//aiplatform.googleapis.com/v1/projects/{}/locations/{}/featureOnlineStores/{}/featureViews/{}:getIamPolicy
+google_vertex_ai_feature_online_store_iam_member	//aiplatform.googleapis.com/v1/projects/{}/locations/{}/featureOnlineStores/{}:getIamPolicy
 google_vertex_ai_featurestore	//aiplatform.googleapis.com/v1/projects/{}/locations/{}/featurestores/{}
 google_vertex_ai_featurestore_entity_type	//aiplatform.googleapis.com/v1/projects/{}/locations/{}/featurestores/{}/entityTypes/{}
 google_vertex_ai_featurestore_entity_type_feature	//aiplatform.googleapis.com/v1/projects/{}/locations/{}/featurestores/{}/entityTypes/{}/features/{}
+google_vertex_ai_featurestore_entity_type_iam_member	//aiplatform.googleapis.com/v1/projects/{}/locations/{}/featurestores/{}/entityTypes/{}:getIamPolicy
+google_vertex_ai_featurestore_iam_member	//aiplatform.googleapis.com/v1/projects/{}/locations/{}/featurestores/{}:getIamPolicy
 google_vertex_ai_hyperparameter_tuning_job	//aiplatform.googleapis.com/v1/projects/{}/locations/{}/hyperparameterTuningJobs/{}
 google_vertex_ai_index	//aiplatform.googleapis.com/v1/projects/{}/locations/{}/indexes/{}
 google_vertex_ai_index_endpoint	//aiplatform.googleapis.com/v1/projects/{}/locations/{}/indexEndpoints/{}
@@ -1567,10 +1980,12 @@ google_vertex_ai_metadata_store_artifact	//aiplatform.googleapis.com/v1/projects
 google_vertex_ai_metadata_store_context	//aiplatform.googleapis.com/v1/projects/{}/locations/{}/metadataStores/{}/contexts/{}
 google_vertex_ai_metadata_store_execution	//aiplatform.googleapis.com/v1/projects/{}/locations/{}/metadataStores/{}/executions/{}
 google_vertex_ai_model_deployment_monitoring_job	//aiplatform.googleapis.com/v1/projects/{}/locations/{}/modelDeploymentMonitoringJobs/{}
+google_vertex_ai_model_iam_member	//aiplatform.googleapis.com/v1/projects/{}/locations/{}/models/{}:getIamPolicy
 google_vertex_ai_monitored_agent	//aiplatform.googleapis.com/v1/projects/{}/locations/{}/monitoredAgents/{}
 google_vertex_ai_nas_job	//aiplatform.googleapis.com/v1/projects/{}/locations/{}/nasJobs/{}
 google_vertex_ai_notebook_execution_job	//aiplatform.googleapis.com/v1/projects/{}/locations/{}/notebookExecutionJobs/{}
 google_vertex_ai_notebook_runtime_template	//aiplatform.googleapis.com/v1/projects/{}/locations/{}/notebookRuntimeTemplates/{}
+google_vertex_ai_notebook_runtime_template_iam_member	//aiplatform.googleapis.com/v1/projects/{}/locations/{}/notebookRuntimeTemplates/{}:getIamPolicy
 google_vertex_ai_online_evaluator	//aiplatform.googleapis.com/v1/projects/{}/locations/{}/onlineEvaluators/{}
 google_vertex_ai_persistent_resource	//aiplatform.googleapis.com/v1/projects/{}/locations/{}/persistentResources/{}
 google_vertex_ai_pipeline_job	//aiplatform.googleapis.com/v1/projects/{}/locations/{}/pipelineJobs/{}
@@ -1578,6 +1993,7 @@ google_vertex_ai_publisher_file	//aiplatform.googleapis.com/v1/projects/{}/locat
 google_vertex_ai_rag_corpus	//aiplatform.googleapis.com/v1/projects/{}/locations/{}/ragCorpora/{}
 google_vertex_ai_reasoning_engine	//aiplatform.googleapis.com/v1/projects/{}/locations/{}/reasoningEngines/{}
 google_vertex_ai_reasoning_engine	//aiplatform.googleapis.com/v1/reasoningEngines/{}	same
+google_vertex_ai_reasoning_engine_iam_member	//aiplatform.googleapis.com/v1/projects/{}/locations/{}/reasoningEngines/{}:getIamPolicy
 google_vertex_ai_reasoning_engine_memory	//aiplatform.googleapis.com/v1/projects/{}/locations/{}/reasoningEngines/{}/memories/{}
 google_vertex_ai_reasoning_engine_sandbox_environment	//aiplatform.googleapis.com/v1/projects/{}/locations/{}/reasoningEngines/{}/sandboxEnvironments/{}
 google_vertex_ai_reasoning_engine_sandbox_environment	//aiplatform.googleapis.com/v1/reasoningEngines/{}/sandboxEnvironments/{}	same
@@ -1597,20 +2013,24 @@ google_vertex_ai_tensorboard_experiment_run_time_series	//aiplatform.googleapis.
 google_vertex_ai_training_pipeline	//aiplatform.googleapis.com/v1/projects/{}/locations/{}/trainingPipelines/{}
 google_vertex_ai_v1beta1_agent	//aiplatform.googleapis.com/v1beta1/projects/{}/locations/{}/agents/{}
 google_vertex_ai_v1beta1_agent_anomaly_detection_scope	//aiplatform.googleapis.com/v1beta1/projects/{}/locations/{}/agentAnomalyDetectionScopes/{}
+google_vertex_ai_v1beta1_agent_iam_member	//aiplatform.googleapis.com/v1beta1/projects/{}/locations/{}/agents/{}:getIamPolicy
 google_vertex_ai_v1beta1_agent_task	//aiplatform.googleapis.com/v1beta1/projects/{}/locations/{}/agents/{}/tasks/{}
 google_vertex_ai_v1beta1_batch_prediction_job	//aiplatform.googleapis.com/v1beta1/projects/{}/locations/{}/batchPredictionJobs/{}
 google_vertex_ai_v1beta1_cached_content	//aiplatform.googleapis.com/v1beta1/projects/{}/locations/{}/cachedContents/{}
 google_vertex_ai_v1beta1_collaborative_project	//aiplatform.googleapis.com/v1beta1/projects/{}/locations/{}/collaborativeProjects/{}
+google_vertex_ai_v1beta1_collaborative_project_iam_member	//aiplatform.googleapis.com/v1beta1/projects/{}/locations/{}/collaborativeProjects/{}:getIamPolicy
 google_vertex_ai_v1beta1_collaborative_project_memory	//aiplatform.googleapis.com/v1beta1/projects/{}/locations/{}/collaborativeProjects/{}/memories/{}
 google_vertex_ai_v1beta1_custom_job	//aiplatform.googleapis.com/v1beta1/projects/{}/locations/{}/customJobs/{}
 google_vertex_ai_v1beta1_data_labeling_job	//aiplatform.googleapis.com/v1beta1/projects/{}/locations/{}/dataLabelingJobs/{}
 google_vertex_ai_v1beta1_dataset	//aiplatform.googleapis.com/v1beta1/datasets/{}	same
 google_vertex_ai_v1beta1_dataset	//aiplatform.googleapis.com/v1beta1/projects/{}/locations/{}/datasets/{}
+google_vertex_ai_v1beta1_dataset_iam_member	//aiplatform.googleapis.com/v1beta1/projects/{}/locations/{}/datasets/{}:getIamPolicy
 google_vertex_ai_v1beta1_dataset_version	//aiplatform.googleapis.com/v1beta1/datasets/{}/datasetVersions/{}	same
 google_vertex_ai_v1beta1_dataset_version	//aiplatform.googleapis.com/v1beta1/projects/{}/locations/{}/datasets/{}/datasetVersions/{}
 google_vertex_ai_v1beta1_deployment_resource_pool	//aiplatform.googleapis.com/v1beta1/projects/{}/locations/{}/deploymentResourcePools/{}
 google_vertex_ai_v1beta1_detector	//aiplatform.googleapis.com/v1beta1/projects/{}/locations/{}/detectors/{}
 google_vertex_ai_v1beta1_endpoint	//aiplatform.googleapis.com/v1beta1/projects/{}/locations/{}/endpoints/{}
+google_vertex_ai_v1beta1_endpoint_iam_member	//aiplatform.googleapis.com/v1beta1/projects/{}/locations/{}/endpoints/{}:getIamPolicy
 google_vertex_ai_v1beta1_evaluation_experiment	//aiplatform.googleapis.com/v1beta1/projects/{}/locations/{}/evaluationExperiments/{}
 google_vertex_ai_v1beta1_evaluation_item	//aiplatform.googleapis.com/v1beta1/projects/{}/locations/{}/evaluationItems/{}
 google_vertex_ai_v1beta1_evaluation_metric	//aiplatform.googleapis.com/v1beta1/projects/{}/locations/{}/evaluationMetrics/{}
@@ -1621,11 +2041,16 @@ google_vertex_ai_v1beta1_example_store	//aiplatform.googleapis.com/v1beta1/proje
 google_vertex_ai_v1beta1_feature_group	//aiplatform.googleapis.com/v1beta1/projects/{}/locations/{}/featureGroups/{}
 google_vertex_ai_v1beta1_feature_group_feature	//aiplatform.googleapis.com/v1beta1/projects/{}/locations/{}/featureGroups/{}/features/{}
 google_vertex_ai_v1beta1_feature_group_feature_monitor	//aiplatform.googleapis.com/v1beta1/projects/{}/locations/{}/featureGroups/{}/featureMonitors/{}
+google_vertex_ai_v1beta1_feature_group_iam_member	//aiplatform.googleapis.com/v1beta1/projects/{}/locations/{}/featureGroups/{}:getIamPolicy
 google_vertex_ai_v1beta1_feature_online_store	//aiplatform.googleapis.com/v1beta1/projects/{}/locations/{}/featureOnlineStores/{}
 google_vertex_ai_v1beta1_feature_online_store_feature_view	//aiplatform.googleapis.com/v1beta1/projects/{}/locations/{}/featureOnlineStores/{}/featureViews/{}
+google_vertex_ai_v1beta1_feature_online_store_feature_view_iam_member	//aiplatform.googleapis.com/v1beta1/projects/{}/locations/{}/featureOnlineStores/{}/featureViews/{}:getIamPolicy
+google_vertex_ai_v1beta1_feature_online_store_iam_member	//aiplatform.googleapis.com/v1beta1/projects/{}/locations/{}/featureOnlineStores/{}:getIamPolicy
 google_vertex_ai_v1beta1_featurestore	//aiplatform.googleapis.com/v1beta1/projects/{}/locations/{}/featurestores/{}
 google_vertex_ai_v1beta1_featurestore_entity_type	//aiplatform.googleapis.com/v1beta1/projects/{}/locations/{}/featurestores/{}/entityTypes/{}
 google_vertex_ai_v1beta1_featurestore_entity_type_feature	//aiplatform.googleapis.com/v1beta1/projects/{}/locations/{}/featurestores/{}/entityTypes/{}/features/{}
+google_vertex_ai_v1beta1_featurestore_entity_type_iam_member	//aiplatform.googleapis.com/v1beta1/projects/{}/locations/{}/featurestores/{}/entityTypes/{}:getIamPolicy
+google_vertex_ai_v1beta1_featurestore_iam_member	//aiplatform.googleapis.com/v1beta1/projects/{}/locations/{}/featurestores/{}:getIamPolicy
 google_vertex_ai_v1beta1_hyperparameter_tuning_job	//aiplatform.googleapis.com/v1beta1/projects/{}/locations/{}/hyperparameterTuningJobs/{}
 google_vertex_ai_v1beta1_index	//aiplatform.googleapis.com/v1beta1/projects/{}/locations/{}/indexes/{}
 google_vertex_ai_v1beta1_index_endpoint	//aiplatform.googleapis.com/v1beta1/projects/{}/locations/{}/indexEndpoints/{}
@@ -1637,12 +2062,14 @@ google_vertex_ai_v1beta1_metadata_store_artifact	//aiplatform.googleapis.com/v1b
 google_vertex_ai_v1beta1_metadata_store_context	//aiplatform.googleapis.com/v1beta1/projects/{}/locations/{}/metadataStores/{}/contexts/{}
 google_vertex_ai_v1beta1_metadata_store_execution	//aiplatform.googleapis.com/v1beta1/projects/{}/locations/{}/metadataStores/{}/executions/{}
 google_vertex_ai_v1beta1_model_deployment_monitoring_job	//aiplatform.googleapis.com/v1beta1/projects/{}/locations/{}/modelDeploymentMonitoringJobs/{}
+google_vertex_ai_v1beta1_model_iam_member	//aiplatform.googleapis.com/v1beta1/projects/{}/locations/{}/models/{}:getIamPolicy
 google_vertex_ai_v1beta1_model_monitor	//aiplatform.googleapis.com/v1beta1/projects/{}/locations/{}/modelMonitors/{}
 google_vertex_ai_v1beta1_model_monitor_model_monitoring_job	//aiplatform.googleapis.com/v1beta1/projects/{}/locations/{}/modelMonitors/{}/modelMonitoringJobs/{}
 google_vertex_ai_v1beta1_monitored_agent	//aiplatform.googleapis.com/v1beta1/projects/{}/locations/{}/monitoredAgents/{}
 google_vertex_ai_v1beta1_nas_job	//aiplatform.googleapis.com/v1beta1/projects/{}/locations/{}/nasJobs/{}
 google_vertex_ai_v1beta1_notebook_execution_job	//aiplatform.googleapis.com/v1beta1/projects/{}/locations/{}/notebookExecutionJobs/{}
 google_vertex_ai_v1beta1_notebook_runtime_template	//aiplatform.googleapis.com/v1beta1/projects/{}/locations/{}/notebookRuntimeTemplates/{}
+google_vertex_ai_v1beta1_notebook_runtime_template_iam_member	//aiplatform.googleapis.com/v1beta1/projects/{}/locations/{}/notebookRuntimeTemplates/{}:getIamPolicy
 google_vertex_ai_v1beta1_online_evaluator	//aiplatform.googleapis.com/v1beta1/projects/{}/locations/{}/onlineEvaluators/{}
 google_vertex_ai_v1beta1_persistent_resource	//aiplatform.googleapis.com/v1beta1/projects/{}/locations/{}/persistentResources/{}
 google_vertex_ai_v1beta1_pipeline_job	//aiplatform.googleapis.com/v1beta1/projects/{}/locations/{}/pipelineJobs/{}
@@ -1654,6 +2081,7 @@ google_vertex_ai_v1beta1_reasoning_engine	//aiplatform.googleapis.com/v1beta1/pr
 google_vertex_ai_v1beta1_reasoning_engine	//aiplatform.googleapis.com/v1beta1/reasoningEngines/{}	same
 google_vertex_ai_v1beta1_reasoning_engine_a2a_task	//aiplatform.googleapis.com/v1beta1/projects/{}/locations/{}/reasoningEngines/{}/a2aTasks/{}
 google_vertex_ai_v1beta1_reasoning_engine_feedback_entry	//aiplatform.googleapis.com/v1beta1/projects/{}/locations/{}/reasoningEngines/{}/feedbackEntries/{}
+google_vertex_ai_v1beta1_reasoning_engine_iam_member	//aiplatform.googleapis.com/v1beta1/projects/{}/locations/{}/reasoningEngines/{}:getIamPolicy
 google_vertex_ai_v1beta1_reasoning_engine_memory	//aiplatform.googleapis.com/v1beta1/projects/{}/locations/{}/reasoningEngines/{}/memories/{}
 google_vertex_ai_v1beta1_reasoning_engine_memory	//aiplatform.googleapis.com/v1beta1/reasoningEngines/{}/memories/{}	same
 google_vertex_ai_v1beta1_reasoning_engine_sandbox_environment	//aiplatform.googleapis.com/v1beta1/projects/{}/locations/{}/reasoningEngines/{}/sandboxEnvironments/{}
@@ -1701,7 +2129,10 @@ google_vmware_engine_network_policy	//vmwareengine.googleapis.com/v1/projects/{}
 google_vmware_engine_network_policy_external_access_rule	//vmwareengine.googleapis.com/v1/projects/{}/locations/{}/networkPolicies/{}/externalAccessRules/{}
 google_vmware_engine_private_cloud	//vmwareengine.googleapis.com/v1/projects/{}/locations/{}/privateClouds/{}
 google_vmware_engine_private_cloud_cluster	//vmwareengine.googleapis.com/v1/projects/{}/locations/{}/privateClouds/{}/clusters/{}
+google_vmware_engine_private_cloud_cluster_iam_member	//vmwareengine.googleapis.com/v1/projects/{}/locations/{}/privateClouds/{}/clusters/{}:getIamPolicy
 google_vmware_engine_private_cloud_external_address	//vmwareengine.googleapis.com/v1/projects/{}/locations/{}/privateClouds/{}/externalAddresses/{}
+google_vmware_engine_private_cloud_hcx_activation_key_iam_member	//vmwareengine.googleapis.com/v1/projects/{}/locations/{}/privateClouds/{}/hcxActivationKeys/{}:getIamPolicy
+google_vmware_engine_private_cloud_iam_member	//vmwareengine.googleapis.com/v1/projects/{}/locations/{}/privateClouds/{}:getIamPolicy
 google_vmware_engine_private_cloud_logging_server	//vmwareengine.googleapis.com/v1/projects/{}/locations/{}/privateClouds/{}/loggingServers/{}
 google_vmware_engine_private_cloud_management_dns_zone_binding	//vmwareengine.googleapis.com/v1/projects/{}/locations/{}/privateClouds/{}/managementDnsZoneBindings/{}
 google_vmware_engine_private_connection	//vmwareengine.googleapis.com/v1/projects/{}/locations/{}/privateConnections/{}
@@ -1717,7 +2148,11 @@ google_workload_manager_deployment_actuation	//workloadmanager.googleapis.com/v1
 google_workload_manager_evaluation	//workloadmanager.googleapis.com/v1/projects/{}/locations/{}/evaluations/{}
 google_workstation_cluster	//workstations.googleapis.com/v1/projects/{}/locations/{}/workstationClusters/{}
 google_workstation_cluster_workstation_config	//workstations.googleapis.com/v1/projects/{}/locations/{}/workstationClusters/{}/workstationConfigs/{}
+google_workstation_cluster_workstation_config_iam_member	//workstations.googleapis.com/v1/projects/{}/locations/{}/workstationClusters/{}/workstationConfigs/{}:getIamPolicy
 google_workstation_cluster_workstation_config_workstation	//workstations.googleapis.com/v1/projects/{}/locations/{}/workstationClusters/{}/workstationConfigs/{}/workstations/{}
+google_workstation_cluster_workstation_config_workstation_iam_member	//workstations.googleapis.com/v1/projects/{}/locations/{}/workstationClusters/{}/workstationConfigs/{}/workstations/{}:getIamPolicy
 google_workstations_v1beta_workstation_cluster	//workstations.googleapis.com/v1beta/projects/{}/locations/{}/workstationClusters/{}
 google_workstations_v1beta_workstation_cluster_workstation_config	//workstations.googleapis.com/v1beta/projects/{}/locations/{}/workstationClusters/{}/workstationConfigs/{}
+google_workstations_v1beta_workstation_cluster_workstation_config_iam_member	//workstations.googleapis.com/v1beta/projects/{}/locations/{}/workstationClusters/{}/workstationConfigs/{}:getIamPolicy
 google_workstations_v1beta_workstation_cluster_workstation_config_workstation	//workstations.googleapis.com/v1beta/projects/{}/locations/{}/workstationClusters/{}/workstationConfigs/{}/workstations/{}
+google_workstations_v1beta_workstation_cluster_workstation_config_workstation_iam_member	//workstations.googleapis.com/v1beta/projects/{}/locations/{}/workstationClusters/{}/workstationConfigs/{}/workstations/{}:getIamPolicy

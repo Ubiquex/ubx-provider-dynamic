@@ -15,8 +15,6 @@ secret digitalocean_gen_ai_workspace **.mcp_servers.headers
 secret * **.slack.webhook_url
 secret * **.slack.url
 
-# The address of the key is made from it. The secret is in secret_key.
-none digitalocean_spaces_key access_key
 # The name of a secret that is declared elsewhere.
 none digitalocean_sandbox agent.tools.auth.secret
 none * **.credential_ref

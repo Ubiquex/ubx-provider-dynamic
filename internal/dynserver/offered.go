@@ -34,11 +34,17 @@ func NotOffered(doc *openapi3.T, res resourcemap.Resource) string {
 	if len(lacks) > 0 {
 		return fmt.Sprintf("the API has no way to %s it", strings.Join(lacks, " or "))
 	}
+	if discoverydoc.OwnOf(res.ReadOperation).Policy != nil {
+		return "" // it has a code of its own, in member.go
+	}
 	if own := discoverydoc.OwnOf(res.ReadOperation); own.Method != "" {
 		return fmt.Sprintf("the API reads it with a %s to %s, and a read is only a GET here", own.Method, own.Path)
 	}
 	if at := discoverydoc.OwnOf(res.CreateOperation).Secret; at != "" {
 		return fmt.Sprintf("the answer to the create has %s beside it, which nobody can ask for later, and ubx would lose it", at)
+	}
+	if at := shownOnce(res); at != "" {
+		return fmt.Sprintf("%s is only in the answer to the create. No read shows it, and ubx would lose it", at)
 	}
 	for _, o := range ops {
 		item := doc.Paths.Find(o.path)

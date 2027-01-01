@@ -9,8 +9,6 @@ secret * **._authentication_token
 # The value of a key that Datadog makes.
 secret datadog_api_key data.attributes.key
 secret datadog_application_key data.attributes.key
-# "Access key", "Secret access key" and "Private key for the private location".
-secret datadog_synthetics_private_location secrets
 # Headers, parameters and the body of a request are where a login is.
 secret datadog_action_connection data.attributes.integration.credentials.headers.value
 secret datadog_action_connection data.attributes.integration.credentials.url_parameters.value
@@ -43,9 +41,7 @@ none datadog_action_connection **.credentials.instance
 none datadog_action_connection **.credentials.service_account_email
 none datadog_action_connection **.credentials.subdomain
 none datadog_action_connection **.credentials.username
-none * **.credential_suffix
 none * **.azure_credential_kind
 none * **.subject_authorization_state
 # The part of the address that a shared dashboard is at. Without it there is no read.
-none datadog_dashboard_secure_embed token
 none datadog_shared_dashboard token

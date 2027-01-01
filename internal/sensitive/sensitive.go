@@ -35,6 +35,10 @@ import (
 // the list of a provider says comes before it. A line for one type comes before one for
 // every type, and then the first one counts.
 //
+// What a spec marks is a secret, and no line takes that away but one. That is a "none" for
+// one type and one path, without a *, and with the reason after a # at its end. It is for a
+// mark that is wrong: one on an ID keeps everybody from referring to it.
+//
 // An object that has names for what is in it is a secret, with everything in it, only
 // if a line for its type says so. In the credentials of a service there is a user too.
 //
@@ -45,6 +49,8 @@ var files embed.FS
 type Line struct {
 	Secret     bool
 	Type, Path string
+	// Why is the reason of a line that wins over the mark of a spec.
+	Why string
 }
 
 // Is reports whether the line is about an attribute of a type.
@@ -86,20 +92,34 @@ var all = sync.OnceValue(func() map[string][]Line {
 		raw, _ := files.ReadFile("lists/" + f.Name())
 		provider := strings.TrimSuffix(f.Name(), ".txt")
 		for line := range strings.Lines(string(raw)) {
-			w := strings.Fields(line)
-			if len(w) == 0 || strings.HasPrefix(w[0], "#") {
+			if line = strings.TrimSpace(line); line == "" || strings.HasPrefix(line, "#") {
 				continue
 			}
-			if len(w) != 3 || w[0] != "secret" && w[0] != "none" {
-				panic(fmt.Sprintf("internal/sensitive/lists/%s: %q isn't a verdict, a type and a path", f.Name(), line))
+			l, err := read(line)
+			if err != nil {
+				panic(fmt.Sprintf("internal/sensitive/lists/%s: %v", f.Name(), err))
 			}
-			out[provider] = append(out[provider], Line{w[0] == "secret", w[1], w[2]})
+			out[provider] = append(out[provider], l)
 		}
 		// A line for one type comes first.
 		slices.SortStableFunc(out[provider], func(a, b Line) int { return btoi(a.Type == "*") - btoi(b.Type == "*") })
 	}
 	return out
 })
+
+// read is one line of a list.
+func read(line string) (Line, error) {
+	said, why, reason := strings.Cut(line, " # ")
+	w := strings.Fields(said)
+	if len(w) != 3 || w[0] != "secret" && w[0] != "none" {
+		return Line{}, fmt.Errorf("%q isn't a verdict, a type and a path", line)
+	}
+	l := Line{Secret: w[0] == "secret", Type: w[1], Path: w[2], Why: strings.TrimSpace(why)}
+	if reason && (l.Secret || l.Why == "" || strings.ContainsAny(said, "*?[")) {
+		return Line{}, fmt.Errorf("%q has a # at its end, and that is only for a none with one type, one path and a reason", line)
+	}
+	return l, nil
+}
 
 func btoi(b bool) int {
 	if b {
@@ -177,6 +197,11 @@ func (m *marker) listed(path []string) (secret, decided bool) {
 	return false, false
 }
 
+// wrong is that the mark of the spec is one by mistake, and a line says why.
+func (m *marker) wrong(path []string) bool {
+	return slices.ContainsFunc(about(m.provider, path[len(path)-1]), func(l Line) bool { return l.Why != "" && l.Is(m.typeName, path...) })
+}
+
 // object is that a line for this type says that all of an object is a secret.
 func (m *marker) object(path []string) bool {
 	return slices.ContainsFunc(about(m.provider, path[len(path)-1]), func(l Line) bool { return l.Secret && l.Type != "*" && l.Is(m.typeName, path...) })
@@ -217,7 +242,7 @@ func (m *marker) mark(attrs []*tfprotov6.SchemaAttribute, above []string, trees 
 		case a.Type.Is(tftypes.Bool) || a.Type.Is(tftypes.Number) || says && len(here) > 0 && !slices.ContainsFunc(here, func(n *names.Name) bool { return !n.Listed }):
 			continue
 		case says:
-			one.Sensitive = true
+			one.Sensitive = !m.wrong(path)
 		default:
 			one.Sensitive = m.sounds(path) || !decided && m.open(path, here)
 		}

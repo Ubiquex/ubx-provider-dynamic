@@ -70,6 +70,8 @@ var Reasons = map[standin.Reason]string{
 	NoChange:         "the API has no operation to change it",
 	Apart:            "no single request of the API can say all of the changes, and ubx refuses them with nothing sent",
 	Accepted:         "a change that the API can't make isn't refused",
+	Told:             "the state has what kubectl apply wrote into its annotation, with the data of a Secret in it",
+	Disturbed:        "something else in a policy isn't as it was after a member was put in and taken out",
 	Kept:             "the API takes a request to take a value out and still shows it, and the provider says that nothing happened",
 	NothingToChange:  "the API has an operation to change it, and nothing in it that ubx could change: it takes nothing that it shows, or wants something that nobody knows",
 }
@@ -89,6 +91,8 @@ const (
 	Unstood         standin.Reason = "unstood"
 	NoChange        standin.Reason = "no_change"
 	NothingToChange standin.Reason = "nothing_to_change"
+	Told            standin.Reason = "told"
+	Disturbed       standin.Reason = "disturbed"
 	Kept            standin.Reason = "kept"
 	unclear         standin.Reason = "unclear"
 )
@@ -252,6 +256,9 @@ func (r *round) run() Result {
 	}
 	r.in, r.elsewhere = in, !in.Made
 	r.api.Adopting(in.Param)
+	if g, ok := r.api.(guarding); ok && g.Guarded(r.def.readAt) {
+		return r.member(g)
+	}
 	null := tftypes.NewValue(r.schema.object, nil)
 
 	written, stopped := r.write(in)
@@ -461,12 +468,14 @@ func (r *round) adopt(state tftypes.Value) (stopped bool) {
 	return false
 }
 
+func (r *round) kubernetes() bool { return strings.HasPrefix(r.def.name, "kubernetes_") }
+
 // still is the value of an attribute without what the stand-in for Kubernetes
 // changes by itself. A read that knows the state repeats that, and one that knows
 // nothing has the one of now.
 func (r *round) still(name string, v tftypes.Value) any {
 	out := plain(v)
-	if !strings.HasPrefix(r.def.name, "kubernetes_") {
+	if !r.kubernetes() {
 		return out
 	}
 	if name == "status" {
@@ -622,7 +631,7 @@ func (r *round) remove(state tftypes.Value) (stopped bool) {
 
 func writes(log []standin.Exchange) (n int) {
 	for _, e := range log {
-		if e.Method != "GET" {
+		if e.Writes() {
 			n++
 		}
 	}
@@ -838,6 +847,12 @@ func (r *round) look(step Step, state tftypes.Value) (tftypes.Value, bool) {
 		r.failed(step, errors.New("the read found nothing"))
 		return got, true
 	}
+	for _, v := range []tftypes.Value{state, got} {
+		if r.kubernetes() && strings.Contains(v.String(), standin.Told) {
+			r.stop(step, Told, "the state has the annotation %s", standin.Applied)
+			return got, true
+		}
+	}
 	return got, false
 }
 
@@ -889,6 +904,9 @@ func attrPath(state tftypes.Value, path []string) (string, bool) {
 func (r *round) count(answer any, state tftypes.Value) {
 	m, _ := answer.(map[string]any)
 	for _, c := range leaves(m, nil) {
+		if c.Path[len(c.Path)-1] == standin.Applied {
+			continue
+		}
 		r.out.Values++
 		if v, ok := valueAt(state, c.Path); !ok || plain(v) == nil {
 			r.out.Unshown++

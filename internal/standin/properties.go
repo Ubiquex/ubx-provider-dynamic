@@ -55,6 +55,9 @@ func (s *Standin) Properties(method, create, read string) (Property, error) {
 
 func (s *Spec) properties(method, create, read string) (Property, error) {
 	out := Property{Kind: "object", Way: Own}
+	if s.guardOf(read) != nil {
+		return out, nil // a member isn't made of the properties of the policy
+	}
 	if s.bare {
 		r := s.resourceAt(read)
 		if r == nil {

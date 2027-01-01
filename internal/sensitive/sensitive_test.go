@@ -36,6 +36,10 @@ func marked(attrs []*tfprotov6.SchemaAttribute, at string) (out []string) {
 	return out
 }
 
+func line(secret bool, typeName, path string) Line {
+	return Line{Secret: secret, Type: typeName, Path: path}
+}
+
 // with puts other lists in the place of ours.
 func with(t *testing.T, lines ...Line) {
 	t.Helper()
@@ -47,7 +51,7 @@ func with(t *testing.T, lines ...Line) {
 
 func TestMark(t *testing.T) {
 	// A line for one type comes before one for every type, and then the first counts.
-	with(t, Line{false, "acme_door", "**.token"}, Line{true, "acme_door", "safe"}, Line{true, "acme_w*", "code"}, Line{true, "*", "**.code_?"}, Line{false, "*", "**.code_x"}, Line{true, "*", "user"})
+	with(t, line(false, "acme_door", "**.token"), line(true, "acme_door", "safe"), line(true, "acme_w*", "code"), line(true, "*", "**.code_?"), line(false, "*", "**.code_x"), line(true, "*", "user"))
 	same := object("in", text("password"), text("name"))
 	attrs := []*tfprotov6.SchemaAttribute{
 		text("name"), text("password"), text("code"), text("code_x"),
@@ -77,10 +81,10 @@ func TestMark(t *testing.T) {
 }
 
 // What the spec marks is a secret without a line, and a line that says none doesn't
-// take it away. Of an object everything in it is one, except what is no text or is one
+// take it away, unless it has a reason. Of an object everything in it is one, except what is no text or is one
 // of a few words.
 func TestMarkOfTheSpec(t *testing.T) {
-	with(t, Line{false, "*", "**.code"}, Line{false, "*", "open.token"})
+	with(t, line(false, "*", "**.code"), line(false, "*", "open.token"))
 	tree := names.Tree{
 		"code":  {Real: "code", Secret: true},
 		"login": {Real: "login", Secret: true, Children: names.Tree{"user": {Real: "user"}, "kind": {Real: "kind", Listed: true}, "on": {Real: "on"}}},
@@ -96,6 +100,35 @@ func TestMarkOfTheSpec(t *testing.T) {
 	}
 	if want := []string{"broad.in.password"}; !slices.Equal(undecided, want) {
 		t.Errorf("undecided are %q, want %q", undecided, want)
+	}
+}
+
+// A mark can be wrong. The line that says so is for one type and one path, and it has the
+// reason in it. What is beside it in a marked object stays a secret.
+func TestAMarkOfTheSpecThatIsWrong(t *testing.T) {
+	no := func(path string) Line { return Line{Type: "acme_door", Path: path, Why: "it is an ID"} }
+	with(t, no("workspace_id"), no("login.client_id"), line(false, "acme_door", "login.key"))
+	tree := names.Tree{"workspace_id": {Real: "workspaceId", Secret: true}, "login": {Real: "login", Secret: true, Children: names.Tree{"client_id": {Real: "clientId"}, "key": {Real: "key"}}}}
+	attrs := []*tfprotov6.SchemaAttribute{text("workspace_id"), object("login", text("client_id"), text("key"))}
+	for typeName, want := range map[string][]string{"acme_door": {"login.key"}, "acme_window": {"workspace_id", "login.client_id", "login.key"}} {
+		if got, _ := Mark(typeName, attrs, tree); !slices.Equal(marked(got, ""), want) {
+			t.Errorf("%s: the secrets are %q, want %q", typeName, marked(got, ""), want)
+		}
+	}
+	for text, ok := range map[string]bool{
+		"none acme_door a.b # it is an ID": true,
+		"none acme_door a.b":               true,
+		"none * **.b":                      true,
+		"none acme_door a.b # ":            false,
+		"none * a.b # it is an ID":         false,
+		"none acme_door **.b # it is":      false,
+		"none acme_d* a.b # it is":         false,
+		"secret acme_door a.b # it is":     false,
+		"none acme_door a.b it is an ID":   false,
+	} {
+		if l, err := read(text); (err == nil) != ok || ok && (l.Why != "") != strings.Contains(text, "#") {
+			t.Errorf("%q is %+v, %v", text, l, err)
+		}
 	}
 }
 

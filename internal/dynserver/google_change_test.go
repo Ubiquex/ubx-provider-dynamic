@@ -318,3 +318,36 @@ func TestAWholeUpdateSendsNothingOfTheServer(t *testing.T) {
 		t.Errorf("the API got %v, want %s", *got, want)
 	}
 }
+
+// The hash of a maintenance policy is GKE's. An undo has the one of before, and the rest
+// of the undo goes through. Counted as a change, the hash would stop all of it, because
+// only setMaintenancePolicy takes a policy.
+func TestTheHashOfAMaintenancePolicyIsNoChange(t *testing.T) {
+	with := strings.NewReplacer(`"etag": {"type": "string"}}},
+ "ClusterUpdate"`, `"etag": {"type": "string"}, "maintenancePolicy": {"$ref": "MaintenancePolicy"}}},
+ "MaintenancePolicy": {"type": "object", "properties": {"resourceVersion": {"type": "string"}, "window": {"type": "object", "properties": {"start": {"type": "string"}}}}},
+ "SetMaintenancePolicyRequest": {"type": "object", "properties": {"maintenancePolicy": {"$ref": "MaintenancePolicy"}, "name": {"type": "string"}}},
+ "ClusterUpdate"`, `"delete": {"httpMethod": "DELETE"`, `"setMaintenancePolicy": {"httpMethod": "POST", "path": "v1/{+name}:setMaintenancePolicy", "flatPath": "v1/projects/{projectsId}/locations/{locationsId}/clusters/{clustersId}:setMaintenancePolicy", "request": {"$ref": "SetMaintenancePolicyRequest"}, "response": {"$ref": "Operation"}},
+   "delete": {"httpMethod": "DELETE"`).Replace(ofGKE)
+	g := newGoogle(t, with)
+	policy := func(start, hash string) object {
+		return object{"resource_version": hash, "window": object{"start": start}}
+	}
+	there := `{"name": "c", "locations": ["a"], "loggingService": "on", "monitoringService": "none", "resourceLabels": {"a": "1"}, "etag": "1", "maintenancePolicy": {"resourceVersion": "new", "window": {"start": "03:00"}}}`
+	got := g.serves(&there, says{200, nil, `{"name": "operation-1", "status": "DONE"}`})
+	was := x(aCluster, object{"logging_service": "on", "maintenance_policy": policy("03:00", "new")})
+	state, refused := g.apply(was, x(aCluster, object{"maintenance_policy": policy("03:00", "old")}))
+	if refused != "" {
+		t.Fatal(refused)
+	}
+	g.got = *got
+	g.was(request{"PUT", "/v1/projects/p/locations/l/clusters/c", `{"update": {"desiredLoggingService": "none", "etag": "1"}}`})
+	if now := state["maintenance_policy"].(object)["resource_version"]; now != "new" {
+		t.Errorf("the state has the hash %v", now)
+	}
+	g = newGoogle(t, with)
+	g.script(nil)
+	if _, refused := g.apply(was, x(was, object{"maintenance_policy": policy("05:00", "new")})); !strings.Contains(refused, "setMaintenancePolicy") || len(g.got) > 0 {
+		t.Errorf("got %q, and the API got %v", refused, g.got)
+	}
+}

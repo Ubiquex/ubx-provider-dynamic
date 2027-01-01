@@ -1,10 +1,11 @@
-# cloudflare after v1.0.2: 448 paths can be read and deleted. 309 have a type that is offered, and these 139 don't.
+# cloudflare after v1.0.2: 448 paths can be read and deleted. 300 have a type that is offered, and these 148 don't.
 # path, member, the name of the type if it has one, and why. go test ./internal/circle -run Paths -update writes this file.
 /accounts/{account_id}/access/apps/{app_id}/ca	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
 /accounts/{account_id}/access/gateway_ca	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
 /accounts/{account_id}/access/identity_providers/{identity_provider_id}/scim/groups/{group_id}	cloudflare		nothing in the spec creates it
 /accounts/{account_id}/access/identity_providers/{identity_provider_id}/scim/users/{user_id}	cloudflare		nothing in the spec creates it
 /accounts/{account_id}/access/organizations/trust_settings	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/accounts/{account_id}/access/service_tokens/{service_token_id}	cloudflare	cloudflare_access_service_token	result.client_secret is only in the answer to the create. No read shows it, and ubx would lose it
 /accounts/{account_id}/agent-memory/namespaces/{namespace_name}/profiles/{profile_name}/memories/{memory_id}	cloudflare		nothing in the spec creates it
 /accounts/{account_id}/ai-gateway/billing/spending-limit	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
 /accounts/{account_id}/ai-gateway/billing/topup/config	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
@@ -21,6 +22,8 @@
 /accounts/{account_id}/browser-extension/config	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
 /accounts/{account_id}/browser-isolation/watermarks/{watermarkId}	cloudflare	cloudflare_browser_isolation_watermark	the API takes multipart/form-data to create it, and no JSON
 /accounts/{account_id}/browser/watermarks/{watermarkId}	cloudflare	cloudflare_browser_watermark	the API takes multipart/form-data to create it, and no JSON
+/accounts/{account_id}/calls/apps/{app_id}	cloudflare	cloudflare_calls_sfu_app	result.secret is only in the answer to the create. No read shows it, and ubx would lose it
+/accounts/{account_id}/calls/turn_keys/{key_id}	cloudflare	cloudflare_calls_turn_key	result.secret is only in the answer to the create. No read shows it, and ubx would lose it
 /accounts/{account_id}/cfd_tunnel/{tunnel_id}/configurations	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
 /accounts/{account_id}/cfd_tunnel/{tunnel_id}/connections	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
 /accounts/{account_id}/cloudforce-one/events/categories/{category_id}	cloudflare		it is cloudflare_cloudforce_one_event_category, and ubx uses its other address
@@ -66,6 +69,9 @@
 /accounts/{account_id}/r2/buckets/{bucket_name}/objects	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
 /accounts/{account_id}/r2/buckets/{bucket_name}/objects/{object_key}	cloudflare		nothing in the spec creates it
 /accounts/{account_id}/r2/buckets/{bucket_name}/sippy	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/accounts/{account_id}/realtime/kit/{app_id}/meetings/{meeting_id}/participants/{participant_id}	cloudflare	cloudflare_realtime_kit_meeting_participant	data.token is only in the answer to the create. No read shows it, and ubx would lose it
+/accounts/{account_id}/realtime/sfu_apps/{app_id}	cloudflare	cloudflare_realtime_sfu_app	result.secret is only in the answer to the create. No read shows it, and ubx would lose it
+/accounts/{account_id}/realtime/turn_keys/{key_id}	cloudflare	cloudflare_realtime_turn_key	result.secret is only in the answer to the create. No read shows it, and ubx would lose it
 /accounts/{account_id}/rules/lists/{list_id}/items	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
 /accounts/{account_id}/rulesets/{ruleset_id}/versions/{ruleset_version}	cloudflare		nothing in the spec creates it
 /accounts/{account_id}/rum/site_info/{site_id}	cloudflare	cloudflare_web_analytics_site	the API gives it an ID when it is created, and the spec doesn't say where the answer has it
@@ -76,6 +82,7 @@
 /accounts/{account_id}/stream/{identifier}/captions/{language}	cloudflare	cloudflare_stream_caption	the API takes multipart/form-data to create it, and no JSON
 /accounts/{account_id}/stream/{identifier}/downloads	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
 /accounts/{account_id}/tags	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/accounts/{account_id}/tokens/{token_id}	cloudflare	cloudflare_account_token	result.value is only in the answer to the create. No read shows it, and ubx would lose it
 /accounts/{account_id}/triggers/{script_name}	cloudflare	cloudflare_workers_script_triggers	the API takes a list of them, which replaces all that are there
 /accounts/{account_id}/workers/dispatch/namespaces/{dispatch_namespace}/scripts	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
 /accounts/{account_id}/workers/dispatch/namespaces/{dispatch_namespace}/scripts/{script_name}	cloudflare		nothing in the spec creates it
@@ -88,7 +95,9 @@
 /accounts/{account_id}/zerotrust/region	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
 /user/organizations/{organization_id}	cloudflare		nothing in the spec creates it
 /user/subscriptions/{identifier}	cloudflare	cloudflare_user_subscription	the API gives it an ID when it is created, and the spec doesn't say where the answer has it
+/user/tokens/{token_id}	cloudflare	cloudflare_user_token	result.value is only in the answer to the create. No read shows it, and ubx would lose it
 /zones/{zone_id}/access/apps/{app_id}/ca	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/zones/{zone_id}/access/service_tokens/{service_token_id}	cloudflare	cloudflare_zone_access_service_token	result.client_secret is only in the answer to the create. No read shows it, and ubx would lose it
 /zones/{zone_id}/api_gateway/operations	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
 /zones/{zone_id}/api_gateway/user_schemas/{schema_id}	cloudflare	cloudflare_api_gateway_user_schema	the API takes multipart/form-data to create it, and no JSON
 /zones/{zone_id}/cache/tiered_cache_smart_topology_enable	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once

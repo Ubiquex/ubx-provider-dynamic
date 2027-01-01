@@ -5,21 +5,26 @@
 
 ## In flight
 
-UBI-407, branch `roozbeh/ubi-secrets-and-read-only`. Secrets are marked as sensitive, and
-what only a server sets can't be set. `README.md` has both ("What is a secret" and "What
-only the server sets"). **A new attribute that sounds like a secret fails the generation**
-until it is on a list in `internal/sensitive/lists`.
+UBI-417, branch `roozbeh/ubi-google-iam-members`. A right to a thing of Google is a type now, such
+as `google_storage_bucket_iam_member`: 435 of them, one member with one role each
+(`README.md`, "Who may do what at Google"). With it came four small things about secrets.
 
 What this can't do yet:
 
 - `ubx` refuses a `$ref` to a sensitive attribute, so a generated key or a connection
   string can't go into another resource.
+- A `$ref` stands for a whole value. So the `member` of a service account made in the same
+  plan is written by hand, as `serviceAccount:{email}`, with a `depends_on`.
+- A right to one object in a bucket can't have a condition, because that API can't be asked
+  for the version that shows them.
+- There is no type for a whole policy or a whole role, on purpose, and none for what has
+  rights of another kind: the `access` of a dataset in BigQuery, and the ACLs of Storage.
 - A scan calls it drift when `updated_at`, `etag` or another value that only the server sets
   is another one. For Kubernetes the provider hides that, so `ubx state` shows the status of
   the last create or change. The right place is the engine (`core/scan.go`).
-- `google_container_cluster` has a hash in `maintenance_policy.resource_version` that a
-  change has to send, and an undo sends the old one.
-- The secret of a `digitalocean_spaces_key` is only in the answer to its create, and is lost.
+- 19 types whose secret is only in the answer to the create aren't offered, like
+  `digitalocean_spaces_key` and `google_iam_service_account_key`. They come back when `ubx`
+  has a place for it (UBI-427).
 
 **No real login has been used with any of this.** Every way is tested with a stand-in, in
 a network without a way out. The accounts are needed to see the real ones.
@@ -42,13 +47,13 @@ How many types work, of those that are offered:
 | | finish the circle | work without a change | stop | offered |
 | -- | -- | -- | -- | -- |
 | GitHub | 62 | 23 | 0 | 85 |
-| Datadog | 177 | 30 | 0 | 207 |
-| Cloudflare | 249 | 57 | 3 | 309 |
-| DigitalOcean | 49 | 27 | 0 | 76 |
-| Azure | 1,559 | 109 | 7 | 1,675 |
+| Datadog | 172 | 30 | 0 | 202 |
+| Cloudflare | 240 | 57 | 3 | 300 |
+| DigitalOcean | 49 | 26 | 0 | 75 |
+| Azure | 1,559 | 108 | 7 | 1,674 |
 | Kubernetes | 92 | 0 | 0 | 92 |
 | AWS | 1,647 | 208 | 0 | 1,855 |
-| Google | 1,335 | 324 | 0 | 1,659 |
+| Google | 1,334 | 757 | 0 | 2,091 |
 
 With everything set they get as far, but for a few: Azure has 14 that stop then,
 Cloudflare 4 and AWS 1.
@@ -63,8 +68,7 @@ Google, marked `gone` in `internal/typename/names`, and 108 of AWS. AWS has no l
 types have the names that AWS gives them. 6 of the 108 are not in its registry any more,
 and 102 can't be made, read or deleted through Cloud Control.
 
-Known and open in Google: the key of a service account is only in the answer to
-its create, and a later read doesn't have it. 77 types have something that only a
+Known and open in Google: 77 types have something that only a
 method of its own changes, like the labels of many things in Compute and the number
 of nodes of a node pool. A change of that is refused with nothing sent.
 

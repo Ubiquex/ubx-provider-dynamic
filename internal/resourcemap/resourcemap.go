@@ -197,6 +197,11 @@ func Discover(doc *openapi3.T, providerName string) ([]Resource, []Note, error) 
 
 		resources = append(resources, res)
 	}
+	members, none, err := membersOf(doc, fixed, providerName, apiVersion)
+	if err != nil {
+		return nil, nil, err
+	}
+	resources, notes = append(resources, members...), append(notes, none...)
 
 	sort.Slice(resources, func(i, j int) bool { return resources[i].TypeName < resources[j].TypeName })
 	return resources, notes, nil

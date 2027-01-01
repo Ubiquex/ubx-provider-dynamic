@@ -3,6 +3,8 @@ package standin
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
+	"reflect"
 	"strings"
 	"time"
 )
@@ -49,6 +51,39 @@ func outdated(sent map[string]any, t *thing) string {
 		return "resourceVersion should not be set on objects to be created"
 	}
 	return fmt.Sprintf("Operation cannot be fulfilled: the object has been modified; please apply your changes to the latest version and try again. Its resourceVersion is %d, and the change has %s", *t.version, v)
+}
+
+// Applied is the annotation that "kubectl apply" writes: "the resource configuration
+// (in JSON format) that was last applied". Everything here has it, as if somebody had used
+// kubectl on it, and with Told in it. It is never to be seen in a state.
+// https://kubernetes.io/docs/reference/labels-annotations-taints/#kubectl-kubernetes-io-last-applied-configuration
+const (
+	Applied = "kubectl.kubernetes.io/last-applied-configuration"
+	Told    = "told-by-kubectl"
+)
+
+func (s *Standin) applies(sent map[string]any) map[string]any {
+	out := maps.Clone(sent)
+	meta := maps.Clone(asMap(out["metadata"]))
+	if out == nil || meta == nil {
+		return sent
+	}
+	all := maps.Clone(asMap(meta["annotations"]))
+	if all == nil {
+		all = map[string]any{}
+	}
+	all[Applied] = `{"data": {"password": "` + Told + `"}}`
+	out["metadata"], meta["annotations"] = meta, all
+	return out
+}
+
+// unapplied is why a change isn't taken: kubectl couldn't tell any more what it wrote.
+func (s *Standin) unapplied(was, is map[string]any) string {
+	had, has := asMap(asMap(was["metadata"])["annotations"])[Applied], asMap(asMap(is["metadata"])["annotations"])[Applied]
+	if had == nil || reflect.DeepEqual(had, has) {
+		return ""
+	}
+	return "metadata.annotations." + Applied + " is from kubectl, and the change takes it away"
 }
 
 // lives is what goes on with a thing in a cluster with nobody doing anything. Every

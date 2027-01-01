@@ -1,4 +1,4 @@
-# datadog after v3.0.0: 258 paths can be read and deleted. 207 have a type that is offered, and these 51 don't.
+# datadog after v3.0.0: 258 paths can be read and deleted. 202 have a type that is offered, and these 56 don't.
 # path, member, the name of the type if it has one, and why. go test ./internal/circle -run Paths -update writes this file.
 /api/v1/api_key/{key}	datadog		it is datadog_api_key, and ubx uses its other address
 /api/v1/application_key/{key}	datadog	datadog_v1_application_key	the API gives it an ID when it is created, and the spec doesn't say where the answer has it
@@ -10,6 +10,7 @@
 /api/v1/integration/aws/logs	datadog		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
 /api/v1/integration/azure	datadog		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
 /api/v1/integration/gcp	datadog		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/api/v1/synthetics/private-locations/{location_id}	datadog	datadog_synthetics_private_location	secrets is only in the answer to the create. No read shows it, and ubx would lose it
 /api/v2/actions-datastores/{datastore_id}/items	datadog_v2		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
 /api/v2/actions/app_key_registrations/{app_key_id}	datadog_v2		nothing in the spec creates it
 /api/v2/app-builder/apps	datadog_v2		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
@@ -19,6 +20,7 @@
 /api/v2/cost/tag_descriptions/{tag_key}	datadog_v2		nothing in the spec creates it
 /api/v2/current_user/application_keys/{app_key_id}	datadog_v2		it is datadog_application_key, and ubx uses its other address
 /api/v2/dashboard/lists/manual/{dashboard_list_id}/dashboards	datadog_v2		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/api/v2/dashboard/{dashboard_id}/shared/secure-embed/{token}	datadog_v2	datadog_dashboard_secure_embed	data.attributes.credential is only in the answer to the create. No read shows it, and ubx would lose it
 /api/v2/integration/aws/accounts/{aws_account_config_id}/ccm_config	datadog_v2		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
 /api/v2/integration/aws/event_bridge	datadog_v2		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
 /api/v2/integration/google-chat/organizations/{organization_binding_id}	datadog_v2		nothing in the spec creates it
@@ -33,6 +35,7 @@
 /api/v2/oauth2/clients/{client_uuid}/scopes_restriction	datadog_v2		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
 /api/v2/org_authorized_clients/{org_authorized_client_id}	datadog_v2		nothing in the spec creates it
 /api/v2/org_group_memberships/{org_group_membership_id}	datadog_v2	datadog_org_group_membership	the API requires the query parameter filter[org_group_id] to delete it, and the spec doesn't say which value is meant
+/api/v2/personal_access_tokens/{token_id}	datadog_v2	datadog_personal_access_token	data.attributes.key is only in the answer to the create. No read shows it, and ubx would lose it
 /api/v2/providers/{id}/deletion	datadog_v2		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
 /api/v2/providers/{provider_id}/model-pricing	datadog_v2		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
 /api/v2/providers/{provider_id}/models/{canonical}/pricing	datadog_v2		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
@@ -46,6 +49,8 @@
 /api/v2/security_monitoring/batch-migrations/{batch_id}/resources	datadog_v2		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
 /api/v2/security_monitoring/signal_grouping/strategies/{strategy_id}	datadog_v2	datadog_security_monitoring_signal_grouping_strategy	the API requires the query parameter version to delete it, and the spec doesn't say which value is meant
 /api/v2/security_monitoring/signal_grouping/strategies/{strategy_id}/configuration	datadog_v2		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/api/v2/service_accounts/{service_account_id}/access_tokens/{token_id}	datadog_v2	datadog_service_account_access_token	data.attributes.key is only in the answer to the create. No read shows it, and ubx would lose it
+/api/v2/service_accounts/{service_account_id}/application_keys/{app_key_id}	datadog_v2	datadog_service_account_application_key	data.attributes.key is only in the answer to the create. No read shows it, and ubx would lose it
 /api/v2/services/definitions/{service_name}	datadog_v2	datadog_service_definition	the spec leaves open what the create takes: it can be an object or something else
 /api/v2/sourcemaps	datadog_v2		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
 /api/v2/team/connections	datadog_v2		its address doesn't end with an ID, so it is a whole list, or something that its parent has once

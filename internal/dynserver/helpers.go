@@ -24,7 +24,9 @@ func valueFromResponse(body any, rt *ResourceType, had map[string]any) (tftypes.
 	if body == nil {
 		return tftypes.Value{}, fmt.Errorf("API response had no body -- cannot build resource state without it")
 	}
-	return wire.FromJSON(names.KeepHidden(names.ToAttributes(body, rt.Names), had, rt.Names), rt.ObjectType)
+	shown := names.ToAttributes(body, rt.Names)
+	rt.withoutApplied(shown)
+	return wire.FromJSON(names.KeepHidden(shown, had, rt.Names), rt.ObjectType)
 }
 
 // splitImportID parses ImportResourceState's own "owner/repo"-shaped ID

@@ -56,6 +56,50 @@ func TestWhatIsNotOfferedAndWhy(t *testing.T) {
 	}
 }
 
+// A secret that only the answer to the create has would be lost.
+func TestASecretThatIsShownOnceIsNotOffered(t *testing.T) {
+	const secret, text = `"secret": {"type": "string", "x-sensitive": true}`, `"secret": {"type": "string"}`
+	says := func(text string) string {
+		return `"api_key": {"type": "string", "description": "` + text + `"}`
+	}
+	shared := func(text string) [2]string {
+		return [2]string{thing(hasID + `, ` + says(text)), thing(hasID + `, ` + says(text))}
+	}
+	for _, c := range []struct {
+		does, body string
+		answers    [2]string // to the create, to the read
+		why        string
+	}{
+		{"the read has it too", thing(hasSize), [2]string{thing(hasID + `, ` + secret), thing(hasID + `, ` + secret)}, ""},
+		{"no read has it", thing(hasSize), [2]string{thing(hasID + `, ` + secret), thing(hasID)}, "secret is only in the answer to the create"},
+		{"the spec has no mark, and the name sounds like one", thing(hasSize), [2]string{thing(hasID + `, ` + text), thing(hasID)}, "secret is only in the answer to the create"},
+		{"deeper down", thing(hasSize), [2]string{thing(hasID + `, "key": ` + thing(secret)), thing(hasID + `, "key": ` + thing(hasID))}, "key.secret is only in the answer to the create"},
+		{"the user writes it", thing(secret), [2]string{thing(hasID + `, ` + secret), thing(hasID)}, ""},
+		{"something else has the name in the request", thing(`"secret": ` + thing(hasSize)), [2]string{thing(hasID + `, ` + secret), thing(hasID)}, "secret is only in the answer to the create"},
+		{"no secret", thing(hasSize), [2]string{thing(hasID + `, "first": {"type": "string"}`), thing(hasID)}, ""},
+		{"how many of them", thing(hasSize), [2]string{thing(hasID + `, "secret": {"type": "integer"}`), thing(hasID)}, ""},
+		{"the text says it", thing(hasSize), shared("Only returned upon creation."), "api_key is only in the answer to the create"},
+		{"the text says once", thing(hasSize), shared("It will be only return once when the API Key was created."), "api_key is only in the answer to the create"},
+		{"the text names the method", thing(hasSize), shared("Only provided in CreateKey responses, not in Get responses."), "api_key is only in the answer to the create"},
+		{"the text is about something else", thing(hasSize), shared("The only key. Create another one to change it."), ""},
+	} {
+		t.Run(c.does, func(t *testing.T) {
+			doc, err := openapi.Parse([]byte(made("thing_id", "string", c.body, c.answers[0], c.answers[1])), nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			uschema.FindKinds(doc)
+			all, _, err := resourcemap.Discover(doc, "test")
+			if err != nil || len(all) != 1 {
+				t.Fatalf("%d types, %v", len(all), err)
+			}
+			if why := NotOffered(doc, all[0]); (why == "") != (c.why == "") || !strings.Contains(why, c.why) {
+				t.Errorf("%q, want %q in it", why, c.why)
+			}
+		})
+	}
+}
+
 // ubx would say that a thing without a delete is gone, and it is still there. So
 // there is no such type, and whoever asks for one hears why.
 func TestATypeWithoutADeleteIsNotOffered(t *testing.T) {

@@ -373,3 +373,20 @@ func TestLists(t *testing.T) {
 		}
 	}
 }
+
+// Who may do what on a thing is something to manage, also if nobody makes the thing.
+func TestADocumentWithAPolicyAlone(t *testing.T) {
+	r := repo(t, map[string]string{"discoveries/billing.v1.json": `{"name": "billing", "version": "v1", "rootUrl": "https://billing.googleapis.com/", "servicePath": "",
+	 "schemas": {"Policy": {"type": "object", "properties": {"bindings": {"type": "array", "items": {"type": "object", "properties": {}}}}}, "Set": {"type": "object", "properties": {"policy": {"$ref": "Policy"}}}},
+	 "resources": {"accounts": {"methods": {
+	  "getIamPolicy": {"httpMethod": "GET", "path": "v1/accounts/{id}:getIamPolicy", "response": {"$ref": "Policy"}},
+	  "setIamPolicy": {"httpMethod": "POST", "path": "v1/accounts/{id}:setIamPolicy", "request": {"$ref": "Set"}, "response": {"$ref": "Policy"}}}}}}`})
+	_, left, err := Google(r, &List{}, nil)
+	if err != nil || len(left) != 1 || left[0].Reason != New {
+		t.Errorf("nobody is asked about it: %+v, %v", left, err)
+	}
+	l, _, err := Google(r, &List{}, []Rule{{"billing.v1", Keep, "why"}})
+	if err != nil || len(l.Specs) != 1 || len(l.Specs[0].Things) != 1 || l.Specs[0].Things[0].Address != "//billing.googleapis.com/v1/accounts/{}:getIamPolicy" {
+		t.Errorf("used: %+v, %v", l, err)
+	}
+}

@@ -1,7 +1,7 @@
 # cloudflare: the properties in the requests and answers of its types, and the attributes for them (Losses in attributes.go).
 # Below the numbers is each type that loses some, how many, and the first of them. go test ./internal/circle -update writes this file.
-properties	9811
-with an attribute	9317
+properties	9689
+with an attribute	9195
 inside an open attribute	310
 doesn't say who sets it	0
 without an attribute: allOf	19

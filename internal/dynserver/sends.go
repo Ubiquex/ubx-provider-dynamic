@@ -523,18 +523,22 @@ func with(path string, query url.Values) string {
 // conflict" (google/rpc/code.proto). Some say FAILED_PRECONDITION with a 400, and
 // name the etag.
 func outdated(err error) string {
+	if changedSince(err) {
+		return "It was changed after ubx had read it, so nothing was done. Plan again to see what is there now. " + err.Error()
+	}
+	return err.Error()
+}
+
+func changedSince(err error) bool {
 	var refused *restexec.APIError
 	if !errors.As(err, &refused) {
-		return err.Error()
+		return false
 	}
 	text := strings.ToLower(refused.Text())
 	names := strings.Contains(text, "etag") || strings.Contains(text, "fingerprint")
 	aborted := strings.Contains(text, "aborted")
-	switch code := refused.StatusCode; {
-	case code == http.StatusPreconditionFailed, code == http.StatusConflict && (names || aborted), code == http.StatusBadRequest && names:
-		return "It was changed after ubx had read it, so nothing was done. Plan again to see what is there now. " + err.Error()
-	}
-	return err.Error()
+	code := refused.StatusCode
+	return code == http.StatusPreconditionFailed || code == http.StatusConflict && (names || aborted) || code == http.StatusBadRequest && names
 }
 
 // apart says which method of the API is the one for a change that the ordinary one

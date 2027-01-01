@@ -206,7 +206,7 @@ type counting struct {
 }
 
 func (c counting) RoundTrip(r *http.Request) (*http.Response, error) {
-	if r.Method != "GET" {
+	if r.Method != "GET" && !strings.HasSuffix(r.URL.Path, "etIamPolicy") || strings.HasSuffix(r.URL.Path, "setIamPolicy") {
 		c.writes.Add(1)
 	}
 	return cmp.Or(c.RoundTripper, http.DefaultTransport).RoundTrip(r)

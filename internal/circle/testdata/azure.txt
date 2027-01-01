@@ -1,4 +1,4 @@
-# azure after v2.1.0: 1675 types, 1559 finish the circle, and 109 more work without a change
+# azure after v2.1.0: 1674 types, 1559 finish the circle, and 108 more work without a change
 # type, the step it stops at, and why (Reasons in circle.go). go test ./internal/circle -update writes this file.
 azure_aad_domain_service	finished
 azure_aad_domain_service_ou_container	change	nothing_to_change
@@ -827,7 +827,6 @@ azure_insights_action_group	finished
 azure_insights_activity_log_alert	finished
 azure_insights_autoscale_setting	finished
 azure_insights_component	finished
-azure_insights_component_api_key	change	no_change
 azure_insights_component_export_configuration	read	id
 azure_insights_component_favorite	finished
 azure_insights_component_work_item_config	finished

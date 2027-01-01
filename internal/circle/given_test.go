@@ -51,6 +51,9 @@ func TestWhoGivesTheID(t *testing.T) {
 					}
 					apis[member] = standin.New(spec)
 				}
+				if apis[member].Guarded(rt.ReadPath) {
+					continue // a right has no ID
+				}
 				in, err := apis[member].Smallest(rt.CreateMethod, rt.CreatePath, rt.ReadPath)
 				if err != nil {
 					t.Errorf("%s: %v", name, err)
