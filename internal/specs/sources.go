@@ -2,6 +2,7 @@ package specs
 
 import (
 	"bytes"
+	"compress/gzip"
 	"fmt"
 	"io"
 	"net/http"
@@ -21,20 +22,29 @@ type Source struct {
 	// At is the commit of the spec that a snapshot is made from here. AWS has its
 	// schemas only as a zip without a version, so At is the name of a copy in this folder.
 	At string
-	// Redocly is that the spec is in many files, which Redocly puts together.
-	Redocly bool
+	// Copy is for a spec in many files: the name of a file in this folder with the one
+	// that Redocly has made of them at the commit, so that only Newest needs Node.
+	Copy string
 }
 
 const (
 	sourcesFile = "sources.txt"
 	sourcesHead = `# Where the specs of the other providers are, and which ones a snapshot is made from here: the member, the address of the
-# newest spec, the commit, and "redocly" for one in many files. AWS has no commits, so a copy of its zip is here.
+# newest spec, and the commit. AWS has no commits, so a copy of its zip is here. A spec in many files has a fourth part,
+# the copy here that Redocly has made of them.
 # go run ./cmd/spec-list <provider> writes the newest commit, or the newest zip.
 `
 )
 
 // Fixed is where the spec is read. It is always the same one.
 func (s Source) Fixed(dir string) string {
+	if s.Copy != "" {
+		return filepath.Join(dir, s.Copy)
+	}
+	return s.source(dir)
+}
+
+func (s Source) source(dir string) string {
 	if repository, _, path, ok := openapi.OnGitHub(s.Live); ok {
 		return strings.Replace(repository, "https://github.com/", "https://raw.githubusercontent.com/", 1) + "/" + s.At + "/" + path
 	}
@@ -54,10 +64,14 @@ func Sources(dir string) ([]Source, error) {
 			continue
 		}
 		f := strings.Split(line, "\t")
-		if len(f) < 3 || len(f) > 4 || len(f) == 4 && f[3] != "redocly" {
-			return nil, fmt.Errorf("%s: %q isn't a member, an address and a commit", sourcesFile, line)
+		if len(f) < 3 || len(f) > 4 || f[len(f)-1] == "" {
+			return nil, fmt.Errorf("%s: %q isn't a member, an address and a commit, and maybe a copy", sourcesFile, line)
 		}
-		out = append(out, Source{Member: f[0], Live: f[1], At: f[2], Redocly: len(f) == 4})
+		s := Source{Member: f[0], Live: f[1], At: f[2]}
+		if len(f) == 4 {
+			s.Copy = f[3]
+		}
+		out = append(out, s)
 	}
 	return out, nil
 }
@@ -86,7 +100,9 @@ func Newest(dir, provider string) error {
 	for _, s := range all {
 		if Of([]Source{s}, provider)[s.Member] == s {
 			if repository, branch, _, ok := openapi.OnGitHub(s.Live); ok {
-				s.At, err = commitOf(repository, branch)
+				if s.At, err = commitOf(repository, branch); err == nil && s.Copy != "" {
+					err = s.copy(dir)
+				}
 			} else {
 				err = copyOf(s.Live, s.Fixed(dir))
 			}
@@ -95,12 +111,34 @@ func Newest(dir, provider string) error {
 			}
 		}
 		f := []string{s.Member, s.Live, s.At}
-		if s.Redocly {
-			f = append(f, "redocly")
+		if s.Copy != "" {
+			f = append(f, s.Copy)
 		}
 		out.WriteString(strings.Join(f, "\t") + "\n")
 	}
 	return os.WriteFile(filepath.Join(dir, sourcesFile), out.Bytes(), 0o644)
+}
+
+// copy makes the copy again. It has the commit in it, so a test sees one that is of
+// another.
+func (s Source) copy(dir string) error {
+	raw, err := openapi.Redocly(s.source(dir), s.Member)
+	if err != nil {
+		return err
+	}
+	var out bytes.Buffer
+	w, err := gzip.NewWriterLevel(&out, gzip.BestCompression)
+	if err != nil {
+		return err
+	}
+	w.Comment = s.At
+	if _, err := w.Write(raw); err != nil {
+		return err
+	}
+	if err := w.Close(); err != nil {
+		return err
+	}
+	return os.WriteFile(s.Fixed(dir), out.Bytes(), 0o644)
 }
 
 func commitOf(repository, branch string) (string, error) {
