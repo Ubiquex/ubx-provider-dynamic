@@ -17,8 +17,6 @@ What this can't do yet:
 - A scan calls it drift when `updated_at`, `etag` or another value that only the server sets
   is another one. For Kubernetes the provider hides that, so `ubx state` shows the status of
   the last create or change. The right place is the engine (`core/scan.go`).
-- `google_container_cluster` has a hash in `maintenance_policy.resource_version` that a
-  change has to send, and an undo sends the old one.
 - 19 types whose secret is only in the answer to the create aren't offered, like
   `digitalocean_spaces_key` and `google_iam_service_account_key`. They come back when `ubx`
   has a place for it (UBI-427).
