@@ -35,11 +35,12 @@ jobs:
       - name: go build
         run: go build ./...
 
-      # The snapshots of ubx's own providers, about 600 MB, for internal/standin
-      # and internal/circle: the published ones, and those that snapshots.txt has
-      # a digest for, which are made here. Without them those tests fail in CI
-      # instead of being skipped.
-      - name: Fetch the snapshots
+      # The snapshots of ubx's own providers, for internal/standin and
+      # internal/circle. All eight are made here from fixed sources, after the
+      # published ones, and each has to have the digest in snapshots.txt, so a broken
+      # generation fails here. Without them the tests fail in CI instead of being
+      # skipped.
+      - name: Fetch the snapshots and make them again
         run: scripts/fetch-schemas.sh "$RUNNER_TEMP/schemas"
 
       # The tests with a login run in a network of their own, where every address is

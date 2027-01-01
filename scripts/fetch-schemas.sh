@@ -7,8 +7,9 @@
 #
 # A tag can be moved, so the commit counts. The repositories are public.
 #
-# A line with a digest behind the commit is a snapshot that isn't published yet.
-# It is made here from the list in internal/specs, after the published one.
+# Each of them is made again here, from the fixed sources in internal/specs, and has
+# to have the digest behind the commit. That is the test of the generation, and what
+# is made is what the other tests use.
 set -euo pipefail
 
 dir=${1:?"usage: $0 <dir>"}
@@ -42,9 +43,6 @@ fetch() {
 
 make() {
   local name=$1 made=$2 to=$dir/$1-made
-  if [ -z "$made" ]; then
-    return
-  fi
   if [ ! -e "$to" ]; then
     (cd "$repo" && go run ./cmd/ubx-provider-dynamic --generate-snapshot-group "$to" --group-repo-name "$name" \
       --group-list internal/specs --prev-snapshot "$dir/$name" --allow-dev-binary) || return 1
@@ -52,10 +50,10 @@ make() {
   local got
   got=$(cd "$repo" && go run ./cmd/spec-list digest "$to")
   if [ "$got" != "$made" ]; then
-    echo "$to has the digest $got, and snapshots.txt has $made. If the list or the code that makes it has changed, write the new one down. If not, remove $to and try again." >&2
+    echo "$to has the digest $got, and snapshots.txt has $made. If a source or the code that makes it has changed, write the new one down. If not, remove $to and try again." >&2
     return 1
   fi
-  echo "$name made from the list"
+  echo "$name made again"
 }
 
 jobs=()

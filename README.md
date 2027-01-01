@@ -375,28 +375,47 @@ is used all the same. A thing of Google that nobody has looked at is `new`, and 
 test fails until somebody has.
 
 The addresses in a snapshot have the commit in them and not `main`, so one list
-gives one snapshot:
+gives one snapshot.
+
+**The other six** have one spec each, and Datadog two, so there is nothing to
+choose. `sources.txt` has the address of the newest one and the commit that is
+used. AWS has its schemas only as a zip, without a version, so a copy of the zip is
+there. In the snapshot is the address of the newest one. A command writes down the
+newest commit, or fetches the newest zip:
+
+```
+go run ./cmd/spec-list cloudflare
+```
+
+DigitalOcean's spec is 2,000 files. Redocly puts them together, so making that
+snapshot needs `npx` and `git`.
+
+All eight are made in the same way, without anything else than the published
+snapshot, which has the address of the API and the login:
 
 ```
 ubx-provider-dynamic --generate-snapshot-group <dir> --group-repo-name azure \
   --group-list internal/specs --prev-snapshot <the published one>
 ```
 
-A line of `internal/published/snapshots.txt` with a digest at its end is a
-snapshot that isn't published yet. `scripts/fetch-schemas.sh` makes it from the
-list and compares the digest, and the tests use it. The digest is over the members,
-`identity.json` and `needs`, so the published one has to have the same. To publish it:
+A line of `internal/published/snapshots.txt` has the published snapshot, and the
+digest of the one that is made after it. `scripts/fetch-schemas.sh` makes that one
+from the fixed sources and compares the digest, and the tests use it. So a change that breaks
+the generation of one of the eight, or changes what comes out, fails in CI. The digest
+is over the members, `identity.json` and `needs`, so the published one has to have the
+same. To publish it:
 
 1. Release this provider.
 2. In the schema repository, let `hash-watch.yml` pass `--group-list` with the
-   `internal/specs` of the release that it builds. Without it the workflow reads
-   whole specs, and not the things of the list.
+   `internal/specs` of the release that it builds. Without it the workflow reads the
+   newest spec, and for Azure and Google whole specs, and not the things of the list.
 3. Run it, and compare `go run ./cmd/spec-list digest <the repository>` with the
    digest here before the tag.
-4. Write the new version and commit in `snapshots.txt`, take the digest out, and
-   run the circle with `-update`. Only the first line of each result file changes.
+4. Write the new version and commit in `snapshots.txt`. The digest stays, because
+   the same is made after it. Run the circle with `-update`: only the first line of
+   each result file changes.
 
-A weekly run then changes nothing until this repository has a new list.
+A weekly run then changes nothing until this repository has a new list or a new commit.
 
 ### What a type is called
 
@@ -719,6 +738,12 @@ elsewhere isn't seen. The same goes for what a request takes and the answer to a
 read doesn't have in its schema, like the password of a certificate in Azure or
 the value of a secret in GitHub, in the elements of a list too. If the API shows one all the same, that counts.
 
+AWS takes what it never shows only as a whole, and refuses a patch with something in it
+that is fixed at creation. If such a part is also required, as the queue of an ActiveMQ
+broker is for a pipe, no change of what it is in can be sent. The plan then names it as
+one that needs a new resource. The identifier of a type of AWS is always fixed, also
+where AWS doesn't list it as that.
+
 ### A create never makes two
 
 If the connection is lost after a POST, nobody knows whether the API made the
@@ -738,12 +763,6 @@ says so: `Private` is `{"ubx":{"sent":false}}`, beside the error (`internal/unse
 API. Reads may have been made. Every other error has no mark, also when the API
 refused the request, because a mark that is wrong could make two of something, and
 one that is missing only costs a look.
-AWS takes what it never shows only as a whole, and refuses a patch with something in it
-that is fixed at creation. If such a part is also required, as the queue of an ActiveMQ
-broker is for a pipe, no change of what it is in can be sent. The plan then names it as
-one that needs a new resource. The identifier of a type of AWS is always fixed, also
-where AWS doesn't list it as that.
-
 
 There is one refusal with nothing sent that has no mark either. A create with a PUT
 reads first, and the API can answer that what the new thing is in doesn't exist. If

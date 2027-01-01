@@ -1,13 +1,17 @@
-# digitalocean v1.0.1: 61 paths can be read and deleted. 50 have a type that is offered, and these 11 don't.
+# digitalocean after v1.0.1: 91 paths can be read and deleted. 76 have a type that is offered, and these 15 don't.
 # path, member, the name of the type if it has one, and why. go test ./internal/circle -run Paths -update writes this file.
+/v2/action-gateway/endpoint-versions/{version_id}	digitalocean		nothing in the spec creates it
 /v2/databases/{database_cluster_uuid}/logsink/{logsink_id}	digitalocean	digitalocean_database_logsink	the API gives it an ID when it is created, and the spec doesn't say where the answer has it
 /v2/droplets	digitalocean		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
 /v2/gen-ai/custom_models/{uuid}	digitalocean		nothing in the spec creates it
 /v2/gen-ai/model_evaluation_presets/{eval_preset_uuid}	digitalocean		nothing in the spec creates it
+/v2/microvms/checkpoints/{checkpoint_id}	digitalocean		nothing in the spec creates it
 /v2/monitoring/sinks/{sink_uuid}	digitalocean	digitalocean_monitoring_sink	the API gives it an ID when it is created, and the spec doesn't say where the answer has it
 /v2/nfs/access_points/{access_point_id}	digitalocean		nothing in the spec creates it
 /v2/nfs/snapshots/{nfs_snapshot_id}	digitalocean		nothing in the spec creates it
 /v2/registry	digitalocean		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/v2/sandboxes/snapshots/{snapshot_id}	digitalocean		nothing in the spec creates it
+/v2/security/secrets/{secret}	digitalocean	digitalocean_security_secret	the API requires the query parameter region to read it, and the spec doesn't say which value is meant
 /v2/snapshots/{snapshot_id}	digitalocean		nothing in the spec creates it
 /v2/volumes	digitalocean		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
 /v2/volumes/snapshots/{snapshot_id}	digitalocean		nothing in the spec creates it
