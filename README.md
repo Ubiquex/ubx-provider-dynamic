@@ -925,6 +925,35 @@ The engine removes the key of a value that is taken out, and the provider hears 
 an unknown value for it. For Google that means taken out (`takenOut` in
 `sends.go`). For the other providers it means that the value stays.
 
+### Who may do what at Google
+
+Google keeps the rights to a thing in a policy on the thing itself. The policy is always
+there, it is read whole and written whole, and everybody's rights are in it. `ubx` has a type
+for one member with one role: `google_storage_bucket_iam_member` is a right to a bucket,
+and `google_resource_manager_project_iam_member` one to a project. There is none for a
+whole policy or a whole role, because one mistake with it locks everybody out.
+
+`internal/discoverydoc/policy.go` finds the things that have a policy, and
+`internal/dynserver/member.go` reads and writes it. All of a right is fixed at creation,
+and all of it together finds it, so one that is there can be adopted.
+
+- **A create** reads the policy, puts the member in and writes it with the `etag` of the
+  read. **A delete** takes only that member out, and a binding that has nobody left.
+  Everything else goes back as it came, also what this program doesn't know.
+- If the member has the role already, the create is refused, because a destroy later would
+  take away a right that somebody else has given. The answer has the lookup to adopt it.
+- Changes of one policy go one after the other. If somebody else was faster, Google refuses
+  the write, and all of it begins again with a new read, up to 12 times with a pause. If a
+  write got no answer, the next read says whether it was done.
+- Every read asks for version 3 of the policy. Without that the conditions of others are
+  missing in the answer, and the write would take them away. An API that can't be asked, as for an
+  object in a bucket, has no `condition`, and a write is refused if somebody's right there has one.
+- Google writes an email in small letters, and a scan doesn't call that drift. A member that
+  begins with `deleted:` isn't the account that has the email now.
+
+An API of which the list has nothing but a policy, like the one of billing accounts, is in it
+for that (`keep` in `internal/specs/google-rules.txt`).
+
 ### What isn't offered
 
 A type that the API can't create, read or delete isn't offered. Without a delete
