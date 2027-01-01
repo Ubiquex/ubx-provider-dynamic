@@ -1,5 +1,6 @@
-# datadog after v3.0.0: 258 paths can be read and deleted. 208 have a type that is offered, and these 50 don't.
+# datadog after v3.0.0: 258 paths can be read and deleted. 207 have a type that is offered, and these 51 don't.
 # path, member, the name of the type if it has one, and why. go test ./internal/circle -run Paths -update writes this file.
+/api/v1/api_key/{key}	datadog		it is datadog_api_key, and ubx uses its other address
 /api/v1/application_key/{key}	datadog	datadog_v1_application_key	the API gives it an ID when it is created, and the spec doesn't say where the answer has it
 /api/v1/dashboard	datadog		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
 /api/v1/dashboard/public/{token}/invitation	datadog		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
