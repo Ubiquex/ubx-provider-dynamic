@@ -2,7 +2,6 @@ package snapshot
 
 import (
 	"cmp"
-	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -20,7 +19,6 @@ import (
 	"github.com/ubiquex/ubx-provider-dynamic/internal/discoverydoc"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/dynserver"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/openapi"
-	"github.com/ubiquex/ubx-provider-dynamic/internal/resourcemap"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/settings"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/smithy"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/typename"
@@ -29,9 +27,7 @@ import (
 // AssembleGroup combines already-generated member snapshots into one
 // real, versioned group container. The group's own Version is derived
 // mechanically: the MAX real ChangeLevel found across every member
-// (memberLevels, one entry per member in members -- ModeResource members
-// diff against their own prior translated schema, ModeDataSource members
-// the same, both using the identical real DiffLevel one level down), plus
+// (memberLevels, one entry per member in members, from DiffLevel), plus
 // Major, unconditionally, for any member prev.Members had that members
 // does not -- a whole member disappearing is always a real, breaking
 // change to the group's own published surface, regardless of what that
@@ -65,8 +61,7 @@ type assembleConfig struct{ forceOnBinaryChange bool }
 // release whose entire diff was a version string, and each of those
 // silently staled every ubiquex pin.
 //
-// But a release CAN change what a snapshot means. UBI-241's collection
-// naming fix changed which data sources the binary derives, and with the
+// But a release CAN change what a snapshot means. UBI-241 did, and with the
 // bump off there was no way for that to reach a snapshot whose upstream
 // spec happened not to move: Kubernetes regenerated to the identical
 // version, the gate saw no change, no PR opened, and the fix could not
@@ -133,6 +128,9 @@ func AssembleGroup(repoName string, prev *Snapshot, members map[string]*MemberSn
 			if _, stillPresent := members[name]; !stillPresent {
 				level = Major
 			}
+		}
+		if prev.leftOut {
+			level = Major
 		}
 		// UBI-194, narrowed by UBI-249: acquiring GeneratedByBinaryVersion
 		// for the FIRST time must force at least a Patch-level bump even
@@ -222,7 +220,7 @@ func AssembleGroup(repoName string, prev *Snapshot, members map[string]*MemberSn
 func collectIdentity(snap *Snapshot) (map[string][]string, error) {
 	out := map[string][]string{}
 	if src, err := snap.GroupSchemaSource(); err == nil && (src == SchemaSourceOpenAPI || src == SchemaSourceDiscoveryDoc) {
-		types, _, _, err := MergeOpenAPIGroup(snap)
+		types, _, err := MergeOpenAPIGroup(snap)
 		if err != nil {
 			return nil, err
 		}
@@ -271,11 +269,7 @@ func memberChangeLevel(prevMember *MemberSnapshot, oldSchemas, newSchemas map[st
 
 // GenerateOpenAPIMember fetches name's real, live schema_url ONE real
 // time (the one real network call this function makes), verifies it
-// needs no further network access to re-parse, builds it in the real
-// pipeline mode selects (ModeResource: dynserver.Build; ModeDataSource:
-// resourcemap.BuildDataSources -- UBI-186's own real data-source
-// discovery, unchanged, the identical pipeline run()'s own live-fetch
-// branch already uses when cfg.DataSources is true), and returns a real
+// needs no further network access to re-parse, builds it, and returns a real
 // MemberSnapshot plus its own translated schema (for AssembleGroup's own
 // cross-member diff) and real ChangeLevel against prevMember.
 //
@@ -320,19 +314,8 @@ func memberChangeLevel(prevMember *MemberSnapshot, oldSchemas, newSchemas map[st
 // (unlike SchemaRef) ExampleRef's own MarshalJSON does not re-emit a
 // dangling pointer once resolved -- confirmed live before writing this,
 // not assumed from kin-openapi's own source.
-// wireName, not name, is what gets baked into every generated resource
-// or data-source type name (config.Provider.WireName's own doc comment
-// has the full real reason these can differ) -- matches run()'s own
-// real live-fetch call exactly (dynserver.Build(doc, wireName, cfg) for
-// BOTH the resource and data-source branches; UBI-182's own real,
-// live-found bug, caught before this session's own merge-group work
-// could even validate correctly against it: this function originally
-// used name for translation, silently ignoring wire_name entirely,
-// producing "kubernetes_ds_"-prefixed data source type names instead of
-// the intended, shared "kubernetes_" prefix -- confirmed live against
-// the already-generated kubernetes_ds member before landing this fix,
-// not assumed).
-func GenerateOpenAPIMember(name, wireName, schemaURL string, mode Mode, execCfg config.Provider, prevMember *MemberSnapshot) (*MemberSnapshot, map[string]*tfprotov6.Schema, ChangeLevel, error) {
+// wireName, not name, is in the names of the types (config.Provider.WireName).
+func GenerateOpenAPIMember(name, wireName, schemaURL string, execCfg config.Provider, prevMember *MemberSnapshot) (*MemberSnapshot, map[string]*tfprotov6.Schema, ChangeLevel, error) {
 	var doc *openapi3.T
 	var err error
 	if execCfg.RedoclyBundle {
@@ -354,20 +337,19 @@ func GenerateOpenAPIMember(name, wireName, schemaURL string, mode Mode, execCfg 
 		return nil, nil, NoChange, fmt.Errorf("%w: %s's own real spec has at least one $ref openapi.Bundle's own named scope boundary doesn't cover (its own doc comment has the real list): %v",
 			ErrExternalRefsUnsupported, schemaURL, err)
 	}
-	return OpenAPIMember(name, wireName, schemaURL, rawSpec, doc, mode, execCfg, prevMember)
+	return OpenAPIMember(name, wireName, schemaURL, rawSpec, doc, execCfg, prevMember)
 }
 
 // OpenAPIMember is a member made from a document that is there already. rawSpec
 // is doc as the snapshot has it.
-func OpenAPIMember(name, wireName, schemaURL string, rawSpec []byte, doc *openapi3.T, mode Mode, execCfg config.Provider, prevMember *MemberSnapshot) (*MemberSnapshot, map[string]*tfprotov6.Schema, ChangeLevel, error) {
-	newSchemas, err := buildOpenAPISchemasForMode(doc, wireName, mode, execCfg)
+func OpenAPIMember(name, wireName, schemaURL string, rawSpec []byte, doc *openapi3.T, execCfg config.Provider, prevMember *MemberSnapshot) (*MemberSnapshot, map[string]*tfprotov6.Schema, ChangeLevel, error) {
+	newSchemas, err := buildOpenAPISchemas(doc, wireName, execCfg)
 	if err != nil {
 		return nil, nil, NoChange, err
 	}
 
 	member := &MemberSnapshot{
 		SchemaSource:      SchemaSourceOpenAPI,
-		Mode:              mode,
 		Auth:              execCfg.Auth,
 		BaseURL:           execCfg.BaseURL,
 		SchemaURL:         schemaURL,
@@ -391,36 +373,25 @@ func OpenAPIMember(name, wireName, schemaURL string, rawSpec []byte, doc *openap
 	return member, newSchemas, level, nil
 }
 
-func buildOpenAPISchemasForMode(doc *openapi3.T, wireName string, mode Mode, execCfg config.Provider) (map[string]*tfprotov6.Schema, error) {
-	switch mode {
-	case ModeResource:
-		built, _, err := dynserver.Build(doc, wireName, execCfg)
-		if err != nil {
-			return nil, fmt.Errorf("build resource schemas: %w", err)
-		}
-		schemas := make(map[string]*tfprotov6.Schema, len(built))
-		for typeName, rt := range built {
-			schemas[typeName] = rt.Schema
-		}
-		return schemas, nil
-	case ModeDataSource:
-		built, _, err := resourcemap.BuildDataSources(doc, wireName, dynserver.InAnswers(doc))
-		if err != nil {
-			return nil, fmt.Errorf("build data source schemas: %w", err)
-		}
-		schemas := make(map[string]*tfprotov6.Schema, len(built))
-		for typeName, ds := range built {
-			schemas[typeName] = ds.Schema
-		}
-		return schemas, nil
-	default:
-		return nil, fmt.Errorf("%w: openapi member (wire_name %q) requested mode %q", ErrUnsupportedMode, wireName, mode)
+func buildOpenAPISchemas(doc *openapi3.T, wireName string, execCfg config.Provider) (map[string]*tfprotov6.Schema, error) {
+	built, _, err := dynserver.Build(doc, wireName, execCfg)
+	if err != nil {
+		return nil, fmt.Errorf("build resource schemas: %w", err)
 	}
+	return schemasOf(built), nil
+}
+
+func schemasOf(types map[string]*dynserver.ResourceType) map[string]*tfprotov6.Schema {
+	out := make(map[string]*tfprotov6.Schema, len(types))
+	for typeName, rt := range types {
+		out[typeName] = rt.Schema
+	}
+	return out
 }
 
 // LoadOpenAPIMember is GenerateOpenAPIMember's own real, network-free
-// counterpart: re-derives member's own complete, real resource-or-data-
-// source map (mode-aware) purely from RawSpec -- zero network calls, the
+// counterpart: re-derives member's own complete, real resource map purely
+// from RawSpec -- zero network calls, the
 // SAME real translation the binary already runs at live-fetch time, fed
 // frozen bytes instead of a fresh HTTP GET. Deliberately re-translates on
 // every call rather than caching the result inside MemberSnapshot itself
@@ -428,125 +399,30 @@ func buildOpenAPISchemasForMode(doc *openapi3.T, wireName string, mode Mode, exe
 // real promise that a newer binary's own improved translation applies to
 // an old, frozen spec unchanged). Reads WireName from member itself
 // (falls back to name when empty, matching config.Provider.WireName's
-// own "defaults to name" convention and LoadSmithyMember's own identical
-// real fallback).
-func LoadOpenAPIMember(name string, member *MemberSnapshot) (resources map[string]*dynserver.ResourceType, dataSources map[string]*resourcemap.BuiltDataSource, err error) {
-	return (&spec{}).load(name, member)
-}
-
-// spec is a specification that is read once, for all the members that have it. A
-// provider has most of them in two, one for the resources and one for the data
-// sources.
-type spec struct {
-	doc       *openapi3.T
-	discovery *discoverydoc.Document
-}
-
-func (s *spec) load(name string, member *MemberSnapshot) (resources map[string]*dynserver.ResourceType, dataSources map[string]*resourcemap.BuiltDataSource, err error) {
+// own "defaults to name" convention).
+func LoadOpenAPIMember(name string, member *MemberSnapshot) (map[string]*dynserver.ResourceType, error) {
 	if !member.SchemaSource.translated() {
-		return nil, nil, fmt.Errorf("member %q's own schema_source %q is not openapi", name, member.SchemaSource)
+		return nil, fmt.Errorf("member %q's own schema_source %q is not openapi", name, member.SchemaSource)
 	}
-	wireName := member.WireName
-	if wireName == "" {
-		wireName = name
+	doc, err := member.document()
+	if err != nil {
+		return nil, fmt.Errorf("parse member %q's own raw_spec: %w", name, err)
 	}
-	if err := s.read(member); err != nil {
-		return nil, nil, fmt.Errorf("parse member %q's own raw_spec: %w", name, err)
-	}
-	if s.discovery != nil && member.Mode == ModeDataSource {
-		built, _, err := discoverydoc.BuildDataSources(s.discovery, wireName, member.VersionQualifier)
-		if err != nil {
-			return nil, nil, fmt.Errorf("rebuild member %q's own data source schemas: %w", name, err)
-		}
-		dataSources = make(map[string]*resourcemap.BuiltDataSource, len(built))
-		for typeName, ds := range built {
-			dataSources[typeName] = &resourcemap.BuiltDataSource{Schema: ds.Schema}
-		}
-		return nil, dataSources, nil
-	}
-	execCfg := config.Provider{
+	resources, _, err := dynserver.Build(doc, cmp.Or(member.WireName, name), config.Provider{
 		BaseURL:  member.BaseURL,
 		Auth:     member.Auth,
 		Retry:    member.Retry,
 		Timeouts: member.Timeouts,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("rebuild member %q's own resource schemas: %w", name, err)
 	}
-	switch member.Mode {
-	case ModeResource:
-		resources, _, err = dynserver.Build(s.doc, wireName, execCfg)
-		if err != nil {
-			return nil, nil, fmt.Errorf("rebuild member %q's own resource schemas: %w", name, err)
-		}
-	case ModeDataSource:
-		dataSources, _, err = resourcemap.BuildDataSources(s.doc, wireName, dynserver.InAnswers(s.doc))
-		if err != nil {
-			return nil, nil, fmt.Errorf("rebuild member %q's own data source schemas: %w", name, err)
-		}
-	default:
-		return nil, nil, fmt.Errorf("%w: openapi member %q has mode %q", ErrUnsupportedMode, name, member.Mode)
-	}
-	return resources, dataSources, nil
-}
-
-// read reads what member needs of the specification and wasn't read yet.
-func (s *spec) read(member *MemberSnapshot) (err error) {
-	if member.SchemaSource != SchemaSourceDiscoveryDoc {
-		if s.doc == nil {
-			s.doc, err = openapi.Parse(member.RawSpec, nil)
-		}
-		return err
-	}
-	if s.discovery == nil {
-		if s.discovery, err = member.discovery(); err != nil {
-			return err
-		}
-	}
-	if s.doc == nil && member.Mode != ModeDataSource {
-		s.doc, err = s.discovery.OpenAPI()
-	}
-	return err
-}
-
-// loaded is what was made of one member.
-type loaded struct {
-	resources   map[string]*dynserver.ResourceType
-	dataSources map[string]*resourcemap.BuiltDataSource
-	err         error
+	return resources, nil
 }
 
 // atOnce is how many specifications are read at the same time. Eight make the start
 // of Azure no shorter on four cores.
 const atOnce = 4
-
-// loadMembers loads the members of a group, each specification once. What comes
-// out for a member doesn't depend on what was read before it.
-func loadMembers(snap *Snapshot) map[string]*loaded {
-	out := map[string]*loaded{}
-	type specOf struct {
-		source SchemaSource
-		sum    [sha256.Size]byte
-	}
-	same := map[specOf][]string{}
-	var order []specOf
-	for _, mode := range []Mode{ModeResource, ModeDataSource} {
-		for _, name := range snap.MemberNamesByMode(mode) {
-			out[name] = &loaded{}
-			m := snap.Members[name]
-			of := specOf{m.SchemaSource, sha256.Sum256(m.RawSpec)}
-			if same[of] == nil {
-				order = append(order, of)
-			}
-			same[of] = append(same[of], name)
-		}
-	}
-	each(len(order), func(i int) {
-		var s spec
-		for _, name := range same[order[i]] {
-			l := out[name]
-			l.resources, l.dataSources, l.err = s.load(name, snap.Members[name])
-		}
-	})
-	return out
-}
 
 // each calls do for 0 to n-1, atOnce of them at the same time.
 func each(n int, do func(i int)) {
@@ -622,7 +498,7 @@ func mayHave(member *MemberSnapshot, provider, typeName string) bool {
 // WhyNotOffered is the reason for one type of a group, or "". It reads only the
 // members that the type can come from.
 func WhyNotOffered(snap *Snapshot, typeName string) string {
-	for _, name := range snap.MemberNamesByMode(ModeResource) {
+	for _, name := range snap.MemberNames() {
 		member := snap.Members[name]
 		if !mayHave(member, cmp.Or(member.WireName, name), typeName) {
 			continue
@@ -634,29 +510,14 @@ func WhyNotOffered(snap *Snapshot, typeName string) string {
 	return ""
 }
 
-// LoadOpenAPIMemberSchemas is LoadOpenAPIMember's own thin adapter for
-// AssembleGroup's own diffing needs, which only ever wants the converged
-// map[string]*tfprotov6.Schema regardless of mode -- avoids every real
-// caller of GenerateOpenAPIMember (the diff path specifically) needing to
-// know which of resources/dataSources LoadOpenAPIMember actually
-// populated.
+// LoadOpenAPIMemberSchemas is LoadOpenAPIMember for AssembleGroup, which only
+// wants the schemas.
 func LoadOpenAPIMemberSchemas(name string, member *MemberSnapshot) (map[string]*tfprotov6.Schema, error) {
-	resources, dataSources, err := LoadOpenAPIMember(name, member)
+	resources, err := LoadOpenAPIMember(name, member)
 	if err != nil {
 		return nil, err
 	}
-	if member.Mode == ModeDataSource {
-		schemas := make(map[string]*tfprotov6.Schema, len(dataSources))
-		for typeName, ds := range dataSources {
-			schemas[typeName] = ds.Schema
-		}
-		return schemas, nil
-	}
-	schemas := make(map[string]*tfprotov6.Schema, len(resources))
-	for typeName, rt := range resources {
-		schemas[typeName] = rt.Schema
-	}
-	return schemas, nil
+	return schemasOf(resources), nil
 }
 
 // ErrExternalRefsUnsupported is GenerateOpenAPIMember's own real, named
@@ -675,16 +536,7 @@ var ErrExternalRefsUnsupported = fmt.Errorf("spec has external $refs this snapsh
 // round-trip through plain encoding/json (no kin-openapi-style
 // marshal-loses-the-resolved-Value quirk), so no
 // ErrExternalRefsUnsupported-style reparse gate is needed here.
-//
-// mode must be ModeResource: CloudFormation has no real data-source
-// concept at all (confirmed directly: zero BuildDataSources/DataSource
-// references anywhere in internal/cloudformation) -- ModeDataSource
-// fails loud, immediately, before any network access.
-func GenerateCloudFormationMember(name, schemaURL string, mode Mode, execCfg config.Provider, prevMember *MemberSnapshot) (*MemberSnapshot, map[string]*tfprotov6.Schema, ChangeLevel, error) {
-	if mode != ModeResource {
-		return nil, nil, NoChange, fmt.Errorf("%w: cloudformation member %q requested mode %q -- cloudformation has no data-source concept", ErrUnsupportedMode, name, mode)
-	}
-
+func GenerateCloudFormationMember(name, schemaURL string, execCfg config.Provider, prevMember *MemberSnapshot) (*MemberSnapshot, map[string]*tfprotov6.Schema, ChangeLevel, error) {
 	files, err := cloudformation.Fetch(schemaURL)
 	if err != nil {
 		return nil, nil, NoChange, fmt.Errorf("fetch %s: %w", schemaURL, err)
@@ -706,7 +558,6 @@ func GenerateCloudFormationMember(name, schemaURL string, mode Mode, execCfg con
 
 	member := &MemberSnapshot{
 		SchemaSource: SchemaSourceCloudFormation,
-		Mode:         ModeResource,
 		Auth:         execCfg.Auth,
 		BaseURL:      execCfg.BaseURL,
 		SchemaURL:    schemaURL,
@@ -743,9 +594,6 @@ func LoadCloudFormationMember(name string, member *MemberSnapshot) (map[string]*
 	if member.SchemaSource != SchemaSourceCloudFormation {
 		return nil, fmt.Errorf("member %q's own schema_source %q is not cloudformation", name, member.SchemaSource)
 	}
-	if member.Mode != ModeResource {
-		return nil, fmt.Errorf("%w: cloudformation member %q has mode %q -- cloudformation has no data-source concept", ErrUnsupportedMode, name, member.Mode)
-	}
 	var files map[string]*cloudformation.ResourceSchema
 	if err := json.Unmarshal(member.RawSpec, &files); err != nil {
 		return nil, fmt.Errorf("parse member %q's own raw_spec: %w", name, err)
@@ -764,12 +612,8 @@ func LoadCloudFormationMember(name string, member *MemberSnapshot) (map[string]*
 // GenerateSmithyMember mirrors GenerateOpenAPIMember for AWS's real
 // Smithy service models. wireName, not name, is what gets baked into
 // every generated resource type name (config.Provider.WireName's own doc
-// comment). ModeDataSource uses smithy.BuildDataSources, the identical
-// pipeline run()'s own live-fetch branch already uses -- namespaceOverride
-// is config.Provider.DataSourceNamespace, plumbed through unchanged, and
-// (like the live path) requires re-deriving the model's own *Service via
-// smithy.FindService before BuildDataSources can run.
-func GenerateSmithyMember(name, wireName, schemaURL, targetPrefix string, mode Mode, namespaceOverride string, execCfg config.Provider, prevMember *MemberSnapshot) (*MemberSnapshot, map[string]*tfprotov6.Schema, ChangeLevel, error) {
+// comment).
+func GenerateSmithyMember(name, wireName, schemaURL, targetPrefix string, execCfg config.Provider, prevMember *MemberSnapshot) (*MemberSnapshot, map[string]*tfprotov6.Schema, ChangeLevel, error) {
 	doc, err := smithy.Load(schemaURL)
 	if err != nil {
 		return nil, nil, NoChange, fmt.Errorf("fetch %s: %w", schemaURL, err)
@@ -780,24 +624,22 @@ func GenerateSmithyMember(name, wireName, schemaURL, targetPrefix string, mode M
 		return nil, nil, NoChange, fmt.Errorf("marshal fetched spec: %w", err)
 	}
 
-	newSchemas, err := buildSmithySchemasForMode(doc, wireName, mode, namespaceOverride)
+	newSchemas, err := buildSmithySchemas(doc, wireName)
 	if err != nil {
 		return nil, nil, NoChange, err
 	}
 
 	member := &MemberSnapshot{
-		SchemaSource:        SchemaSourceSmithy,
-		Mode:                mode,
-		Auth:                execCfg.Auth,
-		BaseURL:             execCfg.BaseURL,
-		SchemaURL:           schemaURL,
-		Retry:               execCfg.Retry,
-		Timeouts:            execCfg.Timeouts,
-		Resources:           execCfg.Resources,
-		WireName:            wireName,
-		TargetPrefix:        targetPrefix,
-		DataSourceNamespace: namespaceOverride,
-		RawSpec:             rawSpec,
+		SchemaSource: SchemaSourceSmithy,
+		Auth:         execCfg.Auth,
+		BaseURL:      execCfg.BaseURL,
+		SchemaURL:    schemaURL,
+		Retry:        execCfg.Retry,
+		Timeouts:     execCfg.Timeouts,
+		Resources:    execCfg.Resources,
+		WireName:     wireName,
+		TargetPrefix: targetPrefix,
+		RawSpec:      rawSpec,
 	}
 
 	var oldSchemas map[string]*tfprotov6.Schema
@@ -812,89 +654,40 @@ func GenerateSmithyMember(name, wireName, schemaURL, targetPrefix string, mode M
 	return member, newSchemas, level, nil
 }
 
-func buildSmithySchemasForMode(doc *smithy.Model, wireName string, mode Mode, namespaceOverride string) (map[string]*tfprotov6.Schema, error) {
-	switch mode {
-	case ModeResource:
-		built, _, err := smithy.Build(doc, wireName, smithy.DefaultKnownNames())
-		if err != nil {
-			return nil, fmt.Errorf("build resource schemas: %w", err)
-		}
-		schemas := make(map[string]*tfprotov6.Schema, len(built))
-		for typeName, rt := range built {
-			schemas[typeName] = rt.Schema
-		}
-		return schemas, nil
-	case ModeDataSource:
-		svc, err := smithy.FindService(doc)
-		if err != nil {
-			return nil, fmt.Errorf("find smithy service for data-source discovery: %w", err)
-		}
-		built, _, err := smithy.BuildDataSources(doc, wireName, svc, namespaceOverride)
-		if err != nil {
-			return nil, fmt.Errorf("build data source schemas: %w", err)
-		}
-		schemas := make(map[string]*tfprotov6.Schema, len(built))
-		for typeName, ds := range built {
-			schemas[typeName] = ds.Schema
-		}
-		return schemas, nil
-	default:
-		return nil, fmt.Errorf("%w: smithy member requested mode %q", ErrUnsupportedMode, mode)
+func buildSmithySchemas(doc *smithy.Model, wireName string) (map[string]*tfprotov6.Schema, error) {
+	built, _, err := smithy.Build(doc, wireName, smithy.DefaultKnownNames())
+	if err != nil {
+		return nil, fmt.Errorf("build resource schemas: %w", err)
 	}
+	schemas := make(map[string]*tfprotov6.Schema, len(built))
+	for typeName, rt := range built {
+		schemas[typeName] = rt.Schema
+	}
+	return schemas, nil
 }
 
 // LoadSmithyMember is GenerateSmithyMember's own real, network-free
-// counterpart. Reads WireName/DataSourceNamespace from member itself
-// (falls back to name when WireName is empty, matching
-// config.Provider.WireName's own "defaults to name" convention).
-func LoadSmithyMember(name string, member *MemberSnapshot) (resources map[string]*smithy.BuiltResource, dataSources map[string]*smithy.BuiltDataSource, err error) {
+// counterpart.
+func LoadSmithyMember(name string, member *MemberSnapshot) (map[string]*smithy.BuiltResource, error) {
 	if member.SchemaSource != SchemaSourceSmithy {
-		return nil, nil, fmt.Errorf("member %q's own schema_source %q is not smithy", name, member.SchemaSource)
-	}
-	wireName := member.WireName
-	if wireName == "" {
-		wireName = name
+		return nil, fmt.Errorf("member %q's own schema_source %q is not smithy", name, member.SchemaSource)
 	}
 	var doc smithy.Model
 	if err := json.Unmarshal(member.RawSpec, &doc); err != nil {
-		return nil, nil, fmt.Errorf("parse member %q's own raw_spec: %w", name, err)
+		return nil, fmt.Errorf("parse member %q's own raw_spec: %w", name, err)
 	}
-	switch member.Mode {
-	case ModeResource:
-		resources, _, err = smithy.Build(&doc, wireName, smithy.DefaultKnownNames())
-		if err != nil {
-			return nil, nil, fmt.Errorf("rebuild member %q's own resource schemas: %w", name, err)
-		}
-	case ModeDataSource:
-		var svc *smithy.Service
-		svc, err = smithy.FindService(&doc)
-		if err != nil {
-			return nil, nil, fmt.Errorf("find smithy service for member %q's own data-source discovery: %w", name, err)
-		}
-		dataSources, _, err = smithy.BuildDataSources(&doc, wireName, svc, member.DataSourceNamespace)
-		if err != nil {
-			return nil, nil, fmt.Errorf("rebuild member %q's own data source schemas: %w", name, err)
-		}
-	default:
-		return nil, nil, fmt.Errorf("%w: smithy member %q has mode %q", ErrUnsupportedMode, name, member.Mode)
+	resources, _, err := smithy.Build(&doc, cmp.Or(member.WireName, name), smithy.DefaultKnownNames())
+	if err != nil {
+		return nil, fmt.Errorf("rebuild member %q's own resource schemas: %w", name, err)
 	}
-	return resources, dataSources, nil
+	return resources, nil
 }
 
-// LoadSmithyMemberSchemas mirrors LoadOpenAPIMemberSchemas -- the
-// converged map[string]*tfprotov6.Schema AssembleGroup's own diffing
-// needs, regardless of mode.
+// LoadSmithyMemberSchemas mirrors LoadOpenAPIMemberSchemas.
 func LoadSmithyMemberSchemas(name string, member *MemberSnapshot) (map[string]*tfprotov6.Schema, error) {
-	resources, dataSources, err := LoadSmithyMember(name, member)
+	resources, err := LoadSmithyMember(name, member)
 	if err != nil {
 		return nil, err
-	}
-	if member.Mode == ModeDataSource {
-		schemas := make(map[string]*tfprotov6.Schema, len(dataSources))
-		for typeName, ds := range dataSources {
-			schemas[typeName] = ds.Schema
-		}
-		return schemas, nil
 	}
 	schemas := make(map[string]*tfprotov6.Schema, len(resources))
 	for typeName, rt := range resources {
@@ -910,34 +703,32 @@ func LoadSmithyMemberSchemas(name string, member *MemberSnapshot) (map[string]*t
 // GenerateDiscoveryDocMember is GenerateOpenAPIMember for a Discovery document of
 // Google. The snapshot has the document as Google writes it, and it is
 // translated whenever it is read.
-func GenerateDiscoveryDocMember(name, wireName, schemaURL, versionQualifier string, mode Mode, execCfg config.Provider, prevMember *MemberSnapshot) (*MemberSnapshot, map[string]*tfprotov6.Schema, ChangeLevel, error) {
+func GenerateDiscoveryDocMember(name, wireName, schemaURL string, execCfg config.Provider, prevMember *MemberSnapshot) (*MemberSnapshot, map[string]*tfprotov6.Schema, ChangeLevel, error) {
 	doc, err := discoverydoc.Load(schemaURL)
 	if err != nil {
 		return nil, nil, NoChange, fmt.Errorf("fetch %s: %w", schemaURL, err)
 	}
-	return DiscoveryDocMember(name, wireName, schemaURL, versionQualifier, doc, mode, execCfg, prevMember)
+	return DiscoveryDocMember(name, wireName, schemaURL, doc, execCfg, prevMember)
 }
 
 // DiscoveryDocMember is GenerateDiscoveryDocMember for a document that is there
 // already.
-func DiscoveryDocMember(name, wireName, schemaURL, versionQualifier string, doc *discoverydoc.Document, mode Mode, execCfg config.Provider, prevMember *MemberSnapshot) (*MemberSnapshot, map[string]*tfprotov6.Schema, ChangeLevel, error) {
+func DiscoveryDocMember(name, wireName, schemaURL string, doc *discoverydoc.Document, execCfg config.Provider, prevMember *MemberSnapshot) (*MemberSnapshot, map[string]*tfprotov6.Schema, ChangeLevel, error) {
 	rawSpec, err := json.Marshal(doc)
 	if err != nil {
 		return nil, nil, NoChange, fmt.Errorf("marshal fetched spec: %w", err)
 	}
 
 	member := &MemberSnapshot{
-		SchemaSource:     SchemaSourceDiscoveryDoc,
-		Mode:             mode,
-		Auth:             execCfg.Auth,
-		BaseURL:          execCfg.BaseURL,
-		SchemaURL:        schemaURL,
-		Retry:            execCfg.Retry,
-		Timeouts:         execCfg.Timeouts,
-		Resources:        execCfg.Resources,
-		WireName:         wireName,
-		VersionQualifier: versionQualifier,
-		RawSpec:          rawSpec,
+		SchemaSource: SchemaSourceDiscoveryDoc,
+		Auth:         execCfg.Auth,
+		BaseURL:      execCfg.BaseURL,
+		SchemaURL:    schemaURL,
+		Retry:        execCfg.Retry,
+		Timeouts:     execCfg.Timeouts,
+		Resources:    execCfg.Resources,
+		WireName:     wireName,
+		RawSpec:      rawSpec,
 	}
 	newSchemas, err := LoadOpenAPIMemberSchemas(name, member)
 	if err != nil {

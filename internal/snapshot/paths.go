@@ -39,7 +39,7 @@ type Path struct {
 // member and path. What can be read and deleted is there in any case, so nothing
 // goes missing without a reason.
 func Paths(snap *Snapshot) ([]Path, error) {
-	members := snap.MemberNamesByMode(ModeResource)
+	members := snap.MemberNames()
 	parts := make([][]Path, len(members))
 	errs := make([]error, len(members))
 	var wg sync.WaitGroup
@@ -82,7 +82,7 @@ func Paths(snap *Snapshot) ([]Path, error) {
 
 // pathsOf is Paths for one member.
 func pathsOf(name string, member *MemberSnapshot) ([]Path, error) {
-	if !member.SchemaSource.translated() || member.Mode != ModeResource {
+	if !member.SchemaSource.translated() {
 		return nil, nil
 	}
 	doc, err := member.document()

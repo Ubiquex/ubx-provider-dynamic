@@ -90,21 +90,13 @@ func azureMembers(list *specs.List, left []specs.Left, prev *snapshot.Snapshot) 
 			cfg.BaseURL, cfg.Auth, cfg.Retry, cfg.Timeouts, cfg.Resources = before.BaseURL, before.Auth, before.Retry, before.Timeouts, before.Resources
 		}
 		cfg.Name, cfg.SchemaURL = s.Name, url
-		modes, names := snapshot.ExpandMemberModes(s.Name, cfg)
-		for i, mode := range modes {
-			member, schemas, level, err := snapshot.OpenAPIMember(names[i], s.Name, url, raw, doc, mode, cfg, prev.Members[names[i]])
-			if err != nil {
-				return fmt.Errorf("member %q: %w", names[i], err)
-			}
-			// A member with nothing in it isn't needed. One with a thing that isn't
-			// offered is, because it says why.
-			if len(schemas) == 0 && prev.Members[names[i]] == nil && (mode == snapshot.ModeDataSource || len(s.Things) == 0) {
-				continue
-			}
-			mu.Lock()
-			members[names[i]], levels[names[i]] = member, level
-			mu.Unlock()
+		member, _, level, err := snapshot.OpenAPIMember(s.Name, s.Name, url, raw, doc, cfg, prev.Members[s.Name])
+		if err != nil {
+			return fmt.Errorf("member %q: %w", s.Name, err)
 		}
+		mu.Lock()
+		members[s.Name], levels[s.Name] = member, level
+		mu.Unlock()
 		return nil
 	})
 	return members, levels, err
@@ -137,22 +129,16 @@ func googleMembers(list *specs.List, prev *snapshot.Snapshot) (map[string]*snaps
 			return fmt.Errorf("member %q: %w", s.Name, err)
 		}
 		cfg := config.Provider{Name: s.Name, SchemaSource: config.SchemaSourceDiscoveryDoc, SchemaURL: url, BaseURL: strings.TrimSuffix(doc.RootURL+doc.ServicePath, "/")}
-		qualifier := ""
 		if before != nil {
-			cfg.BaseURL, cfg.Auth, cfg.Retry, cfg.Timeouts, cfg.Resources, qualifier = before.BaseURL, before.Auth, before.Retry, before.Timeouts, before.Resources, before.VersionQualifier
-		} else if api := "google_" + strings.ToLower(doc.Name); s.Name != api {
-			qualifier = strings.TrimPrefix(s.Name, api+"_")
+			cfg.BaseURL, cfg.Auth, cfg.Retry, cfg.Timeouts, cfg.Resources = before.BaseURL, before.Auth, before.Retry, before.Timeouts, before.Resources
 		}
-		modes, names := snapshot.ExpandMemberModes(s.Name, cfg)
-		for i, mode := range modes {
-			member, _, level, err := snapshot.DiscoveryDocMember(names[i], s.Name, url, qualifier, doc, mode, cfg, prev.Members[names[i]])
-			if err != nil {
-				return fmt.Errorf("member %q: %w", names[i], err)
-			}
-			mu.Lock()
-			members[names[i]], levels[names[i]] = member, level
-			mu.Unlock()
+		member, _, level, err := snapshot.DiscoveryDocMember(s.Name, s.Name, url, doc, cfg, prev.Members[s.Name])
+		if err != nil {
+			return fmt.Errorf("member %q: %w", s.Name, err)
 		}
+		mu.Lock()
+		members[s.Name], levels[s.Name] = member, level
+		mu.Unlock()
 		return nil
 	})
 	return members, levels, err

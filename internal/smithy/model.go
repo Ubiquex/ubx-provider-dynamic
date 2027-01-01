@@ -296,3 +296,12 @@ func fetch(source string) ([]byte, error) {
 	}
 	return os.ReadFile(source)
 }
+
+// ServiceNamespace is the short name of a service, as AWS has it in an address or
+// in an ARN.
+func ServiceNamespace(svc *Service) string {
+	if svc.Traits.EndpointPrefix != "" {
+		return svc.Traits.EndpointPrefix
+	}
+	return svc.Traits.ArnNamespace
+}

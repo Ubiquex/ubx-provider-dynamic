@@ -27,6 +27,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 
+	"github.com/ubiquex/ubx-provider-dynamic/internal/absent"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/cloudformation"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/cloudformation/ccapi"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/names"
@@ -41,6 +42,8 @@ import (
 // schema_source = "cloudformation", wired to Build's own discovered/
 // translated resources (internal/cloudformation) and a real ccapi.Client.
 type Server struct {
+	absent.DataSources
+
 	ProviderName string
 	Resources    map[string]*cloudformation.BuiltResource
 	// Settings has what the stack says, from ConfigureProvider on.
@@ -575,14 +578,6 @@ func (s *Server) UpgradeResourceIdentity(context.Context, *tfprotov6.UpgradeReso
 
 func (s *Server) GenerateResourceConfig(context.Context, *tfprotov6.GenerateResourceConfigRequest) (*tfprotov6.GenerateResourceConfigResponse, error) {
 	return &tfprotov6.GenerateResourceConfigResponse{Diagnostics: diagError("not supported", "this provider does not support GenerateResourceConfig")}, nil
-}
-
-func (s *Server) ValidateDataResourceConfig(context.Context, *tfprotov6.ValidateDataResourceConfigRequest) (*tfprotov6.ValidateDataResourceConfigResponse, error) {
-	return &tfprotov6.ValidateDataResourceConfigResponse{Diagnostics: diagError("not supported", "this provider defines no data sources")}, nil
-}
-
-func (s *Server) ReadDataSource(context.Context, *tfprotov6.ReadDataSourceRequest) (*tfprotov6.ReadDataSourceResponse, error) {
-	return &tfprotov6.ReadDataSourceResponse{Diagnostics: diagError("not supported", "this provider defines no data sources")}, nil
 }
 
 func (s *Server) CallFunction(context.Context, *tfprotov6.CallFunctionRequest) (*tfprotov6.CallFunctionResponse, error) {

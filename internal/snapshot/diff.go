@@ -232,11 +232,8 @@ func diffAttributeType(old, next *tfprotov6.SchemaAttribute) ChangeLevel {
 // one new, optional field somewhere inside that Object, and the
 // .String() form changes because the WHOLE literal changed, read by the
 // old code exactly like a field flipping from string to int. Confirmed
-// live: ubx-schema-github's own github_ds member reported Major for
-// exactly this, GitHub's Budget object gaining a purely additive
-// expires_at field, while the sibling github (resource) member's own
-// translation of the identical change correctly registered as Minor
-// (it goes through a real NestedType there, not a flat List of Object).
+// live: GitHub's Budget object gained a purely additive expires_at field,
+// and that was Major for a flat List of Object, and Minor for a NestedType.
 //
 // diffType closes that gap by inspecting the type's own real structure
 // instead of its string form, for the three real container shapes this

@@ -32,10 +32,10 @@ package mixedserver
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 
+	"github.com/ubiquex/ubx-provider-dynamic/internal/absent"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/cloudformation"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/settings"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/unsent"
@@ -53,15 +53,15 @@ func diagError(summary, detail string) []*tfprotov6.Diagnostic {
 // routed to a different sub-server than the one whose schema is being
 // served for it.
 type Server struct {
+	absent.DataSources
+
 	ProviderName string
 	// Settings has what the stack says, from ConfigureProvider on. The servers
 	// behind this one have the same.
 	Settings *settings.Chosen
 
-	ResourceOwner     map[string]tfprotov6.ProviderServer
-	DataSourceOwner   map[string]tfprotov6.ProviderServer
-	ResourceSchemas   map[string]*tfprotov6.Schema
-	DataSourceSchemas map[string]*tfprotov6.Schema
+	ResourceOwner   map[string]tfprotov6.ProviderServer
+	ResourceSchemas map[string]*tfprotov6.Schema
 }
 
 var _ tfprotov6.ProviderServer = (*Server)(nil)
@@ -74,14 +74,6 @@ func (s *Server) resourceOwner(typeName string) (tfprotov6.ProviderServer, error
 	return sub, nil
 }
 
-func (s *Server) dataSourceOwner(typeName string) (tfprotov6.ProviderServer, error) {
-	sub, ok := s.DataSourceOwner[typeName]
-	if !ok {
-		return nil, fmt.Errorf("unknown data source type %q", typeName)
-	}
-	return sub, nil
-}
-
 // The provider itself is answered here. What a stack says goes to every server
 // behind this one, because they all have the same Settings.
 
@@ -90,18 +82,13 @@ func (s *Server) GetMetadata(context.Context, *tfprotov6.GetMetadataRequest) (*t
 	for typeName := range s.ResourceSchemas {
 		resources = append(resources, tfprotov6.ResourceMetadata{TypeName: typeName})
 	}
-	dataSources := make([]tfprotov6.DataSourceMetadata, 0, len(s.DataSourceSchemas))
-	for typeName := range s.DataSourceSchemas {
-		dataSources = append(dataSources, tfprotov6.DataSourceMetadata{TypeName: typeName})
-	}
-	return &tfprotov6.GetMetadataResponse{Resources: resources, DataSources: dataSources}, nil
+	return &tfprotov6.GetMetadataResponse{Resources: resources}, nil
 }
 
 func (s *Server) GetProviderSchema(context.Context, *tfprotov6.GetProviderSchemaRequest) (*tfprotov6.GetProviderSchemaResponse, error) {
 	return &tfprotov6.GetProviderSchemaResponse{
-		Provider:          settings.Schema(s.ProviderName),
-		ResourceSchemas:   s.ResourceSchemas,
-		DataSourceSchemas: s.DataSourceSchemas,
+		Provider:        settings.Schema(s.ProviderName),
+		ResourceSchemas: s.ResourceSchemas,
 	}, nil
 }
 
@@ -218,20 +205,4 @@ func (s *Server) UpgradeResourceIdentity(ctx context.Context, req *tfprotov6.Upg
 		return &tfprotov6.UpgradeResourceIdentityResponse{Diagnostics: diagError("routing", err.Error())}, nil
 	}
 	return sub.UpgradeResourceIdentity(ctx, req)
-}
-
-func (s *Server) ValidateDataResourceConfig(ctx context.Context, req *tfprotov6.ValidateDataResourceConfigRequest) (*tfprotov6.ValidateDataResourceConfigResponse, error) {
-	sub, err := s.dataSourceOwner(req.TypeName)
-	if err != nil {
-		return &tfprotov6.ValidateDataResourceConfigResponse{Diagnostics: diagError("routing", err.Error())}, nil
-	}
-	return sub.ValidateDataResourceConfig(ctx, req)
-}
-
-func (s *Server) ReadDataSource(ctx context.Context, req *tfprotov6.ReadDataSourceRequest) (*tfprotov6.ReadDataSourceResponse, error) {
-	sub, err := s.dataSourceOwner(req.TypeName)
-	if err != nil {
-		return &tfprotov6.ReadDataSourceResponse{Diagnostics: diagError("routing", err.Error())}, nil
-	}
-	return sub.ReadDataSource(ctx, req)
 }

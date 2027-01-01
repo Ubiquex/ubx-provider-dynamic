@@ -203,7 +203,7 @@ func (s *Snapshot) define() error {
 			return err
 		}
 	}
-	types, _, memberOf, err := snapshot.MergeOpenAPIGroup(s.snap)
+	types, memberOf, err := snapshot.MergeOpenAPIGroup(s.snap)
 	if err != nil {
 		return err
 	}

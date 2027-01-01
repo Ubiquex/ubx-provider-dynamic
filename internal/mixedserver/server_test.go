@@ -10,8 +10,8 @@ import (
 )
 
 // stubServer is a real, minimal tfprotov6.ProviderServer used only to
-// prove routing -- ReadResource/ReadDataSource each return a real,
-// distinguishable marker (their own Name) so a test can confirm the
+// prove routing -- ReadResource returns a real,
+// distinguishable marker (its own Name) so a test can confirm the
 // dispatch layer reached the RIGHT sub-server, not just A sub-server.
 // Every other RPC panics if called, since these tests never exercise
 // them (the provider-wide RPCs are answered directly by Server itself,
@@ -25,13 +25,9 @@ func (s *stubServer) ReadResource(context.Context, *tfprotov6.ReadResourceReques
 	return &tfprotov6.ReadResourceResponse{Private: []byte(s.Name)}, nil
 }
 
-func (s *stubServer) ReadDataSource(context.Context, *tfprotov6.ReadDataSourceRequest) (*tfprotov6.ReadDataSourceResponse, error) {
-	return &tfprotov6.ReadDataSourceResponse{}, nil
-}
-
 // realAWSLikeServer builds a Server shaped exactly like AWS's own real
 // dispatch layer would be: one CloudFormation-owned resource type, one
-// Smithy-owned data-source type -- confirmed the real, only mixed-
+// Smithy-owned one -- confirmed the real, only mixed-
 // source shape among this org's six real providers.
 func realAWSLikeServer() *Server {
 	cfn := &stubServer{Name: "cloudformation"}
@@ -40,15 +36,11 @@ func realAWSLikeServer() *Server {
 		ProviderName: "aws",
 		ResourceOwner: map[string]tfprotov6.ProviderServer{
 			"aws_s3_bucket": cfn,
-		},
-		DataSourceOwner: map[string]tfprotov6.ProviderServer{
-			"aws_data_ec2_instance": smithy,
+			"aws_sqs_queue": smithy,
 		},
 		ResourceSchemas: map[string]*tfprotov6.Schema{
 			"aws_s3_bucket": {},
-		},
-		DataSourceSchemas: map[string]*tfprotov6.Schema{
-			"aws_data_ec2_instance": {},
+			"aws_sqs_queue": {},
 		},
 	}
 }
@@ -65,22 +57,6 @@ func TestReadResource_RealMixedGroup_RoutesToOwningSource(t *testing.T) {
 	}
 	if got := string(resp.Private); got != "cloudformation" {
 		t.Errorf("routed to %q, want cloudformation", got)
-	}
-}
-
-// TestReadDataSource_RealMixedGroup_RoutesToOwningSource is
-// ReadResource's own real sibling proof, on the data-source side --
-// Smithy's own real member is 429 data-source-mode entries in AWS's
-// real group, so this is the RPC AWS actually exercises at scale.
-func TestReadDataSource_RealMixedGroup_RoutesToOwningSource(t *testing.T) {
-	s := realAWSLikeServer()
-	sub, err := s.dataSourceOwner("aws_data_ec2_instance")
-	if err != nil {
-		t.Fatalf("dataSourceOwner: %v", err)
-	}
-	got := sub.(*stubServer).Name
-	if got != "smithy" {
-		t.Errorf("routed to %q, want smithy", got)
 	}
 }
 
@@ -117,8 +93,8 @@ func TestGetProviderSchema_RealMixedGroup_MergesAcrossSources(t *testing.T) {
 	if _, ok := resp.ResourceSchemas["aws_s3_bucket"]; !ok {
 		t.Error("missing cloudformation-sourced resource schema")
 	}
-	if _, ok := resp.DataSourceSchemas["aws_data_ec2_instance"]; !ok {
-		t.Error("missing smithy-sourced data source schema")
+	if _, ok := resp.ResourceSchemas["aws_sqs_queue"]; !ok {
+		t.Error("missing smithy-sourced schema")
 	}
 }
 
@@ -131,10 +107,7 @@ func TestGetMetadata_RealMixedGroup_ListsBothSources(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetMetadata: %v", err)
 	}
-	if len(resp.Resources) != 1 || resp.Resources[0].TypeName != "aws_s3_bucket" {
-		t.Errorf("Resources = %v, want [aws_s3_bucket]", resp.Resources)
-	}
-	if len(resp.DataSources) != 1 || resp.DataSources[0].TypeName != "aws_data_ec2_instance" {
-		t.Errorf("DataSources = %v, want [aws_data_ec2_instance]", resp.DataSources)
+	if len(resp.Resources) != 2 {
+		t.Errorf("Resources = %v, want [aws_s3_bucket aws_sqs_queue]", resp.Resources)
 	}
 }

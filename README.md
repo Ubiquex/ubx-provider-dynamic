@@ -39,6 +39,8 @@ anything imports.
   wire-format glue a Dynamic Provider needs that a real, hand-written
   provider never does
 
+ubx's own providers have no data sources yet (ADR 0026).
+
 The numbered list below walks the same layout in real architectural
 depth.
 
@@ -385,9 +387,8 @@ UBX_LIVE_VALIDATION=1 go test ./internal/dynserver/... -run TestLive -v
 
 ### How a provider starts
 
-A provider makes its schema from the specs in the snapshot at every start. Four are
-read at a time, and each once, also if it has a member for the resources and one for
-the data sources. Azure is ready after about 9 s with 1.5 GB, Google after 5 s with
+A provider makes its schema from the specs in the snapshot at every start, and four
+are read at a time. Azure is ready after about 9 s with 1.5 GB, Google after 5 s with
 1.0 GB, and AWS after 5 s with 0.8 GB, on four cores.
 
 ### How far each type gets
@@ -550,8 +551,7 @@ thing is in more than one place, the short name is for the place that people
 mean most, and the others say theirs: `google_compute_address` is in a region,
 and there is a `google_compute_global_address`.
 
-AWS has a rule of its own (above). The names of data sources still come from the
-schema of the answer.
+AWS has a rule of its own (above).
 
 ### What a stack says to a provider
 
@@ -747,9 +747,7 @@ Cloudflare answers with the thing in `result`, and DigitalOcean with a droplet i
 `droplet`. A resource has the attributes of the thing, and none of what is around
 it. If the request has the same wrapper, it belongs to the resource and stays, as
 `data` does at Datadog. This comes from the spec (`internal/dynserver/thing.go`),
-and there is no list of providers. A data source has no request to compare with.
-There the wrapper is what has nothing beside it, or only `success`, `errors`,
-`messages` and the like.
+and there is no list of providers.
 
 An answer with `success: false` is an error with the text of the API, also with a
 200.

@@ -67,7 +67,7 @@ var dumpSignalsFlag = flag.Bool("dump-signals", false, "print real per-resource 
 // per-source-type identity, not derived: CloudFormation's own real
 // namespace field (schema_source = "cloudformation", what's actually
 // live in production) and Smithy's own real endpointPrefix trait
-// (schema_source = "smithy", for the future data-source side) --
+// (schema_source = "smithy") --
 // verified live this session to agree for 178 of 181 real overlapping
 // resources (98.3%), the 3 exceptions being the same real cross-service
 // collisions already found by other means, not a new disagreement.
@@ -102,7 +102,7 @@ var groupRepoNameFlag = flag.String("group-repo-name", "", "the group's own real
 
 // groupMembersFlag is generateSnapshotGroupFlag's own other required
 // sibling: a comma-separated list of real [dynamic_providers.<name>]
-// table names this group bundles (e.g. "kubernetes,kubernetes_ds") --
+// table names this group bundles (e.g. "datadog,datadog_v2") --
 // each name is looked up in THIS process's own .ubx/config (config.Load,
 // not LoadNamed -- every named member needs its own real table, not just
 // one active name).
@@ -151,10 +151,8 @@ var groupListFlag = flag.String("group-list", "", "DIRECTORY with the lists of c
 // forceBinaryVersionBumpFlag is for a release that changes WHAT a binary
 // derives, not merely which version derived it.
 //
-// UBI-241's collection naming fix was one: it changed which data sources
-// the binary finds, and with the default behaviour it could not reach a
-// snapshot whose upstream spec had not moved. Kubernetes regenerated to
-// the identical version, the gate saw no change, and nothing propagated.
+// UBI-241 was one, and with the default behaviour it could not reach a
+// snapshot whose upstream spec had not moved.
 //
 // Deliberately opt-in, so UBI-249's default holds. See
 // snapshot.ForceBinaryVersionBump for the full account of why the
@@ -163,22 +161,9 @@ var forceBinaryVersionBumpFlag = flag.Bool("force-binary-version-bump", false, "
 
 var allowDevBinaryFlag = flag.Bool("allow-dev-binary", false, "allow writing a snapshot whose own min_binary_version would be the unstamped \"dev\" default -- refused by default, since a dev-stamped snapshot cannot be traced to any real, acquirable binary")
 
-// dumpGroupSummaryFlag is a real, plain CLI mode for one real, narrow
-// question: how many real resource/data-source types does this GROUP's
-// own real merge actually produce, right now, without ever printing a
-// single one of its own internal member names. Built for a real, live
-// finding, not speculatively: this org's own ubx-schema-* repos'
-// publish.yml workflows used to bake manifest.json's own member NAMES
-// (e.g. "kubernetes, kubernetes_ds") directly into a real, published
-// release's own notes -- inviting a reader to pin one of those internal
-// names directly (kubernetes_ds, datadog_v2_ds), exactly the two-pin/
-// four-pin shape the whole collapse exists to make unnecessary. Real
-// counts, mechanically computed from the SAME Merge<Source>Group
-// functions runServeSnapshot already uses, are the honest, correct
-// thing to publish instead -- this flag exists so a workflow can ask
-// for them without re-implementing any real translation logic in a
-// shell script.
-var dumpGroupSummaryFlag = flag.String("dump-group-summary", "", "print {\"provider\":..,\"version\":..,\"resources\":N,\"data_sources\":N} as JSON for the real GROUP snapshot at this DIRECTORY, and exit -- never names an internal member")
+// dumpGroupSummaryFlag counts the types of a snapshot for the notes of its release.
+// It says no name of a member, because nobody can use a member alone.
+var dumpGroupSummaryFlag = flag.String("dump-group-summary", "", "print {\"provider\":..,\"version\":..,\"resources\":N} as JSON for the real GROUP snapshot at this DIRECTORY, and exit -- never names an internal member")
 
 // nameEnvVar is how a launched process learns which [dynamic_providers.<name>]
 // table in .ubx/config is its own -- see internal/config's own doc comment
@@ -302,76 +287,6 @@ func run() error {
 			return fmt.Errorf("find Smithy service: %w", err)
 		}
 
-		// UBI-186's own real "later step" -- see smithy.BuildDataSources'
-		// own doc comment -- a data-source-mode entry never falls through
-		// to the resource path below: it's schema-only (GetProviderSchema
-		// is the only real RPC `ubx sdk gen` calls), needs no real wire
-		// execution/auth/target_prefix at all, and returns before any of
-		// that gets built.
-		if cfg.DataSources {
-			builtDS, dsNotes, err := smithy.BuildDataSources(smithyDoc, wireName, svc, cfg.DataSourceNamespace)
-			if err != nil {
-				return fmt.Errorf("build Smithy data source schemas: %w", err)
-			}
-			for _, n := range dsNotes {
-				fmt.Fprintln(os.Stderr, "ubx-provider-dynamic:", n)
-			}
-			// Real, deliberate divergence from the resource branch's own
-			// identical-shaped check just below (len(built) == 0 is a
-			// hard error there): zero real, unclaimed read-shaped
-			// operations is a normal, expected outcome for plenty of
-			// real, small AWS services -- every one of their own real
-			// Get/Describe/List operations already claimed as some
-			// resource's own ReadOperationID, nothing left over -- not a
-			// sign anything is wrong the way zero CRUD-shaped resources
-			// at all would be. Found live, not assumed: this session's
-			// own real, full 430-service group sweep hard-failed on the
-			// very first small service that legitimately had none
-			// (account), aborting the ENTIRE group launch
-			// (mergeDynamicProviderGroupMembers' own fail-loud-on-one-
-			// member-error behavior, ubiquex's cli/sdk.go) before this
-			// fix. Serves an empty DataSources map instead -- a real,
-			// honest "this service has none," not a launch failure.
-			if len(builtDS) == 0 {
-				fmt.Fprintf(os.Stderr, "ubx-provider-dynamic: [smithy] no real, unclaimed read-shaped operations discovered in %s -- serving zero data sources, not an error\n", cfg.SchemaURL)
-			} else {
-				fmt.Fprintf(os.Stderr, "ubx-provider-dynamic: [smithy] discovered %d data source(s) from %s (protocol: %s)\n", len(builtDS), cfg.SchemaURL, svc.Protocol)
-			}
-
-			if *dumpSignalsFlag {
-				fmt.Fprintln(os.Stderr, "ubx-provider-dynamic: --dump-signals: not yet implemented for schema_source = \"smithy\" data sources -- emitting an empty, real result, not an error")
-				return json.NewEncoder(os.Stdout).Encode(map[string]map[string]*uschema.FieldSignal{})
-			}
-
-			if *dumpNamespacesFlag {
-				// BuiltDataSource.RealNamespace, not the raw
-				// DataSourceCandidate.Namespace -- real, live-found bug
-				// (this session's own full 429-service AWS sweep) fixed
-				// here: reporting the raw, un-sanitized value let a real
-				// hyphen+dot-carrying namespace (a2i-runtime.sagemaker)
-				// flow straight into an invalid generated Go package
-				// name. RealNamespace is the exact same sanitized string
-				// already folded into each entry's own WireType, so
-				// ir.ServiceAndLocalNameForType's own token-match logic
-				// (ubiquex) actually finds it.
-				out := make(map[string]string, len(builtDS))
-				for wireType, ds := range builtDS {
-					out[wireType] = ds.RealNamespace
-				}
-				return json.NewEncoder(os.Stdout).Encode(out)
-			}
-
-			server := &smithyserver.Server{
-				ProviderName: name,
-				Settings:     settings.New(name),
-				DataSources:  builtDS,
-				Model:        smithyDoc,
-			}
-			return tf6server.Serve("registry.terraform.io/ubiquex/"+name, func() tfprotov6.ProviderServer {
-				return secret.Serve(server)
-			})
-		}
-
 		built, notes, err := smithy.Build(smithyDoc, wireName, smithy.DefaultKnownNames())
 		if err != nil {
 			return fmt.Errorf("build Smithy resource schemas: %w", err)
@@ -387,29 +302,6 @@ func run() error {
 			fmt.Fprintf(os.Stderr, "ubx-provider-dynamic:   %s (naming: %s)\n", hcName, res.NameStrategy)
 		}
 
-		// UBI-182's own real collapse: this entry's own data_sources was
-		// NOT set to restrict it to data-sources-only above, so build its
-		// real data sources too, from the SAME already-loaded model --
-		// see config.Provider.DataSources' own doc comment for the full
-		// real reasoning (every real source's own DiscoverDataSources
-		// already derives its "unclaimed" set independently, no second
-		// live fetch, nothing in the wire protocol ever required a
-		// second entry). Zero real, unclaimed read-shaped operations is
-		// a normal, expected outcome, matching the data-source-only
-		// branch's own identical real finding above -- not an error.
-		builtDS, dsNotes, err := smithy.BuildDataSources(smithyDoc, wireName, svc, cfg.DataSourceNamespace)
-		if err != nil {
-			return fmt.Errorf("build Smithy data source schemas: %w", err)
-		}
-		for _, n := range dsNotes {
-			fmt.Fprintln(os.Stderr, "ubx-provider-dynamic:", n)
-		}
-		if len(builtDS) == 0 {
-			fmt.Fprintf(os.Stderr, "ubx-provider-dynamic: [smithy] no real, unclaimed read-shaped operations discovered in %s -- serving zero data sources, not an error\n", cfg.SchemaURL)
-		} else {
-			fmt.Fprintf(os.Stderr, "ubx-provider-dynamic: [smithy] discovered %d data source(s) from %s (protocol: %s)\n", len(builtDS), cfg.SchemaURL, svc.Protocol)
-		}
-
 		if *dumpSignalsFlag {
 			// Real, honest, named gap: Smithy's own real trait system
 			// (smithy.api#length/#range/#pattern, its own enum trait) is
@@ -419,10 +311,7 @@ func run() error {
 			// an empty, real (not error) JSON object is the honest
 			// "no signal available for this source yet" answer, matching
 			// this whole file's own "skip, don't fail" discipline for a
-			// genuinely partial-coverage case. Unaffected by builtDS --
-			// data-source signal collection was never implemented either
-			// (the now-removed, data-sources-only branch's own identical
-			// stub above), so there is nothing real to fold in here.
+			// genuinely partial-coverage case.
 			fmt.Fprintln(os.Stderr, "ubx-provider-dynamic: --dump-signals: not yet implemented for schema_source = \"smithy\" -- emitting an empty, real result, not an error")
 			return json.NewEncoder(os.Stdout).Encode(map[string]map[string]*uschema.FieldSignal{})
 		}
@@ -434,26 +323,10 @@ func run() error {
 			// already establishes as HashiCorp's own real aws_<prefix>_*
 			// convention's source of truth. Falls back to ArnNamespace
 			// when EndpointPrefix is blank (93 of 430 real services,
-			// confirmed live) -- the identical real fallback
-			// DiscoverDataSources' own Namespace field uses, one shared
-			// implementation, not two that could drift apart. Data
-			// sources fold in their own real, already-sanitized
-			// RealNamespace (matching the data-sources-only branch's
-			// own identical logic above) -- a resource and a data
-			// source sharing the identical wire type name is real and
-			// expected (aws_instance is both, see DataSourceCandidate's
-			// own doc comment), so this only fails loud on a genuine
-			// disagreement between the two, never on the shared-key case
-			// itself.
-			out := make(map[string]string, len(built)+len(builtDS))
+			// confirmed live).
+			out := make(map[string]string, len(built))
 			for hcName := range built {
 				out[hcName] = smithy.ServiceNamespace(svc)
-			}
-			for wireType, ds := range builtDS {
-				if existing, ok := out[wireType]; ok && existing != ds.RealNamespace {
-					return fmt.Errorf("wire type %q claimed by both a resource (namespace %q) and a data source (namespace %q) with disagreeing namespaces -- a real ambiguity, not resolved silently", wireType, existing, ds.RealNamespace)
-				}
-				out[wireType] = ds.RealNamespace
 			}
 			return json.NewEncoder(os.Stdout).Encode(out)
 		}
@@ -483,7 +356,6 @@ func run() error {
 			ProviderName: name,
 			Settings:     settings.New(name),
 			Resources:    built,
-			DataSources:  builtDS,
 			Model:        smithyDoc,
 			Wire:         wireClient,
 		}
@@ -562,21 +434,10 @@ func run() error {
 	}
 
 	var doc *openapi3.T
-	dataSources := func() (map[string]*resourcemap.BuiltDataSource, []resourcemap.Note, error) {
-		return resourcemap.BuildDataSources(doc, wireName, dynserver.InAnswers(doc))
-	}
 	if cfg.SchemaSource == config.SchemaSourceDiscoveryDoc {
 		var google *discoverydoc.Document
 		if google, err = discoverydoc.Load(cfg.SchemaURL); err == nil {
 			doc, err = google.OpenAPI()
-		}
-		dataSources = func() (map[string]*resourcemap.BuiltDataSource, []resourcemap.Note, error) {
-			built, _, err := discoverydoc.BuildDataSources(google, wireName, cfg.VersionQualifier)
-			out := make(map[string]*resourcemap.BuiltDataSource, len(built))
-			for typeName, ds := range built {
-				out[typeName] = &resourcemap.BuiltDataSource{Schema: ds.Schema}
-			}
-			return out, nil, err
 		}
 	} else if cfg.RedoclyBundle {
 		doc, err = openapi.LoadWithRedoclyBundle(cfg.SchemaURL, cfg.Name)
@@ -585,46 +446,6 @@ func run() error {
 	}
 	if err != nil {
 		return fmt.Errorf("load the spec: %w", err)
-	}
-
-	// UBI-186's own real "later step" for the openapi source (Kubernetes/
-	// GitHub/Datadog) -- see resourcemap.BuildDataSources' own doc
-	// comment. Mirrors the Smithy/discoverydoc data-source branches
-	// above: schema-only, no real wire execution needed, returns before
-	// any of that gets built. wireName (not bare name), matching the
-	// resource branch's own dynserver.Build(doc, wireName, cfg) call
-	// just below -- see the discoverydoc branch's own doc comment for
-	// the real, live-found bug using bare name here would reproduce.
-	if cfg.DataSources {
-		builtDS, dsNotes, err := dataSources()
-		if err != nil {
-			return fmt.Errorf("build data source schemas: %w", err)
-		}
-		for _, n := range dsNotes {
-			fmt.Fprintf(os.Stderr, "ubx-provider-dynamic: [openapi] %s: %s\n", n.Path, n.Detail)
-		}
-		if len(builtDS) == 0 {
-			fmt.Fprintf(os.Stderr, "ubx-provider-dynamic: [openapi] no real, unclaimed GET operations discovered in %s -- serving zero data sources, not an error\n", cfg.SchemaURL)
-		} else {
-			fmt.Fprintf(os.Stderr, "ubx-provider-dynamic: [openapi] discovered %d data source(s) from %s\n", len(builtDS), cfg.SchemaURL)
-		}
-
-		if *dumpSignalsFlag {
-			fmt.Fprintln(os.Stderr, "ubx-provider-dynamic: --dump-signals: not yet implemented for schema_source = \"openapi\" data sources -- emitting an empty, real result, not an error")
-			return json.NewEncoder(os.Stdout).Encode(map[string]map[string]*uschema.FieldSignal{})
-		}
-		if *dumpNamespacesFlag {
-			return json.NewEncoder(os.Stdout).Encode(map[string]string{})
-		}
-
-		dsResources := make(map[string]*dynserver.ResourceType, len(builtDS))
-		for typeName, ds := range builtDS {
-			dsResources[typeName] = &dynserver.ResourceType{Schema: ds.Schema}
-		}
-		server := &dynserver.Server{ProviderName: name, DataSources: dsResources, Settings: settings.New(name)}
-		return tf6server.Serve("registry.terraform.io/ubiquex/"+name, func() tfprotov6.ProviderServer {
-			return secret.Serve(server)
-		})
 	}
 
 	resources, notes, err := dynserver.Build(doc, wireName, cfg)
@@ -638,26 +459,7 @@ func run() error {
 		return fmt.Errorf("no CRUD-shaped resources discovered in %s -- nothing to serve", cfg.SchemaURL)
 	}
 
-	// UBI-182's own real collapse -- see the Smithy branch's own
-	// identical comment above for the full real reasoning.
-	builtDS, dsNotes, err := dataSources()
-	if err != nil {
-		return fmt.Errorf("build data source schemas: %w", err)
-	}
-	for _, n := range dsNotes {
-		fmt.Fprintf(os.Stderr, "ubx-provider-dynamic: [openapi] %s: %s\n", n.Path, n.Detail)
-	}
-	if len(builtDS) == 0 {
-		fmt.Fprintf(os.Stderr, "ubx-provider-dynamic: [openapi] no real, unclaimed GET operations discovered in %s -- serving zero data sources, not an error\n", cfg.SchemaURL)
-	} else {
-		fmt.Fprintf(os.Stderr, "ubx-provider-dynamic: [openapi] discovered %d data source(s) from %s\n", len(builtDS), cfg.SchemaURL)
-	}
-
 	if *dumpSignalsFlag {
-		// Resource signals only -- data-source signal collection was
-		// never implemented for openapi either (the now-removed,
-		// data-sources-only branch's own identical stub above), so
-		// there is nothing real to fold in from builtDS.
 		out := make(map[string]map[string]*uschema.FieldSignal, len(resources))
 		for typeName, rt := range resources {
 			out[typeName] = rt.Signals
@@ -672,8 +474,6 @@ func run() error {
 		// mismatches) and structurally true for Kubernetes/GitHub/Datadog
 		// too (deriveNoun's own real, schema-qualified-name-derived
 		// service segment, not a re-split of a foreign legacy name) --
-		// true for a data-source-mode wire type too (deriveNoun is the
-		// identical real construction on both sides).
 		//
 		// UBI-222: this unconditional empty result was real for every
 		// provider that never set NamespaceFromTags (true above), but
@@ -691,12 +491,9 @@ func run() error {
 		// no effect until a snapshot already existed, several hops later
 		// than the check it was meant to inform. Mirrors
 		// snapshot.namespacesFromTags' own real algorithm exactly (first
-		// tag wins, resources processed before data sources, never
-		// overwrite an entry already placed) rather than duplicating it
-		// by hand, calling resourcemap.Discover/DiscoverDataSources a
-		// second time here since dynserver.Build/resourcemap.BuildDataSources
-		// already discarded each candidate's own Tags by the time
-		// `resources`/`builtDS` reached this point.
+		// tag wins, never overwrite an entry already placed), calling
+		// resourcemap.Discover a second time here since dynserver.Build
+		// already discarded each candidate's own Tags.
 		out := map[string]string{}
 		if cfg.NamespaceFromTags {
 			liveResources, _, err := resourcemap.Discover(doc, wireName)
@@ -711,19 +508,6 @@ func run() error {
 					continue
 				}
 				out[r.TypeName] = snapshot.TagToNamespace(r.ReadOperation.Tags[0])
-			}
-			liveDataSources, _, err := resourcemap.DiscoverDataSources(doc, wireName)
-			if err != nil {
-				return fmt.Errorf("data source mapping for namespace derivation: %w", err)
-			}
-			for _, ds := range liveDataSources {
-				if ds.Operation == nil || len(ds.Operation.Tags) == 0 {
-					continue
-				}
-				if _, exists := out[ds.TypeName]; exists {
-					continue
-				}
-				out[ds.TypeName] = snapshot.TagToNamespace(ds.Operation.Tags[0])
 			}
 		}
 		return json.NewEncoder(os.Stdout).Encode(out)
@@ -755,7 +539,6 @@ func run() error {
 		ProviderName: name,
 		Settings:     chosen,
 		Resources:    resources,
-		DataSources:  dataSourcesToResourceTypes(builtDS),
 	}
 
 	return tf6server.Serve("registry.terraform.io/ubiquex/"+name, func() tfprotov6.ProviderServer {
@@ -834,28 +617,18 @@ func (s *shared) of(a config.Auth) (restexec.Authenticator, error) {
 // process's own real member back out of the container by name (the
 // SAME name every launch already receives via UBX_DYNAMIC_PROVIDER_NAME
 // -- Snapshot.Member's own doc comment), re-derives that member's real
-// resource-or-data-source map via the source-and-mode-appropriate
+// resource map via the source-appropriate
 // Load<Source>Member (zero network -- the same real translation the
 // live-fetch path runs, just fed frozen RawSpec bytes), and serves it
 // through the IDENTICAL real server construction run()'s own matching
-// live-fetch branch uses for that source+mode combination (confirmed by
-// reading each live-fetch branch's own server construction, not assumed
-// uniform). The only real difference from each source's own live-fetch
-// branch is where Auth/BaseURL/Retry/WireName/TargetPrefix come from
-// (the member's own fields, not a live .ubx/config fetch).
+// live-fetch branch uses for that source.
 func runServeSnapshot(name, snapPath string) error {
 	snap, err := snapshot.LoadSplit(snapPath)
 	if err != nil {
 		return fmt.Errorf("load snapshot %s: %w", snapPath, err)
 	}
 	// UBI-182 real, follow-up fix: a pinned launch always serves the
-	// WHOLE real group under its own real published identity -- the
-	// resource/data-source split (kubernetes vs kubernetes_ds) is a real,
-	// internal discovery-time detail, never something a user should need
-	// to know or write two separate pins for (see mergegroup.go's own
-	// doc comment for the full real account of why nothing in the wire
-	// protocol or this binary's own server types ever required
-	// otherwise). name here is expected to equal snap.Provider exactly
+	// WHOLE real group under its own real published identity. name here is expected to equal snap.Provider exactly
 	// -- a real mismatch means a real misconfiguration (a stray old-style
 	// sub-member reference), caught here, loudly, rather than silently
 	// resolving a partial or wrong schema.
@@ -881,16 +654,11 @@ func runServeSnapshot(name, snapPath string) error {
 	// UBI-193's own second real fix: GroupSchemaSource's own refusal
 	// (ErrMixedSchemaSourceGroup) is still real and still correct -- it
 	// protects buildServerForSource/every Merge<Source>Group from ever
-	// needing to know about a real MIXED group (AWS's own real shape:
-	// one CloudFormation resource member, 429 Smithy data-source
-	// members -- confirmed the ONLY real group among this org's six real
-	// providers spanning more than one real source). A mixed group is
-	// served by internal/mixedserver's own real dispatch layer instead,
-	// built from one real sub-server PER real source present, routed by
-	// resource/data-source type.
+	// needing to know about a real MIXED group, which is served by
+	// internal/mixedserver.
 	src, err := snap.GroupSchemaSource()
 	if err == nil {
-		server, _, _, err := buildServerForSource(name, snap, src, settings.New(name))
+		server, _, err := buildServerForSource(name, snap, src, settings.New(name))
 		if err != nil {
 			return fmt.Errorf("build server for group %q in snapshot %s: %w", name, snapPath, err)
 		}
@@ -919,20 +687,17 @@ func runServeSnapshot(name, snapPath string) error {
 // buildServerForSource builds the real tfprotov6.ProviderServer for a
 // snapshot ALREADY confirmed single-source (either the whole real group
 // genuinely is, or it's SubsetBySource's own real single-source
-// subset), plus that source's own real resource/data-source schema
-// maps -- returned alongside the server so buildMixedSourceServer can
-// merge them across real sources without re-deriving anything.
-func buildServerForSource(name string, snap *snapshot.Snapshot, src snapshot.SchemaSource, chosen *settings.Chosen) (server tfprotov6.ProviderServer, resourceSchemas, dataSourceSchemas map[string]*tfprotov6.Schema, err error) {
+// subset), plus its schemas, for buildMixedSourceServer.
+func buildServerForSource(name string, snap *snapshot.Snapshot, src snapshot.SchemaSource, chosen *settings.Chosen) (server tfprotov6.ProviderServer, schemas map[string]*tfprotov6.Schema, err error) {
 	switch src {
 	case snapshot.SchemaSourceOpenAPI, snapshot.SchemaSourceDiscoveryDoc:
 		return buildOpenAPIServer(name, snap, chosen)
 	case snapshot.SchemaSourceCloudFormation:
-		server, resourceSchemas, err := buildCloudFormationServer(name, snap, chosen)
-		return server, resourceSchemas, nil, err
+		return buildCloudFormationServer(name, snap, chosen)
 	case snapshot.SchemaSourceSmithy:
 		return buildSmithyServer(name, snap, chosen)
 	default:
-		return nil, nil, nil, fmt.Errorf("group %q's own schema_source %q is not a real, known schema source", name, src)
+		return nil, nil, fmt.Errorf("group %q's own schema_source %q is not a real, known schema source", name, src)
 	}
 }
 
@@ -943,13 +708,13 @@ func buildServerForSource(name string, snap *snapshot.Snapshot, src snapshot.Sch
 // genuinely disagree on BaseURL/Auth (Azure/Google, confirmed live).
 // clientCache avoids building the same real member's client twice when
 // many resource types share one origin.
-func buildOpenAPIServer(name string, snap *snapshot.Snapshot, chosen *settings.Chosen) (tfprotov6.ProviderServer, map[string]*tfprotov6.Schema, map[string]*tfprotov6.Schema, error) {
-	resources, dataSources, resourceMemberOf, err := snapshot.MergeOpenAPIGroup(snap)
+func buildOpenAPIServer(name string, snap *snapshot.Snapshot, chosen *settings.Chosen) (tfprotov6.ProviderServer, map[string]*tfprotov6.Schema, error) {
+	resources, resourceMemberOf, err := snapshot.MergeOpenAPIGroup(snap)
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, nil, err
 	}
-	if len(resources) == 0 && len(dataSources) == 0 {
-		return nil, nil, nil, fmt.Errorf("no resources or data sources -- nothing to serve")
+	if len(resources) == 0 {
+		return nil, nil, fmt.Errorf("no resources -- nothing to serve")
 	}
 	clientCache := map[string]*restexec.Client{}
 	for typeName, rt := range resources {
@@ -958,35 +723,28 @@ func buildOpenAPIServer(name string, snap *snapshot.Snapshot, chosen *settings.C
 		if !ok {
 			client, err = buildMemberClient(snap, memberName)
 			if err != nil {
-				return nil, nil, nil, fmt.Errorf("member %q: %w", memberName, err)
+				return nil, nil, fmt.Errorf("member %q: %w", memberName, err)
 			}
 			clientCache[memberName] = client
 		}
 		rt.Client, rt.Settings = client, chosen
 	}
-	server := &dynserver.Server{ProviderName: name, Resources: resources, DataSources: dataSourcesToResourceTypes(dataSources), Settings: chosen}
+	server := &dynserver.Server{ProviderName: name, Resources: resources, Settings: chosen}
 	server.NotOffered = func(typeName string) string { return snapshot.WhyNotOffered(snap, typeName) }
 	resourceSchemas := make(map[string]*tfprotov6.Schema, len(resources))
 	for typeName, rt := range resources {
 		resourceSchemas[typeName] = rt.Schema
 	}
-	dataSourceSchemas := make(map[string]*tfprotov6.Schema, len(dataSources))
-	for typeName, ds := range dataSources {
-		dataSourceSchemas[typeName] = ds.Schema
-	}
-	return server, resourceSchemas, dataSourceSchemas, nil
+	return server, resourceSchemas, nil
 }
 
 // buildCloudFormationServer builds a real cfnserver.Server for a
-// cloudformation-sourced (sub)snapshot. MergeCloudFormationGroup itself
-// already refuses any ModeDataSource member (CloudFormation has no such
-// concept) -- nothing further to check here.
+// cloudformation-sourced (sub)snapshot.
 //
 // cfnserver.Server still carries one real CCAPI client for the whole
 // group (unchanged) -- CloudFormation genuinely has no per-resource-type
-// divergence TODAY, since every real CFN member is resource-mode and
-// this org's own real config has never had more than one real CFN
-// member. Resolved from the group's own real resource-mode member(s)
+// divergence TODAY, since this org's own real config has never had more than one real CFN
+// member. Resolved from the group's own real member(s)
 // directly, sorted, first -- NOT the removed group-wide ExecConfig,
 // which used to scan every member indiscriminately. If a real group
 // ever does carry more than one real CFN member with genuinely
@@ -1001,7 +759,7 @@ func buildCloudFormationServer(name string, snap *snapshot.Snapshot, chosen *set
 	if len(resources) == 0 {
 		return nil, nil, fmt.Errorf("no resources -- nothing to serve")
 	}
-	cfnMemberNames := snap.MemberNamesByMode(snapshot.ModeResource)
+	cfnMemberNames := snap.MemberNames()
 	cfnClient, err := buildMemberClient(snap, cfnMemberNames[0])
 	if err != nil {
 		return nil, nil, fmt.Errorf("member %q: %w", cfnMemberNames[0], err)
@@ -1017,91 +775,50 @@ func buildCloudFormationServer(name string, snap *snapshot.Snapshot, chosen *set
 
 // buildSmithyServer builds a real smithyserver.Server for a
 // smithy-sourced (sub)snapshot. BaseURL/Auth/TargetPrefix all come from
-// the SAME real member MergeSmithyGroup already anchored its own single
-// real resource-mode model to -- MergeSmithyGroup itself refuses a
-// group with more than one real resource-mode Smithy member, so there
-// is never a real case where a different member's own config could
-// apply here.
-//
-// UBI-193's own real relaxation: a data-source-ONLY Smithy group (AWS's
-// own real shape -- 429 real members, zero real resource-mode ones) has
-// no real Model to anchor a Wire client to, but doesn't need one
-// either -- GetProviderSchema only reads .Schema, and real wire
-// execution against a data source was never built for ANY real source
-// (openapi/discoverydoc/smithy all agree a data source needs no real
-// wire execution at all) -- Model/Wire simply stay nil rather than
-// refusing to serve schema-only content that's genuinely real.
-// smithyserver.Server.GetProviderSchema is confirmed, by direct
-// reading, to never touch Model/Wire -- safe.
-func buildSmithyServer(name string, snap *snapshot.Snapshot, chosen *settings.Chosen) (tfprotov6.ProviderServer, map[string]*tfprotov6.Schema, map[string]*tfprotov6.Schema, error) {
-	resources, dataSources, model, err := snapshot.MergeSmithyGroup(snap)
+// the one member that MergeSmithyGroup allows.
+func buildSmithyServer(name string, snap *snapshot.Snapshot, chosen *settings.Chosen) (tfprotov6.ProviderServer, map[string]*tfprotov6.Schema, error) {
+	resources, model, err := snapshot.MergeSmithyGroup(snap)
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, nil, err
 	}
-	if len(resources) == 0 && len(dataSources) == 0 {
-		return nil, nil, nil, fmt.Errorf("no resources or data sources -- nothing to serve")
+	if len(resources) == 0 {
+		return nil, nil, fmt.Errorf("no resources -- nothing to serve")
 	}
-	var wireClient *wireexec.Client
-	if len(resources) > 0 {
-		svc, err := smithy.FindService(model)
-		if err != nil {
-			return nil, nil, nil, fmt.Errorf("find Smithy service: %w", err)
-		}
-		resourceMemberNames := snap.MemberNamesByMode(snapshot.ModeResource)
-		resourceMember := snap.Members[resourceMemberNames[0]]
-		smithyClient, err := buildMemberClient(snap, resourceMemberNames[0])
-		if err != nil {
-			return nil, nil, nil, fmt.Errorf("member %q: %w", resourceMemberNames[0], err)
-		}
-		wireClient = &wireexec.Client{Rest: smithyClient, Model: model, Service: svc, TargetPrefix: resourceMember.TargetPrefix}
+	svc, err := smithy.FindService(model)
+	if err != nil {
+		return nil, nil, fmt.Errorf("find Smithy service: %w", err)
 	}
-	server := &smithyserver.Server{ProviderName: name, Resources: resources, DataSources: dataSources, Model: model, Wire: wireClient, Settings: chosen}
+	member := snap.MemberNames()[0]
+	smithyClient, err := buildMemberClient(snap, member)
+	if err != nil {
+		return nil, nil, fmt.Errorf("member %q: %w", member, err)
+	}
+	wireClient := &wireexec.Client{Rest: smithyClient, Model: model, Service: svc, TargetPrefix: snap.Members[member].TargetPrefix}
+	server := &smithyserver.Server{ProviderName: name, Resources: resources, Model: model, Wire: wireClient, Settings: chosen}
 	resourceSchemas := make(map[string]*tfprotov6.Schema, len(resources))
 	for typeName, br := range resources {
 		resourceSchemas[typeName] = br.Schema
 	}
-	dataSourceSchemas := make(map[string]*tfprotov6.Schema, len(dataSources))
-	for typeName, ds := range dataSources {
-		dataSourceSchemas[typeName] = ds.Schema
-	}
-	return server, resourceSchemas, dataSourceSchemas, nil
+	return server, resourceSchemas, nil
 }
 
-// buildMixedSourceServer is UBI-193's own real dispatch-layer
-// construction: for a real group whose own members span more than one
-// real SchemaSource (AWS's own real, and today only, shape), build one
-// real sub-server PER real source present (Snapshot.SubsetBySource +
-// buildServerForSource, completely unchanged, no knowledge of mixing
-// needed), then merge every sub-server's own real resource/data-source
-// schemas across sources using the identical collision discipline
-// mergeWithExclude already provides within one source
-// (snapshot.MergeMixedSourceSchemas) -- a type owned by two real
-// sources fails loud (ErrDuplicateWireType), exactly like a
-// same-source collision already does. The routing table
-// (mixedserver.Server.ResourceOwner/DataSourceOwner) is built from the
-// SAME real placement decisions, so a type can never be routed to a
-// different sub-server than the one whose schema was actually placed
-// for it.
+// buildMixedSourceServer makes one server of a group whose members have several
+// sources: one server for each, and mixedserver in front of them. A type of two
+// sources is refused, as a type of two members is.
 func buildMixedSourceServer(name string, snap *snapshot.Snapshot) (tfprotov6.ProviderServer, error) {
 	chosen := settings.New(name)
 	resourceSchemas := map[string]*tfprotov6.Schema{}
 	resourcePlacedBy := map[string]string{}
-	dataSourceSchemas := map[string]*tfprotov6.Schema{}
-	dataSourcePlacedBy := map[string]string{}
 	resourceOwner := map[string]tfprotov6.ProviderServer{}
-	dataSourceOwner := map[string]tfprotov6.ProviderServer{}
 
 	for _, src := range snap.DistinctSources() {
 		sourceName := string(src)
 		subSnap := snap.SubsetBySource(src)
-		subServer, subResourceSchemas, subDataSourceSchemas, err := buildServerForSource(name, subSnap, src, chosen)
+		subServer, subResourceSchemas, err := buildServerForSource(name, subSnap, src, chosen)
 		if err != nil {
 			return nil, fmt.Errorf("source %q: %w", sourceName, err)
 		}
-		if err := snapshot.MergeMixedSourceSchemas(resourceSchemas, resourcePlacedBy, subResourceSchemas, sourceName, snap.Exclude, "resource"); err != nil {
-			return nil, err
-		}
-		if err := snapshot.MergeMixedSourceSchemas(dataSourceSchemas, dataSourcePlacedBy, subDataSourceSchemas, sourceName, snap.Exclude, "data source"); err != nil {
+		if err := snapshot.MergeMixedSourceSchemas(resourceSchemas, resourcePlacedBy, subResourceSchemas, sourceName, snap.Exclude); err != nil {
 			return nil, err
 		}
 		for typeName, placedSource := range resourcePlacedBy {
@@ -1109,38 +826,18 @@ func buildMixedSourceServer(name string, snap *snapshot.Snapshot) (tfprotov6.Pro
 				resourceOwner[typeName] = subServer
 			}
 		}
-		for typeName, placedSource := range dataSourcePlacedBy {
-			if placedSource == sourceName {
-				dataSourceOwner[typeName] = subServer
-			}
-		}
 	}
 
-	if len(resourceSchemas) == 0 && len(dataSourceSchemas) == 0 {
-		return nil, fmt.Errorf("no resources or data sources across any real source -- nothing to serve")
+	if len(resourceSchemas) == 0 {
+		return nil, fmt.Errorf("no resources across any real source -- nothing to serve")
 	}
 
 	return &mixedserver.Server{
-		ProviderName:      name,
-		Settings:          chosen,
-		ResourceOwner:     resourceOwner,
-		DataSourceOwner:   dataSourceOwner,
-		ResourceSchemas:   resourceSchemas,
-		DataSourceSchemas: dataSourceSchemas,
+		ProviderName:    name,
+		Settings:        chosen,
+		ResourceOwner:   resourceOwner,
+		ResourceSchemas: resourceSchemas,
 	}, nil
-}
-
-// dataSourcesToResourceTypes adapts resourcemap.BuiltDataSource's own
-// shape into dynserver.Server.DataSources' own map[string]*ResourceType
-// -- the identical real adaptation run()'s own openapi data-source
-// live-fetch branch already does inline, factored out here since
-// runServeSnapshot's own openapi branch needs the same conversion.
-func dataSourcesToResourceTypes(dataSources map[string]*resourcemap.BuiltDataSource) map[string]*dynserver.ResourceType {
-	out := make(map[string]*dynserver.ResourceType, len(dataSources))
-	for typeName, ds := range dataSources {
-		out[typeName] = &dynserver.ResourceType{Schema: ds.Schema}
-	}
-	return out
 }
 
 // runDumpSignalsFromSnapshot is --dump-signals' own real, snapshot-driven
@@ -1149,14 +846,10 @@ func dataSourcesToResourceTypes(dataSources map[string]*resourcemap.BuiltDataSou
 // ubiquex's own cli/dynamicprovider.go named. Picks name's own member out
 // of the real group container first (Snapshot.Member), then mirrors that
 // member's own source's real, already-established signal availability
-// exactly: a RESOURCE-mode openapi/discoverydoc member carries real,
-// per-field signals (rt.Signals/br.Signals, populated by internal/schema's
-// own CollectSignals during Build); every data-source-mode member, and
-// every cloudformation/smithy member regardless of mode, emits a real,
+// exactly: an openapi/discoverydoc member carries real,
+// per-field signals, and every other one emits a real,
 // honest empty map, matching each live-fetch branch's own already-
-// documented "not yet implemented" answer -- this function doesn't
-// invent capability the live path doesn't have, it only makes what
-// already exists reachable from a pinned group snapshot.
+// documented "not yet implemented" answer.
 func runDumpSignalsFromSnapshot(name, snapPath string) error {
 	snap, err := snapshot.LoadSplit(snapPath)
 	if err != nil {
@@ -1171,7 +864,7 @@ func runDumpSignalsFromSnapshot(name, snapPath string) error {
 	}
 
 	if src == snapshot.SchemaSourceOpenAPI || src == snapshot.SchemaSourceDiscoveryDoc {
-		resources, _, _, err := snapshot.MergeOpenAPIGroup(snap)
+		resources, _, err := snapshot.MergeOpenAPIGroup(snap)
 		if err != nil {
 			return fmt.Errorf("merge group %q in snapshot %s: %w", name, snapPath, err)
 		}
@@ -1214,10 +907,9 @@ func runDumpNamespacesFromSnapshot(name, snapPath string) error {
 // mechanically-computed counts. See dumpGroupSummaryFlag's own doc
 // comment for the real, live finding this exists to fix.
 type groupSummary struct {
-	Provider    string `json:"provider"`
-	Version     string `json:"version"`
-	Resources   int    `json:"resources"`
-	DataSources int    `json:"data_sources"`
+	Provider  string `json:"provider"`
+	Version   string `json:"version"`
+	Resources int    `json:"resources"`
 }
 
 // runDumpGroupSummary loads snapPath (no UBX_DYNAMIC_PROVIDER_NAME
@@ -1231,16 +923,11 @@ func runDumpGroupSummary(snapPath string) error {
 	if err != nil {
 		return fmt.Errorf("load snapshot %s: %w", snapPath, err)
 	}
-	resources, dataSources, err := snapshot.Summarize(snap)
+	resources, err := snapshot.Summarize(snap)
 	if err != nil {
 		return fmt.Errorf("summarize group in snapshot %s: %w", snapPath, err)
 	}
-	return json.NewEncoder(os.Stdout).Encode(groupSummary{
-		Provider:    snap.Provider,
-		Version:     snap.Version,
-		Resources:   resources,
-		DataSources: dataSources,
-	})
+	return json.NewEncoder(os.Stdout).Encode(groupSummary{Provider: snap.Provider, Version: snap.Version, Resources: resources})
 }
 
 // runGenerateSnapshotGroup is generateSnapshotGroupFlag's own real
@@ -1249,7 +936,7 @@ func runDumpGroupSummary(snapPath string) error {
 // .ubx/config in full (config.Load, every real [dynamic_providers.<name>]
 // table at once -- not LoadNamed's single-active-name lookup, since a
 // group genuinely needs several), generates each real named member ONE
-// real time via the source-and-mode-appropriate Generate<Source>Member,
+// real time via the source-appropriate Generate<Source>Member,
 // and assembles them into ONE real, versioned group container
 // (AssembleGroup) written to outPath.
 func runGenerateSnapshotGroup(outPath, repoName, membersCSV, prevPath, excludeJSON string, allowDevBinary, forceBinaryVersionBump bool) error {
@@ -1342,8 +1029,8 @@ func runGenerateSnapshotGroup(outPath, repoName, membersCSV, prevPath, excludeJS
 // missing from allProviders is collected as a real failure too, not
 // treated differently from a live generation error.
 func generateGroupMembers(allProviders map[string]config.Provider, rawNames []string, prev *snapshot.Snapshot) (map[string]*snapshot.MemberSnapshot, map[string]snapshot.ChangeLevel, error) {
-	members := make(map[string]*snapshot.MemberSnapshot, len(rawNames)*2)
-	levels := make(map[string]snapshot.ChangeLevel, len(rawNames)*2)
+	members := make(map[string]*snapshot.MemberSnapshot, len(rawNames))
+	levels := make(map[string]snapshot.ChangeLevel, len(rawNames))
 	var errs []error
 
 	for _, rawName := range rawNames {
@@ -1358,26 +1045,18 @@ func generateGroupMembers(allProviders map[string]config.Provider, rawNames []st
 			wireName = cfg.WireName
 		}
 
-		// UBI-182's own real collapse -- see snapshot.ExpandMemberModes'
-		// own doc comment for the full real reasoning.
-		modes, memberNames := snapshot.ExpandMemberModes(memberName, cfg)
-
-		for i, mode := range modes {
-			mn := memberNames[i]
-			var prevMember *snapshot.MemberSnapshot
-			if prev != nil {
-				prevMember = prev.Members[mn]
-			}
-
-			member, level, genErr := generateOneMember(mn, wireName, cfg, mode, prevMember)
-			if genErr != nil {
-				errs = append(errs, fmt.Errorf("generate member %q: %w", mn, genErr))
-				continue
-			}
-			members[mn] = member
-			levels[mn] = level
-			fmt.Fprintf(os.Stderr, "ubx-provider-dynamic: generated member %q (%s, %s), own change level: %s\n", mn, cfg.SchemaSource, mode, level)
+		var prevMember *snapshot.MemberSnapshot
+		if prev != nil {
+			prevMember = prev.Members[memberName]
 		}
+		member, level, genErr := generateOneMember(memberName, wireName, cfg, prevMember)
+		if genErr != nil {
+			errs = append(errs, fmt.Errorf("generate member %q: %w", memberName, genErr))
+			continue
+		}
+		members[memberName] = member
+		levels[memberName] = level
+		fmt.Fprintf(os.Stderr, "ubx-provider-dynamic: generated member %q (%s), own change level: %s\n", memberName, cfg.SchemaSource, level)
 	}
 
 	if len(errs) > 0 {
@@ -1393,10 +1072,10 @@ func generateGroupMembers(allProviders map[string]config.Provider, rawNames []st
 // callers reconstruct the identical config.Provider shape from their
 // own real source before calling this; this function does not care
 // which source that was.
-func generateOneMember(mn, wireName string, cfg config.Provider, mode snapshot.Mode, prevMember *snapshot.MemberSnapshot) (*snapshot.MemberSnapshot, snapshot.ChangeLevel, error) {
+func generateOneMember(mn, wireName string, cfg config.Provider, prevMember *snapshot.MemberSnapshot) (*snapshot.MemberSnapshot, snapshot.ChangeLevel, error) {
 	switch cfg.SchemaSource {
 	case config.SchemaSourceOpenAPI:
-		member, _, level, err := snapshot.GenerateOpenAPIMember(mn, wireName, cfg.SchemaURL, mode, cfg, prevMember)
+		member, _, level, err := snapshot.GenerateOpenAPIMember(mn, wireName, cfg.SchemaURL, cfg, prevMember)
 		if err != nil {
 			return nil, level, err
 		}
@@ -1406,13 +1085,13 @@ func generateOneMember(mn, wireName string, cfg config.Provider, mode snapshot.M
 		}
 		return member, level, err
 	case config.SchemaSourceCloudFormation:
-		member, _, level, err := snapshot.GenerateCloudFormationMember(mn, cfg.SchemaURL, mode, cfg, prevMember)
+		member, _, level, err := snapshot.GenerateCloudFormationMember(mn, cfg.SchemaURL, cfg, prevMember)
 		return member, level, err
 	case config.SchemaSourceSmithy:
-		member, _, level, err := snapshot.GenerateSmithyMember(mn, wireName, cfg.SchemaURL, cfg.TargetPrefix, mode, cfg.DataSourceNamespace, cfg, prevMember)
+		member, _, level, err := snapshot.GenerateSmithyMember(mn, wireName, cfg.SchemaURL, cfg.TargetPrefix, cfg, prevMember)
 		return member, level, err
 	case config.SchemaSourceDiscoveryDoc:
-		member, _, level, err := snapshot.GenerateDiscoveryDocMember(mn, wireName, cfg.SchemaURL, cfg.VersionQualifier, mode, cfg, prevMember)
+		member, _, level, err := snapshot.GenerateDiscoveryDocMember(mn, wireName, cfg.SchemaURL, cfg, prevMember)
 		return member, level, err
 	default:
 		return nil, snapshot.NoChange, fmt.Errorf("schema_source %q is not a real, known schema source", cfg.SchemaSource)
@@ -1425,8 +1104,7 @@ func generateOneMember(mn, wireName string, cfg config.Provider, mode snapshot.M
 // <name>] table would have carried is already present on each
 // committed member's own MemberSnapshot -- SchemaSource, SchemaURL
 // (UBI-222), BaseURL, Auth, Retry, Timeouts, Resources, WireName,
-// VersionQualifier, TargetPrefix, DataSourceNamespace,
-// NamespaceFromTags -- exactly the set UBI-182's own doc comment on
+// TargetPrefix, NamespaceFromTags -- exactly the set UBI-182's own doc comment on
 // MemberSnapshot says was carried through so a pinned member could be
 // "a real, complete replacement" for that table. Before this existed,
 // hash-watch.yml for every group-based provider (azure, google, aws)
@@ -1466,29 +1144,27 @@ func generateGroupMembersFromSnapshot(prev *snapshot.Snapshot) (map[string]*snap
 			wireName = prevMember.WireName
 		}
 		cfg := config.Provider{
-			Name:                mn,
-			SchemaSource:        config.SchemaSourceType(prevMember.SchemaSource),
-			SchemaURL:           prevMember.SchemaURL,
-			BaseURL:             prevMember.BaseURL,
-			Auth:                prevMember.Auth,
-			TargetPrefix:        prevMember.TargetPrefix,
-			WireName:            prevMember.WireName,
-			VersionQualifier:    prevMember.VersionQualifier,
-			DataSourceNamespace: prevMember.DataSourceNamespace,
-			NamespaceFromTags:   prevMember.NamespaceFromTags,
-			Retry:               prevMember.Retry,
-			Timeouts:            prevMember.Timeouts,
-			Resources:           prevMember.Resources,
+			Name:              mn,
+			SchemaSource:      config.SchemaSourceType(prevMember.SchemaSource),
+			SchemaURL:         prevMember.SchemaURL,
+			BaseURL:           prevMember.BaseURL,
+			Auth:              prevMember.Auth,
+			TargetPrefix:      prevMember.TargetPrefix,
+			WireName:          prevMember.WireName,
+			NamespaceFromTags: prevMember.NamespaceFromTags,
+			Retry:             prevMember.Retry,
+			Timeouts:          prevMember.Timeouts,
+			Resources:         prevMember.Resources,
 		}
 
-		member, level, genErr := generateOneMember(mn, wireName, cfg, prevMember.Mode, prevMember)
+		member, level, genErr := generateOneMember(mn, wireName, cfg, prevMember)
 		if genErr != nil {
 			errs = append(errs, fmt.Errorf("regenerate member %q from its own committed snapshot: %w", mn, genErr))
 			continue
 		}
 		members[mn] = member
 		levels[mn] = level
-		fmt.Fprintf(os.Stderr, "ubx-provider-dynamic: regenerated member %q (%s, %s) from its own committed snapshot, own change level: %s\n", mn, cfg.SchemaSource, prevMember.Mode, level)
+		fmt.Fprintf(os.Stderr, "ubx-provider-dynamic: regenerated member %q (%s) from its own committed snapshot, own change level: %s\n", mn, cfg.SchemaSource, level)
 	}
 
 	if len(errs) > 0 {

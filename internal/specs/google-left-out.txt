@@ -51,6 +51,7 @@ cloudasset.v1beta1	nothing	0 things
 cloudasset.v1p1beta1	nothing	0 things
 cloudasset.v1p5beta1	nothing	0 things
 cloudasset.v1p7beta1	nothing	0 things
+cloudbilling.v1	nothing	0 things
 cloudbilling.v1beta	nothing	0 things
 cloudcommerceprocurement.v1	nothing	0 things
 clouderrorreporting.v1beta1	nothing	0 things
@@ -94,6 +95,7 @@ displayvideo.v3	ads	14 things
 displayvideo.v4	ads	14 things
 displayvideo.v5	ads	14 things
 docs.v1	nothing	0 things
+domains.v1	nothing	0 things
 domains.v1alpha2	nothing	0 things
 domains.v1beta1	nothing	0 things
 doubleclickbidmanager.v2	ads	1 things
@@ -106,6 +108,7 @@ drivelabels.v2beta	workspace	1 things
 factchecktools.v1alpha1	shop	1 things
 fcm.v1	data	1 things
 fcmdata.v1beta1	nothing	0 things
+firebase.v1beta1	nothing	0 things
 firebasecrashlytics.v1alpha	nothing	0 things
 firebasedynamiclinks.v1	nothing	0 things
 firebasehosting.v1	nothing	0 things
@@ -182,7 +185,9 @@ playgrouping.v1alpha1	nothing	0 things
 playintegrity.v1	nothing	0 things
 policyanalyzer.v1	nothing	0 things
 policyanalyzer.v1beta1	nothing	0 things
+policysimulator.v1	nothing	0 things
 policysimulator.v1alpha	nothing	0 things
+policysimulator.v1beta	nothing	0 things
 policytroubleshooter.v1	nothing	0 things
 policytroubleshooter.v1beta	nothing	0 things
 policytroubleshooter.v3	nothing	0 things
@@ -211,11 +216,13 @@ script.v1	workspace	1 things
 searchads360.v0	nothing	0 things
 searchads360.v23	nothing	0 things
 searchconsole.v1	shop	0 things
+securitycenter.v1beta1	nothing	0 things
 securitycenter.v1beta2	nothing	0 things
 serviceconsumermanagement.v1	nothing	0 things
 serviceconsumermanagement.v1beta1	nothing	0 things
 servicecontrol.v1	nothing	0 things
 servicecontrol.v2	nothing	0 things
+servicenetworking.v1	nothing	0 things
 servicenetworking.v1beta	nothing	0 things
 serviceusage.v1beta1	other-version	1 things
 sheets.v4	nothing	0 things
@@ -228,9 +235,11 @@ sts.v1beta	nothing	0 things
 tagmanager.v1	ads	8 things
 tagmanager.v2	ads	14 things
 tasks.v1	workspace	2 things
+testing.v1	nothing	0 things
 texttospeech.v1	nothing	0 things
 texttospeech.v1beta1	nothing	0 things
 threatintelligence.v1beta	nothing	0 things
+toolresults.v1beta3	nothing	0 things
 tpu.v1	other-version	1 things
 trafficdirector.v2	nothing	0 things
 trafficdirector.v3	nothing	0 things
@@ -248,6 +257,8 @@ weather.v1	nothing	0 things
 webcontentpublisher.v1	nothing	0 things
 webfonts.v1	nothing	0 things
 webrisk.v1	nothing	0 things
+workflowexecutions.v1	nothing	0 things
+workflowexecutions.v1beta	nothing	0 things
 workspaceevents.v1	workspace	1 things
 youtube.v3	nothing	0 things
 youtubeAnalytics.v2	nothing	0 things

@@ -205,7 +205,7 @@ func (t *Translator) fits(request, answer *tfprotov6.SchemaAttribute) bool {
 	a, b := request.NestedType, answer.NestedType
 	switch {
 	case t.plain == nil:
-		return true // a data source, or a provider that has no names for two
+		return true // a provider that has no names for two
 	case a != nil && b != nil && a.Nesting == b.Nesting:
 		return true // what is in it is looked at by itself
 	case b != nil && t.plain[request]:

@@ -1,16 +1,9 @@
 package dynserver
 
 import (
-	"encoding/json"
-	"maps"
 	"slices"
 	"strings"
 	"testing"
-
-	"github.com/getkin/kin-openapi/openapi3"
-
-	"github.com/ubiquex/ubx-provider-dynamic/internal/openapi"
-	"github.com/ubiquex/ubx-provider-dynamic/internal/resourcemap"
 )
 
 const said = `"success": {"type": "boolean"}, "errors": {"type": "array", "items": {"type": "object", "properties": {"code": {"type": "integer"}, "message": {"type": "string"}}}}`
@@ -109,48 +102,5 @@ func TestANoWithA200(t *testing.T) {
 		if !strings.Contains(says, "the zone is held") || strings.Contains(says, "isn't in the answer") {
 			t.Errorf("the %s says %q", what, says)
 		}
-	}
-}
-
-// A data source has no request to compare with.
-func TestTheThingInTheAnswerOfADataSource(t *testing.T) {
-	const worked = `"success": {"type": "boolean"}, "errors": {"type": "array", "items": {"type": "string"}}`
-	spec := `{"openapi": "3.0.0", "info": {"title": "t", "version": "1"}, "paths": {
-	  "/writes": {"post": {"requestBody": {"content": {"application/json": {"schema": ` + thing(`"data": `+thing(hasSize)) + `}}}, "responses": {"200": {"description": "ok"}}}},
-	  "/plans/{plan}": {"get": {"operationId": "getPlan", "parameters": [{"name": "plan", "in": "path", "required": true, "schema": {"type": "string"}}],
-	    "responses": {"200": {"description": "ok", "content": {"application/json": {"schema": ` + thing(worked+`, "result": `+thing(hasSize)) + `}}}}}},
-	  "/wrong": {"post": {"requestBody": {"content": {"application/json": {"schema": ` + thing(worked+`, "result": `+thing(hasSize)) + `}}}, "responses": {"200": {"description": "ok"}}}}}}`
-	doc, err := openapi.Parse([]byte(spec), nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	inside := InAnswers(doc)
-	one := thing(hasID + `, ` + hasSize)
-	for _, c := range []struct{ does, answer, has string }{
-		{"beside success", thing(worked + `, "result": ` + one), "id size"},
-		{"beside success, without an ID", thing(worked + `, "result": ` + thing(hasSize) + `, "result_info": ` + thing(hasSize)), "size"},
-		{"alone", thing(`"droplet": ` + one), "id size"},
-		{"a list", thing(worked + `, "result": ` + listOf(one)), "errors result success"},
-		{"beside something else", thing(`"count": {"type": "integer"}, "droplet": ` + one), "count droplet"},
-		{"beside success and something else", thing(worked + `, "enabled": {"type": "boolean"}, "result_info": ` + thing(hasSize)), "enabled errors result_info success"},
-		{"in data, as in the requests", thing(`"data": ` + one), "data"},
-	} {
-		s := &openapi3.Schema{}
-		if err := json.Unmarshal([]byte(c.answer), s); err != nil {
-			t.Fatal(err)
-		}
-		equal(t, c.does, strings.Join(slices.Sorted(maps.Keys(propertiesOf(inside(s)))), " "), c.has)
-	}
-	all, _, err := resourcemap.BuildDataSources(doc, "x", inside)
-	if err != nil || len(all) != 1 {
-		t.Fatalf("%d data sources: %v", len(all), err)
-	}
-	for name, ds := range all {
-		var has []string
-		for _, a := range ds.Schema.Block.Attributes {
-			has = append(has, a.Name)
-		}
-		slices.Sort(has)
-		equal(t, name, strings.Join(has, " "), "plan size")
 	}
 }

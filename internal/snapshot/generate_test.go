@@ -19,11 +19,8 @@ import (
 // every schema_source = "openapi" provider this project has actually
 // onboarded -- Datadog, GitHub, Kubernetes) -- V2 adds a real, purely
 // additive field on top of V1; V3Breaking removes a required field V1
-// declared, a real, breaking change. Each also carries one real,
-// UNCLAIMED GET (/widget-summary, no matching create) -- a real
-// resourcemap.DiscoverDataSources candidate, alongside the claimed
-// /widgets{id}+POST/widgets resource pair -- so the same fixture proves
-// both Mode branches against the identical live document.
+// declared, a real, breaking change. /widget-summary can only be read, and is no
+// type.
 const widgetSpecV1 = `{
   "openapi": "3.0.0",
   "info": {"title": "widgetco", "version": "1"},
@@ -95,10 +92,8 @@ const widgetSpecV3RemovesRequiredField = `{
 
 // widgetSpecWithTags mirrors widgetSpecV1 exactly, adding one real
 // OpenAPI Tag per operation -- UBI-222's own fixture for
-// namespace_from_tags, mirroring DigitalOcean's real shape (a resource's
-// own ReadOperation carries a tag; a data source's own unclaimed GET
-// carries a different one) closely enough to prove the real dispatch,
-// without needing DigitalOcean's own real, much larger spec.
+// namespace_from_tags, as DigitalOcean has them: a tag at the operation that
+// reads a thing.
 const widgetSpecWithTags = `{
   "openapi": "3.0.0",
   "info": {"title": "widgetco", "version": "1"},
@@ -126,38 +121,8 @@ const widgetSpecWithTags = `{
   }}
 }`
 
-// widgetSpecWithTagCollision reproduces UBI-222's own real, live-found
-// DigitalOcean collision: a real resource and a real, genuinely
-// unrelated data source that happen to derive the identical bare wire
-// type name (both real GET operations respond with the SAME $ref
-// component schema, "Widget" -- deriveNoun's own real behavior when a
-// response IS a $ref uses the ref name alone, ignoring the path, so two
-// operations sharing a response ref always collide on noun regardless
-// of how different their own real paths/tags are). Each carries its own
-// distinct real tag so a test can tell which one namespacesFromTags
-// actually kept.
-const widgetSpecWithTagCollision = `{
-  "openapi": "3.0.0",
-  "info": {"title": "widgetco", "version": "1"},
-  "paths": {
-    "/widgets/{id}": {
-      "get": {"operationId": "getWidget", "tags": ["Widget Storage"], "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
-        "responses": {"200": {"description": "ok", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Widget"}}}}}},
-      "delete": {"operationId": "deleteWidget", "responses": {"204": {"description": "gone"}}}
-    },
-    "/widgets": {
-      "post": {"operationId": "createWidget",
-        "requestBody": {"content": {"application/json": {"schema": {"$ref": "#/components/schemas/Widget"}}}},
-        "responses": {"201": {"description": "created", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Widget"}}}}}}
-    },
-    "/widget-alias": {
-      "get": {"operationId": "listWidgetAlias", "tags": ["Widget Aliases"],
-        "responses": {"200": {"description": "ok", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Widget"}}}}}}
-    }
-  },
-  "components": {"schemas": {"Widget": {"type": "object", "required": ["name"],
-    "properties": {"id": {"type": "string", "readOnly": true}, "name": {"type": "string"}}}}}
-}`
+// gadgetSpec is the same API with another thing.
+var gadgetSpec = strings.NewReplacer("Widget", "Gadget", "/widget", "/gadget").Replace(widgetSpecV1)
 
 func serveSpec(t *testing.T, body string) string {
 	t.Helper()
@@ -171,14 +136,14 @@ func serveSpec(t *testing.T, body string) string {
 
 func TestGenerateOpenAPIMember_FirstEverMember_RealMinorLevel(t *testing.T) {
 	url := serveSpec(t, widgetSpecV1)
-	member, schemas, level, err := GenerateOpenAPIMember("widgetco", "widgetco", url, ModeResource, config.Provider{BaseURL: "https://api.widgetco.example"}, nil)
+	member, schemas, level, err := GenerateOpenAPIMember("widgetco", "widgetco", url, config.Provider{BaseURL: "https://api.widgetco.example"}, nil)
 	if err != nil {
 		t.Fatalf("GenerateOpenAPIMember: %v", err)
 	}
 	if level != Minor {
 		t.Errorf("first-ever member level = %s, want minor", level)
 	}
-	if member.SchemaSource != SchemaSourceOpenAPI || member.Mode != ModeResource {
+	if member.SchemaSource != SchemaSourceOpenAPI {
 		t.Errorf("identity fields wrong: %+v", member)
 	}
 	if len(schemas) == 0 {
@@ -192,12 +157,12 @@ func TestGenerateOpenAPIMember_FirstEverMember_RealMinorLevel(t *testing.T) {
 
 func TestGenerateOpenAPIMember_AdditiveChange_RealMinorLevel(t *testing.T) {
 	execCfg := config.Provider{BaseURL: "https://api.widgetco.example"}
-	prevMember, _, _, err := GenerateOpenAPIMember("widgetco", "widgetco", serveSpec(t, widgetSpecV1), ModeResource, execCfg, nil)
+	prevMember, _, _, err := GenerateOpenAPIMember("widgetco", "widgetco", serveSpec(t, widgetSpecV1), execCfg, nil)
 	if err != nil {
 		t.Fatalf("first generation: %v", err)
 	}
 
-	_, _, level, err := GenerateOpenAPIMember("widgetco", "widgetco", serveSpec(t, widgetSpecV2AddsField), ModeResource, execCfg, prevMember)
+	_, _, level, err := GenerateOpenAPIMember("widgetco", "widgetco", serveSpec(t, widgetSpecV2AddsField), execCfg, prevMember)
 	if err != nil {
 		t.Fatalf("second generation: %v", err)
 	}
@@ -208,12 +173,12 @@ func TestGenerateOpenAPIMember_AdditiveChange_RealMinorLevel(t *testing.T) {
 
 func TestGenerateOpenAPIMember_BreakingChange_RealMajorLevel(t *testing.T) {
 	execCfg := config.Provider{BaseURL: "https://api.widgetco.example"}
-	prevMember, _, _, err := GenerateOpenAPIMember("widgetco", "widgetco", serveSpec(t, widgetSpecV1), ModeResource, execCfg, nil)
+	prevMember, _, _, err := GenerateOpenAPIMember("widgetco", "widgetco", serveSpec(t, widgetSpecV1), execCfg, nil)
 	if err != nil {
 		t.Fatalf("first generation: %v", err)
 	}
 
-	_, _, level, err := GenerateOpenAPIMember("widgetco", "widgetco", serveSpec(t, widgetSpecV3RemovesRequiredField), ModeResource, execCfg, prevMember)
+	_, _, level, err := GenerateOpenAPIMember("widgetco", "widgetco", serveSpec(t, widgetSpecV3RemovesRequiredField), execCfg, prevMember)
 	if err != nil {
 		t.Fatalf("second generation: %v", err)
 	}
@@ -224,12 +189,12 @@ func TestGenerateOpenAPIMember_BreakingChange_RealMajorLevel(t *testing.T) {
 
 func TestGenerateOpenAPIMember_NoChange_RealNoChangeLevel(t *testing.T) {
 	execCfg := config.Provider{BaseURL: "https://api.widgetco.example"}
-	prevMember, _, _, err := GenerateOpenAPIMember("widgetco", "widgetco", serveSpec(t, widgetSpecV1), ModeResource, execCfg, nil)
+	prevMember, _, _, err := GenerateOpenAPIMember("widgetco", "widgetco", serveSpec(t, widgetSpecV1), execCfg, nil)
 	if err != nil {
 		t.Fatalf("first generation: %v", err)
 	}
 
-	_, _, level, err := GenerateOpenAPIMember("widgetco", "widgetco", serveSpec(t, widgetSpecV1), ModeResource, execCfg, prevMember)
+	_, _, level, err := GenerateOpenAPIMember("widgetco", "widgetco", serveSpec(t, widgetSpecV1), execCfg, prevMember)
 	if err != nil {
 		t.Fatalf("second generation: %v", err)
 	}
@@ -238,59 +203,10 @@ func TestGenerateOpenAPIMember_NoChange_RealNoChangeLevel(t *testing.T) {
 	}
 }
 
-// TestGenerateOpenAPIMember_DataSourceMode_RealDataSourceCandidate proves
-// ModeDataSource actually runs resourcemap.BuildDataSources, not
-// dynserver.Build -- against the SAME real fixture's own unclaimed
-// /widget-summary GET (never a resource, since it has no matching
-// create), the exact real gap this session found: before this change, a
-// data-source-mode member could not be generated at all for openapi.
-func TestGenerateOpenAPIMember_DataSourceMode_RealDataSourceCandidate(t *testing.T) {
-	url := serveSpec(t, widgetSpecV1)
-	member, schemas, level, err := GenerateOpenAPIMember("widgetco", "widgetco", url, ModeDataSource, config.Provider{BaseURL: "https://api.widgetco.example"}, nil)
-	if err != nil {
-		t.Fatalf("GenerateOpenAPIMember (data source): %v", err)
-	}
-	if member.Mode != ModeDataSource {
-		t.Errorf("Mode = %q, want data_source", member.Mode)
-	}
-	if level != Minor {
-		t.Errorf("first-ever data-source member level = %s, want minor", level)
-	}
-	if len(schemas) == 0 {
-		t.Fatal("zero translated data-source schemas -- /widget-summary should have been a real, unclaimed candidate")
-	}
-
-	// Real, network-free reload must come back as DATA SOURCES, never
-	// resources -- the exact real distinction this session's own gap
-	// finding was about.
-	resources, dataSources, err := LoadOpenAPIMember("widgetco", member)
-	if err != nil {
-		t.Fatalf("LoadOpenAPIMember: %v", err)
-	}
-	if len(resources) != 0 {
-		t.Errorf("a data-source-mode member reloaded %d RESOURCES, want zero", len(resources))
-	}
-	if len(dataSources) == 0 {
-		t.Fatal("a data-source-mode member reloaded zero data sources")
-	}
-}
-
-// TestGenerateOpenAPIMember_WireNameOverride_RealDistinctTypeNames is a
-// real regression guard for a real, live-found bug this session's own
-// merge-group work caught before it could ship: GenerateOpenAPIMember
-// originally used name for BOTH identity/diffing AND wire-type
-// translation, silently ignoring a distinct wireName the way
-// GenerateSmithyMember already correctly did -- a data-source-mode
-// member keyed under a distinct table name (kubernetes_ds, matching
-// Kubernetes' own real config) generated wire type names prefixed
-// "kubernetes_ds_" instead of the intended, shared "kubernetes_" prefix
-// -- confirmed live against the already-generated, already-published
-// real kubernetes_ds member before this fix landed, not assumed. Proves
-// directly here that a member keyed "widgetco_ds" but given wireName
-// "widgetco" produces type names carrying the "widgetco_" prefix, not
-// "widgetco_ds_".
+// Two members can have one prefix, as the two versions of the API of Datadog have.
+// The name of the member is then in no type.
 func TestGenerateOpenAPIMember_WireNameOverride_RealDistinctTypeNames(t *testing.T) {
-	member, schemas, _, err := GenerateOpenAPIMember("widgetco_ds", "widgetco", serveSpec(t, widgetSpecV1), ModeDataSource, config.Provider{BaseURL: "https://api.widgetco.example"}, nil)
+	member, schemas, _, err := GenerateOpenAPIMember("widgetco_v2", "widgetco", serveSpec(t, widgetSpecV1), config.Provider{BaseURL: "https://api.widgetco.example"}, nil)
 	if err != nil {
 		t.Fatalf("GenerateOpenAPIMember: %v", err)
 	}
@@ -299,36 +215,23 @@ func TestGenerateOpenAPIMember_WireNameOverride_RealDistinctTypeNames(t *testing
 	}
 	for typeName := range schemas {
 		if !strings.HasPrefix(typeName, "widgetco_") {
-			t.Errorf("type name %q does not carry the real wireName prefix \"widgetco_\" -- the table key \"widgetco_ds\" leaked into translation instead", typeName)
+			t.Errorf("type name %q does not carry the real wireName prefix \"widgetco_\" -- the table key \"widgetco_v2\" leaked into translation instead", typeName)
 		}
-		if strings.HasPrefix(typeName, "widgetco_ds_") {
-			t.Errorf("type name %q carries the table key's own \"widgetco_ds_\" prefix -- wireName was ignored", typeName)
+		if strings.HasPrefix(typeName, "widgetco_v2_") {
+			t.Errorf("type name %q carries the table key's own \"widgetco_v2_\" prefix -- wireName was ignored", typeName)
 		}
 	}
 
 	// LoadOpenAPIMember must reproduce the IDENTICAL real type names from
 	// the stored WireName alone, with no separate hint from the caller.
-	_, dataSources, err := LoadOpenAPIMember("widgetco_ds", member)
+	resources, err := LoadOpenAPIMember("widgetco_v2", member)
 	if err != nil {
 		t.Fatalf("LoadOpenAPIMember: %v", err)
 	}
-	for typeName := range dataSources {
-		if !strings.HasPrefix(typeName, "widgetco_") || strings.HasPrefix(typeName, "widgetco_ds_") {
+	for typeName := range resources {
+		if !strings.HasPrefix(typeName, "widgetco_") || strings.HasPrefix(typeName, "widgetco_v2_") {
 			t.Errorf("reloaded type name %q does not match the real generated wireName prefix", typeName)
 		}
-	}
-}
-
-// TestGenerateOpenAPIMember_UnknownMode_RealFailLoud proves the fail-loud
-// requirement directly: an unrecognized Mode must error immediately, not
-// silently fall through to resource-shaped output.
-func TestGenerateOpenAPIMember_UnknownMode_RealFailLoud(t *testing.T) {
-	_, _, _, err := GenerateOpenAPIMember("widgetco", "widgetco", serveSpec(t, widgetSpecV1), Mode("not-a-real-mode"), config.Provider{BaseURL: "https://api.widgetco.example"}, nil)
-	if err == nil {
-		t.Fatal("expected a real error for an unrecognized Mode")
-	}
-	if !errors.Is(err, ErrUnsupportedMode) {
-		t.Errorf("error doesn't wrap ErrUnsupportedMode: %v", err)
 	}
 }
 
@@ -343,7 +246,7 @@ func TestGenerateOpenAPIMember_ExternalRefs_RealRefusal(t *testing.T) {
 		t.Skip("set UBX_LIVE_VALIDATION=1 to run live validation against real, published specs")
 	}
 	const url = "https://raw.githubusercontent.com/Azure/azure-rest-api-specs/main/specification/compute/resource-manager/Microsoft.Compute/Compute/stable/2026-04-01/ComputeRP.json"
-	_, _, _, err := GenerateOpenAPIMember("azure", "azure", url, ModeResource, config.Provider{BaseURL: "https://management.azure.com"}, nil)
+	_, _, _, err := GenerateOpenAPIMember("azure", "azure", url, config.Provider{BaseURL: "https://management.azure.com"}, nil)
 	if err == nil {
 		t.Fatal("GenerateOpenAPIMember accepted a real spec with external $refs -- should have refused")
 	}
@@ -357,17 +260,17 @@ func TestGenerateOpenAPIMember_ExternalRefs_RealRefusal(t *testing.T) {
 // ---------------------------------------------------------------------
 
 func TestAssembleGroup_FirstEverGroup_RealVersion100(t *testing.T) {
-	resourceMember, _, _, err := GenerateOpenAPIMember("widgetco", "widgetco", serveSpec(t, widgetSpecV1), ModeResource, config.Provider{BaseURL: "https://api.widgetco.example"}, nil)
+	resourceMember, _, _, err := GenerateOpenAPIMember("widgetco", "widgetco", serveSpec(t, widgetSpecV1), config.Provider{BaseURL: "https://api.widgetco.example"}, nil)
 	if err != nil {
 		t.Fatalf("generate resource member: %v", err)
 	}
-	dsMember, _, _, err := GenerateOpenAPIMember("widgetco_ds", "widgetco_ds", serveSpec(t, widgetSpecV1), ModeDataSource, config.Provider{BaseURL: "https://api.widgetco.example"}, nil)
+	secondMember, _, _, err := GenerateOpenAPIMember("widgetco_v2", "widgetco", serveSpec(t, gadgetSpec), config.Provider{BaseURL: "https://api.widgetco.example"}, nil)
 	if err != nil {
-		t.Fatalf("generate data-source member: %v", err)
+		t.Fatalf("generate second member: %v", err)
 	}
 
-	members := map[string]*MemberSnapshot{"widgetco": resourceMember, "widgetco_ds": dsMember}
-	levels := map[string]ChangeLevel{"widgetco": Minor, "widgetco_ds": Minor}
+	members := map[string]*MemberSnapshot{"widgetco": resourceMember, "widgetco_v2": secondMember}
+	levels := map[string]ChangeLevel{"widgetco": Minor, "widgetco_v2": Minor}
 	group, err := AssembleGroup("widgetco", nil, members, levels, nil)
 	if err != nil {
 		t.Fatalf("AssembleGroup: %v", err)
@@ -393,7 +296,7 @@ func TestAssembleGroup_StampsRealBinaryVersion(t *testing.T) {
 	BinaryVersion = "1.2.3"
 	t.Cleanup(func() { BinaryVersion = old })
 
-	resourceMember, _, _, err := GenerateOpenAPIMember("widgetco", "widgetco", serveSpec(t, widgetSpecV1), ModeResource, config.Provider{BaseURL: "https://api.widgetco.example"}, nil)
+	resourceMember, _, _, err := GenerateOpenAPIMember("widgetco", "widgetco", serveSpec(t, widgetSpecV1), config.Provider{BaseURL: "https://api.widgetco.example"}, nil)
 	if err != nil {
 		t.Fatalf("generate resource member: %v", err)
 	}
@@ -442,7 +345,7 @@ func TestAssembleGroup_GeneratedByBinaryVersionOnlyChange_ForcesPatchBump(t *tes
 	t.Cleanup(func() { BinaryVersion = old })
 
 	BinaryVersion = ""
-	resourceMember, _, _, err := GenerateOpenAPIMember("widgetco", "widgetco", serveSpec(t, widgetSpecV1), ModeResource, config.Provider{BaseURL: "https://api.widgetco.example"}, nil)
+	resourceMember, _, _, err := GenerateOpenAPIMember("widgetco", "widgetco", serveSpec(t, widgetSpecV1), config.Provider{BaseURL: "https://api.widgetco.example"}, nil)
 	if err != nil {
 		t.Fatalf("prev resource member: %v", err)
 	}
@@ -455,7 +358,7 @@ func TestAssembleGroup_GeneratedByBinaryVersionOnlyChange_ForcesPatchBump(t *tes
 	}
 
 	BinaryVersion = "1.0.0"
-	nextMember, _, level, err := GenerateOpenAPIMember("widgetco", "widgetco", serveSpec(t, widgetSpecV1), ModeResource, config.Provider{BaseURL: "https://api.widgetco.example"}, resourceMember)
+	nextMember, _, level, err := GenerateOpenAPIMember("widgetco", "widgetco", serveSpec(t, widgetSpecV1), config.Provider{BaseURL: "https://api.widgetco.example"}, resourceMember)
 	if err != nil {
 		t.Fatalf("next resource member: %v", err)
 	}
@@ -480,39 +383,39 @@ func TestAssembleGroup_GeneratedByBinaryVersionOnlyChange_ForcesPatchBump(t *tes
 
 func TestAssembleGroup_OneMemberMajorChange_RealMajorGroupBump(t *testing.T) {
 	execCfg := config.Provider{BaseURL: "https://api.widgetco.example"}
-	prevResource, _, _, err := GenerateOpenAPIMember("widgetco", "widgetco", serveSpec(t, widgetSpecV1), ModeResource, execCfg, nil)
+	prevResource, _, _, err := GenerateOpenAPIMember("widgetco", "widgetco", serveSpec(t, widgetSpecV1), execCfg, nil)
 	if err != nil {
 		t.Fatalf("prev resource member: %v", err)
 	}
-	prevDS, _, _, err := GenerateOpenAPIMember("widgetco_ds", "widgetco_ds", serveSpec(t, widgetSpecV1), ModeDataSource, execCfg, nil)
+	prevSecond, _, _, err := GenerateOpenAPIMember("widgetco_v2", "widgetco", serveSpec(t, gadgetSpec), execCfg, nil)
 	if err != nil {
-		t.Fatalf("prev data-source member: %v", err)
+		t.Fatalf("prev second member: %v", err)
 	}
-	prevGroup, err := AssembleGroup("widgetco", nil, map[string]*MemberSnapshot{"widgetco": prevResource, "widgetco_ds": prevDS}, map[string]ChangeLevel{"widgetco": Minor, "widgetco_ds": Minor}, nil)
+	prevGroup, err := AssembleGroup("widgetco", nil, map[string]*MemberSnapshot{"widgetco": prevResource, "widgetco_v2": prevSecond}, map[string]ChangeLevel{"widgetco": Minor, "widgetco_v2": Minor}, nil)
 	if err != nil {
 		t.Fatalf("AssembleGroup (prev): %v", err)
 	}
 
-	// Only the resource member breaks; the data-source member is
+	// Only the resource member breaks; the second member is
 	// unchanged (NoChange level) -- the GROUP's own real version must
 	// still bump Major, since AssembleGroup takes the max across every
 	// member, not an average or a per-member vote.
-	nextResource, _, resourceLevel, err := GenerateOpenAPIMember("widgetco", "widgetco", serveSpec(t, widgetSpecV3RemovesRequiredField), ModeResource, execCfg, prevResource)
+	nextResource, _, resourceLevel, err := GenerateOpenAPIMember("widgetco", "widgetco", serveSpec(t, widgetSpecV3RemovesRequiredField), execCfg, prevResource)
 	if err != nil {
 		t.Fatalf("next resource member: %v", err)
 	}
-	nextDS, _, dsLevel, err := GenerateOpenAPIMember("widgetco_ds", "widgetco_ds", serveSpec(t, widgetSpecV1), ModeDataSource, execCfg, prevDS)
+	nextSecond, _, secondLevel, err := GenerateOpenAPIMember("widgetco_v2", "widgetco", serveSpec(t, gadgetSpec), execCfg, prevSecond)
 	if err != nil {
-		t.Fatalf("next data-source member: %v", err)
+		t.Fatalf("next second member: %v", err)
 	}
 	if resourceLevel != Major {
 		t.Fatalf("resource member level = %s, want major (test setup)", resourceLevel)
 	}
-	if dsLevel != NoChange {
-		t.Fatalf("data-source member level = %s, want none (test setup)", dsLevel)
+	if secondLevel != NoChange {
+		t.Fatalf("second member level = %s, want none (test setup)", secondLevel)
 	}
 
-	nextGroup, err := AssembleGroup("widgetco", prevGroup, map[string]*MemberSnapshot{"widgetco": nextResource, "widgetco_ds": nextDS}, map[string]ChangeLevel{"widgetco": resourceLevel, "widgetco_ds": dsLevel}, nil)
+	nextGroup, err := AssembleGroup("widgetco", prevGroup, map[string]*MemberSnapshot{"widgetco": nextResource, "widgetco_v2": nextSecond}, map[string]ChangeLevel{"widgetco": resourceLevel, "widgetco_v2": secondLevel}, nil)
 	if err != nil {
 		t.Fatalf("AssembleGroup (next): %v", err)
 	}
@@ -523,23 +426,23 @@ func TestAssembleGroup_OneMemberMajorChange_RealMajorGroupBump(t *testing.T) {
 
 func TestAssembleGroup_MemberRemoved_RealMajorBumpUnconditional(t *testing.T) {
 	execCfg := config.Provider{BaseURL: "https://api.widgetco.example"}
-	resourceMember, _, _, err := GenerateOpenAPIMember("widgetco", "widgetco", serveSpec(t, widgetSpecV1), ModeResource, execCfg, nil)
+	resourceMember, _, _, err := GenerateOpenAPIMember("widgetco", "widgetco", serveSpec(t, widgetSpecV1), execCfg, nil)
 	if err != nil {
 		t.Fatalf("resource member: %v", err)
 	}
-	dsMember, _, _, err := GenerateOpenAPIMember("widgetco_ds", "widgetco_ds", serveSpec(t, widgetSpecV1), ModeDataSource, execCfg, nil)
+	secondMember, _, _, err := GenerateOpenAPIMember("widgetco_v2", "widgetco", serveSpec(t, gadgetSpec), execCfg, nil)
 	if err != nil {
-		t.Fatalf("data-source member: %v", err)
+		t.Fatalf("second member: %v", err)
 	}
-	prevGroup, err := AssembleGroup("widgetco", nil, map[string]*MemberSnapshot{"widgetco": resourceMember, "widgetco_ds": dsMember}, map[string]ChangeLevel{"widgetco": Minor, "widgetco_ds": Minor}, nil)
+	prevGroup, err := AssembleGroup("widgetco", nil, map[string]*MemberSnapshot{"widgetco": resourceMember, "widgetco_v2": secondMember}, map[string]ChangeLevel{"widgetco": Minor, "widgetco_v2": Minor}, nil)
 	if err != nil {
 		t.Fatalf("AssembleGroup (prev): %v", err)
 	}
 
-	// The next real generation only re-generates "widgetco" -- "widgetco_ds"
+	// The next real generation only re-generates "widgetco" -- "widgetco_v2"
 	// is gone from the group entirely, an unconditional Major regardless
 	// of what its own content used to look like.
-	nextResource, _, resourceLevel, err := GenerateOpenAPIMember("widgetco", "widgetco", serveSpec(t, widgetSpecV1), ModeResource, execCfg, resourceMember)
+	nextResource, _, resourceLevel, err := GenerateOpenAPIMember("widgetco", "widgetco", serveSpec(t, widgetSpecV1), execCfg, resourceMember)
 	if err != nil {
 		t.Fatalf("next resource member: %v", err)
 	}
@@ -554,15 +457,15 @@ func TestAssembleGroup_MemberRemoved_RealMajorBumpUnconditional(t *testing.T) {
 
 func TestSnapshotSaveLoad_GroupContainer_RealRoundTrip(t *testing.T) {
 	execCfg := config.Provider{BaseURL: "https://api.widgetco.example"}
-	resourceMember, _, _, err := GenerateOpenAPIMember("widgetco", "widgetco", serveSpec(t, widgetSpecV1), ModeResource, execCfg, nil)
+	resourceMember, _, _, err := GenerateOpenAPIMember("widgetco", "widgetco", serveSpec(t, widgetSpecV1), execCfg, nil)
 	if err != nil {
 		t.Fatalf("resource member: %v", err)
 	}
-	dsMember, _, _, err := GenerateOpenAPIMember("widgetco_ds", "widgetco_ds", serveSpec(t, widgetSpecV1), ModeDataSource, execCfg, nil)
+	secondMember, _, _, err := GenerateOpenAPIMember("widgetco_v2", "widgetco", serveSpec(t, gadgetSpec), execCfg, nil)
 	if err != nil {
-		t.Fatalf("data-source member: %v", err)
+		t.Fatalf("second member: %v", err)
 	}
-	group, err := AssembleGroup("widgetco", nil, map[string]*MemberSnapshot{"widgetco": resourceMember, "widgetco_ds": dsMember}, map[string]ChangeLevel{"widgetco": Minor, "widgetco_ds": Minor}, nil)
+	group, err := AssembleGroup("widgetco", nil, map[string]*MemberSnapshot{"widgetco": resourceMember, "widgetco_v2": secondMember}, map[string]ChangeLevel{"widgetco": Minor, "widgetco_v2": Minor}, nil)
 	if err != nil {
 		t.Fatalf("AssembleGroup: %v", err)
 	}
@@ -579,21 +482,11 @@ func TestSnapshotSaveLoad_GroupContainer_RealRoundTrip(t *testing.T) {
 		t.Fatalf("round trip mismatch: got %+v, want %+v", loaded, group)
 	}
 
-	resourceMemberLoaded, err := loaded.Member("widgetco")
-	if err != nil {
-		t.Fatalf("Member(widgetco): %v", err)
+	for _, name := range []string{"widgetco", "widgetco_v2"} {
+		if _, err := loaded.Member(name); err != nil {
+			t.Errorf("Member(%s): %v", name, err)
+		}
 	}
-	if resourceMemberLoaded.Mode != ModeResource {
-		t.Errorf("reloaded widgetco member Mode = %q, want resource", resourceMemberLoaded.Mode)
-	}
-	dsMemberLoaded, err := loaded.Member("widgetco_ds")
-	if err != nil {
-		t.Fatalf("Member(widgetco_ds): %v", err)
-	}
-	if dsMemberLoaded.Mode != ModeDataSource {
-		t.Errorf("reloaded widgetco_ds member Mode = %q, want data_source", dsMemberLoaded.Mode)
-	}
-
 	if _, err := loaded.Member("no-such-member"); err == nil {
 		t.Fatal("Member(no-such-member) should have failed loud, not returned a zero value")
 	}
@@ -630,7 +523,7 @@ func TestAssembleGroup_GeneratedByBinaryVersionMoves_DoesNotBump(t *testing.T) {
 	t.Cleanup(func() { BinaryVersion = old })
 
 	BinaryVersion = "1.0.6"
-	resourceMember, _, _, err := GenerateOpenAPIMember("widgetco", "widgetco", serveSpec(t, widgetSpecV1), ModeResource, config.Provider{BaseURL: "https://api.widgetco.example"}, nil)
+	resourceMember, _, _, err := GenerateOpenAPIMember("widgetco", "widgetco", serveSpec(t, widgetSpecV1), config.Provider{BaseURL: "https://api.widgetco.example"}, nil)
 	if err != nil {
 		t.Fatalf("prev resource member: %v", err)
 	}
@@ -645,7 +538,7 @@ func TestAssembleGroup_GeneratedByBinaryVersionMoves_DoesNotBump(t *testing.T) {
 	// A newer translator release, nothing else. This is the exact shape
 	// of ubx-schema-azure#17's own 1.0.6 -> 1.0.10 move.
 	BinaryVersion = "1.0.10"
-	nextMember, _, level, err := GenerateOpenAPIMember("widgetco", "widgetco", serveSpec(t, widgetSpecV1), ModeResource, config.Provider{BaseURL: "https://api.widgetco.example"}, resourceMember)
+	nextMember, _, level, err := GenerateOpenAPIMember("widgetco", "widgetco", serveSpec(t, widgetSpecV1), config.Provider{BaseURL: "https://api.widgetco.example"}, resourceMember)
 	if err != nil {
 		t.Fatalf("next resource member: %v", err)
 	}
@@ -681,7 +574,7 @@ func TestAssembleGroup_GeneratedByBinaryVersionMoves_DoesNotBump(t *testing.T) {
 // silent, a regeneration that produced the identical version and opened
 // no PR.
 func TestAssembleGroup_ForceBinaryVersionBump(t *testing.T) {
-	member, _, _, err := GenerateOpenAPIMember("widgetco", "widgetco", serveSpec(t, widgetSpecV1), ModeResource,
+	member, _, _, err := GenerateOpenAPIMember("widgetco", "widgetco", serveSpec(t, widgetSpecV1),
 		config.Provider{BaseURL: "https://api.widgetco.example"}, nil)
 	if err != nil {
 		t.Fatalf("generate resource member: %v", err)
@@ -748,7 +641,7 @@ func TestAssembleGroup_AddressesHaveTheSettings(t *testing.T) {
 		"cloudflare": {"https://api.cloudflare.com/client/v4", "https://api.cloudflare.com/client/v4", "2.0.1"}, // its login has a kind now
 		"somebody":   {"https://api.example.com", "https://api.example.com", "2.0.0"},
 	} {
-		members := map[string]*MemberSnapshot{"m": {SchemaSource: SchemaSourceSmithy, Mode: ModeDataSource, BaseURL: tt.was}}
+		members := map[string]*MemberSnapshot{"m": {SchemaSource: SchemaSourceSmithy, BaseURL: tt.was}}
 		needs, err := needsOf(provider, map[string]*MemberSnapshot{"m": {BaseURL: tt.is}})
 		if err != nil {
 			t.Fatal(err)

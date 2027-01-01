@@ -158,98 +158,6 @@ type Provider struct {
 	// across entries.
 	WireName string `toml:"wire_name"`
 
-	// VersionQualifier is in the names of the data sources that this entry makes
-	// from a Discovery document, between the API and the noun. Google has the same
-	// name in the documents of every version of an API. The names of resources say
-	// their version by themselves, see internal/typename.
-	VersionQualifier string `toml:"version_qualifier"`
-
-	// DataSources restricts this entry to DATA SOURCES ONLY, built from
-	// DiscoverDataSources' own real candidates (resourcemap/smithy/
-	// discoverydoc's own BuildDataSources), never the resource-CRUD
-	// Build path.
-	//
-	// UBI-182's own real, deliberate meaning change, flagged here rather
-	// than silently reinterpreted: before this checkpoint, false/absent
-	// meant "resources only" and a second, sibling [dynamic_providers.
-	// <name>_ds] table (a distinct TOML key, wire_name recovering the
-	// shared identity -- see WireName's own doc comment) was the only
-	// way to get an entry's own data sources at all. Confirmed directly
-	// against every real source's own DiscoverDataSources
-	// (resourcemap.go/datasource.go, smithy/datasource.go, discoverydoc/
-	// datasource.go): each already derives its own "unclaimed" candidate
-	// set independently (a local per-node check, or an in-memory
-	// re-Discover -- never a second live fetch), and dynserver.Server/
-	// smithyserver.Server already carry BOTH Resources and DataSources
-	// fields, already merged into one GetProviderSchema response --
-	// nothing in the wire protocol or the discovery algorithms ever
-	// required two entries. Confirmed live: every real group in this
-	// org's own config split its members into an exact resource/
-	// data-source pair with zero leftover (kubernetes 2/1, github 2/1,
-	// datadog 4/2, google 524/262, azure 604/302) -- real, measured
-	// evidence the split was duplication, not a genuine second concern.
-	//
-	// So: false/absent (for schema_source = openapi/smithy/
-	// discovery_docs) now means "build BOTH resources and data sources
-	// from this one entry's one fetch" -- the new default, replacing
-	// the old resources-only default, since no real live entry today
-	// needs "resources only" as a deliberate restriction (every
-	// resource-mode entry already has, or is being merged with, a real
-	// data-source sibling). true keeps its EXACT prior meaning,
-	// unchanged, needing no migration: AWS's own real 429 Smithy
-	// data-source-only entries (schema_source = "smithy", each with no
-	// resource-mode sibling at all -- AWS's real resource surface comes
-	// from CloudFormation exclusively, a deliberately separate real
-	// mechanism, see cloudformation's own doc comment) still set
-	// data_sources = true and still get exactly what they got before:
-	// data sources only, zero resource-discovery attempted.
-	//
-	// schema_source = "cloudformation" has no data-source concept at
-	// all (confirmed directly: zero BuildDataSources/DataSource
-	// references anywhere in internal/cloudformation) -- validate()
-	// refuses data_sources = true on a CloudFormation entry outright,
-	// at config-load time, the earliest possible point, rather than
-	// silently ignoring it the way "meaningful for smithy only" once
-	// implied every other source would.
-	//
-	// A data-source-mode entry needs no real wire execution at all --
-	// GetProviderSchema is the only RPC `ubx sdk gen` ever calls, and a
-	// data source's own live read (when one is genuinely needed, e.g.
-	// resolver-time in ubx core) is served through the identical
-	// ReadResource RPC a resource already uses, not a separate
-	// ReadDataSource call -- so target_prefix/auth are never required
-	// here even for a Smithy-sourced entry whose protocol would
-	// otherwise demand them for real resource execution.
-	DataSources bool `toml:"data_sources"`
-
-	// DataSourceNamespace is an optional override for the namespace
-	// segment a data-source-mode entry's own wire type derives from
-	// (dataSourceWireType's own doc comment, internal/smithy/
-	// builddatasource.go) -- absent means "use the candidate's own real,
-	// discovered Namespace unchanged," the overwhelming common case.
-	//
-	// Real, live-confirmed need this exists for (this session's own
-	// full 429-service AWS sweep): a handful of real, permanently
-	// distinct AWS services genuinely share the identical real Smithy
-	// EndpointPrefix/ArnNamespace by design -- OpenSearch's own real
-	// namespace is "es", the same one Elasticsearch Service (its real
-	// predecessor) already uses; EventBridge's is "events", shared with
-	// CloudWatch Events (its own real prior name); similarly Neptune/
-	// DocumentDB both share "rds" with RDS itself. This is not a
-	// derivation bug -- CFN resources never hit it because a CFN
-	// resource's own type key already encodes its distinct CFN
-	// namespace (AWS::OpenSearchService::Domain vs.
-	// AWS::Elasticsearch::Domain), but Smithy's coarser, billing-shaped
-	// namespace concept genuinely conflates them for two SEPARATE real
-	// services' own data-source candidates, a real, confirmed 89-wire-
-	// type collision found live via mergeDynamicProviderGroupMembers'
-	// own fail-loud check (cli/sdk.go, ubiquex) refusing to silently
-	// pick a winner. Set only on the entries in each colliding real pair
-	// whose own service slug should win the disambiguation (e.g.
-	// "opensearch" instead of the shared "es") -- the OTHER member of
-	// the pair is left unset, keeping its own plain, correct namespace.
-	DataSourceNamespace string `toml:"data_source_namespace"`
-
 	// Retry/Timeouts/Resources are UBI-158 Phase 3's own execution-
 	// semantics config -- see execution.go's own doc comment. All
 	// optional: an absent [retry]/[timeouts] table, or an absent
@@ -271,8 +179,8 @@ type Provider struct {
 	// per-operation file) -- kin-openapi's own Load silently loads every
 	// operation as empty rather than erroring, so this can't be detected
 	// generically after the fact; a provider whose own spec is shaped
-	// this way has to say so, deliberately, the same way TargetPrefix or
-	// VersionQualifier are real, declared properties of how a specific
+	// this way has to say so, deliberately, the same way TargetPrefix
+	// is a real, declared property of how a specific
 	// provider's own upstream is shaped, never guessed or auto-retried.
 	// internal/openapi.Bundle (a real, existing, DIFFERENT mechanism,
 	// deliberately NOT reused here) only ever rewrites already-resolved,
@@ -284,7 +192,7 @@ type Provider struct {
 	// Deliberately a per-provider config flag, not a CLI argument and
 	// not an automatic retry whenever Load fails: this is a real,
 	// permanent property of how THIS provider's own spec is shaped, the
-	// same reasoning WireName/VersionQualifier/TargetPrefix already
+	// same reasoning WireName/TargetPrefix already
 	// establish for their own respective real, provider-shaped
 	// properties -- something an operator diagnoses once, not something
 	// remembered at every invocation. It also means Node.js (needed to
@@ -295,8 +203,7 @@ type Provider struct {
 	// the environment.
 	//
 	// Only meaningful for schema_source = "openapi"; validate() refuses
-	// it outright for any other schema_source, the same way data_sources
-	// is refused for cloudformation.
+	// it outright for any other schema_source.
 	RedoclyBundle bool `toml:"redocly_bundle"`
 
 	// NamespaceFromTags derives this entry's own real per-resource
@@ -309,7 +216,7 @@ type Provider struct {
 	// mechanically broken without this -- ir.ServiceAndLocalNameForType
 	// (ubiquex) falls back to a plain first-token mechanical split of
 	// the wire type when no real namespace is supplied, which fragments
-	// DigitalOcean's real ~195 resource/data-source types into roughly
+	// DigitalOcean's types into roughly
 	// 55 near-single-resource "services" (e.g. digitalocean_droplet and
 	// digitalocean_droplet_backup landing in two different fabricated
 	// packages). DigitalOcean's own real, public spec carries clean,
@@ -350,9 +257,6 @@ func (p Provider) validate() error {
 	}
 	if p.SchemaSource == SchemaSourceCloudFormation && p.SchemaURL == "" {
 		return fmt.Errorf("dynamic_providers.%s: schema_url is required when schema_source is %q (the real CloudFormation registry zip URL)", p.Name, p.SchemaSource)
-	}
-	if p.SchemaSource == SchemaSourceCloudFormation && p.DataSources {
-		return fmt.Errorf("dynamic_providers.%s: data_sources = true is not valid when schema_source is %q -- CloudFormation has no real data-source concept at all, this entry can only ever serve resources", p.Name, p.SchemaSource)
 	}
 	if p.RedoclyBundle && p.SchemaSource != SchemaSourceOpenAPI {
 		return fmt.Errorf("dynamic_providers.%s: redocly_bundle = true is not valid when schema_source is %q -- only a real openapi source can need Redocly's own bundler", p.Name, p.SchemaSource)

@@ -67,7 +67,7 @@ func cfnMember(t *testing.T, schemas ...string) *MemberSnapshot {
 	if err != nil {
 		t.Fatalf("marshal fixture: %v", err)
 	}
-	return &MemberSnapshot{SchemaSource: SchemaSourceCloudFormation, Mode: ModeResource, RawSpec: raw}
+	return &MemberSnapshot{SchemaSource: SchemaSourceCloudFormation, RawSpec: raw}
 }
 
 func identityOf(t *testing.T, member *MemberSnapshot) map[string][]string {
@@ -207,7 +207,7 @@ const thingSpec = `{"openapi": "3.0.0", "info": {"title": "t", "version": "1"}, 
 // ubx finds a thing by the names that are served, all of the path and in its
 // order, also the one that only the API sets.
 func TestTheIdentityOfAnOpenAPIGroup(t *testing.T) {
-	member, _, level, err := GenerateOpenAPIMember("one", "one", serveSpec(t, thingSpec), ModeResource, config.Provider{BaseURL: "https://api.one.example"}, nil)
+	member, _, level, err := GenerateOpenAPIMember("one", "one", serveSpec(t, thingSpec), config.Provider{BaseURL: "https://api.one.example"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -218,7 +218,7 @@ func TestTheIdentityOfAnOpenAPIGroup(t *testing.T) {
 	if got, want := first.Identity["one_o_thing"], []string{"owner_path", "thing_id"}; !equalStrs(got, want) {
 		t.Fatalf("the identity is %v, want %v", got, want)
 	}
-	types, _, _, err := MergeOpenAPIGroup(first)
+	types, _, err := MergeOpenAPIGroup(first)
 	if err != nil {
 		t.Fatal(err)
 	}
