@@ -174,6 +174,23 @@ func Object(s *openapi3.Schema) *openapi3.Schema {
 	return &openapi3.Schema{Properties: props, Required: slices.Sorted(maps.Keys(required(s)))}
 }
 
+// PropertyNames are the names of the properties of o, sorted, and of two that are
+// one attribute the one that somebody can set first. Azure's Slack channel has an
+// IsValidated that only the server sets, and its Kik channel an isValidated that
+// people do.
+func PropertyNames(o *openapi3.Schema) []string {
+	names, first := slices.Sorted(maps.Keys(o.Properties)), map[string]int{}
+	for j, name := range names {
+		i, had := first[ToSnakeCase(name)]
+		if !had {
+			first[ToSnakeCase(name)] = j
+		} else if p, q := o.Properties[names[i]], o.Properties[name]; (p == nil || ReadOnly(p)) && q != nil && !ReadOnly(q) {
+			names[i], names[j] = name, names[i]
+		}
+	}
+	return names
+}
+
 // both is a schema for what is all of these at the same time. The first one
 // counts. Objects have the properties of all of them, and so have the elements
 // of lists: a later part can say no more of a result than that there is one.

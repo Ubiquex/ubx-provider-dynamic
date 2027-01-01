@@ -36,7 +36,10 @@ const every = ""
 
 // Name is one property.
 type Name struct {
-	Real     string
+	Real string
+	// Also are other names that the API has for it: one kind of thing in a list has
+	// createdAt, and another one created_at. An answer can have either.
+	Also     []string
 	Children Tree
 	// ReadOnly is what only the API sets, and CreateOnly what a change can't
 	// touch. Each is about this property and what is inside it, and not about
@@ -157,13 +160,17 @@ func Of(s *openapi3.Schema, t tftypes.Type, answer bool, about func(*openapi3.Sc
 	for name := range o.Properties {
 		attrs[uschema.ToSnakeCase(name)] = true
 	}
-	for _, name := range slices.Sorted(maps.Keys(o.Properties)) {
+	for _, name := range uschema.PropertyNames(o) {
 		p, attr := o.Properties[name], uschema.ToSnakeCase(name)
 		twice := obj.AttributeTypes[uschema.ShownAs(attr)] != nil && !attrs[uschema.ShownAs(attr)]
 		if twice && answer {
 			attr = uschema.ShownAs(attr)
 		}
-		if at, ok := obj.AttributeTypes[attr]; ok && p.Value != nil && out[attr] == nil {
+		if had := out[attr]; had != nil {
+			had.Also = append(had.Also, name)
+			continue
+		}
+		if at, ok := obj.AttributeTypes[attr]; ok && p.Value != nil {
 			out[attr] = &Name{Real: name, Required: slices.Contains(o.Required, name), Children: Of(p.Value, at, answer, about)}
 			about(p, out[attr])
 			if twice {
@@ -327,7 +334,13 @@ func ToAttributes(v any, names Tree) any {
 	case map[string]any:
 		out := make(map[string]any, len(t))
 		for attr, n := range names.For(t) {
-			if val, ok := t[n.Real]; ok && !n.Masked {
+			val, ok := t[n.Real]
+			for _, also := range n.Also {
+				if val == nil && t[also] != nil {
+					val, ok = t[also], true
+				}
+			}
+			if ok && !n.Masked {
 				out[attr] = ToAttributes(val, n.Children)
 				if is := n.key(out[attr]); is != nil {
 					out[strings.TrimSuffix(attr, uschema.ShownAs(""))] = is

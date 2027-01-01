@@ -20,7 +20,6 @@ package schema
 
 import (
 	"fmt"
-	"maps"
 	"slices"
 	"strings"
 
@@ -241,7 +240,7 @@ func (t *Translator) object(s *openapi3.Schema) *openapi3.Schema {
 }
 
 // properties translates every property of o, which is s as one object, sorted
-// by name. The Properties of OpenAPI are a Go map, which has no order.
+// by name (PropertyNames). The Properties of OpenAPI are a Go map, which has no order.
 //
 // It answers with false if s is inside itself, or too deep. The guard goes by s,
 // which is the same for every use of a definition, and not by o, which is new
@@ -256,10 +255,15 @@ func (t *Translator) properties(s, o *openapi3.Schema, path string) ([]*tfprotov
 	}
 
 	attrs := make([]*tfprotov6.SchemaAttribute, 0, len(o.Properties))
-	for _, name := range slices.Sorted(maps.Keys(o.Properties)) {
-		p := o.Properties[name]
+	for _, name := range PropertyNames(o) {
+		p, attr := o.Properties[name], ToSnakeCase(name)
+		if slices.ContainsFunc(attrs, func(a *tfprotov6.SchemaAttribute) bool { return a.Name == attr }) {
+			// createdAt of one branch and created_at of another. A schema with a name
+			// twice is an error, and names.Of knows both names.
+			continue
+		}
 		policy := fieldPolicy{required: slices.Contains(o.Required, name), readOnly: p != nil && ReadOnly(p)}
-		attrs = append(attrs, t.BuildAttribute(ToSnakeCase(name), p, policy, path+"."+name))
+		attrs = append(attrs, t.BuildAttribute(attr, p, policy, path+"."+name))
 	}
 	return attrs, true
 }
