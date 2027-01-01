@@ -83,6 +83,7 @@ func ReadDiscovery(raw []byte) (*Spec, error) {
 				}
 			}
 			s.together(text(doc["name"]), name, ops)
+			s.guards(ops)
 			walk(r["resources"], ops)
 		}
 	}
@@ -505,6 +506,13 @@ func blank(path string) string {
 // names that read has for them.
 func (s *Standin) googleInput(read string, e extent) (Input, error) {
 	r := s.spec.resourceAt(read)
+	if s.spec.guardOf(read) != nil {
+		in := Input{Path: map[string]string{}, Made: true}
+		for _, name := range inBraces.FindAllString(read, -1) {
+			in.Path[strings.Trim(name, "{}")] = "example"
+		}
+		return in, nil
+	}
 	if r == nil {
 		return Input{}, fmt.Errorf("the document has nothing that is created and read at %s", read)
 	}
@@ -624,6 +632,9 @@ func (s *Standin) serveGoogle(header http.Header, req *http.Request, raw []byte,
 			return s.goesGoogle(w, e)
 		}
 	}
+	if g, o := s.spec.guardAt(req.Method, req.URL.Path); g != nil {
+		return s.servePolicy(req, raw, e, g, o)
+	}
 	r, values := s.spec.find(req.URL.EscapedPath())
 	if r == nil {
 		return refuse(404, Path, "the API has no such path")
@@ -655,6 +666,9 @@ func (s *Standin) serveGoogle(header http.Header, req *http.Request, raw []byte,
 		return had.answer
 	}
 
+	if g := s.spec.guarded[o]; g != nil {
+		return s.servePolicy(req, raw, e, g, o)
+	}
 	of := s.spec.of[o]
 	if of == nil {
 		return refuse(501, Other, "this stand-in has no %s %s, which is no way to make, read, change or delete a thing", req.Method, r.template)

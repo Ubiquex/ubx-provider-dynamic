@@ -25,9 +25,10 @@ func (s *Standin) Deny(d Deny) {
 
 // Writes says of a request whether it is one that makes, changes or deletes
 // something. The API of AWS takes a POST for its reads too, and has the action
-// behind the path.
+// behind the path, and some of Google's policies are read with a POST.
 func (e Exchange) Writes() bool {
-	return e.Method != "GET" && !strings.HasSuffix(e.Path, " GetResource") && !strings.HasSuffix(e.Path, " GetResourceRequestStatus")
+	path, _, _ := strings.Cut(e.Path, "?")
+	return e.Method != "GET" && !strings.HasSuffix(path, "getIamPolicy") && !strings.HasSuffix(e.Path, " GetResource") && !strings.HasSuffix(e.Path, " GetResourceRequestStatus")
 }
 
 // denies refuses a request if it is to be refused.

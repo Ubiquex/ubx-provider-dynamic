@@ -71,6 +71,7 @@ var Reasons = map[standin.Reason]string{
 	Apart:            "no single request of the API can say all of the changes, and ubx refuses them with nothing sent",
 	Accepted:         "a change that the API can't make isn't refused",
 	Told:             "the state has what kubectl apply wrote into its annotation, with the data of a Secret in it",
+	Disturbed:        "something else in a policy isn't as it was after a member was put in and taken out",
 	Kept:             "the API takes a request to take a value out and still shows it, and the provider says that nothing happened",
 	NothingToChange:  "the API has an operation to change it, and nothing in it that ubx could change: it takes nothing that it shows, or wants something that nobody knows",
 }
@@ -91,6 +92,7 @@ const (
 	NoChange        standin.Reason = "no_change"
 	NothingToChange standin.Reason = "nothing_to_change"
 	Told            standin.Reason = "told"
+	Disturbed       standin.Reason = "disturbed"
 	Kept            standin.Reason = "kept"
 	unclear         standin.Reason = "unclear"
 )
@@ -254,6 +256,9 @@ func (r *round) run() Result {
 	}
 	r.in, r.elsewhere = in, !in.Made
 	r.api.Adopting(in.Param)
+	if g, ok := r.api.(guarding); ok && g.Guarded(r.def.readAt) {
+		return r.member(g)
+	}
 	null := tftypes.NewValue(r.schema.object, nil)
 
 	written, stopped := r.write(in)
@@ -626,7 +631,7 @@ func (r *round) remove(state tftypes.Value) (stopped bool) {
 
 func writes(log []standin.Exchange) (n int) {
 	for _, e := range log {
-		if e.Method != "GET" {
+		if e.Writes() {
 			n++
 		}
 	}

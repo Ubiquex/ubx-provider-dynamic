@@ -37,7 +37,9 @@ type Spec struct {
 	bare      bool
 	resources map[*route]*resource
 	of        map[*operation]*resource
-	spots     sync.Map // what oneByOne found, by operation
+	// guarded has the two methods of each policy. See policy.go.
+	guarded map[*operation]*guard
+	spots   sync.Map // what oneByOne found, by operation
 }
 
 // route is one path of the spec with its operations.

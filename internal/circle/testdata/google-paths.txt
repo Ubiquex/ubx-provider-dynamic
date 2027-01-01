@@ -1,4 +1,4 @@
-# google after v3.0.0: 2239 paths can be read and deleted. 1656 have a type that is offered, and these 583 don't.
+# google after v3.0.0: 2675 paths can be read and deleted. 2091 have a type that is offered, and these 584 don't.
 # path, member, the name of the type if it has one, and why. go test ./internal/circle -run Paths -update writes this file.
 /androidenterprise/v1/enterprises/{enterprise_id}/users/{user_id}/devices/{device_id}/installs/{install_id}	google_androidenterprise		nothing in the spec creates it
 /androidenterprise/v1/enterprises/{enterprise_id}/users/{user_id}/devices/{device_id}/managedConfigurationsForDevice/{managed_configuration_for_device_id}	google_androidenterprise		nothing in the spec creates it
@@ -575,6 +575,7 @@
 /v2/{v2_id}/{v2_id2}/locations/{location}/buckets/{bucket_id}	google_logging		it is google_logging_bucket, and ubx uses its other address
 /v2/{v2_id}/{v2_id2}/locations/{location}/buckets/{bucket_id}/links/{link_id}	google_logging		it is google_logging_bucket_link, and ubx uses its other address
 /v2/{v2_id}/{v2_id2}/locations/{location}/buckets/{bucket_id}/views/{view_id}	google_logging		it is google_logging_bucket_view, and ubx uses its other address
+/v2/{v2_id}/{v2_id2}/locations/{location}/buckets/{bucket_id}/views/{view_id}:getIamPolicy	google_logging		the thing is google_logging_bucket_view, and ubx uses its other address
 /v2/{v2_id}/{v2_id2}/sinks/{sink_id}	google_logging		it is google_logging_sink, and ubx uses its other address
 /v2alpha1/projects/{project}/locations/{location}/operations/{operation_id}	google_tpu_v2alpha1		nothing in the spec creates it
 /v2beta/folders/{folder}/locations/{location}/operations/{operation_id}	google_osconfig_v2beta		nothing in the spec creates it
