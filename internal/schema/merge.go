@@ -8,7 +8,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
 
-// MergeResourceAttributes combines a resource's independently-translated
+// Merge combines a resource's independently-translated
 // create-request and read-response attribute sets into the single,
 // consistent attribute list a tfplugin resource schema needs -- the
 // resource-level optionality decision Translator itself deliberately
@@ -91,12 +91,8 @@ import (
 // DigitalOcean's own create/read pairs are already mostly asymmetric, so
 // they were already covered by the second bug's own fix and are
 // unaffected by removing this gate.
-func MergeResourceAttributes(create, read []*tfprotov6.SchemaAttribute) []*tfprotov6.SchemaAttribute {
-	return (&Translator{}).Merge(create, read)
-}
-
-// Merge is MergeResourceAttributes for what this translator made of the request.
-// It can say what the API shows under a name of its own (ShownAs).
+//
+// What the API shows in another shape than it takes gets a name of its own (ShownAs).
 func (t *Translator) Merge(create, read []*tfprotov6.SchemaAttribute) []*tfprotov6.SchemaAttribute {
 	createByName := map[string]*tfprotov6.SchemaAttribute{}
 	for _, a := range create {

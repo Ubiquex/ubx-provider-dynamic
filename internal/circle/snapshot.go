@@ -192,7 +192,7 @@ func declare(manifest []byte, hosts ...string) ([]byte, error) {
 func (s *Snapshot) define() error {
 	for name, m := range s.snap.Members {
 		if m.SchemaSource == snapshot.SchemaSourceCloudFormation {
-			types, err := snapshot.MergeCloudFormationGroup(s.snap.SubsetBySource(snapshot.SchemaSourceCloudFormation))
+			types, err := snapshot.MergeCloudFormationGroup(s.snap)
 			if err != nil {
 				return err
 			}

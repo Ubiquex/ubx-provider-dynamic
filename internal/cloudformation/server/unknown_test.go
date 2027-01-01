@@ -106,7 +106,7 @@ func TestBuildPatch_UnknownComputed_OmittedNotRefused(t *testing.T) {
 // buildPatch detects "unset this attribute" as a planned null against a
 // non-null prior, and it can only see that because the key is present in
 // the map with a nil value. Skipping nulls alongside unknowns in
-// objectAsMap, which is what smithy and dynserver correctly do for
+// objectAsMap, which is what dynserver correctly does for
 // request bodies, would silently stop emitting every remove operation and
 // turn unsetting an attribute into a no-op. Nothing else covers this, and
 // it is a quieter failure than the one being fixed.

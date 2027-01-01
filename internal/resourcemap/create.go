@@ -8,7 +8,6 @@ import (
 	"github.com/getkin/kin-openapi/openapi3"
 
 	"github.com/ubiquex/ubx-provider-dynamic/internal/discoverydoc"
-	"github.com/ubiquex/ubx-provider-dynamic/internal/dsfilter"
 	uschema "github.com/ubiquex/ubx-provider-dynamic/internal/schema"
 )
 
@@ -90,9 +89,9 @@ func index(ops []op) operations {
 	return x
 }
 
-// creates finds the operation that makes what read answers with, or says why
-// one that looks like it isn't.
-func (x operations) creates(read op, noun string) (create *op, refused string, why dsfilter.Reason) {
+// creates finds the operation that makes what read answers with, or the name of one
+// that says it does and doesn't.
+func (x operations) creates(read op, noun string) (create *op, refused string) {
 	ref, shown := ResponseSchema(read.sub)
 	first := func(in []op, ok func(op) bool) bool {
 		for _, o := range in {
@@ -123,14 +122,14 @@ func (x operations) creates(read op, noun string) (create *op, refused string, w
 	}
 	any := func(op) bool { return true }
 	says := func(o op) bool {
-		if !dsfilter.MatchesCreateVerb(o.sub.OperationID) {
+		if !saysItMakes(o.sub.OperationID) {
 			return false
 		}
-		reason, out := dsfilter.Excluded(dsfilter.Candidate{Noun: noun, Path: read.path, OperationName: o.sub.OperationID, ResponseTypeName: ref})
-		if out && refused == "" {
-			refused, why = o.sub.OperationID, reason
+		if isKept(noun) && !strings.Contains(strings.ToLower(ref), "operation") {
+			return true
 		}
-		return !out
+		refused = cmp.Or(refused, o.sub.OperationID)
+		return false
 	}
 	self := place(read.path)
 	collection, _ := split(self)
@@ -162,9 +161,9 @@ func (x operations) creates(read op, noun string) (create *op, refused string, w
 		}), any)
 	}
 	if create != nil {
-		refused, why = "", ""
+		refused = ""
 	}
-	return create, refused, why
+	return create, refused
 }
 
 // said is the create of a document of Google, which has it where it belongs: a

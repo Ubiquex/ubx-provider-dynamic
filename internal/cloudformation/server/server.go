@@ -1,10 +1,7 @@
 // Package server is a real tfprotov6.ProviderServer for
 // schema_source = "cloudformation" resources -- execution via AWS Cloud
-// Control API (internal/cloudformation/ccapi), mirroring
-// internal/smithy/server's own identical real precedent (a genuinely
-// different execution model gets its own small server, not shoehorned
-// into dynserver.Server's REST-path-shaped CRUD -- see that package's
-// own doc comment for the full rationale, which applies here unchanged).
+// Control API (internal/cloudformation/ccapi). It works in another way than the
+// REST paths of dynserver.Server, so it has a server of its own.
 //
 // There is no field-level drift or normalize policy for these resources
 // (internal/dynserver/policy.go).
@@ -87,7 +84,7 @@ func diagError(summary, detail string) []*tfprotov6.Diagnostic {
 	return []*tfprotov6.Diagnostic{{Severity: tfprotov6.DiagnosticSeverityError, Summary: summary, Detail: detail}}
 }
 
-// classifyError mirrors dynserver's and smithy/server's own identical
+// classifyError mirrors dynserver's own identical
 // real classifyRESTError/classifyError -- restated here (the identical
 // restexec error type regardless of which real wire protocol produced
 // it) rather than importing an unexported helper across a package
@@ -242,7 +239,7 @@ func (s *Server) ReadResource(ctx context.Context, req *tfprotov6.ReadResourceRe
 
 // readFromAPI performs a real GetResource call and decodes its real
 // Properties JSON into a tftypes.Value shaped by rt's own real
-// ObjectType -- mirrors dynserver's and smithy/server's own identical
+// ObjectType -- mirrors dynserver's own identical
 // real (nil,nil,nil)/(nil,diags,nil)/(nil,nil,err) contract.
 //
 // had is what the resource was known to have, for what AWS never shows.
@@ -526,7 +523,7 @@ func (s *Server) applyDestroy(ctx context.Context, rt *cloudformation.BuiltResou
 // complete (confirmed against the real botocore docs: "may be available
 // before the resource operation has reached SUCCESS"), so a real read
 // afterward, not the progress event's own body, is this package's real
-// source of truth, mirroring dynserver's and smithy/server's own
+// source of truth, mirroring dynserver's own
 // identical real "read after write" discipline.
 func (s *Server) finalizeAfterWrite(ctx context.Context, api *ccapi.Client, rt *cloudformation.BuiltResource, pe *ccapi.ProgressEvent, region string, prior, planned tftypes.Value) (tftypes.Value, []*tfprotov6.Diagnostic, error) {
 	if pe == nil || pe.RequestToken == "" {

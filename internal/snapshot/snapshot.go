@@ -88,7 +88,6 @@ type SchemaSource string
 const (
 	SchemaSourceOpenAPI        SchemaSource = "openapi"
 	SchemaSourceCloudFormation SchemaSource = "cloudformation"
-	SchemaSourceSmithy         SchemaSource = "smithy"
 	SchemaSourceDiscoveryDoc   SchemaSource = "discovery_docs"
 )
 
@@ -114,19 +113,13 @@ type MemberSnapshot struct {
 	Timeouts  config.TimeoutsConfig            `json:"timeouts"`
 	Resources map[string]config.ResourceConfig `json:"resources,omitempty"`
 
-	// WireName/TargetPrefix are the per-source generation/re-translation inputs that were
-	// config.Provider fields with no home on a frozen artifact before
-	// UBI-182 -- necessary once [providers.<name>] is a member's only
-	// config: Load<Source>Member has no live [dynamic_providers.<name>]
-	// table left to read these from otherwise. Empty for whichever
-	// source doesn't need a given one -- omitempty
-	// keeps a member's own real JSON free of fields it has no use for.
-	WireName     string `json:"wire_name,omitempty"`
-	TargetPrefix string `json:"target_prefix,omitempty"`
+	// WireName is what the names of the types start with, if that isn't the name
+	// of the member.
+	WireName string `json:"wire_name,omitempty"`
 
 	// NamespaceFromTags carries config.Provider.NamespaceFromTags
 	// through to the frozen artifact -- see that field's own doc
-	// comment (UBI-222). namespacesForSource (mergegroup.go) reads this
+	// comment (UBI-222). Namespaces (mergegroup.go) reads this
 	// per member, not a live config table, since a pinned resolution has
 	// no live [dynamic_providers.<name>] table left to consult.
 	NamespaceFromTags bool `json:"namespace_from_tags,omitempty"`
@@ -146,7 +139,7 @@ type MemberSnapshot struct {
 	// fine while that table stayed live, but UBI-182 Stage E collapsed
 	// every migrated provider's own table down to a bare source/version
 	// pin, taking the URL with it. Four real hash-watch.yml workflows
-	// (datadog, azure, google, aws's own Smithy portion) depended on that
+	// (datadog, azure, google, aws) depended on that
 	// now-gone table to know what to re-fetch for drift detection, and
 	// silently broke -- confirmed live, failed on 2026-08-27 with a red X
 	// nobody saw. Recording SchemaURL here, at the one place it is
@@ -269,9 +262,8 @@ type Snapshot struct {
 	//
 	// Confirmed live, not assumed, why SchemaFormat alone cannot answer
 	// which binary can serve a snapshot (the original reason this field
-	// exists at all, unchanged by the rename):
-	// AWS's own real mixed-source
-	// group needed internal/mixedserver (a real SERVING-time capability)
+	// exists at all, unchanged by the rename): the snapshot of AWS once
+	// needed a server that older binaries didn't have
 	// before it could be served at all, but SchemaFormat never moved for
 	// that fix -- a snapshot generated the day before vs. the day after
 	// that fix both declare the identical SchemaFormat, yet only one can

@@ -1,17 +1,7 @@
-// Codec support -- UBI-158 Phase 4 Checkpoint 2's own real, additive
-// extension point. Do/doOnce (restexec.go) are untouched by this file: every
-// Phase 1-3 OpenAPI-sourced provider keeps using them exactly as before.
-// DoWithCodec is their protocol-generic sibling, needed because a
-// Smithy-sourced resource's real wire protocol (restXml/awsJson1_x/
-// awsQuery/ec2Query -- see internal/smithy/wireexec) is not always "JSON
-// body in, JSON body out" the way Do hardcodes: some encode the whole
-// request as XML, some skip a URL path entirely (a fixed POST to "/" with
-// an operation name carried in a header or form field instead), some decode
-// an XML response. What every real protocol genuinely shares -- and what
-// this file exists to keep from being reimplemented per protocol -- is
-// retry/backoff (RetryPolicy, unchanged), Authenticator application, and
-// APIError/statusCode classification (IsTerminal/IsNotFound, unchanged):
-// only the wire encoding/decoding step itself varies.
+// DoWithCodec is Do for an API that isn't "JSON in, JSON out at a path". Cloud
+// Control is one: each request is a POST to "/", and a header names the operation.
+// The caller writes the request and reads the answer. Repeating, the login and what
+// counts as an error are the same as in Do.
 package restexec
 
 import (
@@ -34,9 +24,7 @@ type RequestBuilder func(ctx context.Context) (*http.Request, error)
 // this) HTTP response body into the same generic Go value shape
 // encoding/json.Unmarshal-into-any produces (string/float64/bool/
 // map[string]any/[]any/nil) -- internal/wire.FromJSON's own real input
-// shape, so a Smithy-sourced resource's XML/JSON-RPC/Query response decodes
-// through the exact same wire.go code Phase 1's OpenAPI resources already
-// use, regardless of which real wire protocol produced it.
+// shape.
 type ResponseDecoder func(statusCode int, raw []byte, header http.Header) (any, error)
 
 // DoWithCodec is Do's own protocol-generic counterpart, sharing this

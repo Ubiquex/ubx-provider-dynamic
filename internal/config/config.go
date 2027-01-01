@@ -38,7 +38,7 @@ import (
 
 // SchemaSourceType is schema_source's declared value -- which tier this
 // provider's schema is derived from. SchemaSourceOpenAPI (Phase 1),
-// SchemaSourceSmithy (Phase 4), SchemaSourceDiscoveryDoc, and
+// SchemaSourceDiscoveryDoc, and
 // SchemaSourceCloudFormation (this checkpoint) have real implementations;
 // SchemaSourceInline is named so a config referencing it fails with a
 // clear "not yet implemented" error rather than an unrecognized-value one.
@@ -53,7 +53,7 @@ import (
 // the EXECUTION mechanism (Cloud Control API), not the SCHEMA source
 // (the separate CloudFormation resource-provider schema registry) --
 // inconsistent with every other real value here, which all name schema
-// sources (openapi/smithy/discovery_docs), never execution mechanisms.
+// sources (openapi/discovery_docs), never execution mechanisms.
 // Renamed to "cloudformation" (the schema registry's own real name) for
 // that consistency; execution goes through Cloud Control API regardless
 // of what the schema-source value is called (internal/cloudformation/ccapi).
@@ -61,7 +61,6 @@ type SchemaSourceType string
 
 const (
 	SchemaSourceOpenAPI        SchemaSourceType = "openapi"
-	SchemaSourceSmithy         SchemaSourceType = "smithy"
 	SchemaSourceInline         SchemaSourceType = "inline"
 	SchemaSourceCloudFormation SchemaSourceType = "cloudformation"
 	SchemaSourceDiscoveryDoc   SchemaSourceType = "discovery_docs"
@@ -102,31 +101,6 @@ type Provider struct {
 	SchemaURL    string           `toml:"schema_url"`
 	BaseURL      string           `toml:"base_url"`
 	Auth         Auth             `toml:"auth"`
-
-	// TargetPrefix is UBI-158 Phase 4 Checkpoint 2's own real, confirmed
-	// finding: AWS's own published Smithy models (schema_source = "smithy")
-	// carry NO field at all for the awsJson1_0/awsJson1_1 wire protocols'
-	// own real X-Amz-Target header prefix -- confirmed directly this
-	// session by diffing real aws-cli --debug request traces against the
-	// real, same-session-fetched Smithy model files for three structurally
-	// different services: SQS's real target prefix is "AmazonSQS" (a real
-	// "Amazon"+sdkId shape), DynamoDB's is "DynamoDB_20120810" (service
-	// name + real API version, NOT the same shape at all), neither of which
-	// appears anywhere in either service's own model JSON. Guessing this
-	// (e.g. always "Amazon"+sdkId) would silently misfire against
-	// DynamoDB-shaped services -- AWS's own UnknownOperationException is
-	// the real, loud failure a wrong guess would produce, but this
-	// provider does not guess at all: TargetPrefix is required, explicit
-	// config for any Smithy-sourced provider whose model resolves to
-	// awsJson1_0/awsJson1_1 (validated once the model is loaded and its
-	// real protocol is known -- see smithy.Build's own caller in main.go --
-	// not here, since this table's own validate() runs before any model
-	// fetch). Unused for every other real protocol (restJson1/restXml
-	// derive everything from the model's own smithy.api#http trait;
-	// awsQuery/ec2Query derive their own Action/Version framing from the
-	// model's own operation name and service Version field, both real,
-	// present fields).
-	TargetPrefix string `toml:"target_prefix"`
 
 	// WireName is an optional override for the string baked into every
 	// resource type name this entry produces (resourcemap.Discover's own
@@ -179,9 +153,7 @@ type Provider struct {
 	// per-operation file) -- kin-openapi's own Load silently loads every
 	// operation as empty rather than erroring, so this can't be detected
 	// generically after the fact; a provider whose own spec is shaped
-	// this way has to say so, deliberately, the same way TargetPrefix
-	// is a real, declared property of how a specific
-	// provider's own upstream is shaped, never guessed or auto-retried.
+	// this way has to say so. It is never guessed or auto-retried.
 	// internal/openapi.Bundle (a real, existing, DIFFERENT mechanism,
 	// deliberately NOT reused here) only ever rewrites already-resolved,
 	// standard external $refs kin-openapi's own Load already followed
@@ -192,9 +164,9 @@ type Provider struct {
 	// Deliberately a per-provider config flag, not a CLI argument and
 	// not an automatic retry whenever Load fails: this is a real,
 	// permanent property of how THIS provider's own spec is shaped, the
-	// same reasoning WireName/TargetPrefix already
-	// establish for their own respective real, provider-shaped
-	// properties -- something an operator diagnoses once, not something
+	// same reasoning WireName already
+	// establishes for its own real, provider-shaped
+	// property -- something an operator diagnoses once, not something
 	// remembered at every invocation. It also means Node.js (needed to
 	// run `npx @redocly/cli`) is only ever required for a provider that
 	// explicitly sets this, never attempted for the five other real
@@ -209,7 +181,7 @@ type Provider struct {
 	// NamespaceFromTags derives this entry's own real per-resource
 	// namespace from its spec's own OpenAPI Tag Objects (each
 	// operation's own first real tag), instead of the plain empty map
-	// namespacesForSource (internal/snapshot/mergegroup.go) has always
+	// Namespaces (internal/snapshot/mergegroup.go) has always
 	// returned for every openapi-sourced provider.
 	//
 	// UBI-222: DigitalOcean's real service/namespace grouping is
@@ -222,7 +194,7 @@ type Provider struct {
 	// packages). DigitalOcean's own real, public spec carries clean,
 	// usable operation tags that already match its real product
 	// taxonomy ("Databases", "Block Storage", "BYOIP Prefixes", ...) --
-	// this flag is what makes namespacesForSource actually read them.
+	// this flag is what makes Namespaces actually read them.
 	//
 	// Deliberately opt-in per entry, the same real reasoning
 	// RedoclyBundle already establishes just above: a genuine, permanent
@@ -231,7 +203,7 @@ type Provider struct {
 	// openapi-sourced provider regardless of whether its own tags are
 	// usable. Kubernetes/GitHub/Datadog/Azure -- the four openapi-sourced
 	// providers already published before this flag existed -- never set
-	// it, so namespacesForSource's own prior, empty-map return for their
+	// it, so Namespaces's own prior, empty-map return for their
 	// four real entries is completely unchanged; this flag adds a new
 	// path, it does not alter the existing one.
 	//
@@ -245,14 +217,14 @@ func (p Provider) validate() error {
 		return fmt.Errorf("dynamic_providers.%s: schema_source is required", p.Name)
 	}
 	switch p.SchemaSource {
-	case SchemaSourceOpenAPI, SchemaSourceSmithy, SchemaSourceDiscoveryDoc, SchemaSourceCloudFormation:
+	case SchemaSourceOpenAPI, SchemaSourceDiscoveryDoc, SchemaSourceCloudFormation:
 		// implemented
 	case SchemaSourceInline:
 		return fmt.Errorf("dynamic_providers.%s: schema_source %q is a real UBI-158 tier but not yet implemented", p.Name, p.SchemaSource)
 	default:
-		return fmt.Errorf("dynamic_providers.%s: unrecognized schema_source %q (want one of: openapi, smithy, discovery_docs, cloudformation, inline)", p.Name, p.SchemaSource)
+		return fmt.Errorf("dynamic_providers.%s: unrecognized schema_source %q (want one of: openapi, discovery_docs, cloudformation, inline)", p.Name, p.SchemaSource)
 	}
-	if (p.SchemaSource == SchemaSourceOpenAPI || p.SchemaSource == SchemaSourceSmithy || p.SchemaSource == SchemaSourceDiscoveryDoc) && p.SchemaURL == "" {
+	if (p.SchemaSource == SchemaSourceOpenAPI || p.SchemaSource == SchemaSourceDiscoveryDoc) && p.SchemaURL == "" {
 		return fmt.Errorf("dynamic_providers.%s: schema_url is required when schema_source is %q", p.Name, p.SchemaSource)
 	}
 	if p.SchemaSource == SchemaSourceCloudFormation && p.SchemaURL == "" {

@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"testing"
 
 	"github.com/ubiquex/ubx-provider-dynamic/internal/config"
@@ -114,78 +113,6 @@ func TestGenerateCloudFormationMember_AdditiveChange_RealMinorLevel(t *testing.T
 	}
 	if level != Minor {
 		t.Errorf("real additive change level = %s, want minor", level)
-	}
-}
-
-// ---------------------------------------------------------------------
-// smithy
-// ---------------------------------------------------------------------
-
-// realSQSSmithyModel is a real, previously-fetched SQS Smithy model
-// (internal/smithy/testdata/sqs.json, fetched live from aws/api-models-aws
-// -- the same real fixture internal/smithy's own tests already use), not
-// a synthetic model invented to fit this test.
-func realSQSSmithyModel(t *testing.T) []byte {
-	t.Helper()
-	data, err := os.ReadFile("../smithy/testdata/sqs.json")
-	if err != nil {
-		t.Fatalf("read real SQS Smithy fixture: %v", err)
-	}
-	return data
-}
-
-func serveBytes(t *testing.T, body []byte) string {
-	t.Helper()
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		w.Write(body)
-	}))
-	t.Cleanup(srv.Close)
-	return srv.URL
-}
-
-func TestGenerateSmithyMember_RealSQSFixture_FirstEverMember(t *testing.T) {
-	url := serveBytes(t, realSQSSmithyModel(t))
-	member, _, level, err := GenerateSmithyMember("aws", "aws", url, "AmazonSQS", config.Provider{BaseURL: "https://sqs.us-east-1.amazonaws.com"}, nil)
-	if err != nil {
-		t.Fatalf("GenerateSmithyMember: %v", err)
-	}
-	if level != Minor {
-		t.Errorf("first-ever member level = %s, want minor", level)
-	}
-	if member.SchemaSource != SchemaSourceSmithy {
-		t.Errorf("SchemaSource = %q, want %q", member.SchemaSource, SchemaSourceSmithy)
-	}
-	if member.WireName != "aws" {
-		t.Errorf("WireName = %q, want %q (not stored on generate, or lost)", member.WireName, "aws")
-	}
-	if member.TargetPrefix != "AmazonSQS" {
-		t.Errorf("TargetPrefix = %q, want %q", member.TargetPrefix, "AmazonSQS")
-	}
-
-	resources, err := LoadSmithyMember("aws", member)
-	if err != nil {
-		t.Fatalf("LoadSmithyMember: %v", err)
-	}
-	if len(resources) == 0 {
-		t.Fatal("LoadSmithyMember reconstructed zero resources from a real, resource-shaped SQS model")
-	}
-}
-
-func TestGenerateSmithyMember_WireNameFallsBackToMemberName_WhenEmpty(t *testing.T) {
-	url := serveBytes(t, realSQSSmithyModel(t))
-	member, _, _, err := GenerateSmithyMember("aws", "aws", url, "AmazonSQS", config.Provider{BaseURL: "https://sqs.us-east-1.amazonaws.com"}, nil)
-	if err != nil {
-		t.Fatalf("GenerateSmithyMember: %v", err)
-	}
-	member.WireName = "" // simulate a real member with no explicit override
-
-	resources, err := LoadSmithyMember("aws", member)
-	if err != nil {
-		t.Fatalf("LoadSmithyMember with empty WireName: %v", err)
-	}
-	if len(resources) == 0 {
-		t.Fatal("LoadSmithyMember with empty WireName (fallback to member name) reconstructed zero resources")
 	}
 }
 

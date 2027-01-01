@@ -7,8 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
-
 	"github.com/ubiquex/ubx-provider-dynamic/internal/config"
 )
 
@@ -183,29 +181,20 @@ func TestMergeOpenAPIGroup_ExcludeOnWrongMember_StillFailsLoud(t *testing.T) {
 	}
 }
 
-// TestGroupSchemaSource_MixedSources_RealFailLoud proves a group
-// spanning more than one real SchemaSource (AWS's own real shape: one
-// CloudFormation resource member, many Smithy members)
-// refuses loudly rather than silently merging only one source.
-func TestGroupSchemaSource_MixedSources_RealFailLoud(t *testing.T) {
-	group := &Snapshot{
-		Provider: "aws",
-		Version:  "1.0.0",
-		Members: map[string]*MemberSnapshot{
-			"aws":        {SchemaSource: SchemaSourceCloudFormation},
-			"aws_data_x": {SchemaSource: SchemaSourceSmithy},
-		},
-	}
+// Each source has a server of its own, and a group of two can't be served.
+func TestGroupSchemaSource_TwoSourcesAreRefused(t *testing.T) {
+	group := &Snapshot{Provider: "aws", Members: map[string]*MemberSnapshot{
+		"aws":   {SchemaSource: SchemaSourceCloudFormation},
+		"aws_2": {SchemaSource: SchemaSourceOpenAPI},
+	}}
 	_, err := group.GroupSchemaSource()
-	if err == nil {
-		t.Fatal("expected a real error for a group spanning more than one schema source")
-	}
-	if !errors.Is(err, ErrMixedSchemaSourceGroup) {
-		t.Errorf("error doesn't wrap ErrMixedSchemaSourceGroup: %v", err)
-	}
-
-	if _, _, err := MergeOpenAPIGroup(group); !errors.Is(err, ErrMixedSchemaSourceGroup) {
-		t.Errorf("MergeOpenAPIGroup on a mixed-source group: got %v, want ErrMixedSchemaSourceGroup", err)
+	_, _, merged := MergeOpenAPIGroup(group)
+	_, summed := Summarize(group)
+	_, named := Namespaces(group)
+	for _, err := range []error{err, merged, summed, named} {
+		if err == nil || !strings.Contains(err.Error(), `members of "cloudformation" and of "openapi"`) {
+			t.Errorf("the error is %v", err)
+		}
 	}
 }
 
@@ -263,192 +252,13 @@ func TestSummarize_RealCollisionResolvedByExclude(t *testing.T) {
 	}
 }
 
-// realAWSLikeMixedGroup builds a group shaped exactly like AWS's own
-// real group (repo_name "aws"): one CloudFormation
-// member, one Smithy member -- the only real mixed-
-// source shape among this org's six real providers, confirmed by
-// checking every real group's own member composition directly before
-// building UBI-193's own dispatch layer.
-func realAWSLikeMixedGroup(t *testing.T) *Snapshot {
-	t.Helper()
-	return &Snapshot{
-		Provider: "aws",
-		Version:  "1.0.0",
-		Members: map[string]*MemberSnapshot{
-			"aws":        {SchemaSource: SchemaSourceCloudFormation},
-			"aws_data_x": {SchemaSource: SchemaSourceSmithy},
-			"aws_data_y": {SchemaSource: SchemaSourceSmithy},
-		},
-	}
-}
-
-// TestDistinctSources_RealMixedGroup_ReturnsBothSourcesSorted proves
-// DistinctSources reports every real source present, sorted
-// deterministically -- the dispatch layer's own real entry point for
-// deciding how many per-source sub-servers a real mixed group needs.
-func TestDistinctSources_RealMixedGroup_ReturnsBothSourcesSorted(t *testing.T) {
-	group := realAWSLikeMixedGroup(t)
-	sources := group.DistinctSources()
-	want := []SchemaSource{SchemaSourceCloudFormation, SchemaSourceSmithy}
-	if len(sources) != len(want) {
-		t.Fatalf("DistinctSources = %v, want %v", sources, want)
-	}
-	for i := range want {
-		if sources[i] != want[i] {
-			t.Errorf("DistinctSources[%d] = %q, want %q", i, sources[i], want[i])
-		}
-	}
-}
-
-// TestDistinctSources_RealSingleSourceGroup_ReturnsOne proves a group
-// that ISN'T mixed reports exactly one source, matching
-// GroupSchemaSource's own real success case.
-func TestDistinctSources_RealSingleSourceGroup_ReturnsOne(t *testing.T) {
-	group := realKubernetesLikeGroup(t)
-	sources := group.DistinctSources()
-	if len(sources) != 1 || sources[0] != SchemaSourceOpenAPI {
-		t.Errorf("DistinctSources = %v, want [openapi]", sources)
-	}
-}
-
-// TestSubsetBySource_RealMixedGroup_SplitsCleanly proves SubsetBySource
-// partitions a real mixed group into real single-source subsets, each
-// one accepted by GroupSchemaSource without error -- the exact real
-// precondition every Merge<Source>Group function still requires,
-// unchanged, per UBI-193's own dispatch-layer design (SubsetBySource is
-// called BEFORE handing off to a Merge<Source>Group, never inside one).
-func TestSubsetBySource_RealMixedGroup_SplitsCleanly(t *testing.T) {
-	group := realAWSLikeMixedGroup(t)
-
-	cfnSubset := group.SubsetBySource(SchemaSourceCloudFormation)
-	if len(cfnSubset.Members) != 1 {
-		t.Fatalf("cfn subset has %d members, want 1", len(cfnSubset.Members))
-	}
-	if src, err := cfnSubset.GroupSchemaSource(); err != nil || src != SchemaSourceCloudFormation {
-		t.Errorf("cfn subset GroupSchemaSource = %q, %v, want cloudformation, nil", src, err)
-	}
-
-	smithySubset := group.SubsetBySource(SchemaSourceSmithy)
-	if len(smithySubset.Members) != 2 {
-		t.Fatalf("smithy subset has %d members, want 2", len(smithySubset.Members))
-	}
-	if src, err := smithySubset.GroupSchemaSource(); err != nil || src != SchemaSourceSmithy {
-		t.Errorf("smithy subset GroupSchemaSource = %q, %v, want smithy, nil", src, err)
-	}
-
-	if cfnSubset.Provider != group.Provider || smithySubset.Provider != group.Provider {
-		t.Error("SubsetBySource must preserve the real group's own Provider identity")
-	}
-}
-
-// TestMergeMixedSourceSchemas_RealTwoSourceGroup_MergesCleanly proves
-// two real sources' own contributions merge into one real schema map
-// when their type names don't collide -- the real, common AWS-shaped
-// case (CloudFormation's "aws_*" resource types never share a wire name
-// with Smithy's).
-func TestMergeMixedSourceSchemas_RealTwoSourceGroup_MergesCleanly(t *testing.T) {
-	dest := map[string]*tfprotov6.Schema{}
-	placedBy := map[string]string{}
-
-	cfnContribution := map[string]*tfprotov6.Schema{"aws_s3_bucket": {}}
-	if err := MergeMixedSourceSchemas(dest, placedBy, cfnContribution, "cloudformation", nil); err != nil {
-		t.Fatalf("merge cloudformation contribution: %v", err)
-	}
-
-	smithyContribution := map[string]*tfprotov6.Schema{"aws_sqs_queue": {}}
-	if err := MergeMixedSourceSchemas(dest, placedBy, smithyContribution, "smithy", nil); err != nil {
-		t.Fatalf("merge smithy contribution: %v", err)
-	}
-
-	if len(dest) != 2 {
-		t.Fatalf("merged dest has %d entries, want 2", len(dest))
-	}
-	if placedBy["aws_s3_bucket"] != "cloudformation" {
-		t.Errorf("aws_s3_bucket placedBy = %q, want cloudformation", placedBy["aws_s3_bucket"])
-	}
-	if placedBy["aws_sqs_queue"] != "smithy" {
-		t.Errorf("aws_sqs_queue placedBy = %q, want smithy", placedBy["aws_sqs_queue"])
-	}
-}
-
-// realAWSLikeGeneratedMixedGroup builds a group shaped exactly like
-// AWS's own real group, using REAL generated members (not the plain
-// struct literals realAWSLikeMixedGroup uses, which have empty
-// Resources maps unsuited to Summarize's own real
-// realTypeNamesForSource calls): one real CloudFormation resource
-// member (the same real widget fixture GenerateCloudFormationMember's
-// own tests use) and one real Smithy member (the same
-// real, already-committed SQS fixture GenerateSmithyMember's own tests
-// use).
-func realAWSLikeGeneratedMixedGroup(t *testing.T) *Snapshot {
-	t.Helper()
-	cfnURL := serveCFNZip(t, map[string]string{"aws-widget-thing.json": widgetCFNSchemaV1})
-	cfnMember, _, cfnLevel, err := GenerateCloudFormationMember("aws", cfnURL, config.Provider{BaseURL: "https://cloudcontrolapi.us-east-1.amazonaws.com"}, nil)
-	if err != nil {
-		t.Fatalf("GenerateCloudFormationMember: %v", err)
-	}
-	smithyURL := serveBytes(t, realSQSSmithyModel(t))
-	smithyMember, _, smithyLevel, err := GenerateSmithyMember("aws_data_sqs", "aws", smithyURL, "AmazonSQS", config.Provider{BaseURL: "https://sqs.us-east-1.amazonaws.com"}, nil)
-	if err != nil {
-		t.Fatalf("GenerateSmithyMember: %v", err)
-	}
-	group, err := AssembleGroup("aws", nil,
-		map[string]*MemberSnapshot{"aws": cfnMember, "aws_data_sqs": smithyMember},
-		map[string]ChangeLevel{"aws": cfnLevel, "aws_data_sqs": smithyLevel},
-		nil)
-	if err != nil {
-		t.Fatalf("AssembleGroup: %v", err)
-	}
-	return group
-}
-
-// TestSummarize_RealMixedGroup_CountsAcrossBothSources proves
-// Summarize's own mixed-source path merges real type names across
-// CloudFormation and Smithy the same way buildMixedSourceServer does,
-// returning real, nonzero, collision-checked counts spanning both real
-// sources -- not refusing (ErrMixedSchemaSourceGroup), and not just
-// counting the first source it happens to see.
-func TestSummarize_RealMixedGroup_CountsAcrossBothSources(t *testing.T) {
-	group := realAWSLikeGeneratedMixedGroup(t)
-
-	cfnResources, err := MergeCloudFormationGroup(group.SubsetBySource(SchemaSourceCloudFormation))
-	if err != nil {
-		t.Fatalf("MergeCloudFormationGroup: %v", err)
-	}
-	smithyResources, _, err := MergeSmithyGroup(group.SubsetBySource(SchemaSourceSmithy))
-	if err != nil {
-		t.Fatalf("MergeSmithyGroup: %v", err)
-	}
-
-	resources, err := Summarize(group)
-	if err != nil {
-		t.Fatalf("Summarize: %v", err)
-	}
-	if len(cfnResources) == 0 || len(smithyResources) == 0 || resources != len(cfnResources)+len(smithyResources) {
-		t.Errorf("Summarize says %d, and there are %d and %d", resources, len(cfnResources), len(smithyResources))
-	}
-}
-
-// TestMergeMixedSourceSchemas_RealCollision_FailsLoud proves a type
-// name owned by two real sources fails loud (ErrDuplicateWireType),
-// identically to a same-source collision -- UBI-193's own explicit
-// instruction: "a type owned by two sources should fail loud, same as
-// today."
-// TestNamespaces_SingleSource_UsesFastPath proves Namespaces' own fast
-// path (GroupSchemaSource succeeds, no mixed-source fallback needed)
-// still returns real, non-empty namespaces for an ordinary single-
-// source group -- the shape every real provider except AWS has.
+// Without NamespaceFromTags nothing has a namespace.
 func TestNamespaces_SingleSource_UsesFastPath(t *testing.T) {
 	group := realKubernetesLikeGroup(t)
 	out, err := Namespaces(group)
 	if err != nil {
 		t.Fatalf("Namespaces: %v", err)
 	}
-	// realKubernetesLikeGroup's own members never set
-	// NamespaceFromTags, so openapi's real namespaces stay a real,
-	// honest empty map here (UBI-222's own namespacesFromTags,
-	// unopted-in) -- the real assertion is that the single-source path
-	// runs at all and returns successfully, not ErrMixedSchemaSourceGroup.
 	if out == nil {
 		t.Fatal("expected a real, non-nil map from the single-source path")
 	}
@@ -496,66 +306,22 @@ func TestTagToNamespace(t *testing.T) {
 	}
 }
 
-// TestNamespaces_RealMixedGroup_ComputesBothSources is UBI-199's own
-// real regression test: before this fix, calling Namespaces (formerly
-// inline in cmd/ubx-provider-dynamic's own runDumpNamespacesFromSnapshot)
-// against a real mixed group failed outright with
-// ErrMixedSchemaSourceGroup -- confirmed live against the real,
-// published AWS snapshot before writing this fix, not assumed. Proves
-// both the CloudFormation resource and the Smithy type get a
-// real, non-empty, correctly-attributed namespace, the same real shape
-// buildMixedSourceServer and Summarize already prove for schema
-// content and counts respectively.
-func TestNamespaces_RealMixedGroup_ComputesBothSources(t *testing.T) {
-	group := realAWSLikeGeneratedMixedGroup(t)
-
+// A type of CloudFormation has its service.
+func TestNamespaces_CloudFormation(t *testing.T) {
+	url := serveCFNZip(t, map[string]string{"aws-widget-thing.json": widgetCFNSchemaV1})
+	member, _, level, err := GenerateCloudFormationMember("aws", url, config.Provider{BaseURL: "https://cloudcontrolapi.us-east-1.amazonaws.com"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	group, err := AssembleGroup("aws", nil, map[string]*MemberSnapshot{"aws": member}, map[string]ChangeLevel{"aws": level}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
 	out, err := Namespaces(group)
-	if err != nil {
-		t.Fatalf("Namespaces: %v", err)
+	if err != nil || len(out) != 1 || out["aws_widget_thing"] != "widget" {
+		t.Errorf("the namespaces are %v, %v", out, err)
 	}
-
-	cfnResources, err := MergeCloudFormationGroup(group.SubsetBySource(SchemaSourceCloudFormation))
-	if err != nil {
-		t.Fatalf("MergeCloudFormationGroup: %v", err)
-	}
-	for typeName := range cfnResources {
-		ns, ok := out[typeName]
-		if !ok || ns == "" {
-			t.Errorf("CloudFormation type %q has no real namespace in Namespaces' own output: %q", typeName, ns)
-		}
-	}
-
-	smithyResources, _, err := MergeSmithyGroup(group.SubsetBySource(SchemaSourceSmithy))
-	if err != nil {
-		t.Fatalf("MergeSmithyGroup: %v", err)
-	}
-	for typeName := range smithyResources {
-		ns, ok := out[typeName]
-		if !ok || ns == "" {
-			t.Errorf("Smithy type %q has no real namespace in Namespaces' own output: %q", typeName, ns)
-		}
-	}
-
-	if len(cfnResources) == 0 || len(smithyResources) == 0 {
-		t.Fatalf("expected real, nonzero types on both sides, got cfn=%d smithy=%d", len(cfnResources), len(smithyResources))
-	}
-}
-
-func TestMergeMixedSourceSchemas_RealCollision_FailsLoud(t *testing.T) {
-	dest := map[string]*tfprotov6.Schema{}
-	placedBy := map[string]string{}
-
-	first := map[string]*tfprotov6.Schema{"aws_widget": {}}
-	if err := MergeMixedSourceSchemas(dest, placedBy, first, "cloudformation", nil); err != nil {
-		t.Fatalf("merge first contribution: %v", err)
-	}
-
-	second := map[string]*tfprotov6.Schema{"aws_widget": {}}
-	err := MergeMixedSourceSchemas(dest, placedBy, second, "smithy", nil)
-	if err == nil {
-		t.Fatal("expected a real error for a type name owned by two real sources with no Exclude entry")
-	}
-	if !errors.Is(err, ErrDuplicateWireType) {
-		t.Errorf("error doesn't wrap ErrDuplicateWireType: %v", err)
+	if n, err := Summarize(group); n != 1 || err != nil {
+		t.Errorf("it has %d types, %v", n, err)
 	}
 }

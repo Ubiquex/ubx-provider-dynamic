@@ -40,7 +40,7 @@ import (
 // SHA-256 hash of the body, all present on *http.Request by the time Apply
 // runs. The one real wrinkle (reading req.Body to hash it consumes the
 // reader) is solved via req.GetBody, already populated for every real
-// request restexec.Client/wireexec build (a *bytes.Reader body), confirmed
+// request restexec.Client builds (a *bytes.Reader body), confirmed
 // live in sigv4_test.go's own TestGetBodyIsPopulatedForBytesReaderBody
 // (Phase 2) and re-verified this session against real signed requests
 // (TestSigV4_RealListQueuesAgainstLiveAWS). No interface change was needed.
@@ -363,7 +363,7 @@ func awsSays(err error) error {
 // hashBody computes the real, hex-encoded SHA-256 the signer needs,
 // restoring req.Body afterward via req.GetBody so the actual send still
 // gets the full, unconsumed body -- see this file's own doc comment for why
-// req.GetBody is always populated here (restexec/wireexec always build
+// req.GetBody is always populated here (restexec always builds
 // request bodies from a *bytes.Reader). A nil body (GET/DELETE, or a
 // JSON-RPC/Query request with an empty real payload) hashes to the same
 // well-known real empty-string SHA-256 AWS itself expects.

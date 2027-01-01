@@ -4,22 +4,9 @@
 // -- the real execution mechanism for schema_source = "cloudformation"
 // resources (internal/cloudformation).
 //
-// Real, deliberate choice, not the full generic Smithy wire-execution
-// machinery (internal/smithy/wireexec), flagged here rather than
-// silently reused wholesale: CCAPI's own real, live, checked model
-// (fetched via the same real aws/api-models-aws source this whole
-// project already reads, confirmed live: com.amazonaws.cloudcontrol,
-// protocol aws.protocols#awsJson1_0, real target prefix "CloudApiService"
-// -- confirmed against the real, locally-installed AWS CLI's own
-// botocore service-2.json, not guessed) has exactly 8 real operations,
-// generic across every real resource type (TypeName+Identifier/
-// DesiredState, never a per-resource-type shape the way SQS's own real
-// CreateQueue/DeleteQueue are) -- wireexec's own general Smithy-model-
-// member-binding machinery exists to solve a genuinely harder, more
-// general problem (per-service, per-operation member shapes) this
-// package doesn't have. What IS reused: restexec.Client (SigV4 auth,
-// retry/backoff, the identical real transport every other real wire
-// protocol in this codebase already shares).
+// It has 8 operations, the same for every type, and speaks awsJson1_0. The header
+// X-Amz-Target names the operation. restexec.Client does the login with SigV4 and
+// the repeating, as for all others.
 //
 // How the work goes on is asked with an operation of its own
 // (GetResourceRequestStatus, by the RequestToken of the answer), and not at an
@@ -43,14 +30,8 @@ import (
 	"github.com/ubiquex/ubx-provider-dynamic/internal/wait"
 )
 
-// TargetPrefix is CCAPI's own real, fixed awsJson1_0 target prefix --
-// confirmed live against the real, locally-installed AWS CLI's own
-// botocore cloudcontrol/2021-09-30/service-2.json ("targetPrefix":
-// "CloudApiService"), unlike Smithy's own real per-service TargetPrefix
-// (internal/config.Provider.TargetPrefix's own doc comment), which
-// varies per AWS service and has no single fixed value -- CCAPI is one
-// real, single, fixed service, so this is a real constant, not
-// per-provider config.
+// TargetPrefix is what the header X-Amz-Target starts with, as botocore's
+// cloudcontrol/2021-09-30/service-2.json says.
 const TargetPrefix = "CloudApiService"
 
 // Client performs CCAPI's own real 8 operations against baseURL (a real,
@@ -106,11 +87,7 @@ func isTerminal(status string) bool {
 
 // call performs one real CCAPI JSON-RPC (awsJson1_0) operation --
 // always POST "/", the whole request struct marshaled as the JSON body,
-// a real X-Amz-Target: "CloudApiService.<action>" header, mirroring
-// wireexec.Client.doJSONRPC's own identical real, confirmed-live wire
-// shape (this package's own doc comment explains why that machinery
-// itself isn't reused directly: CCAPI's request shapes are fixed Go
-// structs here, not member names read out of a generic Smithy model).
+// a real X-Amz-Target: "CloudApiService.<action>" header.
 // out receives the decoded response body (json.Unmarshal-compatible
 // pointer); nil means the caller doesn't need the body (DeleteResource's
 // own real, confirmed-live response is an empty ProgressEvent-shaped

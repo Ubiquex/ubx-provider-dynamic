@@ -28,16 +28,12 @@ import (
 	"github.com/ubiquex/ubx-provider-dynamic/internal/discoverydoc"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/dynserver"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/hosts"
-	"github.com/ubiquex/ubx-provider-dynamic/internal/mixedserver"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/openapi"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/resourcemap"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/restexec"
 	uschema "github.com/ubiquex/ubx-provider-dynamic/internal/schema"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/secret"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/settings"
-	"github.com/ubiquex/ubx-provider-dynamic/internal/smithy"
-	smithyserver "github.com/ubiquex/ubx-provider-dynamic/internal/smithy/server"
-	"github.com/ubiquex/ubx-provider-dynamic/internal/smithy/wireexec"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/snapshot"
 )
 
@@ -66,18 +62,14 @@ var dumpSignalsFlag = flag.Bool("dump-signals", false, "print real per-resource 
 // service name, both confirmed live this session). Real, authoritative
 // per-source-type identity, not derived: CloudFormation's own real
 // namespace field (schema_source = "cloudformation", what's actually
-// live in production) and Smithy's own real endpointPrefix trait
-// (schema_source = "smithy") --
-// verified live this session to agree for 178 of 181 real overlapping
-// resources (98.3%), the 3 exceptions being the same real cross-service
-// collisions already found by other means, not a new disagreement.
+// live in production).
 // OpenAPI/Discovery-Doc sourced providers (Azure/GCP/Kubernetes/GitHub/
 // Datadog) never hit this problem at all -- confirmed live, zero true
 // mismatches across all 1,096 real Azure and 1,543 real Google wire
 // types -- so they emit a real, honest empty map, the identical "not
 // needed here" answer dumpSignalsFlag already gives for a genuinely
 // out-of-scope source.
-var dumpNamespacesFlag = flag.Bool("dump-namespaces", false, "print real per-resource-type service-identity data (CloudFormation's own namespace field, Smithy's own endpointPrefix trait) as JSON to stdout, instead of serving a tfplugin6 provider, and exit")
+var dumpNamespacesFlag = flag.Bool("dump-namespaces", false, "print real per-resource-type service-identity data (CloudFormation's own namespace field) as JSON to stdout, instead of serving a tfplugin6 provider, and exit")
 
 // generateSnapshotGroupFlag is a real, plain CLI mode mirroring
 // dumpSignalsFlag's own established shape: fetch every real
@@ -271,99 +263,6 @@ func run() error {
 		wireName = cfg.WireName
 	}
 
-	// UBI-158 Phase 4 Checkpoint 2: real per-protocol wire execution
-	// (internal/smithy/wireexec) and real SigV4 signing (internal/auth)
-	// now both exist and are verified against real AWS -- this binary
-	// actually serves a Smithy-sourced provider, completing what
-	// Checkpoint 1 discovered/translated/named but deliberately left
-	// refusing to serve.
-	if cfg.SchemaSource == config.SchemaSourceSmithy {
-		smithyDoc, err := smithy.Load(cfg.SchemaURL)
-		if err != nil {
-			return fmt.Errorf("load Smithy model: %w", err)
-		}
-		svc, err := smithy.FindService(smithyDoc)
-		if err != nil {
-			return fmt.Errorf("find Smithy service: %w", err)
-		}
-
-		built, notes, err := smithy.Build(smithyDoc, wireName, smithy.DefaultKnownNames())
-		if err != nil {
-			return fmt.Errorf("build Smithy resource schemas: %w", err)
-		}
-		for _, n := range notes {
-			fmt.Fprintln(os.Stderr, "ubx-provider-dynamic:", n)
-		}
-		if len(built) == 0 {
-			return fmt.Errorf("no CRUD-shaped resources discovered in %s -- nothing to serve", cfg.SchemaURL)
-		}
-		fmt.Fprintf(os.Stderr, "ubx-provider-dynamic: discovered %d resources from %s (protocol: %s)\n", len(built), cfg.SchemaURL, svc.Protocol)
-		for hcName, res := range built {
-			fmt.Fprintf(os.Stderr, "ubx-provider-dynamic:   %s (naming: %s)\n", hcName, res.NameStrategy)
-		}
-
-		if *dumpSignalsFlag {
-			// Real, honest, named gap: Smithy's own real trait system
-			// (smithy.api#length/#range/#pattern, its own enum trait) is
-			// a genuinely separate real constraint/enum source from
-			// OpenAPI's -- internal/schema/signals.go's own CollectSignals
-			// only ever walks *openapi3.Schema. Not yet built for Smithy;
-			// an empty, real (not error) JSON object is the honest
-			// "no signal available for this source yet" answer, matching
-			// this whole file's own "skip, don't fail" discipline for a
-			// genuinely partial-coverage case.
-			fmt.Fprintln(os.Stderr, "ubx-provider-dynamic: --dump-signals: not yet implemented for schema_source = \"smithy\" -- emitting an empty, real result, not an error")
-			return json.NewEncoder(os.Stdout).Encode(map[string]map[string]*uschema.FieldSignal{})
-		}
-
-		if *dumpNamespacesFlag {
-			// smithy.ServiceNamespace is the real, single per-service
-			// identity every resource this Build call discovered shares --
-			// the same real string naming.go's own Resolve doc comment
-			// already establishes as HashiCorp's own real aws_<prefix>_*
-			// convention's source of truth. Falls back to ArnNamespace
-			// when EndpointPrefix is blank (93 of 430 real services,
-			// confirmed live).
-			out := make(map[string]string, len(built))
-			for hcName := range built {
-				out[hcName] = smithy.ServiceNamespace(svc)
-			}
-			return json.NewEncoder(os.Stdout).Encode(out)
-		}
-
-		if (svc.Protocol == smithy.ProtocolAWSJSON10 || svc.Protocol == smithy.ProtocolAWSJSON11) && cfg.TargetPrefix == "" {
-			return fmt.Errorf("schema_source = %q: service protocol %s requires target_prefix in [dynamic_providers.%s] config -- see config.Provider.TargetPrefix's own doc comment for why AWS's real Smithy model carries no such field itself", cfg.SchemaSource, svc.Protocol, name)
-		}
-
-		authenticator, err := auth.Build(cfg.Auth.Type, cfg.Auth.Params)
-		if err != nil {
-			return fmt.Errorf("build authenticator: %w", err)
-		}
-		retryPolicy, err := dynserver.ResolveRetryPolicy(cfg.Retry)
-		if err != nil {
-			return fmt.Errorf("resolve retry policy: %w", err)
-		}
-		restClient := restexec.NewClient(cfg.BaseURL, authenticator)
-		restClient.Retry = retryPolicy
-
-		wireClient := &wireexec.Client{
-			Rest:         restClient,
-			Model:        smithyDoc,
-			Service:      svc,
-			TargetPrefix: cfg.TargetPrefix,
-		}
-		server := &smithyserver.Server{
-			ProviderName: name,
-			Settings:     settings.New(name),
-			Resources:    built,
-			Model:        smithyDoc,
-			Wire:         wireClient,
-		}
-		return tf6server.Serve("registry.terraform.io/ubiquex/"+name, func() tfprotov6.ProviderServer {
-			return secret.Serve(server)
-		})
-	}
-
 	// cloudformation: AWS's real, published CloudFormation resource-
 	// provider schema registry (internal/cloudformation's own doc comment
 	// has the full real research) -- real, full execution, not
@@ -371,7 +270,7 @@ func run() error {
 	// real, fixed operation set (internal/cloudformation/ccapi) makes
 	// Create/Read/Update/Delete/List real against ANY real CFN-registered
 	// resource type, generic across all of them (no per-service wire
-	// protocol work needed, unlike Smithy).
+	// protocol work needed).
 	if cfg.SchemaSource == config.SchemaSourceCloudFormation {
 		files, err := cloudformation.Fetch(cfg.SchemaURL)
 		if err != nil {
@@ -390,8 +289,7 @@ func run() error {
 		fmt.Fprintf(os.Stderr, "ubx-provider-dynamic: discovered %d real CFN resources from %s\n", len(built), cfg.SchemaURL)
 
 		if *dumpSignalsFlag {
-			// Real, honest, named gap mirroring Smithy's own identical one
-			// above: CFN's own real schema dialect has no separate
+			// Real, honest, named gap: CFN's own real schema dialect has no separate
 			// constraint/enum trait system this package extracts signals
 			// from yet.
 			fmt.Fprintln(os.Stderr, "ubx-provider-dynamic: --dump-signals: not yet implemented for schema_source = \"cloudformation\" -- emitting an empty, real result, not an error")
@@ -650,71 +548,43 @@ func runServeSnapshot(name, snapPath string) error {
 	// directly, per resource type where that's meaningful (openapi), at
 	// the point real wire execution is actually attempted -- never at
 	// schema-serve time.
-	//
-	// UBI-193's own second real fix: GroupSchemaSource's own refusal
-	// (ErrMixedSchemaSourceGroup) is still real and still correct -- it
-	// protects buildServerForSource/every Merge<Source>Group from ever
-	// needing to know about a real MIXED group, which is served by
-	// internal/mixedserver.
 	src, err := snap.GroupSchemaSource()
-	if err == nil {
-		server, _, err := buildServerForSource(name, snap, src, settings.New(name))
-		if err != nil {
-			return fmt.Errorf("build server for group %q in snapshot %s: %w", name, snapPath, err)
-		}
-		fmt.Fprintf(os.Stderr, "ubx-provider-dynamic: serving %q (%s) from real group snapshot %s (version %s, schema_format %d), zero network at schema resolution time\n",
-			name, src, snapPath, snap.Version, snap.SchemaFormat)
-		return tf6server.Serve("registry.terraform.io/ubiquex/"+name, func() tfprotov6.ProviderServer {
-			return secret.Serve(server)
-		})
-	}
-	if !errors.Is(err, snapshot.ErrMixedSchemaSourceGroup) {
+	if err != nil {
 		return fmt.Errorf("snapshot %s: %w", snapPath, err)
 	}
-
-	server, err := buildMixedSourceServer(name, snap)
-	if err != nil {
-		return fmt.Errorf("build mixed-source server for group %q in snapshot %s: %w", name, snapPath, err)
+	var server tfprotov6.ProviderServer
+	switch src {
+	case snapshot.SchemaSourceOpenAPI, snapshot.SchemaSourceDiscoveryDoc:
+		server, err = buildOpenAPIServer(name, snap, settings.New(name))
+	case snapshot.SchemaSourceCloudFormation:
+		server, err = buildCloudFormationServer(name, snap, settings.New(name))
+	default:
+		err = fmt.Errorf("schema_source %q is not one that this program knows", src)
 	}
-	sources := snap.DistinctSources()
-	fmt.Fprintf(os.Stderr, "ubx-provider-dynamic: serving %q (mixed: %v) from real group snapshot %s (version %s, schema_format %d), zero network at schema resolution time\n",
-		name, sources, snapPath, snap.Version, snap.SchemaFormat)
+	if err != nil {
+		return fmt.Errorf("build server for group %q in snapshot %s: %w", name, snapPath, err)
+	}
+	fmt.Fprintf(os.Stderr, "ubx-provider-dynamic: serving %q (%s) from real group snapshot %s (version %s, schema_format %d), zero network at schema resolution time\n",
+		name, src, snapPath, snap.Version, snap.SchemaFormat)
 	return tf6server.Serve("registry.terraform.io/ubiquex/"+name, func() tfprotov6.ProviderServer {
 		return secret.Serve(server)
 	})
 }
 
-// buildServerForSource builds the real tfprotov6.ProviderServer for a
-// snapshot ALREADY confirmed single-source (either the whole real group
-// genuinely is, or it's SubsetBySource's own real single-source
-// subset), plus its schemas, for buildMixedSourceServer.
-func buildServerForSource(name string, snap *snapshot.Snapshot, src snapshot.SchemaSource, chosen *settings.Chosen) (server tfprotov6.ProviderServer, schemas map[string]*tfprotov6.Schema, err error) {
-	switch src {
-	case snapshot.SchemaSourceOpenAPI, snapshot.SchemaSourceDiscoveryDoc:
-		return buildOpenAPIServer(name, snap, chosen)
-	case snapshot.SchemaSourceCloudFormation:
-		return buildCloudFormationServer(name, snap, chosen)
-	case snapshot.SchemaSourceSmithy:
-		return buildSmithyServer(name, snap, chosen)
-	default:
-		return nil, nil, fmt.Errorf("group %q's own schema_source %q is not a real, known schema source", name, src)
-	}
-}
-
 // buildOpenAPIServer builds a real dynserver.Server for an
-// openapi-sourced (sub)snapshot -- each real resource type resolves its
+// openapi-sourced snapshot -- each real resource type resolves its
 // own real client from its own real originating member (UBI-193),
 // never one client shared across a whole group whose real members may
 // genuinely disagree on BaseURL/Auth (Azure/Google, confirmed live).
 // clientCache avoids building the same real member's client twice when
 // many resource types share one origin.
-func buildOpenAPIServer(name string, snap *snapshot.Snapshot, chosen *settings.Chosen) (tfprotov6.ProviderServer, map[string]*tfprotov6.Schema, error) {
+func buildOpenAPIServer(name string, snap *snapshot.Snapshot, chosen *settings.Chosen) (tfprotov6.ProviderServer, error) {
 	resources, resourceMemberOf, err := snapshot.MergeOpenAPIGroup(snap)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	if len(resources) == 0 {
-		return nil, nil, fmt.Errorf("no resources -- nothing to serve")
+		return nil, fmt.Errorf("no resources -- nothing to serve")
 	}
 	clientCache := map[string]*restexec.Client{}
 	for typeName, rt := range resources {
@@ -723,7 +593,7 @@ func buildOpenAPIServer(name string, snap *snapshot.Snapshot, chosen *settings.C
 		if !ok {
 			client, err = buildMemberClient(snap, memberName)
 			if err != nil {
-				return nil, nil, fmt.Errorf("member %q: %w", memberName, err)
+				return nil, fmt.Errorf("member %q: %w", memberName, err)
 			}
 			clientCache[memberName] = client
 		}
@@ -731,15 +601,11 @@ func buildOpenAPIServer(name string, snap *snapshot.Snapshot, chosen *settings.C
 	}
 	server := &dynserver.Server{ProviderName: name, Resources: resources, Settings: chosen}
 	server.NotOffered = func(typeName string) string { return snapshot.WhyNotOffered(snap, typeName) }
-	resourceSchemas := make(map[string]*tfprotov6.Schema, len(resources))
-	for typeName, rt := range resources {
-		resourceSchemas[typeName] = rt.Schema
-	}
-	return server, resourceSchemas, nil
+	return server, nil
 }
 
 // buildCloudFormationServer builds a real cfnserver.Server for a
-// cloudformation-sourced (sub)snapshot.
+// cloudformation-sourced snapshot.
 //
 // cfnserver.Server still carries one real CCAPI client for the whole
 // group (unchanged) -- CloudFormation genuinely has no per-resource-type
@@ -751,93 +617,22 @@ func buildOpenAPIServer(name string, snap *snapshot.Snapshot, chosen *settings.C
 // different exec config, this would need the same per-type treatment
 // dynserver already got -- untested today, confirmed not assumed
 // (UBI-193's own scope note).
-func buildCloudFormationServer(name string, snap *snapshot.Snapshot, chosen *settings.Chosen) (tfprotov6.ProviderServer, map[string]*tfprotov6.Schema, error) {
+func buildCloudFormationServer(name string, snap *snapshot.Snapshot, chosen *settings.Chosen) (tfprotov6.ProviderServer, error) {
 	resources, err := snapshot.MergeCloudFormationGroup(snap)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	if len(resources) == 0 {
-		return nil, nil, fmt.Errorf("no resources -- nothing to serve")
+		return nil, fmt.Errorf("no resources -- nothing to serve")
 	}
 	cfnMemberNames := snap.MemberNames()
 	cfnClient, err := buildMemberClient(snap, cfnMemberNames[0])
 	if err != nil {
-		return nil, nil, fmt.Errorf("member %q: %w", cfnMemberNames[0], err)
+		return nil, fmt.Errorf("member %q: %w", cfnMemberNames[0], err)
 	}
 	server := cfnserver.New(name, resources, &ccapi.Client{Rest: cfnClient})
 	server.Settings = chosen
-	resourceSchemas := make(map[string]*tfprotov6.Schema, len(resources))
-	for typeName, br := range resources {
-		resourceSchemas[typeName] = br.Schema
-	}
-	return server, resourceSchemas, nil
-}
-
-// buildSmithyServer builds a real smithyserver.Server for a
-// smithy-sourced (sub)snapshot. BaseURL/Auth/TargetPrefix all come from
-// the one member that MergeSmithyGroup allows.
-func buildSmithyServer(name string, snap *snapshot.Snapshot, chosen *settings.Chosen) (tfprotov6.ProviderServer, map[string]*tfprotov6.Schema, error) {
-	resources, model, err := snapshot.MergeSmithyGroup(snap)
-	if err != nil {
-		return nil, nil, err
-	}
-	if len(resources) == 0 {
-		return nil, nil, fmt.Errorf("no resources -- nothing to serve")
-	}
-	svc, err := smithy.FindService(model)
-	if err != nil {
-		return nil, nil, fmt.Errorf("find Smithy service: %w", err)
-	}
-	member := snap.MemberNames()[0]
-	smithyClient, err := buildMemberClient(snap, member)
-	if err != nil {
-		return nil, nil, fmt.Errorf("member %q: %w", member, err)
-	}
-	wireClient := &wireexec.Client{Rest: smithyClient, Model: model, Service: svc, TargetPrefix: snap.Members[member].TargetPrefix}
-	server := &smithyserver.Server{ProviderName: name, Resources: resources, Model: model, Wire: wireClient, Settings: chosen}
-	resourceSchemas := make(map[string]*tfprotov6.Schema, len(resources))
-	for typeName, br := range resources {
-		resourceSchemas[typeName] = br.Schema
-	}
-	return server, resourceSchemas, nil
-}
-
-// buildMixedSourceServer makes one server of a group whose members have several
-// sources: one server for each, and mixedserver in front of them. A type of two
-// sources is refused, as a type of two members is.
-func buildMixedSourceServer(name string, snap *snapshot.Snapshot) (tfprotov6.ProviderServer, error) {
-	chosen := settings.New(name)
-	resourceSchemas := map[string]*tfprotov6.Schema{}
-	resourcePlacedBy := map[string]string{}
-	resourceOwner := map[string]tfprotov6.ProviderServer{}
-
-	for _, src := range snap.DistinctSources() {
-		sourceName := string(src)
-		subSnap := snap.SubsetBySource(src)
-		subServer, subResourceSchemas, err := buildServerForSource(name, subSnap, src, chosen)
-		if err != nil {
-			return nil, fmt.Errorf("source %q: %w", sourceName, err)
-		}
-		if err := snapshot.MergeMixedSourceSchemas(resourceSchemas, resourcePlacedBy, subResourceSchemas, sourceName, snap.Exclude); err != nil {
-			return nil, err
-		}
-		for typeName, placedSource := range resourcePlacedBy {
-			if placedSource == sourceName {
-				resourceOwner[typeName] = subServer
-			}
-		}
-	}
-
-	if len(resourceSchemas) == 0 {
-		return nil, fmt.Errorf("no resources across any real source -- nothing to serve")
-	}
-
-	return &mixedserver.Server{
-		ProviderName:    name,
-		Settings:        chosen,
-		ResourceOwner:   resourceOwner,
-		ResourceSchemas: resourceSchemas,
-	}, nil
+	return server, nil
 }
 
 // runDumpSignalsFromSnapshot is --dump-signals' own real, snapshot-driven
@@ -879,13 +674,7 @@ func runDumpSignalsFromSnapshot(name, snapPath string) error {
 	return json.NewEncoder(os.Stdout).Encode(map[string]map[string]*uschema.FieldSignal{})
 }
 
-// runDumpNamespacesFromSnapshot is --dump-namespaces' own real,
-// snapshot-driven entry point -- picks name's own member out of the
-// group container, then defers the real per-source (and, for a real
-// mixed group like AWS, cross-source) computation to
-// snapshot.Namespaces, the same real function Namespaces' own doc
-// comment explains, moved there specifically so it's hermetically
-// testable (see UBI-199).
+// runDumpNamespacesFromSnapshot is --dump-namespaces for a snapshot.
 func runDumpNamespacesFromSnapshot(name, snapPath string) error {
 	snap, err := snapshot.LoadSplit(snapPath)
 	if err != nil {
@@ -1087,9 +876,6 @@ func generateOneMember(mn, wireName string, cfg config.Provider, prevMember *sna
 	case config.SchemaSourceCloudFormation:
 		member, _, level, err := snapshot.GenerateCloudFormationMember(mn, cfg.SchemaURL, cfg, prevMember)
 		return member, level, err
-	case config.SchemaSourceSmithy:
-		member, _, level, err := snapshot.GenerateSmithyMember(mn, wireName, cfg.SchemaURL, cfg.TargetPrefix, cfg, prevMember)
-		return member, level, err
 	case config.SchemaSourceDiscoveryDoc:
 		member, _, level, err := snapshot.GenerateDiscoveryDocMember(mn, wireName, cfg.SchemaURL, cfg, prevMember)
 		return member, level, err
@@ -1104,7 +890,7 @@ func generateOneMember(mn, wireName string, cfg config.Provider, prevMember *sna
 // <name>] table would have carried is already present on each
 // committed member's own MemberSnapshot -- SchemaSource, SchemaURL
 // (UBI-222), BaseURL, Auth, Retry, Timeouts, Resources, WireName,
-// TargetPrefix, NamespaceFromTags -- exactly the set UBI-182's own doc comment on
+// NamespaceFromTags -- exactly the set UBI-182's own doc comment on
 // MemberSnapshot says was carried through so a pinned member could be
 // "a real, complete replacement" for that table. Before this existed,
 // hash-watch.yml for every group-based provider (azure, google, aws)
@@ -1149,7 +935,6 @@ func generateGroupMembersFromSnapshot(prev *snapshot.Snapshot) (map[string]*snap
 			SchemaURL:         prevMember.SchemaURL,
 			BaseURL:           prevMember.BaseURL,
 			Auth:              prevMember.Auth,
-			TargetPrefix:      prevMember.TargetPrefix,
 			WireName:          prevMember.WireName,
 			NamespaceFromTags: prevMember.NamespaceFromTags,
 			Retry:             prevMember.Retry,

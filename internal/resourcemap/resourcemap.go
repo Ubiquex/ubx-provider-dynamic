@@ -138,14 +138,14 @@ func Discover(doc *openapi3.T, providerName string) ([]Resource, []Note, error) 
 			continue
 		}
 		_, _, noun, _ := deriveNoun(refName, rc.path)
-		create, refused, why := by.creates(rc, noun)
+		create, refused := by.creates(rc, noun)
 		if discoverydoc.At(doc) != "" {
 			create, refused = by.said(rc.path), "" // the document says it, and nothing has to be found out
 		}
 		if create == nil {
 			reason := "nothing in the spec creates it"
 			if refused != "" {
-				reason = fmt.Sprintf("nothing in the spec creates it. %s looks as if it did, and doesn't: %s", refused, why)
+				reason = fmt.Sprintf("nothing in the spec creates it. %s looks as if it did, but a %s is nothing that is kept", refused, noun)
 			}
 			none(reason)
 			continue

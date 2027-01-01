@@ -20,7 +20,6 @@ import (
 	"github.com/ubiquex/ubx-provider-dynamic/internal/dynserver"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/openapi"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/settings"
-	"github.com/ubiquex/ubx-provider-dynamic/internal/smithy"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/typename"
 )
 
@@ -202,8 +201,8 @@ func AssembleGroup(repoName string, prev *Snapshot, members map[string]*MemberSn
 // otherwise treats members as opaque payload for the provider, which is
 // the boundary that keeps schema-format knowledge out of ubx entirely.
 // Computing identity here and publishing it as one normalized map is what
-// lets ubx consume it without learning to parse CloudFormation, Smithy,
-// OpenAPI and discovery documents itself.
+// lets ubx consume it without learning to parse CloudFormation, OpenAPI
+// and discovery documents itself.
 //
 // Two sources report here. CloudFormation has a primaryIdentifier, which is
 // often readOnly and so Computed, and ubx leaves that out of its own guess. For
@@ -211,7 +210,7 @@ func AssembleGroup(repoName string, prev *Snapshot, members map[string]*MemberSn
 // one is often an ID that only the API gives, and then it is Computed too. The
 // names are the ones that are served, so a group is merged first.
 //
-// Smithy and discovery documents have theirs as Required attributes, which ubx
+// Discovery documents have theirs as Required attributes, which ubx
 // finds by itself.
 //
 // A CloudFormation member that can't be read again is left out, because ubx has
@@ -603,97 +602,6 @@ func LoadCloudFormationMember(name string, member *MemberSnapshot) (map[string]*
 		return nil, fmt.Errorf("rebuild member %q's own resource schemas: %w", name, err)
 	}
 	return resources, nil
-}
-
-// ---------------------------------------------------------------------
-// smithy
-// ---------------------------------------------------------------------
-
-// GenerateSmithyMember mirrors GenerateOpenAPIMember for AWS's real
-// Smithy service models. wireName, not name, is what gets baked into
-// every generated resource type name (config.Provider.WireName's own doc
-// comment).
-func GenerateSmithyMember(name, wireName, schemaURL, targetPrefix string, execCfg config.Provider, prevMember *MemberSnapshot) (*MemberSnapshot, map[string]*tfprotov6.Schema, ChangeLevel, error) {
-	doc, err := smithy.Load(schemaURL)
-	if err != nil {
-		return nil, nil, NoChange, fmt.Errorf("fetch %s: %w", schemaURL, err)
-	}
-
-	rawSpec, err := json.Marshal(doc)
-	if err != nil {
-		return nil, nil, NoChange, fmt.Errorf("marshal fetched spec: %w", err)
-	}
-
-	newSchemas, err := buildSmithySchemas(doc, wireName)
-	if err != nil {
-		return nil, nil, NoChange, err
-	}
-
-	member := &MemberSnapshot{
-		SchemaSource: SchemaSourceSmithy,
-		Auth:         execCfg.Auth,
-		BaseURL:      execCfg.BaseURL,
-		SchemaURL:    schemaURL,
-		Retry:        execCfg.Retry,
-		Timeouts:     execCfg.Timeouts,
-		Resources:    execCfg.Resources,
-		WireName:     wireName,
-		TargetPrefix: targetPrefix,
-		RawSpec:      rawSpec,
-	}
-
-	var oldSchemas map[string]*tfprotov6.Schema
-	if prevMember != nil {
-		oldSchemas, err = LoadSmithyMemberSchemas(name, prevMember)
-		if err != nil {
-			return nil, nil, NoChange, fmt.Errorf("reconstruct prior member %q's own real schema for diffing: %w", name, err)
-		}
-	}
-	level := memberChangeLevel(prevMember, oldSchemas, newSchemas)
-
-	return member, newSchemas, level, nil
-}
-
-func buildSmithySchemas(doc *smithy.Model, wireName string) (map[string]*tfprotov6.Schema, error) {
-	built, _, err := smithy.Build(doc, wireName, smithy.DefaultKnownNames())
-	if err != nil {
-		return nil, fmt.Errorf("build resource schemas: %w", err)
-	}
-	schemas := make(map[string]*tfprotov6.Schema, len(built))
-	for typeName, rt := range built {
-		schemas[typeName] = rt.Schema
-	}
-	return schemas, nil
-}
-
-// LoadSmithyMember is GenerateSmithyMember's own real, network-free
-// counterpart.
-func LoadSmithyMember(name string, member *MemberSnapshot) (map[string]*smithy.BuiltResource, error) {
-	if member.SchemaSource != SchemaSourceSmithy {
-		return nil, fmt.Errorf("member %q's own schema_source %q is not smithy", name, member.SchemaSource)
-	}
-	var doc smithy.Model
-	if err := json.Unmarshal(member.RawSpec, &doc); err != nil {
-		return nil, fmt.Errorf("parse member %q's own raw_spec: %w", name, err)
-	}
-	resources, _, err := smithy.Build(&doc, cmp.Or(member.WireName, name), smithy.DefaultKnownNames())
-	if err != nil {
-		return nil, fmt.Errorf("rebuild member %q's own resource schemas: %w", name, err)
-	}
-	return resources, nil
-}
-
-// LoadSmithyMemberSchemas mirrors LoadOpenAPIMemberSchemas.
-func LoadSmithyMemberSchemas(name string, member *MemberSnapshot) (map[string]*tfprotov6.Schema, error) {
-	resources, err := LoadSmithyMember(name, member)
-	if err != nil {
-		return nil, err
-	}
-	schemas := make(map[string]*tfprotov6.Schema, len(resources))
-	for typeName, rt := range resources {
-		schemas[typeName] = rt.Schema
-	}
-	return schemas, nil
 }
 
 // ---------------------------------------------------------------------

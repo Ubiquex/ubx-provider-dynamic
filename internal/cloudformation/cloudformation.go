@@ -556,7 +556,7 @@ func (b *BuiltResource) IdentityAttrs() []string {
 // That is not a bug in a rule, it is a rule that could never fire.
 // uschema.fieldPolicy is a strict three-way over one schema's own
 // signals, and its own doc comment says where the combination comes from:
-// uschema.MergeResourceAttributes, combining a create-request schema with
+// uschema.Translator.Merge, combining a create-request schema with
 // a read-response schema. Every other source calls it. CloudFormation
 // cannot, because the registry publishes ONE schema per resource. There is
 // no second schema to merge.

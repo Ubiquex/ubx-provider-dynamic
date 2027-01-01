@@ -641,7 +641,7 @@ func TestAssembleGroup_AddressesHaveTheSettings(t *testing.T) {
 		"cloudflare": {"https://api.cloudflare.com/client/v4", "https://api.cloudflare.com/client/v4", "2.0.1"}, // its login has a kind now
 		"somebody":   {"https://api.example.com", "https://api.example.com", "2.0.0"},
 	} {
-		members := map[string]*MemberSnapshot{"m": {SchemaSource: SchemaSourceSmithy, BaseURL: tt.was}}
+		members := map[string]*MemberSnapshot{"m": {SchemaSource: SchemaSourceDiscoveryDoc, RawSpec: json.RawMessage(`{}`), BaseURL: tt.was}}
 		needs, err := needsOf(provider, map[string]*MemberSnapshot{"m": {BaseURL: tt.is}})
 		if err != nil {
 			t.Fatal(err)
