@@ -37,6 +37,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 
+	"github.com/ubiquex/ubx-provider-dynamic/internal/about"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/names"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/owned"
 	uschema "github.com/ubiquex/ubx-provider-dynamic/internal/schema"
@@ -187,6 +188,8 @@ type BuiltResource struct {
 	// Undecided are the attributes that sound like a secret and are on no list of
 	// internal/sensitive.
 	Undecided []string
+	// SaidBy is where the description is from, see internal/about.
+	SaidBy string
 }
 
 // Note mirrors every other real schema-source package's identical real
@@ -271,7 +274,9 @@ func Build(files map[string]*ResourceSchema) (map[string]*BuiltResource, []Note,
 		attrs = append(attrs, &tfprotov6.SchemaAttribute{Name: Region, Type: tftypes.String, Optional: true, Computed: true,
 			Description: "The region that it is in, such as eu-central-1. It is the setting region of the provider if it is left out, and is fixed at creation"})
 
-		block := &tfprotov6.SchemaBlock{Version: 1, Attributes: attrs}
+		service, kind := SplitTypeName(typeName)
+		text, from := about.Of(NameOf(typeName), about.Texts{Thing: []string{rs.Description}, In: []string{about.Kind(kind)}, Service: about.Service(service)})
+		block := &tfprotov6.SchemaBlock{Version: 1, Attributes: attrs, Description: text}
 		schema := &tfprotov6.Schema{Version: 1, Block: block}
 		objType := attrsObjectType(attrs)
 		resolvedName := NameOf(typeName)
@@ -296,6 +301,7 @@ func Build(files map[string]*ResourceSchema) (map[string]*BuiltResource, []Note,
 			PrimaryIdentifier: primaryID,
 			WireNames:         wireNames,
 			Undecided:         undecided,
+			SaidBy:            from,
 		}
 	}
 

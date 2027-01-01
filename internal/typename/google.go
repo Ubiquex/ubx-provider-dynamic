@@ -226,3 +226,17 @@ var apis = map[string]string{
 	"workflowexecutions":        "workflow",
 	"workloadmanager":           "workload_manager",
 }
+
+// GoogleService is the words that a name has for the API in an address of Google,
+// as in Access Context Manager.
+func GoogleService(address string) string {
+	host, _, _ := strings.Cut(strings.TrimPrefix(address, "//"), ".")
+	if known := apis[host]; known != "" {
+		host = known
+	}
+	words := strings.Split(host, "_")
+	for i, w := range words {
+		words[i] = strings.ToUpper(w[:1]) + w[1:]
+	}
+	return strings.Join(words, " ")
+}

@@ -1,0 +1,33 @@
+# The other words that people use for the types of Kubernetes that are used most, and a
+# sentence for those whose spec has none that says what they are.
+kubernetes_apiextensions_custom_resource_definition	CRD, custom resource
+kubernetes_apps_daemon_set	one pod per node, node agent, run a pod on every node	DaemonSet runs a copy of a pod on each node.
+kubernetes_apps_deployment	stateless app, rolling update, app rollout, run containers, replicas
+kubernetes_apps_stateful_set	stateful app, database pods, stable pod names
+kubernetes_autoscaling_horizontal_pod_autoscaler	HPA, autoscaling, scale pods, scale on CPU
+kubernetes_autoscaling_v1_horizontal_pod_autoscaler	HPA, autoscaling	HorizontalPodAutoscaler scales the pods of a workload with their CPU usage.
+kubernetes_batch_cron_job	scheduled job, scheduled task, cron, run something every night	CronJob starts a job at set times.
+kubernetes_batch_job	run to completion, one-off task, batch task	Job runs pods until a number of them have succeeded.
+kubernetes_core_config_map	configuration values, config file, environment variables
+kubernetes_core_limit_range	default requests and limits
+kubernetes_core_namespace	isolation of teams
+kubernetes_core_node	worker machine
+kubernetes_core_persistent_volume	PV, disk, storage
+kubernetes_core_persistent_volume_claim	PVC, storage request, disk, storage for a pod
+kubernetes_core_pod	container, container group
+kubernetes_core_replication_controller	old form of a ReplicaSet	ReplicationController keeps a number of copies of a pod running.
+kubernetes_core_resource_quota	CPU and memory limits of a namespace
+kubernetes_core_secret	password, credentials, sensitive data	Secret holds data such as passwords, tokens and keys for pods.
+kubernetes_core_service	load balancer, ClusterIP, expose pods, expose an app, internal DNS name
+kubernetes_core_service_account	identity of a pod
+kubernetes_discovery_endpoint_slice	addresses behind a service	EndpointSlice has a part of the addresses of the pods behind a service.
+kubernetes_flowcontrol_priority_level_configuration	limits of API requests	PriorityLevelConfiguration says how many requests of a priority the API server takes at once.
+kubernetes_networking_ingress	HTTP routing, reverse proxy, layer 7 load balancer, expose a website
+kubernetes_networking_network_policy	pod firewall, firewall rules, block traffic between pods
+kubernetes_policy_pod_disruption_budget	PDB, keep pods running during a drain
+kubernetes_rbac_cluster_role	cluster-wide permissions
+kubernetes_rbac_cluster_role_binding	grant cluster-wide permissions
+kubernetes_rbac_role	permissions in a namespace
+kubernetes_rbac_role_binding	grant permissions
+kubernetes_scheduling_priority_class	pod priority
+kubernetes_storage_class	disk type

@@ -1,0 +1,7 @@
+datadog_cloud_integration_account
+datadog_static_analysis_custom_ruleset
+datadog_static_analysis_custom_ruleset_rule
+datadog_synthetics_global_variable
+datadog_team_link
+datadog_team_notification_rule
+datadog_v1_user

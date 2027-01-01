@@ -1,0 +1,31 @@
+# The other words that people use for the types of Datadog that are used most, and a
+# sentence for those whose spec has none that says what they are.
+datadog_api_key	DD_API_KEY
+datadog_application_key	app key
+datadog_authn_mapping	SAML role mapping	A mapping from an attribute of a SAML login to a role.
+datadog_dashboard	graph, chart, visualization, graphs of a service
+datadog_deployment_gate	release check
+datadog_downtime	mute alerts, maintenance window, silence	A downtime, during which monitors send no notifications.
+datadog_incident	outage	An incident, with its severity, state and commander.
+datadog_integration_aws_account	AWS integration, CloudWatch metrics
+datadog_integration_pagerduty_service	PagerDuty
+datadog_integration_slack_account_channel	Slack notifications
+datadog_integration_webhook	webhook notification
+datadog_logs_archive	log storage, logs to S3
+datadog_logs_index	log retention, log index
+datadog_logs_metric	log-based metric, count logs
+datadog_logs_pipeline	log parsing, log processing
+datadog_monitor	alert, alarm, alert rule, notification when a metric is too high
+datadog_on_call_escalation_policy	paging, who is paged
+datadog_on_call_schedule	on-call rotation
+datadog_role	RBAC, permissions
+datadog_rum_application	real user monitoring, frontend monitoring
+datadog_security_monitoring_rule	SIEM rule, threat detection
+datadog_security_monitoring_suppression	silence or mute security signals
+datadog_service_level_objective	SLO, error budget, uptime target
+datadog_slo_correction	SLO maintenance window
+datadog_spans_metric	metric from traces, APM metric
+datadog_team	group of users	A team, which groups users and what they own.
+datadog_user	account, login	A user of the organization.
+datadog_v1_downtime	mute alerts, maintenance window
+datadog_workflow	automation, runbook

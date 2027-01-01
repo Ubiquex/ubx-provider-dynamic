@@ -1,0 +1,4 @@
+digitalocean_billing_my_spend_alert
+digitalocean_function_namespace_trigger
+digitalocean_insights_alert_rule
+digitalocean_insights_dashboard

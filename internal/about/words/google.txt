@@ -1,0 +1,77 @@
+# The other words that people use for the types of Google that are used most, and a
+# sentence for those whose spec has none that says what they are.
+google_alloydb_cluster	Postgres cluster
+google_api_gateway	API proxy
+google_artifact_registry_repository	container registry, Docker registry, GAR, Docker image repository
+google_bigquery_dataset	data warehouse
+google_bigtable_instance	wide-column NoSQL database
+google_billing_budget	cost limit, spending alert
+google_certificate_manager_certificate	TLS certificate, SSL certificate
+google_cloud_build_trigger	CI build, CI/CD pipeline
+google_cloud_deploy_delivery_pipeline	CD pipeline
+google_cloud_function	serverless function, function as a service
+google_cloud_scheduler_job	cron job, scheduled task, run something every night	A job of Cloud Scheduler, which sends a request at set times.
+google_cloud_tasks_queue	task queue
+google_composer_environment	Airflow
+google_compute_address	static IP address, external IP, public IP
+google_compute_autoscaler	autoscaling of VMs
+google_compute_backend_service	load balancer backend, CDN
+google_compute_disk	block storage, PD
+google_compute_firewall	firewall rule, open a port, block or allow traffic
+google_compute_forwarding_rule	load balancer frontend, load balancer
+google_compute_global_address	static IP address, anycast IP
+google_compute_global_forwarding_rule	global load balancer, load balancer frontend
+google_compute_ha_vpn_gateway	VPN gateway
+google_compute_image	VM image, boot image	An image in Compute Engine, from which the boot disks of virtual machines are made.
+google_compute_instance	VM, GCE instance, virtual server, server, machine
+google_compute_instance_group_manager	MIG, managed instance group
+google_compute_instance_template	VM template, launch template
+google_compute_network	VPC network, virtual private cloud
+google_compute_route	static route
+google_compute_router	Cloud Router, Cloud NAT, NAT gateway
+google_compute_security_policy	Cloud Armor, WAF, web application firewall
+google_compute_snapshot	disk snapshot, disk backup
+google_compute_ssl_certificate	TLS certificate
+google_compute_subnetwork	subnet
+google_compute_target_https_proxy	load balancer proxy
+google_compute_url_map	HTTP routing
+google_compute_vpn_tunnel	site-to-site VPN
+google_container_cluster	GKE cluster, GKE, Kubernetes cluster, K8s cluster
+google_container_cluster_node_pool	GKE node pool, Kubernetes worker nodes
+google_dataproc_cluster	Spark cluster, Hadoop cluster
+google_dns_managed_zone	DNS zone, Cloud DNS, domain
+google_dns_record_set	DNS record, A record, CNAME	A DNS record in a zone of Cloud DNS.
+google_eventarc_trigger	event trigger
+google_filestore_instance	NFS, shared file system
+google_firestore_database	NoSQL database, document database
+google_iam_role	custom role, permissions
+google_iam_service_account	machine account, GSA
+google_iam_workload_identity_pool	workload identity federation
+google_kms_key_ring_crypto_key	encryption key, CMEK, KMS key
+google_logging_bucket	log storage
+google_logging_metric	log-based metric
+google_logging_sink	log export, log router
+google_monitoring_alert_policy	alert, monitoring alert, notification when a metric is too high
+google_monitoring_notification_channel	alert notification
+google_monitoring_uptime_check_config	uptime check, availability check
+google_org_policy	organization policy, guardrail
+google_pubsub_subscription	message subscription
+google_pubsub_topic	message queue, event stream
+google_redis_instance	Memorystore, cache
+google_resource_manager_project	Google Cloud project, GCP project
+google_resource_manager_project_iam_member	give a user access to a project
+google_run_job	container job	A job of Cloud Run, which runs a container until it is done.
+google_run_service	Cloud Run service, serverless container, container web app, website, app hosting	A service of Cloud Run, which runs a container for each request or event.
+google_run_service_iam_member	make a service public
+google_secret_manager_secret	password, credentials, password store, database password, API key store
+google_service_usage_service	enabled API, enable an API
+google_spanner_instance	distributed SQL database
+google_sql_instance	Cloud SQL, Postgres, MySQL, SQL Server, relational database, managed database	A database server in Cloud SQL.
+google_sql_instance_database	SQL database
+google_sql_instance_user	database user
+google_storage_bucket	GCS bucket, object storage, file storage, blob storage	A bucket in Cloud Storage, which holds objects such as files.
+google_storage_bucket_iam_member	make a bucket public
+google_storage_bucket_object	GCS object, file in a bucket	An object in a bucket of Cloud Storage.
+google_vertex_ai_endpoint	model hosting, inference endpoint
+google_vpc_access_connector	serverless VPC connector
+google_workflow	orchestration
