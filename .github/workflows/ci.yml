@@ -9,18 +9,20 @@ permissions:
   contents: read
 
 jobs:
-  # The circle takes two machines. AWS, Azure and Google are on the first, which
-  # also has the other packages, because it is done sooner. The second one skips what the
-  # first one runs, by the same pattern, so a test is always in one of them.
+  # The circle takes two machines, and the other packages a third. The second of the
+  # circle skips what the first one runs, by the same pattern, so a test is always in one of
+  # them.
   test:
     strategy:
       fail-fast: false
       matrix:
         include:
-          - part: the circle of aws, azure and google, and the other packages
-            test: go test $(go list ./... | grep -v /internal/circle$) && go test ./internal/circle -timeout 20m -run '/^(aws|azure|google)$'
+          - part: the circle of aws, azure and google
+            test: go test ./internal/circle -timeout 20m -run '/^(aws|azure|google)$'
           - part: the rest of the circle
             test: go test ./internal/circle -timeout 20m -skip '/^(aws|azure|google)$'
+          - part: the other packages
+            test: go test $(go list ./... | grep -v /internal/circle$)
     name: ${{ matrix.part }}
     runs-on: ubuntu-latest
     steps:
@@ -54,19 +56,50 @@ jobs:
           UBX_SCHEMAS: ${{ runner.temp }}/schemas
         run: ${{ matrix.test }}
 
+  # What docs/local-directory.md says, on a Mac with Apple silicon. Only the command
+  # is called, because that is all that somebody with Go and git has. It makes all eight
+  # snapshots, and fails if one has another digest than in snapshots.txt.
+  mac:
+    name: a local directory on macOS
+    runs-on: macos-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Make the directory
+        run: go run ./cmd/local-mirror "$RUNNER_TEMP/ubx-local"
+
+      - name: The program runs, and all eight are there
+        run: |
+          set -euo pipefail
+          version=$("$RUNNER_TEMP"/ubx-local/programs/*/darwin_arm64/ubx-provider-dynamic --version)
+          echo "$version"
+          for name in aws azure cloudflare datadog digitalocean github google kubernetes; do
+            snapshot="$RUNNER_TEMP/ubx-local/schemas/ubiquex/$name/$version"
+            grep -q "\"generated_by_binary_version\": \"$version\"" "$snapshot/manifest.json"
+            "$RUNNER_TEMP/ubx-local/programs/$version/darwin_arm64/ubx-provider-dynamic" --dump-group-summary "$snapshot"
+          done
+
   # The check that a merge needs. GitHub takes a skipped one for a green one, so
   # this always runs, and fails unless every part is green.
   build-test:
-    needs: test
+    needs: [test, mac]
     if: always()
     runs-on: ubuntu-latest
     steps:
       - name: Every part is green
         env:
-          RESULT: ${{ needs.test.result }}
+          TEST: ${{ needs.test.result }}
+          MAC: ${{ needs.mac.result }}
         run: |
-          echo "the parts: $RESULT"
-          test "$RESULT" = success
+          echo "the parts: $TEST, macOS: $MAC"
+          test "$TEST" = success
+          test "$MAC" = success
 
       # The base branch is main, enforced rather than asked.
       #
