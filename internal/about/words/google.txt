@@ -10,14 +10,14 @@ google_certificate_manager_certificate	TLS certificate, SSL certificate
 google_cloud_build_trigger	CI build, CI/CD pipeline
 google_cloud_deploy_delivery_pipeline	CD pipeline
 google_cloud_function	serverless function, function as a service
-google_cloud_scheduler_job	cron job, scheduled task, run something every night	A job of Cloud Scheduler, which sends a request at set times.
+google_cloud_scheduler_job	cron job, scheduled task, to run something every night	A job of Cloud Scheduler, which sends a request at set times.
 google_cloud_tasks_queue	task queue
 google_composer_environment	Airflow
 google_compute_address	static IP address, external IP, public IP
 google_compute_autoscaler	autoscaling of VMs
 google_compute_backend_service	load balancer backend, CDN
 google_compute_disk	block storage, PD
-google_compute_firewall	firewall rule, open a port, block or allow traffic
+google_compute_firewall	firewall rule, to open a port, to block or allow traffic
 google_compute_forwarding_rule	load balancer frontend, load balancer
 google_compute_global_address	static IP address, anycast IP
 google_compute_global_forwarding_rule	global load balancer, load balancer frontend
@@ -59,18 +59,18 @@ google_pubsub_subscription	message subscription
 google_pubsub_topic	message queue, event stream
 google_redis_instance	Memorystore, cache
 google_resource_manager_project	Google Cloud project, GCP project
-google_resource_manager_project_iam_member	give a user access to a project
+google_resource_manager_project_iam_member	to give a user access to a project
 google_run_job	container job	A job of Cloud Run, which runs a container until it is done.
 google_run_service	Cloud Run service, serverless container, container web app, website, app hosting	A service of Cloud Run, which runs a container for each request or event.
-google_run_service_iam_member	make a service public
+google_run_service_iam_member	to make a service public
 google_secret_manager_secret	password, credentials, password store, database password, API key store
-google_service_usage_service	enabled API, enable an API
+google_service_usage_service	enabled API, to enable an API
 google_spanner_instance	distributed SQL database
 google_sql_instance	Cloud SQL, Postgres, MySQL, SQL Server, relational database, managed database	A database server in Cloud SQL.
 google_sql_instance_database	SQL database
 google_sql_instance_user	database user
 google_storage_bucket	GCS bucket, object storage, file storage, blob storage	A bucket in Cloud Storage, which holds objects such as files.
-google_storage_bucket_iam_member	make a bucket public
+google_storage_bucket_iam_member	to make a bucket public
 google_storage_bucket_object	GCS object, file in a bucket	An object in a bucket of Cloud Storage.
 google_vertex_ai_endpoint	model hosting, inference endpoint
 google_vpc_access_connector	serverless VPC connector

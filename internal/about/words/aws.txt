@@ -22,7 +22,7 @@ aws_doc_db_dbcluster	MongoDB, document database
 aws_dynamo_db_global_table	NoSQL table, replicated table	A DynamoDB table with replicas in more than one region.
 aws_dynamo_db_table	NoSQL table, key value store
 aws_ec2_security_group_egress	outbound firewall rule
-aws_ec2_security_group_ingress	inbound firewall rule, open a port
+aws_ec2_security_group_ingress	inbound firewall rule, to open a port
 aws_ec2_transit_gateway	TGW, hub between VPCs
 aws_ec2_volume	EBS volume, disk, block storage
 aws_ec2_vpcendpoint	PrivateLink
@@ -79,12 +79,12 @@ aws_route_table	routing table
 aws_s3_bucket	object storage, file storage, blob storage, static file store	An Amazon S3 bucket, which holds objects such as files.
 aws_s3_bucket_policy	bucket permissions
 aws_sage_maker_endpoint	model hosting, inference endpoint
-aws_scheduler_schedule	cron job, scheduled task, run something every night
+aws_scheduler_schedule	cron job, scheduled task, to run something every night
 aws_secrets_manager_secret	password, credentials, password store, database password
-aws_security_group	firewall, SG, block or allow traffic	A security group, which is a firewall for the instances in it. Its rules say what traffic may reach and leave them.
+aws_security_group	firewall, SG, to block or allow traffic	A security group, which is a firewall for the instances in it. Its rules say what traffic may reach and leave them.
 aws_ses_email_identity	email sender, verified domain
 aws_sns_subscription	topic subscription
-aws_sns_topic	notifications, pub/sub topic, send notifications
+aws_sns_topic	notifications, pub/sub topic, to send notifications
 aws_sqs_queue	message queue
 aws_ssm_parameter	parameter store, configuration value
 aws_sso_permission_set	single sign-on role

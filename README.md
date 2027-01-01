@@ -498,7 +498,8 @@ each start, from the first of these that says more than the name does:
 
 HTML, Markdown, addresses and advice such as "For more information, see ..." are left out. The
 words that people use for the types they need most are in the same files and come last:
-"Also called GKE cluster, GKE, Kubernetes cluster or K8s cluster." `services.txt` has what people
+"Also called GKE cluster, GKE, Kubernetes cluster or K8s cluster." What begins with "to" there
+becomes "Use it to open a port." `services.txt` has what people
 call a service, such as Azure Cosmos DB for `Microsoft.DocumentDB`.
 
 The search counts a word in a description half as much as one in a name. So more words don't

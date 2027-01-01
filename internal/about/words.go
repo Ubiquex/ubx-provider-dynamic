@@ -9,7 +9,8 @@ import (
 )
 
 // words/<provider>.txt has a type in each line, the other words that people use
-// for it, and a sentence if the spec has none that says what it is.
+// for it, and a sentence if the spec has none that says what it is. What begins with
+// "to " is what people want to do with it.
 // words/services.txt has what people call a service whose name in the spec is an
 // abbreviation or an older one.
 //

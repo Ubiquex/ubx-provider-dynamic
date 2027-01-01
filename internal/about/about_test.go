@@ -53,6 +53,19 @@ func TestOtherWords(t *testing.T) {
 	}
 }
 
+func TestAlso(t *testing.T) {
+	for want, words := range map[string][]string{
+		"":                        nil,
+		" Also called domain.":    {"domain"},
+		" Use it to open a port.": {"to open a port"},
+		" Also called a, b or c. Use it to add a domain or open a port.": {"a", "b", "c", "to add a domain", "to open a port"},
+	} {
+		if got := also(words); got != want {
+			t.Errorf("got %q, want %q", got, want)
+		}
+	}
+}
+
 func TestMember(t *testing.T) {
 	got := Member("google_pubsub_topic_iam_member")
 	if want := "Gives one member, such as a user, a group or a service account, access to a pubsub topic with one role. " +

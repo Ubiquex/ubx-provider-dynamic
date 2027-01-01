@@ -43,10 +43,7 @@ func Of(typeName string, t Texts) (text, from string) {
 	if text == "" {
 		text, from = t.best(typeName)
 	}
-	if len(o.words) > 0 {
-		text += " Also called " + enumerate(o.words) + "."
-	}
-	return text, from
+	return text + also(o.words), from
 }
 
 // Member is the description of a type for one member of a policy, such as
@@ -54,8 +51,29 @@ func Of(typeName string, t Texts) (text, from string) {
 func Member(typeName string) string {
 	_, thing, _ := strings.Cut(strings.TrimSuffix(typeName, "_iam_member"), "_")
 	return "Gives one member, such as a user, a group or a service account, access to " + article(spoken(strings.Split(thing, "_"))) +
-		" with one role. It leaves the access of others as it is. Also called " +
-		enumerate(append([]string{"grant", "permission", "IAM binding"}, others[typeName].words...)) + "."
+		" with one role. It leaves the access of others as it is." +
+		also(append([]string{"grant", "permission", "IAM binding"}, others[typeName].words...))
+}
+
+// also has the other words in sentences that a person can read too. Those that begin
+// with "to " are what the thing is for.
+func also(words []string) string {
+	var names, uses []string
+	for _, w := range words {
+		if use, ok := strings.CutPrefix(w, "to "); ok {
+			uses = append(uses, use)
+		} else {
+			names = append(names, w)
+		}
+	}
+	text := ""
+	if len(names) > 0 {
+		text += " Also called " + enumerate(names) + "."
+	}
+	if len(uses) > 0 {
+		text += " Use it to " + enumerate(uses) + "."
+	}
+	return text
 }
 
 func enumerate(words []string) string {

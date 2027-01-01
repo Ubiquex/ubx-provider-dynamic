@@ -1,7 +1,7 @@
 # The other words that people use for the types of Cloudflare that are used most, and a
 # sentence for those whose spec has none that says what they are.
-cloudflare_access_app	Zero Trust application, login page for an internal app, protect a site with a login
-cloudflare_access_policy	Zero Trust policy, who may sign in
+cloudflare_access_app	Zero Trust application, login page for an internal app, to protect a site with a login
+cloudflare_access_policy	Zero Trust policy, to say who may sign in
 cloudflare_account_load_balancer	GSLB
 cloudflare_account_member	user, teammate	A member of an account, with the roles that they have.
 cloudflare_account_ruleset	WAF rules, firewall rules, rate limit
@@ -13,7 +13,7 @@ cloudflare_email_routing_address	email forwarding address
 cloudflare_email_routing_rule	email forwarding
 cloudflare_firewall_access_rule	IP block, allowlist, IP allow list
 cloudflare_firewall_rule	WAF rule
-cloudflare_gateway_rule	DNS filtering, secure web gateway, block websites
+cloudflare_gateway_rule	DNS filtering, secure web gateway, to block websites
 cloudflare_healthcheck	uptime check	A health check of an origin server.
 cloudflare_hyperdrive_config	database connection pool
 cloudflare_list	IP list	A list of IP addresses, hostnames or redirects that rules can use.
@@ -22,16 +22,16 @@ cloudflare_load_balancer_monitor	health check
 cloudflare_load_balancer_pool	origin pool, backend servers	A pool of origin servers for a load balancer.
 cloudflare_origin_ca_certificate	TLS certificate, SSL certificate	A certificate for an origin server, signed by Cloudflare.
 cloudflare_page_rule	URL redirect, cache rule
-cloudflare_pages_project	static website, static site hosting, JAMstack, deploy a website
+cloudflare_pages_project	static website, static site hosting, JAMstack, to deploy a website
 cloudflare_queue	message queue
 cloudflare_r2_bucket	object storage, S3-compatible bucket, blob storage, file storage	A bucket in R2, which holds objects such as files.
-cloudflare_tunnel	cloudflared, Argo Tunnel, expose a local server to the internet, localhost tunnel
+cloudflare_tunnel	cloudflared, Argo Tunnel, localhost tunnel, to expose a local server to the internet
 cloudflare_turnstile_widget	CAPTCHA, bot check	A Turnstile widget, which checks that a visitor is a person.
 cloudflare_vectorize_index	vector database, embeddings	An index of vectors in Vectorize.
 cloudflare_waiting_room	visitor queue
 cloudflare_worker	serverless function, edge function, script	A Worker, which is code that runs at Cloudflare's edge.
 cloudflare_workers_kv_namespace	KV, key value store, cache	A namespace of Workers KV, which is a key value store.
 cloudflare_workers_route	route of a serverless function
-cloudflare_zone	domain, site, add a domain, website
+cloudflare_zone	domain, site, website, to add a domain
 cloudflare_zone_logpush_job	log export	A Logpush job of a zone, which sends its logs to a place outside.
 cloudflare_zone_ruleset	WAF, firewall rules, redirect rules, rate limit, cache rules

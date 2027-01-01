@@ -3,9 +3,9 @@
 azure_api_management_service	APIM, API gateway
 azure_app_container_app	ACA, serverless container
 azure_app_job	container job, scheduled container
-azure_authorization_lock	resource lock, delete lock, prevent accidental deletion
+azure_authorization_lock	resource lock, delete lock, to prevent accidental deletion
 azure_authorization_policy_assignment	Azure Policy
-azure_authorization_role_assignment	RBAC, grant access, permissions, give a user access	A role assignment, which gives a user, a group or an application a role at a scope.
+azure_authorization_role_assignment	RBAC, grant access, permissions, to give a user access	A role assignment, which gives a user, a group or an application a role at a scope.
 azure_authorization_role_definition	custom role, RBAC role
 azure_cache_redis	Redis cache	A Redis cache in Azure Cache for Redis.
 azure_cdn_profile	CDN, Front Door, content delivery network
@@ -47,8 +47,8 @@ azure_network_private_dns_zone	internal DNS zone
 azure_network_private_endpoint	Private Link
 azure_network_public_ip_address	static IP address
 azure_network_route_table	user defined routes, UDR
-azure_network_security_group	NSG, firewall, block or allow traffic	A network security group, whose rules say what traffic may reach a subnet or a network interface.
-azure_network_security_group_security_rule	NSG rule, firewall rule, open a port
+azure_network_security_group	NSG, firewall, to block or allow traffic	A network security group, whose rules say what traffic may reach a subnet or a network interface.
+azure_network_security_group_security_rule	NSG rule, firewall rule, to open a port
 azure_network_traffic_manager_profile	DNS load balancer
 azure_network_virtual_network	VNet, VPC, private network
 azure_network_virtual_network_gateway	VPN gateway, ExpressRoute gateway	A gateway of a virtual network for VPN or ExpressRoute.
