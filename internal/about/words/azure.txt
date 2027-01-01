@@ -1,0 +1,72 @@
+# The other words that people use for the types of Azure that are used most, and a
+# sentence for those whose spec has none that says what they are.
+azure_api_management_service	APIM, API gateway
+azure_app_container_app	ACA, serverless container
+azure_app_job	container job, scheduled container
+azure_authorization_lock	resource lock, delete lock, to prevent accidental deletion
+azure_authorization_policy_assignment	Azure Policy
+azure_authorization_role_assignment	RBAC, grant access, permissions, to give a user access	A role assignment, which gives a user, a group or an application a role at a scope.
+azure_authorization_role_definition	custom role, RBAC role
+azure_cache_redis	Redis cache	A Redis cache in Azure Cache for Redis.
+azure_cdn_profile	CDN, Front Door, content delivery network
+azure_cognitive_services_account	Azure OpenAI, AI Services
+azure_compute_disk	managed disk, block storage
+azure_compute_image	VM image	An image in Azure compute, from which virtual machines are made.
+azure_compute_snapshot	disk snapshot
+azure_compute_ssh_public_key	SSH key
+azure_compute_virtual_machine	VM, virtual server, server
+azure_compute_virtual_machine_scale_set	VMSS, autoscaling group	A group of virtual machines that are alike, and that can grow and shrink.
+azure_container_instance_container_group	ACI, container instance
+azure_container_registry	ACR, Docker registry, image registry
+azure_container_service_managed_cluster	AKS, Kubernetes cluster, K8s cluster, AKS cluster	A Kubernetes cluster that Azure manages.
+azure_container_service_managed_cluster_agent_pool	AKS node pool, Kubernetes worker nodes	A pool of nodes of an AKS cluster.
+azure_databricks_workspace	Spark workspace
+azure_db_for_mysql_flexible_server	MySQL server, MySQL database
+azure_db_for_postgresql_flexible_server	Postgres server, Postgres database
+azure_document_db_database_account	Cosmos DB, NoSQL database
+azure_event_hub_namespace	Event Hubs namespace
+azure_event_hub_namespace_event_hub	event stream, Kafka topic
+azure_insights_action_group	alert notification
+azure_insights_autoscale_setting	autoscaling rule
+azure_insights_component	Application Insights, APM
+azure_insights_metric_alert	monitoring alert, alert rule, notification when a metric is too high
+azure_key_vault	secret store, secrets, password store	A vault for secrets, keys and certificates in Azure Key Vault.
+azure_logic_workflow	Logic App
+azure_machine_learning_services_workspace	Azure ML workspace
+azure_managed_identity_user_assigned_identity	managed identity, service identity, MSI
+azure_management_group	group of subscriptions
+azure_network_application_gateway	layer 7 load balancer, WAF
+azure_network_azure_firewall	managed firewall
+azure_network_bastion_host	jump host, SSH or RDP without a public IP
+azure_network_dns_zone	public DNS zone, domain
+azure_network_dns_zone_record_set	DNS record, A record, CNAME
+azure_network_interface	NIC, network card
+azure_network_load_balancer	layer 4 load balancer
+azure_network_nat_gateway	outbound internet access
+azure_network_private_dns_zone	internal DNS zone
+azure_network_private_endpoint	Private Link
+azure_network_public_ip_address	static IP address
+azure_network_route_table	user defined routes, UDR
+azure_network_security_group	NSG, firewall, to block or allow traffic	A network security group, whose rules say what traffic may reach a subnet or a network interface.
+azure_network_security_group_security_rule	NSG rule, firewall rule, to open a port
+azure_network_traffic_manager_profile	DNS load balancer
+azure_network_virtual_network	VNet, VPC, private network
+azure_network_virtual_network_gateway	VPN gateway, ExpressRoute gateway	A gateway of a virtual network for VPN or ExpressRoute.
+azure_network_virtual_network_peering	VNet peering
+azure_network_virtual_network_subnet	VNet subnet, subnetwork
+azure_operational_insights_workspace	Log Analytics workspace, log storage	A Log Analytics workspace, where logs are kept and searched.
+azure_recovery_services_vault	backup vault, Azure Backup	A vault for backups and for the recovery of a site.
+azure_resource_group	RG	A resource group, which holds the resources that belong together.
+azure_search_service	AI Search, search index service
+azure_service_bus_namespace	Service Bus namespace
+azure_service_bus_namespace_queue	message queue
+azure_service_bus_namespace_topic	pub/sub topic
+azure_sql_server	SQL Server, logical server
+azure_sql_server_database	SQL database, relational database, managed database
+azure_storage_account	Azure Storage, blob storage, object storage
+azure_storage_account_blob_service_container	blob container, bucket, object storage, file storage	A container of blobs in a storage account.
+azure_storage_account_file_service_share	file share, SMB share, NFS share	A file share in a storage account.
+azure_storage_account_queue_service_queue	storage queue, message queue
+azure_web_server_farm	App Service plan
+azure_web_site	web app, App Service, function app, Azure Functions, website, app hosting, serverless function
+azure_web_static_site	Static Web App, static website	A static web app.

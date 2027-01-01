@@ -1,0 +1,30 @@
+# The other words that people use for the types of GitHub that are used most, and a
+# sentence for those whose spec has none that says what they are.
+github_actions_hosted_runner	larger runner, CI machine	A runner that GitHub hosts, with a size and an image that the organization chose.
+github_actions_runner_group	CI runners
+github_actions_secret	CI secret, repository secret, password or token for workflows
+github_actions_variable	CI variable, repository variable
+github_app_installation	installed GitHub App
+github_codespace	cloud development environment
+github_dependabot_secret	secret for dependency updates
+github_deployment	to release to an environment
+github_enterprise_ruleset	branch protection, branch rules
+github_enterprise_team_membership	member of a team	The membership of a user in a team of an enterprise.
+github_environment	deployment environment, deployment approval, production or staging
+github_environment_secret	CI secret for an environment	A secret of a deployment environment, for workflows of GitHub Actions.
+github_gist	snippet, paste	A gist, which is one or more files to share.
+github_label	issue tag	A label for issues and pull requests.
+github_milestone	sprint
+github_organization_actions_secret	CI secret for all repositories
+github_organization_membership	member of an organization, to add a user to an organization, to invite someone to an organization	The membership of a user in an organization.
+github_organization_ruleset	branch protection, branch rules, branch policy
+github_organization_webhook	event notification
+github_release	version, release tag	A release of a repository, with notes and files.
+github_repository	repo, Git repository	A Git repository at GitHub.
+github_repository_deploy_key	read access for a server, SSH key of a repository
+github_repository_ruleset	branch protection, protected branch, branch rules, branch policy, to protect the main branch	A set of rules for the branches or tags of a repository, such as that a pull request needs a review.
+github_repository_webhook	event notification, callback URL, to call a URL on a push	A webhook of a repository, which sends its events to an address.
+github_team	group of users	A team, which groups members of an organization and gives them access to repositories.
+github_team_membership	member of a team, to add a user to a team	The membership of a user in a team.
+github_team_repository	team access, team permissions	The access of a team to a repository.
+github_user_ssh_key	public key

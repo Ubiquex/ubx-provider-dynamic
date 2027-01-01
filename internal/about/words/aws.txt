@@ -1,0 +1,95 @@
+# The other words that people use for the types of AWS that are used most, and a
+# sentence for those whose spec has none that says what they are.
+aws_amazon_mq_broker	message broker, ActiveMQ, RabbitMQ
+aws_api_gateway_rest_api	API Gateway, REST API	A REST API in API Gateway, with its resources and methods.
+aws_api_gateway_v2_api	API Gateway, HTTP API, WebSocket API	An HTTP API or a WebSocket API in API Gateway.
+aws_app_runner_service	container web app
+aws_athena_work_group	workgroup, SQL on S3
+aws_auto_scaling_auto_scaling_group	ASG, autoscaling group	A group of EC2 instances that grows and shrinks with the load.
+aws_backup_plan	backup schedule
+aws_batch_job_definition	batch job
+aws_bedrock_agent	AI agent, LLM agent
+aws_budgets_budget	cost limit, spending alert
+aws_certificate_manager_certificate	ACM certificate, TLS certificate, SSL certificate	A TLS certificate that Certificate Manager issues and renews.
+aws_cloud_front_distribution	CDN, content delivery network	A CloudFront distribution, which delivers content from a cache close to the user.
+aws_cloud_trail_trail	audit log
+aws_cloud_watch_alarm	metric alarm, alert, monitoring alert, notification when a metric is too high
+aws_cloud_watch_dashboard	metrics dashboard
+aws_code_build_project	CI build
+aws_code_pipeline_pipeline	CI/CD pipeline, deployment pipeline
+aws_cognito_user_pool	user directory, sign-in for an app
+aws_doc_db_dbcluster	MongoDB, document database
+aws_dynamo_db_global_table	NoSQL table, replicated table	A DynamoDB table with replicas in more than one region.
+aws_dynamo_db_table	NoSQL table, key value store
+aws_ec2_security_group_egress	outbound firewall rule
+aws_ec2_security_group_ingress	inbound firewall rule, to open a port
+aws_ec2_transit_gateway	TGW, hub between VPCs
+aws_ec2_volume	EBS volume, disk, block storage
+aws_ec2_vpcendpoint	PrivateLink
+aws_ec2_vpcpeering_connection	VPC peering
+aws_ec2_vpnconnection	site-to-site VPN, VPN tunnel
+aws_ecr_repository	container registry, Docker registry, image repository
+aws_ecs_cluster	container cluster
+aws_ecs_service	container service, Fargate service
+aws_ecs_task_definition	container definition, Fargate task	A task definition, which says what containers run together in ECS, and how.
+aws_efs_file_system	NFS, shared file system, network file system
+aws_eip	public IP, static IP address, elastic IP	An Elastic IP address, which is a static public address for an instance, a load balancer or a NAT gateway.
+aws_eks_cluster	Kubernetes cluster, K8s cluster, EKS	A Kubernetes cluster that AWS manages.
+aws_eks_nodegroup	node group, node pool, Kubernetes worker nodes	A group of EC2 instances that are the nodes of an EKS cluster.
+aws_elasti_cache_cache_cluster	Redis, Memcached, cache
+aws_elasti_cache_replication_group	Redis cluster, Valkey cluster, cache
+aws_elasti_cache_serverless_cache	serverless Redis, cache
+aws_elastic_load_balancing_load_balancer	classic load balancer, ELB
+aws_elastic_load_balancing_v2_listener	load balancer listener
+aws_elastic_load_balancing_v2_load_balancer	ALB, NLB, ELB, application load balancer, network load balancer
+aws_elastic_load_balancing_v2_target_group	load balancer backend
+aws_events_event_bus	EventBridge event bus
+aws_events_rule	EventBridge rule, CloudWatch event rule
+aws_flow_log	VPC flow logs, network traffic log
+aws_global_accelerator_accelerator	anycast IP
+aws_glue_job	ETL job, Spark job
+aws_guard_duty_detector	threat detection
+aws_iam_instance_profile	role of an EC2 instance
+aws_iam_managed_policy	IAM policy, permissions policy	A policy of permissions that can be attached to users, groups and roles.
+aws_iam_oidcprovider	OpenID Connect provider, federated login
+aws_iam_role	service role, assume role, permissions of a service
+aws_iam_user	user account
+aws_instance	EC2 instance, VM, virtual machine, virtual server, server	A virtual machine in EC2.
+aws_internet_gateway	IGW	An internet gateway, through which a VPC reaches the internet.
+aws_key_pair	SSH key	A key pair for signing in to EC2 instances with SSH.
+aws_kinesis_firehose_delivery_stream	Firehose
+aws_kinesis_stream	data stream, event stream
+aws_kms_key	encryption key, CMK, customer managed key
+aws_lambda_function	serverless function, function as a service	A Lambda function, which is code that runs when something calls it, without a server to manage.
+aws_launch_template	instance template
+aws_logs_log_group	CloudWatch logs, log storage
+aws_msk_cluster	Kafka cluster, managed Kafka
+aws_mwaa_environment	Airflow
+aws_nat_gateway	NAT, outbound internet access
+aws_network_acl	NACL
+aws_network_interface	ENI, network card
+aws_open_search_service_domain	Elasticsearch, search cluster
+aws_organizations_account	member account, AWS account
+aws_rds_dbcluster	Aurora cluster, Postgres cluster, MySQL cluster
+aws_rds_dbinstance	SQL database, Postgres, MySQL, MariaDB, relational database	A database server in RDS, or one in an Aurora cluster.
+aws_redshift_cluster	data warehouse
+aws_route53_hosted_zone	DNS zone, domain
+aws_route53_record_set	DNS record, A record, CNAME	A DNS record in a hosted zone of Route 53.
+aws_route_table	routing table
+aws_s3_bucket	object storage, file storage, blob storage, static file store	An Amazon S3 bucket, which holds objects such as files.
+aws_s3_bucket_policy	bucket permissions
+aws_sage_maker_endpoint	model hosting, inference endpoint
+aws_scheduler_schedule	cron job, scheduled task, to run something every night
+aws_secrets_manager_secret	password, credentials, password store, database password
+aws_security_group	firewall, SG, to block or allow traffic	A security group, which is a firewall for the instances in it. Its rules say what traffic may reach and leave them.
+aws_ses_email_identity	email sender, verified domain
+aws_sns_subscription	topic subscription
+aws_sns_topic	notifications, pub/sub topic, to send notifications
+aws_sqs_queue	message queue
+aws_ssm_parameter	parameter store, configuration value
+aws_sso_permission_set	single sign-on role
+aws_step_functions_state_machine	workflow, orchestration
+aws_subnet	subnetwork
+aws_transfer_server	SFTP server, FTP server
+aws_vpc	virtual private cloud, virtual network, private network
+aws_wafv2_web_acl	web application firewall, WAF rules	A web ACL of WAF, with the rules for which requests reach a site.

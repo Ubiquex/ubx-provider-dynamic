@@ -1,0 +1,2 @@
+github_code_security_configuration
+github_enterprise_code_security_configuration

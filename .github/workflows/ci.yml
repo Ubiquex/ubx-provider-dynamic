@@ -9,18 +9,20 @@ permissions:
   contents: read
 
 jobs:
-  # The circle takes two machines. AWS, Azure and Google are on the first, which
-  # also has the other packages, because it is done sooner. The second one skips what the
-  # first one runs, by the same pattern, so a test is always in one of them.
+  # The circle takes two machines, and the other packages a third. The second of the
+  # circle skips what the first one runs, by the same pattern, so a test is always in one of
+  # them.
   test:
     strategy:
       fail-fast: false
       matrix:
         include:
-          - part: the circle of aws, azure and google, and the other packages
-            test: go test $(go list ./... | grep -v /internal/circle$) && go test ./internal/circle -timeout 20m -run '/^(aws|azure|google)$'
+          - part: the circle of aws, azure and google
+            test: go test ./internal/circle -timeout 20m -run '/^(aws|azure|google)$'
           - part: the rest of the circle
             test: go test ./internal/circle -timeout 20m -skip '/^(aws|azure|google)$'
+          - part: the other packages
+            test: CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -o /dev/null ./cmd/ubx-provider-dynamic && go test $(go list ./... | grep -v /internal/circle$)
     name: ${{ matrix.part }}
     runs-on: ubuntu-latest
     steps:

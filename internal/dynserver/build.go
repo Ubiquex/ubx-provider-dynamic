@@ -62,6 +62,8 @@ type ResourceType struct {
 	// Undecided are the attributes that sound like a secret and are on no list of
 	// internal/sensitive. They are marked as secrets, and no snapshot is made.
 	Undecided []string
+	// SaidBy is where the description is from, see internal/about.
+	SaidBy string
 
 	// Names has the API's own name for each attribute, at every depth.
 	Names names.Tree
@@ -220,7 +222,7 @@ func Build(doc *openapi3.T, providerName string, cfg config.Provider) (map[strin
 		rt.giveID(merged)
 		rt.findStands(merged)
 
-		block := &tfprotov6.SchemaBlock{Version: 1, Attributes: merged}
+		block := &tfprotov6.SchemaBlock{Version: 1, Attributes: merged, Description: rt.describe(doc)}
 		schemaOut := &tfprotov6.Schema{Version: 1, Block: block}
 
 		objType, ok := block.ValueType().(tftypes.Object)

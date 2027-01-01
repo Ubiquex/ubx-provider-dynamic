@@ -1,6 +1,7 @@
 package specs
 
 import (
+	"compress/gzip"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -34,9 +35,40 @@ func TestSources(t *testing.T) {
 	}
 }
 
+// A copy of a spec in many files is the one of the commit. Redocly needs Node, which
+// the tests don't, so the copy says itself which commit it is of.
+func TestCopies(t *testing.T) {
+	all, err := Sources(".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for _, s := range all {
+		if s.Copy == "" {
+			continue
+		}
+		n++
+		f, err := os.Open(s.Fixed("."))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer f.Close()
+		r, err := gzip.NewReader(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if r.Comment != s.At {
+			t.Errorf("%s is of the commit %s, and sources.txt has %s: call go run ./cmd/spec-list %s", s.Copy, r.Comment, s.At, s.Member)
+		}
+	}
+	if n == 0 {
+		t.Error("no source has a copy")
+	}
+}
+
 func TestSourcesThatAreWrong(t *testing.T) {
 	dir := t.TempDir()
-	for _, line := range []string{"aws\thttps://example.com/a.zip", "aws\ta\tb\tc", "aws\ta\tb\tredocly\td"} {
+	for _, line := range []string{"aws\thttps://example.com/a.zip", "aws\ta\tb\t", "aws\ta\tb\tc\td"} {
 		if err := os.WriteFile(filepath.Join(dir, sourcesFile), []byte(line+"\n"), 0o644); err != nil {
 			t.Fatal(err)
 		}

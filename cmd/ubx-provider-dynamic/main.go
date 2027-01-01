@@ -948,7 +948,7 @@ func generateGroupMembersFromSnapshot(prev *snapshot.Snapshot, sources map[strin
 		}
 		source, fixed := sources[mn]
 		if fixed {
-			cfg.SchemaURL, cfg.RedoclyBundle = source.Fixed(dir), source.Redocly
+			cfg.SchemaURL, cfg.RedoclyBundle = source.Fixed(dir), false
 		}
 
 		member, level, genErr := generateOneMember(mn, wireName, cfg, prevMember)
@@ -957,7 +957,7 @@ func generateGroupMembersFromSnapshot(prev *snapshot.Snapshot, sources map[strin
 			continue
 		}
 		if fixed {
-			member.SchemaURL = source.Live
+			member.SchemaURL, member.RedoclyBundle = source.Live, source.Copy != ""
 		}
 		members[mn] = member
 		levels[mn] = level

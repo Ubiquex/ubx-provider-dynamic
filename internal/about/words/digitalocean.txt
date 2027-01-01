@@ -1,0 +1,29 @@
+# The other words that people use for the types of DigitalOcean that are used most, and a
+# sentence for those whose spec has none that says what they are.
+digitalocean_app	App Platform, PaaS, web app, website, to deploy a container, to deploy from a GitHub repository
+digitalocean_cdn_endpoint	CDN
+digitalocean_certificate	TLS certificate, SSL certificate
+digitalocean_database_cluster	managed database, Postgres, MySQL, Redis, MongoDB, Kafka, SQL database	A cluster of a managed database.
+digitalocean_database_db	SQL database
+digitalocean_database_replica	read replica
+digitalocean_domain	DNS zone
+digitalocean_domain_record	DNS record, A record, CNAME, to point a domain at a server	A DNS record of a domain.
+digitalocean_droplet	VM, virtual machine, virtual server, server, machine
+digitalocean_droplet_autoscale	autoscaling group, scale Droplets
+digitalocean_firewall	security group, to open a port, to block or allow traffic
+digitalocean_floating_ip	static IP, public IP	A static IP address that can be moved from one Droplet to another. Reserved IPs have taken its place.
+digitalocean_function_namespace	serverless functions
+digitalocean_insights_alert_rule	alert
+digitalocean_kubernetes_cluster	DOKS, K8s cluster	A Kubernetes cluster that DigitalOcean manages.
+digitalocean_kubernetes_cluster_node_pool	Kubernetes worker nodes	A pool of nodes of a Kubernetes cluster.
+digitalocean_load_balancer	LB	A load balancer, which spreads traffic over Droplets.
+digitalocean_monitoring_alert	alert policy, CPU alert
+digitalocean_nfs	shared file system, network file system
+digitalocean_project	group of resources
+digitalocean_registry	container registry, Docker registry, DOCR, Docker images
+digitalocean_reserved_ip	static IP, public IP, floating IP	A static IP address that can be moved from one Droplet to another.
+digitalocean_ssh_key	public key
+digitalocean_uptime_check	availability check, ping, to check whether a website is down
+digitalocean_volume	disk, block storage, extra disk for a server
+digitalocean_vpc	private network, virtual network
+digitalocean_vpc_nat_gateway	outbound internet access

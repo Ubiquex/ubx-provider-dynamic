@@ -18,6 +18,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 
+	"github.com/ubiquex/ubx-provider-dynamic/internal/about"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/discoverydoc"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/names"
 	"github.com/ubiquex/ubx-provider-dynamic/internal/resourcemap"
@@ -102,7 +103,8 @@ func memberType(res resourcemap.Resource) (*ResourceType, error) {
 		}
 	}
 	rt.findStands(attrs)
-	block := &tfprotov6.SchemaBlock{Version: 1, Attributes: attrs}
+	block := &tfprotov6.SchemaBlock{Version: 1, Attributes: attrs, Description: about.Member(res.TypeName)}
+	rt.SaidBy = about.FromMember
 	rt.Schema, rt.ObjectType = &tfprotov6.Schema{Version: 1, Block: block}, block.ValueType().(tftypes.Object)
 	return rt, nil
 }

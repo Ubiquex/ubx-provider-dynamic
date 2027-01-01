@@ -1,0 +1,300 @@
+# What a spec calls a service, and what people call it. A description has it if the
+# spec says nothing about a type, as AWS's does for two types of three. One
+# that isn't here is the words of its name, such as Global Accelerator.
+#
+# An abbreviation that people use for the main thing of a service, such as AKS, is
+# no part of it. A search for it would find all types of the service alike, and the
+# one with the shortest name first. It is in the list of the provider, at its type.
+#
+# AWS, after the first :: of a type
+ACMPCA	AWS Private CA
+AIOps	CloudWatch investigations
+ApiGateway	API Gateway
+ApiGatewayV2	API Gateway
+APIPortal	API Gateway portals
+AppConfig	AppConfig
+AppFlow	AppFlow
+AppIntegrations	AppIntegrations
+AppStream	WorkSpaces Applications
+AppSync	AppSync
+APS	Managed Service for Prometheus
+ARCZonalShift	Application Recovery Controller
+ASK	the Alexa Skills Kit
+B2BI	B2B Data Interchange
+BCM	Billing and Cost Management
+BCMDataExports	Data Exports of Billing and Cost Management
+BcmPricingCalculator	the Pricing Calculator
+BedrockAgentCore	Bedrock AgentCore
+Cassandra	Keyspaces
+CE	Cost Explorer
+CleanRoomsML	Clean Rooms ML
+CloudFormation	CloudFormation
+CloudFront	CloudFront
+CloudHSM	CloudHSM
+CloudTrail	CloudTrail
+CloudWatch	CloudWatch
+CodeArtifact	CodeArtifact
+CodeBuild	CodeBuild
+CodeCommit	CodeCommit
+CodeConnections	CodeConnections
+CodeDeploy	CodeDeploy
+CodeGuruProfiler	CodeGuru Profiler
+CodeGuruReviewer	CodeGuru Reviewer
+CodePipeline	CodePipeline
+CodeStar	CodeStar
+CodeStarConnections	CodeStar Connections
+CodeStarNotifications	CodeStar Notifications
+Config	AWS Config
+Connect	Amazon Connect
+ConnectCampaignsV2	Connect Campaigns
+CUR	Cost and Usage Reports
+DataBrew	Glue DataBrew
+DataSync	DataSync
+DataZone	DataZone
+DAX	DynamoDB Accelerator
+DevOpsAgent	DevOps Agent
+DevOpsGuru	DevOps Guru
+DLM	Data Lifecycle Manager
+DMS	Database Migration Service
+DocDB	DocumentDB
+DRS	Elastic Disaster Recovery
+DSQL	Aurora DSQL
+DynamoDB	DynamoDB
+ECR	Elastic Container Registry
+ECS	Elastic Container Service
+EFS	Elastic File System
+EKS	Elastic Kubernetes Service
+ElastiCache	ElastiCache
+ElasticLoadBalancingV2	Elastic Load Balancing
+EMRContainers	EMR on EKS
+Events	EventBridge
+EventSchemas	EventBridge Schemas
+EVS	Elastic VMware Service
+FinSpace	FinSpace
+FIS	Fault Injection Service
+FMS	Firewall Manager
+GameLift	GameLift
+GreengrassV2	IoT Greengrass
+GuardDuty	GuardDuty
+HealthLake	HealthLake
+IdentityStore	the Identity Store of IAM Identity Center
+ImageBuilder	EC2 Image Builder
+InspectorV2	Inspector
+IoT	IoT Core
+IoTAnalytics	IoT Analytics
+IoTCoreDeviceAdvisor	IoT Core Device Advisor
+IoTEvents	IoT Events
+IoTFleetWise	IoT FleetWise
+IoTManagedIntegrations	IoT Managed Integrations
+IoTSiteWise	IoT SiteWise
+IoTThingsGraph	IoT Things Graph
+IoTTwinMaker	IoT TwinMaker
+IoTWireless	IoT Wireless
+IVS	Interactive Video Service
+IVSChat	chat of the Interactive Video Service
+KafkaConnect	MSK Connect
+Kinesis	Kinesis Data Streams
+KinesisAnalytics	Managed Service for Apache Flink
+KinesisAnalyticsV2	Managed Service for Apache Flink
+KinesisFirehose	Data Firehose
+KMS	Key Management Service
+Logs	CloudWatch Logs
+MediaConnect	MediaConnect
+MediaConvert	MediaConvert
+MediaLive	MediaLive
+MediaPackage	MediaPackage
+MediaPackageV2	MediaPackage
+MediaStore	MediaStore
+MediaTailor	MediaTailor
+MemoryDB	MemoryDB
+MGN	Application Migration Service
+MPA	multi-party approval
+MSK	Managed Streaming for Apache Kafka
+MWAA	Managed Workflows for Apache Airflow
+MWAAServerless	Managed Workflows for Apache Airflow
+NeptuneGraph	Neptune Analytics
+Oam	CloudWatch Observability Access Manager
+ODB	Oracle Database at AWS
+Omics	HealthOmics
+OpenSearchServerless	OpenSearch Serverless
+OpenSearchService	OpenSearch Service
+OpsWorks	OpsWorks
+PCAConnectorAD	the Active Directory connector of AWS Private CA
+PCS	Parallel Computing Service
+PI	Performance Insights
+QBusiness	Amazon Q Business
+QLDB	Quantum Ledger Database
+QuickSight	QuickSight
+RAM	Resource Access Manager
+Rbin	Recycle Bin
+RDS	Relational Database Service
+RefactorSpaces	Migration Hub Refactor Spaces
+ResourceExplorer2	Resource Explorer
+RoboMaker	RoboMaker
+RolesAnywhere	IAM Roles Anywhere
+Route53	Route 53
+Route53GlobalResolver	Route 53 Global Resolver
+Route53Profiles	Route 53 Profiles
+Route53RecoveryControl	Application Recovery Controller
+Route53RecoveryReadiness	Application Recovery Controller
+Route53Resolver	Route 53 Resolver
+RUM	CloudWatch RUM
+S3Files	S3 Files
+S3Express	S3 Express One Zone
+S3ObjectLambda	S3 Object Lambda
+S3Outposts	S3 on Outposts
+S3Tables	S3 Tables
+S3Vectors	S3 Vectors
+SageMaker	SageMaker
+Scheduler	EventBridge Scheduler
+SDB	SimpleDB
+ServiceCatalogAppRegistry	Service Catalog AppRegistry
+ServiceDiscovery	Cloud Map
+SES	Simple Email Service
+SimSpaceWeaver	SimSpace Weaver
+SMSVOICE	End User Messaging
+SNS	Simple Notification Service
+SQS	Simple Queue Service
+SSM	Systems Manager
+SSMContacts	the on-call contacts of Systems Manager
+SSMGuiConnect	remote desktop of Systems Manager
+SSMIncidents	Incident Manager of Systems Manager
+SSMQuickSetup	Quick Setup of Systems Manager
+SSO	IAM Identity Center
+Synthetics	CloudWatch Synthetics
+SystemsManagerSAP	Systems Manager for SAP
+Transfer	Transfer Family
+VpcLattice	VPC Lattice
+WAF	WAF Classic
+WAFRegional	WAF Classic
+WAFv2	WAF
+WellArchitected	the Well-Architected Tool
+Wisdom	Amazon Q in Connect
+WorkSpaces	WorkSpaces
+WorkspacesInstances	WorkSpaces Managed Instances
+WorkSpacesThinClient	WorkSpaces Thin Client
+WorkSpacesWeb	WorkSpaces Secure Browser
+#
+# Azure, after providers/ in an address
+Microsoft.AAD	Microsoft Entra Domain Services
+Microsoft.Aad	Microsoft Entra Domain Services
+microsoft.aadiam	Microsoft Entra ID
+Microsoft.ADHybridHealthService	Microsoft Entra Connect Health
+Microsoft.AnalysisServices	Azure Analysis Services
+Microsoft.ApiCenter	API Center
+Microsoft.ApiManagement	API Management
+Microsoft.App	Azure Container Apps
+Microsoft.AppPlatform	Azure Spring Apps
+Microsoft.AVS	Azure VMware Solution
+Microsoft.AzureActiveDirectory	Azure AD B2C
+Microsoft.AzureArcData	Azure Arc data services
+Microsoft.AzureStackHCI	Azure Local
+Microsoft.Cache	Azure Cache for Redis
+Microsoft.Cdn	Azure CDN and Front Door
+Microsoft.CertificateRegistration	App Service certificates
+Microsoft.Chaos	Azure Chaos Studio
+Microsoft.CognitiveServices	Azure AI services
+Microsoft.Communication	Azure Communication Services
+Microsoft.Compute	Azure compute
+Microsoft.ContainerInstance	Azure Container Instances
+Microsoft.ContainerRegistry	Azure Container Registry
+Microsoft.ContainerService	Azure Kubernetes Service
+Microsoft.Dashboard	Azure Managed Grafana
+Microsoft.DataMigration	Database Migration Service
+Microsoft.DataProtection	Azure Backup
+Microsoft.DBforMySQL	Azure Database for MySQL
+Microsoft.DBforPostgreSQL	Azure Database for PostgreSQL
+Microsoft.DesktopVirtualization	Azure Virtual Desktop
+Microsoft.DevCenter	Dev Center
+Microsoft.Devices	IoT Hub
+Microsoft.DevOpsInfrastructure	Managed DevOps Pools
+Microsoft.DevTestLab	DevTest Labs
+Microsoft.DocumentDB	Azure Cosmos DB
+Microsoft.DomainRegistration	App Service domains
+Microsoft.ElasticSan	Elastic SAN
+Microsoft.EventHub	Event Hubs
+Microsoft.HDInsight	HDInsight
+Microsoft.HealthcareApis	Azure Health Data Services
+Microsoft.HybridCompute	Azure Arc
+Microsoft.HybridContainerService	AKS enabled by Azure Arc
+Microsoft.Insights	Azure Monitor
+Microsoft.IoTCentral	IoT Central
+Microsoft.IoTFirmwareDefense	IoT Firmware Defense
+Microsoft.IoTOperations	Azure IoT Operations
+Microsoft.Kubernetes	Azure Arc
+Microsoft.KubernetesConfiguration	Azure Arc
+Microsoft.Kusto	Azure Data Explorer
+Microsoft.LoadTestService	Azure Load Testing
+Microsoft.Logic	Logic Apps
+Microsoft.MachineLearningServices	Azure Machine Learning
+Microsoft.ManagedIdentity	managed identities
+Microsoft.NetApp	Azure NetApp Files
+Microsoft.Network	Azure networking
+Microsoft.OffAzure	Azure Migrate
+Microsoft.OperationalInsights	Log Analytics
+Microsoft.PowerBI	Power BI
+Microsoft.PowerBIDedicated	Power BI Embedded
+Microsoft.RecoveryServices	Azure Backup and Site Recovery
+Microsoft.RedHatOpenShift	Azure Red Hat OpenShift
+Microsoft.Resources	Azure Resource Manager
+Microsoft.SaaS	SaaS offers of the marketplace
+Microsoft.ScVmm	System Center Virtual Machine Manager
+Microsoft.Search	Azure AI Search
+Microsoft.Security	Microsoft Defender for Cloud
+Microsoft.SecurityInsights	Microsoft Sentinel
+Microsoft.ServiceBus	Service Bus
+Microsoft.ServiceNetworking	Application Gateway for Containers
+Microsoft.SignalRService	Azure SignalR Service and Web PubSub
+Microsoft.Sql	Azure SQL
+Microsoft.SqlVirtualMachine	SQL Server on virtual machines
+Microsoft.Storage	Azure Storage
+Microsoft.Synapse	Synapse Analytics
+Microsoft.VirtualMachineImages	Azure VM Image Builder
+Microsoft.Web	Azure App Service
+Microsoft.Workloads	Azure for SAP
+MongoDB.Atlas	MongoDB Atlas
+#
+# Google, as in the name of a type
+Alloydb	AlloyDB
+Api Hub	API hub
+Backup Dr	Backup and DR
+Beyondcorp	BeyondCorp
+Biglake	BigLake
+Bigtable	Cloud Bigtable
+Ces	CES
+Compute	Compute Engine
+Contact Center Ai Platform	Contact Center AI Platform
+Container	Kubernetes Engine
+Data Migration	Database Migration Service
+Dlp	Sensitive Data Protection
+Dns	Cloud DNS
+Firebasehosting	Firebase Hosting
+Gke On Prem	GKE on-premises
+Iam	IAM
+Iap	Identity-Aware Proxy
+Ids	Cloud IDS
+Kms	Cloud KMS
+Logging	Cloud Logging
+Metastore	Dataproc Metastore
+Ml	AI Platform
+Monitoring	Cloud Monitoring
+Netapp	NetApp Volumes
+Network Connectivity	Network Connectivity Center
+Notebooks	Vertex AI Workbench
+Os Login	OS Login
+Pubsub	Pub/Sub
+Pubsub Lite	Pub/Sub Lite
+Redis	Memorystore for Redis
+Run	Cloud Run
+Saas Service Management	SaaS Service Management
+Sas Portal	SAS Portal
+Security Center	Security Command Center
+Spanner	Cloud Spanner
+Sql	Cloud SQL
+Storage	Cloud Storage
+Storage Transfer	Storage Transfer Service
+Tpu	Cloud TPU
+Translation	Cloud Translation
+Vertex Ai	Vertex AI
+Vmware Engine	VMware Engine
+Vpc Access	Serverless VPC Access

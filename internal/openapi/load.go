@@ -7,6 +7,7 @@ package openapi
 
 import (
 	"bytes"
+	"compress/gzip"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -97,7 +98,7 @@ func load(source, providerName string, redoclyBundle bool) (*openapi3.T, error) 
 	var raw []byte
 	var err error
 	if redoclyBundle {
-		raw, err = bundleViaRedocly(source, providerName)
+		raw, err = Redocly(source, providerName)
 	} else {
 		raw, err = fetch(source)
 	}
@@ -111,11 +112,11 @@ func load(source, providerName string, redoclyBundle bool) (*openapi3.T, error) 
 	return doc, nil
 }
 
-// redocly is the program for bundleViaRedocly. Its version is fixed, so that one
+// redocly is the program for Redocly. Its version is fixed, so that one
 // spec always gives one result.
 const redocly = "@redocly/cli@2.99.0"
 
-// bundleViaRedocly shells out to the real, already-correct
+// Redocly shells out to the real, already-correct
 // `npx @redocly/cli bundle` rather than reimplementing a bundler in Go
 // (UBI-217's own real finding: path rewriting during content hoisting is
 // exactly what makes a bundler non-trivial, and a partial Go
@@ -130,7 +131,7 @@ const redocly = "@redocly/cli@2.99.0"
 // format, so the result is always valid JSON -- Parse's own json.Valid
 // check then skips oasdiff/yaml entirely for it, the identical fast
 // path a genuinely JSON source already takes (UBI-217's own Linode fix).
-func bundleViaRedocly(source, providerName string) ([]byte, error) {
+func Redocly(source, providerName string) ([]byte, error) {
 	npx, err := exec.LookPath("npx")
 	if err != nil {
 		return nil, fmt.Errorf(
@@ -407,5 +408,13 @@ func fetch(source string) ([]byte, error) {
 		}
 		return io.ReadAll(resp.Body)
 	}
-	return os.ReadFile(source)
+	raw, err := os.ReadFile(source)
+	if err != nil || !strings.HasSuffix(source, ".gz") {
+		return raw, err
+	}
+	r, err := gzip.NewReader(bytes.NewReader(raw))
+	if err != nil {
+		return nil, err
+	}
+	return io.ReadAll(r)
 }

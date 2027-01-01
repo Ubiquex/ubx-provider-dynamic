@@ -1,0 +1,47 @@
+name: macOS
+
+# Beside CI and not in it: a Mac can take ten minutes to be free, and the check that a
+# merge needs would wait for it. CI builds the program for macOS on each pull request.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/mac.yml
+      - cmd/**
+      - internal/published/**
+      - internal/specs/**
+      - go.mod
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # What docs/local-directory.md says, on a Mac with Apple silicon. Only the command
+  # is called, because that is all that somebody with Go and git has. It makes all eight
+  # snapshots, and fails if one has another digest than in snapshots.txt.
+  mac:
+    name: a local directory on macOS
+    runs-on: macos-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Make the directory
+        run: go run ./cmd/local-mirror "$RUNNER_TEMP/ubx-local"
+
+      - name: The program runs, and all eight are there
+        run: |
+          set -euo pipefail
+          version=$("$RUNNER_TEMP"/ubx-local/programs/*/darwin_arm64/ubx-provider-dynamic --version)
+          echo "$version"
+          for name in aws azure cloudflare datadog digitalocean github google kubernetes; do
+            snapshot="$RUNNER_TEMP/ubx-local/schemas/ubiquex/$name/$version"
+            grep -q "\"generated_by_binary_version\": \"$version\"" "$snapshot/manifest.json"
+            "$RUNNER_TEMP/ubx-local/programs/$version/darwin_arm64/ubx-provider-dynamic" --dump-group-summary "$snapshot"
+          done

@@ -5,9 +5,14 @@
 
 ## In flight
 
-UBI-417, branch `roozbeh/ubi-google-iam-members`. A right to a thing of Google is a type now, such
-as `google_storage_bucket_iam_member`: 435 of them, one member with one role each
-(`README.md`, "Who may do what at Google"). With it came four small things about secrets.
+UBI-428, branch `roozbeh/ubi-types-say-what-they-are`. Every type has a description now, for the
+`search` of `ubx` (`README.md`, "What a type says of itself"), and
+`go run ./cmd/local-mirror <dir>` makes a directory with this program and all eight
+snapshots, for the real runs (`docs/local-directory.md`).
+
+Of 320 searches, 297 have the right type among the first three, and 168 had it before.
+The rest is mostly the engine's: a word in a description counts half as much as one in a
+name. So "gke" finds the types of Backup for GKE before `google_container_cluster`.
 
 What this can't do yet:
 
