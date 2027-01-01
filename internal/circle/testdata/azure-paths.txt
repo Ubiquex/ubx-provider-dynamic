@@ -1,4 +1,4 @@
-# azure after v2.1.0: 1780 paths can be read and deleted. 1675 have a type that is offered, and these 105 don't.
+# azure after v2.1.0: 1780 paths can be read and deleted. 1674 have a type that is offered, and these 106 don't.
 # path, member, the name of the type if it has one, and why. go test ./internal/circle -run Paths -update writes this file.
 /providers/Microsoft.ADHybridHealthService/addsservices/{serviceName}/features/{featureName}/userpreference	azure_adhybridhealthservice		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
 /providers/Microsoft.Billing/billingAccounts/{billingAccountName}/billingProfiles/{billingProfileName}/billingRoleAssignments/{billingRoleAssignmentName}	azure_billing_openapi		nothing in the spec creates it
@@ -41,6 +41,7 @@
 /subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/Microsoft.EventGrid/partnerConfigurations/default	azure_eventgrid		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
 /subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/Microsoft.HDInsight/clusters/{clusterName}/extensions/azureMonitor	azure_hdinsight_extensions		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
 /subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/Microsoft.HDInsight/clusters/{clusterName}/extensions/clustermonitoring	azure_hdinsight_extensions		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/Microsoft.Insights/components/{resourceName}/APIKeys/{keyId}	azure_applicationinsights_openapi	azure_insights_component_api_key	apiKey is only in the answer to the create. No read shows it, and ubx would lose it
 /subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/Microsoft.Insights/components/{resourceName}/Annotations/{annotationId}	azure_applicationinsights_openapi		nothing in the spec creates it
 /subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/Microsoft.MachineLearningServices/workspaces/{workspaceName}/computes/{computeName}	azure_machinelearningservices_openapi	azure_machine_learning_services_workspace_compute	the API requires the query parameter underlyingResourceAction to delete it, and the spec doesn't say which value is meant
 /subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/Microsoft.Migrate/migrateProjects/{migrateProjectName}/migrateEvents/{eventName}	azure_migrate_hubmigrate		nothing in the spec creates it

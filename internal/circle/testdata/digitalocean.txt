@@ -1,4 +1,4 @@
-# digitalocean after v1.0.1: 76 types, 49 finish the circle, and 27 more work without a change
+# digitalocean after v1.0.1: 75 types, 49 finish the circle, and 26 more work without a change
 # type, the step it stops at, and why (Reasons in circle.go). go test ./internal/circle -update writes this file.
 digitalocean_action_gateway_connection	finished
 digitalocean_action_gateway_endpoint	finished
@@ -65,7 +65,6 @@ digitalocean_reserved_ipv6	change	no_change
 digitalocean_sandbox	finished
 digitalocean_sandbox_template	change	nothing_to_change
 digitalocean_sandbox_workspace	change	no_change
-digitalocean_spaces_key	change	nothing_to_change
 digitalocean_ssh_key	finished
 digitalocean_tag	change	no_change
 digitalocean_uptime_check	finished

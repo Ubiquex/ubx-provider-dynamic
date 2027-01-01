@@ -40,6 +40,9 @@ func NotOffered(doc *openapi3.T, res resourcemap.Resource) string {
 	if at := discoverydoc.OwnOf(res.CreateOperation).Secret; at != "" {
 		return fmt.Sprintf("the answer to the create has %s beside it, which nobody can ask for later, and ubx would lose it", at)
 	}
+	if at := shownOnce(res); at != "" {
+		return fmt.Sprintf("%s is only in the answer to the create. No read shows it, and ubx would lose it", at)
+	}
 	for _, o := range ops {
 		item := doc.Paths.Find(o.path)
 		if item == nil {

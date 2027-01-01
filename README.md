@@ -738,7 +738,7 @@ flag or one of a few words that the spec lists never does. Nothing can be said o
 in an open value, so if there is a secret in it, all of it is one.
 
 What an address is made from can't be a secret, because a read gets no secret from `ubx`.
-`datadog_dashboard_secure_embed.token` is such a one. The variables of a function, a
+`datadog_shared_dashboard.token` is such a one. The variables of a function, a
 container or a virtual machine are none either. Every ordinary one would need a declared
 secret, and these services can name one from a secret store.
 
@@ -937,10 +937,12 @@ where the API wants something for it that nobody can know:
 - a create that takes a list and answers with something else, a list that
   replaces all there are, or a list in the place where a read shows one thing
 - an ID or a key that the API makes up, and the spec has it in no answer
-- a secret beside the thing in the answer to the create, which no read shows
+- a secret that only the answer to the create has, like the one of a
+  `digitalocean_spaces_key`. No read shows it, and `ubx` has no place for it yet
 
 These are rules in `internal/dynserver/offered.go`, and there is no list of
-types. If a later spec says more, the type is there. The generator notes each
+types. The one exception is a secret that a type is of use without, and those types
+are in `internal/dynserver/once.go` with the reason. If a later spec says more, the type is there. The generator notes each
 one, and the provider says the reason to whoever asks: "the API has no way to
 delete it". A thing whose read isn't JSON, like the script of a Worker, is no
 type at all.

@@ -19,7 +19,9 @@ What this can't do yet:
   the last create or change. The right place is the engine (`core/scan.go`).
 - `google_container_cluster` has a hash in `maintenance_policy.resource_version` that a
   change has to send, and an undo sends the old one.
-- The secret of a `digitalocean_spaces_key` is only in the answer to its create, and is lost.
+- 19 types whose secret is only in the answer to the create aren't offered, like
+  `digitalocean_spaces_key` and `google_iam_service_account_key`. They come back when `ubx`
+  has a place for it (UBI-427).
 
 **No real login has been used with any of this.** Every way is tested with a stand-in, in
 a network without a way out. The accounts are needed to see the real ones.
@@ -63,8 +65,7 @@ Google, marked `gone` in `internal/typename/names`, and 108 of AWS. AWS has no l
 types have the names that AWS gives them. 6 of the 108 are not in its registry any more,
 and 102 can't be made, read or deleted through Cloud Control.
 
-Known and open in Google: the key of a service account is only in the answer to
-its create, and a later read doesn't have it. 77 types have something that only a
+Known and open in Google: 77 types have something that only a
 method of its own changes, like the labels of many things in Compute and the number
 of nodes of a node pool. A change of that is refused with nothing sent.
 

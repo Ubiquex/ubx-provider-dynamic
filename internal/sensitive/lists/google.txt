@@ -27,9 +27,6 @@ secret * **.private_key_file
 secret * **.service_account_key_file
 secret * **.ssl_key_file
 secret * **.ssl_client_keystash_file
-# In the answer to the create of a key of a service account, and never again.
-secret * **.private_key_data
-secret * **.secure_password
 # The secret itself, in Secret Manager and in Composer.
 secret google_secret_manager_*_version payload.data
 secret google_secret_manager_secret_version payload.data

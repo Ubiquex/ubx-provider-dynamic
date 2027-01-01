@@ -23,7 +23,6 @@ var secrets = map[string][]string{
 
 	"google_sql_instance":                  {"root_password"},
 	"google_sql_instance_user":             {"password"},
-	"google_iam_service_account_key":       {"private_key_data"},
 	"google_secret_manager_secret_version": {"payload.data"},
 	"google_compute_ssl_certificate":       {"private_key", "self_managed.private_key"},
 

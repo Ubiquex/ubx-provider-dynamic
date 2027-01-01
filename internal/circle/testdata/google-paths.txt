@@ -1,4 +1,4 @@
-# google after v3.0.0: 2239 paths can be read and deleted. 1659 have a type that is offered, and these 580 don't.
+# google after v3.0.0: 2239 paths can be read and deleted. 1656 have a type that is offered, and these 583 don't.
 # path, member, the name of the type if it has one, and why. go test ./internal/circle -run Paths -update writes this file.
 /androidenterprise/v1/enterprises/{enterprise_id}/users/{user_id}/devices/{device_id}/installs/{install_id}	google_androidenterprise		nothing in the spec creates it
 /androidenterprise/v1/enterprises/{enterprise_id}/users/{user_id}/devices/{device_id}/managedConfigurationsForDevice/{managed_configuration_for_device_id}	google_androidenterprise		nothing in the spec creates it
@@ -64,6 +64,7 @@
 /v1/inboundSamlSsoProfiles/{inbound_saml_sso_profile_id}/idpCredentials/{idp_credential_id}	google_cloudidentity		nothing in the spec creates it
 /v1/indexEndpoints/{index_endpoint_id}/operations/{operation_id}	google_aiplatform		nothing in the spec creates it
 /v1/indexes/{index_id}/operations/{operation_id}	google_aiplatform		nothing in the spec creates it
+/v1/locations/{location}/workforcePools/{workforce_pool_id}/providers/{provider_id}/scimTenants/{scim_tenant_id}/tokens/{token_id}	google_iam	google_iam_workforce_pool_provider_scim_tenant_token	securityToken is only in the answer to the create. No read shows it, and ubx would lose it
 /v1/memoryBanks/{memory_bank_id}/memories/{memory_id}/operations/{operation_id}	google_aiplatform		nothing in the spec creates it
 /v1/memoryBanks/{memory_bank_id}/operations/{operation_id}	google_aiplatform		nothing in the spec creates it
 /v1/metadataStores/{metadata_store_id}/artifacts/{artifact_id}/operations/{operation_id}	google_aiplatform		nothing in the spec creates it
@@ -113,6 +114,7 @@
 /v1/projects/{project}/apps/{app_id}/releases/{release_id}/operations/{operation_id}	google_firebaseappdistribution		nothing in the spec creates it
 /v1/projects/{project}/databases/{database_id}/documents/{document_id}/{document_id2}	google_firestore		nothing in the spec creates it
 /v1/projects/{project}/databases/{database_id}/operations/{operation_id}	google_firestore		nothing in the spec creates it
+/v1/projects/{project}/databases/{database_id}/userCreds/{user_cred_id}	google_firestore	google_firestore_database_user_cred	securePassword is only in the answer to the create. No read shows it, and ubx would lose it
 /v1/projects/{project}/instanceConfigs/{instance_config_id}/operations/{operation_id}	google_spanner		nothing in the spec creates it
 /v1/projects/{project}/instanceConfigs/{instance_config_id}/ssdCaches/{ssd_cache_id}/operations/{operation_id}	google_spanner		nothing in the spec creates it
 /v1/projects/{project}/instances/{instance_id}/backups/{backup_id}/operations/{operation_id}	google_spanner		nothing in the spec creates it
@@ -275,6 +277,7 @@
 /v1/projects/{project}/locations/{location}/tuningJobs/{tuning_job_id}/operations/{operation_id}	google_aiplatform		nothing in the spec creates it
 /v1/projects/{project}/operations/{operation_id}	google_datastore		nothing in the spec creates it
 /v1/projects/{project}/regions/{region}/operations/{operation_id}	google_dataproc		nothing in the spec creates it
+/v1/projects/{project}/serviceAccounts/{service_account_id}/keys/{key_id}	google_iam	google_iam_service_account_key	privateKeyData is only in the answer to the create. No read shows it, and ubx would lose it
 /v1/projects/{project}/transferConfigs/{transfer_config_id}/runs/{run_id}	google_bigquerydatatransfer		nothing in the spec creates it
 /v1/ragCorpora/{rag_corpus_id}/operations/{operation_id}	google_aiplatform		nothing in the spec creates it
 /v1/ragCorpora/{rag_corpus_id}/ragFiles/{rag_file_id}/operations/{operation_id}	google_aiplatform		nothing in the spec creates it

@@ -19,8 +19,6 @@ none cloudflare_ai_gateway otel.authorization
 none cloudflare_ai_gateway stripe.authorization
 none * **.secret_id
 none * **.secret_preview
-none * **.token_suffix
-none * **.previous_client_secret_expires_at
 none * **.token_endpoint_auth_method
 none * **.token_pricing_shown
 # It is published in the DNS.
