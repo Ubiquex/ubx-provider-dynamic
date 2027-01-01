@@ -21,6 +21,7 @@ anything imports.
 ## What it contains, top level
 
 - `cmd/ubx-provider-dynamic/`: the real binary entry point
+- `cmd/local-mirror/`: the program and the eight snapshots in a directory, for `ubx`
 - `internal/dynserver/`, `internal/cloudformation/server/`: the tfplugin
   gRPC surfaces, one for APIs with a path for each thing and one for AWS
 - `internal/schema/`, `internal/discoverydoc/`, `internal/cloudformation/`:
@@ -30,6 +31,7 @@ anything imports.
 - `internal/names/`: the names that an API has, and what of a type is
   read-only, fixed at creation or never shown. AWS and the OpenAPI
   providers share it
+- `internal/about/`: the description of each type (see "What a type says of itself")
 - `internal/sensitive/`: which attributes are secrets (see "What is a secret")
 - `internal/owned/`: what only a server sets, where the spec doesn't mark it
 - `internal/auth/`: the logins (see "Where the login comes from")
@@ -144,6 +146,15 @@ HashiCorp provider never does — a real provider's own SDK speaks Go
 structs on its side of the wire, not raw untyped JSON.
 
 ## Running it
+
+To try all eight with `ubx` before they are published, see
+[docs/local-directory.md](docs/local-directory.md). One command makes what it takes:
+
+```
+go run ./cmd/local-mirror <dir>
+```
+
+With a spec of your own:
 
 ```
 export UBX_DYNAMIC_PROVIDER_NAME=github
@@ -389,8 +400,10 @@ newest commit, or fetches the newest zip:
 go run ./cmd/spec-list cloudflare
 ```
 
-DigitalOcean's spec is 2,000 files. Redocly puts them together, so making that
-snapshot needs `npx` and `git`.
+DigitalOcean's spec is 2,000 files, and only Redocly can put them together. The command
+does that, so for this one it needs `npx` and `git`. What comes out is in
+`internal/specs/digitalocean.json.gz`, with the commit in it, and the snapshot is made
+from that without either.
 
 All eight are made in the same way, without anything else than the published
 snapshot, which has the address of the API and the login:
@@ -469,6 +482,32 @@ mean most, and the others say theirs: `google_compute_address` is in a region,
 and there is a `google_compute_global_address`.
 
 AWS has a rule of its own (above).
+
+### What a type says of itself
+
+An agent finds a type with the `search` of the `schema` tool of `ubx`, which reads the names and
+the descriptions. So every type has a description, and `internal/about` makes it at
+each start, from the first of these that says more than the name does:
+
+1. a sentence in `internal/about/words/<provider>.txt`, for well-known types whose spec says nothing
+   or something else than what the thing is
+2. what the spec says of the schema of the thing
+3. the text of the create, without "Creates a new ..."
+4. the group that the spec has the operation in, and what it says about it
+5. the address and the service: "An agent pool of a managed cluster in Azure Kubernetes Service."
+
+HTML, Markdown, addresses and advice such as "For more information, see ..." are left out. The
+words that people use for the types they need most are in the same files and come last:
+"Also called GKE cluster, GKE, Kubernetes cluster or K8s cluster." `services.txt` has what people
+call a service, such as Azure Cosmos DB for `Microsoft.DocumentDB`.
+
+The search counts a word in a description half as much as one in a name. So more words don't
+help if another type has the word in its name, and a word that stands at every type of a service
+helps none of them.
+
+`internal/snapshot/testdata/no-words/<provider>.txt` has the types that only have the last of the
+five, and a test fails for a new one until somebody has looked at it. The descriptions are in no
+snapshot, so a better one needs only a new release of this provider.
 
 ### What a stack says to a provider
 
