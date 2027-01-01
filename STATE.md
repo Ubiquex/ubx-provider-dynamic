@@ -5,10 +5,21 @@
 
 ## In flight
 
-UBI-391, branch `roozbeh/ubi-no-data-sources-yet`. The providers have no data sources any
-more (ADR 0026), and what was there only for them is gone: Smithy, the server for a group
-of two sources, and the filter. All eight snapshots are made again from fixed sources,
-here and in CI. `README.md`, "Which specs a provider is made from", has how.
+UBI-407, branch `roozbeh/ubi-secrets-and-read-only`. Secrets are marked as sensitive, and
+what only a server sets can't be set. `README.md` has both ("What is a secret" and "What
+only the server sets"). **A new attribute that sounds like a secret fails the generation**
+until it is on a list in `internal/sensitive/lists`.
+
+What this can't do yet:
+
+- `ubx` refuses a `$ref` to a sensitive attribute, so a generated key or a connection
+  string can't go into another resource.
+- A scan calls it drift when `updated_at`, `etag` or another value that only the server sets
+  is another one. For Kubernetes the provider hides that, so `ubx state` shows the status of
+  the last create or change. The right place is the engine (`core/scan.go`).
+- `google_container_cluster` has a hash in `maintenance_policy.resource_version` that a
+  change has to send, and an undo sends the old one.
+- The secret of a `digitalocean_spaces_key` is only in the answer to its create, and is lost.
 
 **No real login has been used with any of this.** Every way is tested with a stand-in, in
 a network without a way out. The accounts are needed to see the real ones.
@@ -31,19 +42,20 @@ How many types work, of those that are offered:
 | | finish the circle | work without a change | stop | offered |
 | -- | -- | -- | -- | -- |
 | GitHub | 62 | 23 | 0 | 85 |
-| Datadog | 178 | 30 | 0 | 208 |
-| Cloudflare | 251 | 56 | 3 | 310 |
+| Datadog | 177 | 30 | 0 | 207 |
+| Cloudflare | 249 | 57 | 3 | 309 |
 | DigitalOcean | 49 | 27 | 0 | 76 |
 | Azure | 1,559 | 109 | 7 | 1,675 |
 | Kubernetes | 92 | 0 | 0 | 92 |
 | AWS | 1,647 | 208 | 0 | 1,855 |
 | Google | 1,335 | 324 | 0 | 1,659 |
 
-With everything set they get as far, but for a few: Azure has 16 that stop then,
+With everything set they get as far, but for a few: Azure has 14 that stop then,
 Cloudflare 4 and AWS 1.
 
-Until it is ready, Azure takes 6 s and 1.0 GB (it was 7 s and 1.6 GB), Cloudflare 5 s and
-0.5 GB, Google 3 s and 0.8 GB (4 s and 1.1 GB), and AWS 2 s and 0.3 GB (3 s and 0.8 GB).
+Until it is ready, Azure takes 7 s and 1.1 GB, Cloudflare 7 s and 0.5 GB, Google 4 s and
+0.8 GB, and AWS 2 s and 0.3 GB. To look for secrets is about a second of that for Azure, and
+half of one for AWS and Google.
 UBI-413 is the real answer.
 
 Types that were offered and are gone: 10 of Cloudflare and Datadog, 6 of Azure and 22 of

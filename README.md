@@ -30,6 +30,8 @@ anything imports.
 - `internal/names/`: the names that an API has, and what of a type is
   read-only, fixed at creation or never shown. AWS and the OpenAPI
   providers share it
+- `internal/sensitive/`: which attributes are secrets (see "What is a secret")
+- `internal/owned/`: what only a server sets, where the spec doesn't mark it
 - `internal/auth/`: the logins (see "Where the login comes from")
 - `internal/secret/`: keeps every part of a login out of errors and logs
 - `internal/offline/`: the closed network that every test with a login runs in
@@ -715,6 +717,42 @@ What the user wrote stays in `region` until the region that the API shows is
 another one. Then `region` is that one's slug, or its ID or name, whichever has
 the type that the request takes. After an adoption it comes from there too. If
 the object has nothing like that, `region` stays empty.
+
+### What is a secret
+
+For an attribute that the schema calls sensitive, `ubx` takes only the name of a declared
+secret, and the plan, the page and the ledger have a fingerprint in the place of the
+value. For any other the value is there in clear, and a ledger can't be changed
+afterwards. So if in doubt, it is a secret. What a server makes and shows counts too, like
+a connection string.
+
+- What the spec calls a secret is one: `x-ms-secret`, `x-sensitive` and others like them,
+  and `format: password`. `writeOnly` alone says nothing.
+- The lists in `internal/sensitive/lists` have the rest. A line says `secret` or `none`, a
+  type and a path.
+- An attribute whose name sounds like a secret has to be on a list, and the generation of
+  a snapshot fails until it is. The words are those of `core/secretnames.go` in `ubiquex`.
+
+An object isn't marked itself, but everything in it that can hold a secret. A number, a
+flag or one of a few words that the spec lists never does. Nothing can be said of what is
+in an open value, so if there is a secret in it, all of it is one.
+
+What an address is made from can't be a secret, because a read gets no secret from `ubx`.
+`datadog_dashboard_secure_embed.token` is such a one. The variables of a function, a
+container or a virtual machine are none either. Every ordinary one would need a declared
+secret, and these services can name one from a secret store.
+
+### What only the server sets
+
+Nobody can set what a spec marks with `readOnly`. Kubernetes has no such mark, and others
+leave it out here and there. So a description counts that says it in fixed words, such as
+"Populated by the system. Read-only.", and `internal/owned/lists` has the rest.
+
+Some of it changes with nobody doing anything: the `resourceVersion` of Kubernetes, its
+`managedFields`, its `generation` and every `status`. `ubx` would call that drift. So a read gives
+back what the state has for these, and a value from now only where the state has none.
+What `ubx state` shows for a status is from the last create or change. The `uid` is the
+one of now, because another one means that somebody made the thing anew.
 
 ### What a change sends
 

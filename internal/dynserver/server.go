@@ -310,6 +310,9 @@ func (s *Server) ReadResource(ctx context.Context, req *tfprotov6.ReadResourceRe
 	if err == nil {
 		merged, err = rt.keepOwn(merged, current)
 	}
+	if err == nil {
+		merged, err = rt.keepMoving(merged, current)
+	}
 	if err != nil {
 		return &tfprotov6.ReadResourceResponse{Diagnostics: diagError("merge read result", err.Error())}, nil
 	}

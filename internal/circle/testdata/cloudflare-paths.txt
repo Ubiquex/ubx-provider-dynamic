@@ -1,4 +1,4 @@
-# cloudflare after v1.0.2: 448 paths can be read and deleted. 310 have a type that is offered, and these 138 don't.
+# cloudflare after v1.0.2: 448 paths can be read and deleted. 309 have a type that is offered, and these 139 don't.
 # path, member, the name of the type if it has one, and why. go test ./internal/circle -run Paths -update writes this file.
 /accounts/{account_id}/access/apps/{app_id}/ca	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
 /accounts/{account_id}/access/gateway_ca	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
@@ -23,6 +23,7 @@
 /accounts/{account_id}/browser/watermarks/{watermarkId}	cloudflare	cloudflare_browser_watermark	the API takes multipart/form-data to create it, and no JSON
 /accounts/{account_id}/cfd_tunnel/{tunnel_id}/configurations	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
 /accounts/{account_id}/cfd_tunnel/{tunnel_id}/connections	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
+/accounts/{account_id}/cloudforce-one/events/categories/{category_id}	cloudflare		it is cloudflare_cloudforce_one_event_category, and ubx uses its other address
 /accounts/{account_id}/cloudforce-one/events/dataset/{dataset_id}/indicators	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
 /accounts/{account_id}/cloudforce-one/events/datasets/preferences	cloudflare		its address doesn't end with an ID, so it is a whole list, or something that its parent has once
 /accounts/{account_id}/cloudforce-one/events/tag-categories/{category_uuid}	cloudflare		nothing in the spec creates it

@@ -81,9 +81,9 @@ func collectSignals(s *openapi3.Schema, active []*openapi3.Schema) map[string]*F
 	}
 
 	out := map[string]*FieldSignal{}
-	for name, ref := range o.Properties {
-		prop := deref(ref)
-		if prop == nil {
+	for _, name := range PropertyNames(o) {
+		prop := deref(o.Properties[name])
+		if prop == nil || out[ToSnakeCase(name)] != nil {
 			continue
 		}
 		sig := leafSignal(Said(prop))

@@ -1,0 +1,27 @@
+# The spec has x-sensitive, and much that isn't marked.
+secret * **.r2_secret
+secret cloudflare_payment_method payment_nonce
+
+# Rules for people and services: any valid token, or a tag of one.
+none * **.any_valid_service_token
+none * **.service_token_tag.value
+none cloudflare_access_app policies
+none * **.read_service_tokens_from_header
+none * **.build_token_uuid
+# The name of a cookie, and how it is sent.
+none * **.cookie_suffix
+none * **.same_site_cookie_attribute
+# Where a password is in a request.
+none cloudflare_leaked_credential_check_detection password
+none * **.password_expression
+# "Names the Secrets Store secret that holds the collector's Authorization header value"
+none cloudflare_ai_gateway otel.authorization
+none cloudflare_ai_gateway stripe.authorization
+none * **.secret_id
+none * **.secret_preview
+none * **.token_suffix
+none * **.previous_client_secret_expires_at
+none * **.token_endpoint_auth_method
+none * **.token_pricing_shown
+# It is published in the DNS.
+none * **.ownership_validation_token

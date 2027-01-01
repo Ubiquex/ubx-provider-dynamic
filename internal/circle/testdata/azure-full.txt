@@ -1,4 +1,4 @@
-# azure after v2.1.0 with everything that can be set: 1675 types, 1553 finish the circle, and 106 more work without a change
+# azure after v2.1.0 with everything that can be set: 1675 types, 1555 finish the circle, and 106 more work without a change
 # type, the step it stops at, and why (Reasons in circle.go). go test ./internal/circle -update writes this file.
 azure_aad_domain_service	finished
 azure_aad_domain_service_ou_container	change	nothing_to_change
@@ -1211,10 +1211,10 @@ azure_notification_hubs_namespace_authorization_rule	finished
 azure_notification_hubs_namespace_notification_hub	finished
 azure_notification_hubs_namespace_notification_hub_authorization_rule	finished
 azure_notification_hubs_namespace_private_endpoint_connection	finished
-azure_off_azure_hyperv_site	change	fixed
+azure_off_azure_hyperv_site	finished
 azure_off_azure_hyperv_site_cluster	change	nothing_to_change
 azure_off_azure_hyperv_site_host	change	nothing_to_change
-azure_off_azure_import_site	change	fixed
+azure_off_azure_import_site	finished
 azure_off_azure_master_site	finished
 azure_off_azure_master_site_private_endpoint_connection	change	nothing_to_change
 azure_off_azure_master_site_sql_site	change	nothing_to_change

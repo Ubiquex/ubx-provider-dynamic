@@ -11,6 +11,8 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"sync"
+	"weak"
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
@@ -36,12 +38,26 @@ const every = ""
 
 // Name is one property.
 type Name struct {
-	Real     string
+	Real string
+	// Also are other names that the API has for it: one kind of thing in a list has
+	// createdAt, and another one created_at. An answer can have either.
+	Also     []string
 	Children Tree
 	// ReadOnly is what only the API sets, and CreateOnly what a change can't
 	// touch. Each is about this property and what is inside it, and not about
 	// the object that it is in. WriteOnly is what the API never shows again.
 	ReadOnly, CreateOnly, WriteOnly bool
+	// Moves is what the server gives another value without anybody having changed
+	// anything, and Tag is what says which state of the thing a change is for. Only
+	// the server sets either of them (internal/owned).
+	Moves, Tag bool
+	// Secret is that the spec calls it one. Open is what can be in a value that the
+	// schema leaves open, where no attribute can say it: each property that the spec
+	// calls a secret or that could be one by its name, by its path.
+	Secret bool
+	Open   []Inside
+	// Listed is that the spec lists the values that it can have.
+	Listed bool
 	// When is what the spec says of a property in a request: create, read and
 	// update, or nothing.
 	When []string
@@ -60,6 +76,36 @@ type Name struct {
 	// Told is that the schema says what is in the object. If it has no names
 	// all the same, there is no attribute for any of it.
 	Told bool
+}
+
+// Called are the names that these objects have for an attribute.
+func Called(trees []Tree, attr string) []*Name {
+	var out []*Name
+	for _, t := range trees {
+		if n := t[attr]; n != nil {
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
+// Within are the names in these objects, and for a map those of its entries.
+func Within(all []*Name) []Tree {
+	var out []Tree
+	for _, n := range all {
+		in := n.Children
+		if each := in[every]; each != nil && len(in) == 1 {
+			in = each.Children
+		}
+		out = append(out, in)
+	}
+	return out
+}
+
+// Inside is a property in a value that the schema leaves open.
+type Inside struct {
+	Path   string
+	Secret bool // the spec says so
 }
 
 // Hides says whether the API never shows some of what the names are for.
@@ -129,14 +175,22 @@ func Of(s *openapi3.Schema, t tftypes.Type, answer bool, about func(*openapi3.Sc
 	for name := range o.Properties {
 		attrs[uschema.ToSnakeCase(name)] = true
 	}
-	for _, name := range slices.Sorted(maps.Keys(o.Properties)) {
+	for _, name := range uschema.PropertyNames(o) {
 		p, attr := o.Properties[name], uschema.ToSnakeCase(name)
 		twice := obj.AttributeTypes[uschema.ShownAs(attr)] != nil && !attrs[uschema.ShownAs(attr)]
 		if twice && answer {
 			attr = uschema.ShownAs(attr)
 		}
-		if at, ok := obj.AttributeTypes[attr]; ok && p.Value != nil && out[attr] == nil {
+		if had := out[attr]; had != nil {
+			had.Also = append(had.Also, name)
+			continue
+		}
+		if at, ok := obj.AttributeTypes[attr]; ok && p.Value != nil {
 			out[attr] = &Name{Real: name, Required: slices.Contains(o.Required, name), Children: Of(p.Value, at, answer, about)}
+			out[attr].Secret, out[attr].Listed = uschema.Secret(p), uschema.Listed(p.Value)
+			if at.Is(tftypes.DynamicPseudoType) {
+				out[attr].Open = open(p.Value)
+			}
 			about(p, out[attr])
 			if twice {
 				out[attr].ReadOnly, out[attr].WriteOnly = answer, !answer
@@ -146,6 +200,26 @@ func Of(s *openapi3.Schema, t tftypes.Type, answer bool, about func(*openapi3.Sc
 			}
 		}
 	}
+	return out
+}
+
+// opened has what open found. Azure's activities of a pipeline are in many types, and in
+// each of their requests. A weak key keeps no document in memory.
+var opened sync.Map
+
+func open(s *openapi3.Schema) (out []Inside) {
+	key := weak.Make(s)
+	if had, ok := opened.Load(key); ok {
+		return had.([]Inside)
+	}
+	defer func() { opened.Store(key, out) }()
+	uschema.SecretInside(s, func(path []string, p *openapi3.SchemaRef, marked bool) {
+		if p != nil && p.Value != nil && len(p.Value.Properties) == 0 && !p.Value.Type.Is("boolean") && !p.Value.Type.Is("integer") && !p.Value.Type.Is("number") || marked {
+			if marked || uschema.SoundsSecret(path...) {
+				out = append(out, Inside{strings.Join(path, "."), marked})
+			}
+		}
+	})
 	return out
 }
 
@@ -299,7 +373,13 @@ func ToAttributes(v any, names Tree) any {
 	case map[string]any:
 		out := make(map[string]any, len(t))
 		for attr, n := range names.For(t) {
-			if val, ok := t[n.Real]; ok && !n.Masked {
+			val, ok := t[n.Real]
+			for _, also := range n.Also {
+				if val == nil && t[also] != nil {
+					val, ok = t[also], true
+				}
+			}
+			if ok && !n.Masked {
 				out[attr] = ToAttributes(val, n.Children)
 				if is := n.key(out[attr]); is != nil {
 					out[strings.TrimSuffix(attr, uschema.ShownAs(""))] = is

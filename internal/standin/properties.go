@@ -33,6 +33,9 @@ type Property struct {
 	// answer has it.
 	Way                 Way
 	Twice, OnlyInChange bool
+	// Secret is that one of the schemas calls a value a secret, and Listed that they all
+	// list the values that it can have.
+	Secret, Listed bool
 
 	schemas []source
 }
@@ -118,7 +121,7 @@ func (s *Spec) inside(p Property, above []string) (in []Property, refs []string)
 	}
 	for _, name := range sortedKeys(byName) {
 		q := byName[name]
-		q.Kind = s.kindOf(q.schemas)
+		q.Kind, q.Secret, q.Listed = s.kindOf(q.schemas), s.secret(q.schemas), s.listed(q.schemas)
 		in = append(in, *q)
 	}
 	if len(in) == 0 && len(elements) > 0 {
@@ -126,7 +129,7 @@ func (s *Spec) inside(p Property, above []string) (in []Property, refs []string)
 		if p.Kind == "map" {
 			q.Path = p.Path + "{}"
 		}
-		q.Kind = s.kindOf(elements)
+		q.Kind, q.Secret, q.Listed = s.kindOf(elements), s.secret(elements), s.listed(elements)
 		in = append(in, q)
 	}
 	return in, refs
@@ -265,6 +268,45 @@ func (s *Spec) kinds() map[string][]aKind {
 		s.kindsOf[schemas+name] = out
 	}
 	return s.kindsOf
+}
+
+// secret is that a schema says of a value that it is one: x-ms-secret, x-sensitive or
+// another word like them, or the format "password". The schema can be a reference, and
+// what it refers to or a part of it can say so too.
+func (s *Spec) secret(from []source) bool {
+	var says func(v any, depth int) bool
+	says = func(v any, depth int) bool {
+		m := asMap(v)
+		for key, is := range m {
+			if is == true && strings.HasPrefix(key, "x-") && (strings.Contains(key, "secret") || strings.Contains(key, "sensitive")) {
+				return true
+			}
+		}
+		if text(m["format"]) == "password" {
+			return true
+		}
+		if depth > deepest {
+			return false
+		}
+		if m["$ref"] != nil {
+			return says(s.follow(v), depth+1)
+		}
+		return slices.ContainsFunc(slices.Concat(list(m["allOf"]), list(m["oneOf"]), list(m["anyOf"])), func(part any) bool { return says(part, depth+1) })
+	}
+	return slices.ContainsFunc(from, func(one source) bool { return says(one.schema, 0) })
+}
+
+func (s *Spec) listed(from []source) bool {
+	return !slices.ContainsFunc(from, func(one source) bool {
+		m := s.follow(one.schema)
+		for len(list(m["enum"])) == 0 && m["items"] != nil {
+			m = s.follow(m["items"])
+		}
+		for len(list(m["enum"])) == 0 && len(list(m["allOf"])) == 1 {
+			m = s.follow(list(m["allOf"])[0])
+		}
+		return len(list(m["enum"])) == 0
+	})
 }
 
 // kindOf is what a value is by all of these schemas, or empty if they don't

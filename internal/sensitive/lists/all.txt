@@ -1,0 +1,61 @@
+# For every provider. What the list of a provider says comes before this.
+#
+# The names here are values that somebody logs in with, or that open something.
+secret * **.*password
+secret * **.*passwords
+secret * **.*passphrase
+secret * **.*private_key
+secret * **.*client_secret
+secret * **.*client_secret.value
+secret * **.*access_token
+secret * **.*access_tokens
+secret * **.*refresh_token
+secret * **.*id_token
+secret * **.*api_key
+secret * **.*api_keys
+secret * **.*api_token
+secret * **.*api_secret
+secret * **.*auth_token
+secret * **.*oauth_token
+secret * **.*bearer_token
+secret * **.*security_token
+secret * **.*session_token
+secret * **.*registration_token
+secret * **.*sas_token
+secret * **.*access_key
+# The engine counts the ID of an access key as one half of a login, and so does this.
+secret * **.*access_key_id
+secret * **.*shared_secret
+secret * **.*shared_key
+secret * **.pre_shared_key
+secret * **.*connection_string
+secret * **.*license_key
+secret * **.*webhook_secret
+secret * **.*app_secret
+secret * **.app_key
+secret * **.application_key
+secret * **.service_key
+secret * **.auth_key
+secret * **.token
+secret * **.secret
+secret * **.secrets
+secret * **.secret_key
+secret * **.secret_value
+secret * **.credentials
+secret * **.authorization
+secret * **.jwt
+# The object around them says what these hold.
+secret * **.*password.value
+secret * **.*passwords.value
+secret * **.*secret.value
+secret * **.*secrets.value
+secret * **.*token.value
+secret * **.*tokens.value
+secret * **.*cookies.value
+secret * **.*_key.value
+secret * **.*connection_string.value
+
+# A text that stands for a number, as int64 does in JSON.
+none * **.*_token_count
+none * **.*_token_limit
+none * **.*_tokens

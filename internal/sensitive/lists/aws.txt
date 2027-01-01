@@ -1,0 +1,130 @@
+# The registry has no mark for a secret. writeOnlyProperties has passwords in it, and the
+# bucket that the code of a function came from.
+secret * **.billing_token
+# "A token that the invoker must supply", and the one that an OAuth login goes on with.
+secret * **.event_source_token
+secret * **.state_token
+secret * **.authorization_token
+secret * **.authorization_code
+secret * **.jwt_token
+secret * **.secret_token
+secret * **.auth_code
+secret * **.credentials_map
+secret * **.custom_authentication_credentials
+secret * **.token_url_parameters_map
+secret * **.secret_string
+secret * **.secret_string_template
+secret * **.procurement_portal_shared_secret
+secret * **.api_key_value
+secret * **.authorization_api_key_value
+secret * **.api_secret_key
+secret * **.azure_blob_sas_token
+secret * **.wallet_secret
+secret * **.api_key_secret
+secret * **.key_passphrase
+# A name that doesn't sound like one.
+secret aws_api_gateway_api_key value
+secret aws_route53_global_resolver_access_token value
+# The configuration can have connection strings and more in it, and its schema doesn't say.
+secret aws_app_config_hosted_configuration_version content
+secret aws_bedrock_agent_core_harness **.remote_mcp.headers
+# A wallet or a PEM file with the private key of the client.
+secret aws_dms_certificate certificate_pem
+secret aws_dms_certificate certificate_wallet
+# The properties of a connection of Glue have the keys USERNAME and PASSWORD.
+secret * **.connection_input.*_properties
+secret * **.glue_connection_input.*_properties
+secret aws_cloud_extensions_profile_entry **.secret_key.literal
+secret aws_data_sync_agent activation_key
+secret aws_data_sync_location_hdfs kerberos_keytab
+secret aws_dev_ops_agent_service service_details
+# "The transparent data encryption (TDE) password"
+secret aws_dms_endpoint oracle_settings.security_db_encryption
+secret aws_events_connection **.body_parameters.value
+secret aws_events_connection **.header_parameters.value
+secret aws_events_connection **.query_string_parameters.value
+# "Treat the URL as a credential"
+secret aws_events_v2_event_source **.webhook_url
+secret aws_ivs_ingest_configuration stream_key
+secret aws_ivs_stream_key value
+secret aws_transfer_host_key host_key_body
+# The address has the signature that opens it.
+secret aws_wisdom_message_template **.s3_presigned_url
+secret aws_work_spaces_thin_client_environment activation_code
+# "Whether a custom integration's variable value is plaintext or sensitive"
+secret aws_amplify_gen3_integration_configuration environment_variables.value
+# The keys of a LoRaWAN device. Whoever has them can read what it sends, and speak for it.
+secret * **.nwk_key
+secret * **.nwk_skey
+secret * **.app_skey
+secret * **.nwk_senc_key
+secret * **.fnwk_sint_key
+secret * **.snwk_sint_key
+
+# It is no SecureString: "Parameters of type SecureString are not supported".
+none aws_ssm_parameter value
+# The name of a key inside a JSON in Secrets Manager.
+none * **.*_json_key
+none * **.secret_string_key
+none aws_io_t_topic_rule_destination **.secret_key
+none * **.password_param
+# The ID, the name or the ARN of a secret.
+none * **.secret_id
+none * **.secret_arn_list
+none * **.credentials_parameter
+none * **.authorizer_credentials
+none * **.credentials
+none * **.credential
+none * **.credential_specs
+none * **.cdn_identifier_secret
+none * **.domain_join_service_account_secret
+none * **.sql_server_credentials
+none * **.runtime_environment_secrets.value
+none * **.token_reference
+none * **.runtime_credentials
+none * **.secrets_role
+none * **.authentication.value
+# A key of KMS, by its ARN or its ID.
+none * **.*encryption_key
+none * **.ec2_ssh_key
+# The same request twice makes one thing. It opens nothing.
+none * **.client_token
+# The names of cookies, and what CloudFront does with them.
+none * **.cookies
+none * **.*cookies_allow_list
+none * **.included_cookies
+none * **.excluded_cookies
+none * **.cookie_behavior
+none * **.cookie_expiration_period
+# Settings that are about a token or a secret.
+none aws_cognito_user_pool_client token_validity_units.*
+none * **.http_tokens
+none * **.pre_token_generation
+none * **.authorization_behavior
+none * **.authorization_strategy
+none * **.actor_token_content
+none * **.credential_location
+none * **.credential_provider_*
+none * **.ordered_user_secret_version_stages
+none * **.external_secret_rotation_metadata.value
+none * **.resource_aws_iam_access_key_status.value
+none * **.secret_encoding
+none * **.secret_status
+none * **.token_domains
+none * **.token_http_header
+none * **.token_signing_public_keys
+none * **.token_url_custom_properties
+none * **.token_endpoint_authentication_method
+none aws_redshift_idc_application **.authorization
+# The ID of the application that may get in, and of the key that goes.
+none * **.app_authorization_identifier
+none * **.remove_private_key
+# Which state of a thing a change is for.
+none * **.version_token
+none * **.change_token
+# "The endpoint URL for your index management page", and the name of an alias in the DNS.
+none aws_bedrock_knowledge_base **.connection_string
+none aws_work_spaces_connection_alias connection_string
+# It is published, in the DNS or on a page, to show whose the domain is.
+none aws_security_agent_target_domain **.token
+none aws_ec2_ipam_external_resource_verification_token token_value

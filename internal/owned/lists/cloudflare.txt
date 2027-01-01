@@ -1,0 +1,15 @@
+# The spec has no description for the times.
+cloudflare_access_app	saas_app.created_at
+cloudflare_access_app	saas_app.updated_at
+cloudflare_zone_access_app	created_at
+cloudflare_zone_access_app	updated_at
+cloudflare_zone_access_app	saas_app.created_at
+cloudflare_zone_access_app	saas_app.updated_at
+cloudflare_access_custom_page	created_at
+cloudflare_access_custom_page	updated_at
+# The ID that the API gives: the page is at /custom_pages/{custom_page_id}.
+cloudflare_access_custom_page	uid
+cloudflare_access_tag	created_at
+cloudflare_access_tag	updated_at
+cloudflare_access_user_population_user	meta.created
+cloudflare_access_user_population_user	meta.last_modified

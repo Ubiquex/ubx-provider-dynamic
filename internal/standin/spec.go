@@ -110,6 +110,10 @@ func Read(raw []byte) (*Spec, error) {
 		}
 		s.routes = append(s.routes, r)
 	}
+	annotateServer(asMap(asMap(s.doc["components"])["schemas"]))
+	if bytes.Contains(raw, []byte(`"x-kubernetes-action"`)) {
+		s.annotateKubernetes()
+	}
 	return s, nil
 }
 

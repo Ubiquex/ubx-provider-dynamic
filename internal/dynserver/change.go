@@ -16,6 +16,8 @@ import (
 type change struct {
 	rt      *ResourceType
 	was, is map[string]any
+	// had is what there is with what only the API sets.
+	had map[string]any
 	// out are the paths of what is taken out, and other of what gets another
 	// value.
 	out, other [][]string
@@ -32,7 +34,7 @@ func (rt *ResourceType) difference(prior, planned tftypes.Value) (*change, error
 	if err != nil {
 		return nil, fmt.Errorf("encode planned state: %w", err)
 	}
-	c := &change{rt: rt, was: names.Settable(was, rt.Names).(map[string]any), is: names.Settable(is, rt.Names).(map[string]any)}
+	c := &change{rt: rt, had: was, was: names.Settable(was, rt.Names).(map[string]any), is: names.Settable(is, rt.Names).(map[string]any)}
 	c.compare(c.was, c.is, rt.Names, nil)
 	return c, nil
 }
@@ -156,7 +158,22 @@ func (c *change) whole(w *write) (map[string]any, []string) {
 	}
 	// What is in the path is in the body too if it changes, or has to be there.
 	same := slices.DeleteFunc(c.rt.inPath(), func(attr string) bool { return c.rt.isOwn(attr) || !names.Same(c.was[attr], c.is[attr]) })
-	return w.put(c.is, same), cannot
+	body := w.put(c.is, same)
+	tagged(body, w.takes, c.had)
+	return body, cannot
+}
+
+// tagged puts the ETag into a body that has a place for it. ubx reads a thing
+// right before a change, so had is the one of that read. It isn't the one of the
+// plan, which an undo takes from before.
+func tagged(body map[string]any, takes names.Tree, had map[string]any) {
+	for attr, n := range takes {
+		if in, ok := body[n.Real].(map[string]any); ok {
+			tagged(in, n.Children, asObject(had[attr]))
+		} else if tag, _ := had[attr].(string); n.Tag && tag != "" {
+			body[n.Real] = tag
+		}
+	}
 }
 
 // beyond are the changes that the body of an operation has no place for.

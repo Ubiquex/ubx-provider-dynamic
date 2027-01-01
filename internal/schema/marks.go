@@ -1,7 +1,9 @@
 package schema
 
 import (
+	"maps"
 	"slices"
+	"strings"
 
 	"github.com/getkin/kin-openapi/openapi3"
 )
@@ -59,4 +61,73 @@ func Hidden(p *openapi3.SchemaRef) bool {
 func Fixed(p *openapi3.SchemaRef) bool {
 	how := Mutability(p)
 	return len(how) > 0 && !ReadOnly(p) && !slices.Contains(how, "update")
+}
+
+// Secret says whether the spec calls a value a secret: x-ms-secret of Azure,
+// x-sensitive of Cloudflare and others like them, and the format "password". What is
+// said of the elements of a list, of the values of a map or of one of the kinds that
+// a value can have, is said of the whole.
+//
+// A value that is writeOnly is none for that alone. At AWS the bucket that the code
+// of a function came from is write-only too.
+func Secret(p *openapi3.SchemaRef) bool { return secretIn(p, map[*openapi3.Schema]bool{}) }
+
+func secretIn(p *openapi3.SchemaRef, seen map[*openapi3.Schema]bool) bool {
+	if p == nil {
+		return false
+	}
+	s := p.Value
+	if saysSecret(p.Extensions) || s != nil && (saysSecret(s.Extensions) || s.Format == "password") {
+		return true
+	}
+	if s == nil || seen[s] {
+		return false
+	}
+	seen[s] = true
+	return slices.ContainsFunc(append(slices.Concat(s.AllOf, s.OneOf, s.AnyOf), s.Items, s.AdditionalProperties.Schema), func(in *openapi3.SchemaRef) bool {
+		return secretIn(in, seen)
+	})
+}
+
+// Listed says whether the spec lists the values that something can have, or that the
+// elements of a list can.
+func Listed(s *openapi3.Schema) bool {
+	s = Said(s)
+	return s != nil && (len(s.Enum) > 0 || s.Items != nil && s.Items.Value != nil && len(Said(s.Items.Value).Enum) > 0)
+}
+
+func saysSecret(extensions map[string]any) bool {
+	for name, v := range extensions {
+		if v == true && (strings.HasSuffix(name, "-secret") || strings.HasSuffix(name, "-sensitive")) {
+			return true
+		}
+	}
+	return false
+}
+
+// SecretInside calls f for every property in a value that the schema leaves open,
+// with its path by the names of attributes and whether the spec calls it a secret.
+// No attribute can say it of these.
+func SecretInside(s *openapi3.Schema, f func(path []string, p *openapi3.SchemaRef, marked bool)) {
+	seen := map[*openapi3.Schema]bool{}
+	var walk func(s *openapi3.Schema, path []string)
+	walk = func(s *openapi3.Schema, path []string) {
+		if s == nil || seen[s] {
+			return
+		}
+		seen[s] = true
+		for _, name := range slices.Sorted(maps.Keys(s.Properties)) {
+			p, at := s.Properties[name], append(slices.Clip(path), ToSnakeCase(name))
+			f(at, p, Secret(p))
+			if p != nil {
+				walk(p.Value, at)
+			}
+		}
+		for _, in := range append(slices.Concat(s.AllOf, s.OneOf, s.AnyOf), s.Items, s.AdditionalProperties.Schema) {
+			if in != nil {
+				walk(in.Value, path)
+			}
+		}
+	}
+	walk(s, nil)
 }

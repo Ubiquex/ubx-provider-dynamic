@@ -56,6 +56,7 @@ func ReadDiscovery(raw []byte) (*Spec, error) {
 	}
 	doc = asMap(filled(doc))
 	all := asMap(pointed(doc["schemas"]))
+	annotateServer(all)
 	for _, v := range all {
 		annotate(v)
 	}
@@ -214,7 +215,7 @@ func annotate(v any) {
 		return
 	}
 	said := strings.TrimSpace(text(m["description"]))
-	if saysOutput.MatchString(said) {
+	if saysOutput.MatchString(said) || saysServer.MatchString(said) {
 		m["readOnly"] = true
 	}
 	switch fixed, hidden := saysImmutable.MatchString(said), saysInput.MatchString(said); {

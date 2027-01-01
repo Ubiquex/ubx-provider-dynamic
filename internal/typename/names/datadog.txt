@@ -6,6 +6,7 @@ datadog_agentless_scanning_aws_account	/api/v2/agentless_scanning/accounts/aws/{
 datadog_agentless_scanning_azure_account	/api/v2/agentless_scanning/accounts/azure/{}	clear
 datadog_agentless_scanning_gcp_account	/api/v2/agentless_scanning/accounts/gcp/{}	clear
 datadog_api_key	/api/v2/api_keys/{}
+datadog_api_key	/api/v1/api_key/{}	same
 datadog_apm_retention_filter	/api/v2/apm/config/retention-filters/{}
 datadog_app_builder_app	/api/v2/app-builder/apps/{}
 datadog_application_key	/api/v2/application_keys/{}
@@ -201,7 +202,6 @@ datadog_team_notification_rule	/api/v2/team/{}/notification-rules/{}
 datadog_usage_quota	/api/v2/usage/quotas/{}/{}
 datadog_usage_temporary_grant_request	/api/v2/usage/temporary-grant-requests/{}
 datadog_user	/api/v2/users/{}
-datadog_v1_api_key	/api/v1/api_key/{}	version
 datadog_v1_application_key	/api/v1/application_key/{}	version
 datadog_v1_downtime	/api/v1/downtime/{}	version
 datadog_v1_user	/api/v1/user/{}	version

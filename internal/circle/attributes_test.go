@@ -10,7 +10,7 @@ import (
 
 // checkTally compares how many properties have an attribute with
 // testdata/<provider>-attributes.txt, or writes it.
-func checkTally(t *testing.T, s *Snapshot) {
+func checkTally(t *testing.T, s *Snapshot) Tally {
 	t.Helper()
 	got, err := s.Tally()
 	if err != nil {
@@ -21,7 +21,7 @@ func checkTally(t *testing.T, s *Snapshot) {
 		if err := os.WriteFile(file, got.file(s.name), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		return
+		return got
 	}
 	raw, err := os.ReadFile(file)
 	if err != nil {
@@ -44,4 +44,5 @@ func checkTally(t *testing.T, s *Snapshot) {
 			t.Errorf("%s: it was %q", file, line)
 		}
 	}
+	return got
 }

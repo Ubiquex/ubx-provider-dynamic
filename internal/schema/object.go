@@ -174,10 +174,29 @@ func Object(s *openapi3.Schema) *openapi3.Schema {
 	return &openapi3.Schema{Properties: props, Required: slices.Sorted(maps.Keys(required(s)))}
 }
 
+// PropertyNames are the names of the properties of o, sorted, and of two that are
+// one attribute the one that somebody can set first. Azure's Slack channel has an
+// IsValidated that only the server sets, and its Kik channel an isValidated that
+// people do.
+func PropertyNames(o *openapi3.Schema) []string {
+	names, first := slices.Sorted(maps.Keys(o.Properties)), map[string]int{}
+	for j, name := range names {
+		i, had := first[ToSnakeCase(name)]
+		if !had {
+			first[ToSnakeCase(name)] = j
+		} else if p, q := o.Properties[names[i]], o.Properties[name]; (p == nil || ReadOnly(p)) && q != nil && !ReadOnly(q) {
+			names[i], names[j] = name, names[i]
+		}
+	}
+	return names
+}
+
 // both is a schema for what is all of these at the same time. The first one
 // counts. Objects have the properties of all of them, and so have the elements
 // of lists: a later part can say no more of a result than that there is one.
-func both(refs openapi3.SchemaRefs) *openapi3.SchemaRef {
+func both(refs openapi3.SchemaRefs) *openapi3.SchemaRef { return stillSecret(wholeOf(refs), refs) }
+
+func wholeOf(refs openapi3.SchemaRefs) *openapi3.SchemaRef {
 	of := different(refs)
 	i := slices.IndexFunc(of, func(p *openapi3.SchemaRef) bool { return isList(p) || hasProperties(p) || isPlain(Said(p.Value)) })
 	if i < 0 { // and an object or a list of some, which the result of Cloudflare can be, says less than that
@@ -218,6 +237,22 @@ func both(refs openapi3.SchemaRefs) *openapi3.SchemaRef {
 	}
 	return &openapi3.SchemaRef{Value: whole, Extensions: of[0].Extensions}
 }
+
+// stillSecret is p, which was made from these. It is a secret if one of them is: the
+// credentials of a connection in Azure are one only for the kind with keys of its own.
+func stillSecret(p *openapi3.SchemaRef, refs openapi3.SchemaRefs) *openapi3.SchemaRef {
+	if len(refs) < 2 || !slices.ContainsFunc(refs, Secret) || Secret(p) {
+		return p
+	}
+	out := *p
+	if out.Extensions = maps.Clone(p.Extensions); out.Extensions == nil {
+		out.Extensions = map[string]any{}
+	}
+	out.Extensions[oneIsSecret] = true
+	return &out
+}
+
+const oneIsSecret = "x-ubx-secret"
 
 // madeOf has the schemas that both and join have made one from. Each use of a
 // property makes a new one, so where something is inside itself only this shows
@@ -270,7 +305,9 @@ func isList(p *openapi3.SchemaRef) bool {
 
 // join is a schema for what any of these are. Objects become one with the
 // properties of all of them, and lists one with the elements of all of them.
-func join(refs openapi3.SchemaRefs) *openapi3.SchemaRef {
+func join(refs openapi3.SchemaRefs) *openapi3.SchemaRef { return stillSecret(anyOf(refs), refs) }
+
+func anyOf(refs openapi3.SchemaRefs) *openapi3.SchemaRef {
 	// One of them can have a mark beside its reference, as the secretSource of a
 	// managed certificate in Azure, which only the API sets. A user can still set
 	// it in the others, so the one with the fewest marks counts.

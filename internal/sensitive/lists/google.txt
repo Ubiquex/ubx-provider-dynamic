@@ -1,0 +1,162 @@
+# No document has a mark.
+secret * **.consumer_key
+secret * **.consumer_secret
+secret * **.access_token_secret
+secret * **.activation_token
+secret * **.hec_token
+secret * **.routing_token
+secret * **.restore_token
+secret * **.source_token
+secret * **.signin_enrollment_token
+secret * **.trust_handshake_secret
+# The name of a parameter of the client.
+none * **.oauth2_jwt_bearer_config.client_key
+secret * **.client_key
+secret * **.jwt_payload
+# With it a short secret can be tried out.
+secret * **.shared_secret_hash
+secret * **.encrypted_credential
+secret * **.widget_context_token
+# The values that Oracle GoldenGate takes as text.
+secret * **.account_key_secret
+secret * **.secret_access_key_secret
+secret * **.sas_token_secret
+secret * **.private_key_passphrase_secret
+secret * **.jndi_security_credentials_secret
+secret * **.private_key_file
+secret * **.service_account_key_file
+secret * **.ssl_key_file
+secret * **.ssl_client_keystash_file
+# In the answer to the create of a key of a service account, and never again.
+secret * **.private_key_data
+secret * **.secure_password
+# The secret itself, in Secret Manager and in Composer.
+secret google_secret_manager_*_version payload.data
+secret google_secret_manager_secret_version payload.data
+secret google_composer_environment_user_workloads_secret data
+secret google_composer_v1beta1_environment_user_workloads_secret data
+# A name that doesn't sound like one.
+# Apigee encrypts these, and keeps the logins of a proxy in them.
+secret google_apigee_*key_value_map_entry value
+# The text of a configuration can have a connection string in it.
+secret google_parameter_manager_*_version payload.data
+secret * **.api_key_string
+secret google_api_key key_string
+secret * **.auth_code
+secret * **.client_secret.raw_value
+secret * **.raw_value
+secret * **.plain_text
+secret * **.plaintext
+secret * **.pin
+secret * **.raw_key
+secret * **.rsa_encrypted_key
+secret * **.unwrapped.key
+secret * **.md5_authentication_keys.key
+secret * **.sensitive_query_string
+secret * **.sensitive_values.value
+secret * **.provided_activation_key
+secret * **.generated_activation_key
+secret * **.webhook_key
+secret * **.hash_config.signer_key
+# The address has the signature that opens it.
+secret * **.source_upload_url
+secret * **.external_signed_uri
+secret * **.signed_uri
+secret google_android_management_enterprise_enrollment_token value
+secret * **.qr_code
+# Headers to add to requests, such as Authorization.
+secret google_vertex_ai_v1beta1_agent_task **.allowlist.transform
+# What Cloud Build takes encrypted with a key of KMS, by the name of the variable.
+secret * **.secrets.secret_env
+secret * **.inline.env_map
+# The login of a channel is in its labels: auth_token of Slack, password of a webhook.
+secret google_monitoring_notification_channel labels
+
+# The address of the key is made from it. The secret is in consumer_secret.
+none google_apigee_app_group_app_key consumer_key
+none google_apigee_developer_app_key consumer_key
+# The name of a secret in Secret Manager, of a version of it, or of a credential.
+none * **.api_key_secret
+none * **.credential_secret
+none * **.cloud_secret
+none * **.secret_id
+none * **.secret_version_for_*
+none * **.secret_manager_*
+none * **.credential
+none * **.credential_store
+none * **.storage_credential
+none * **.pacemaker_cluster_secret
+none * **.sql_pacemaker_secret
+none * **.source_secret
+none * **.source_secret_create_time
+none * **.env.secret
+none * **.effective_env.secret
+none * **.override_env.secret
+none * override_env.secret
+none * **.secret_ref.secret
+none * **.secret_key_ref.secret
+none * **.volumes.secret.secret
+none * **.secret_environment_variables.secret
+none * **.secret_volumes.secret
+none * **.webhook_config.secret
+none * **.secret_env
+none * **.secret_variables
+none * **.client_certificate_settings.passphrase
+none * **.client_certificate_settings.private_key
+none * client_certificate_settings.passphrase
+none * client_certificate_settings.private_key
+none google_apigee_auth_provider **.client_auth.client_secret
+none google_apigee_auth_provider **.client_auth.tls_client_key
+# "The secret ID of the password"
+none * **.password_secret_id
+# The name of a parameter, in the format $context.variables.<name>.
+none * **.oauth2_auth_code_config.oauth_token
+none * **.api_authentication.bearer_token_config.token
+# An "identifier key" of a way to log in.
+none * **.auth_key
+# A key of KMS, by its name.
+none * **.*encryption_key
+none * **.service_account_signing_keys
+# Public keys for a page with reCAPTCHA.
+none * **.*_site_keys
+# Notes about secrets that a scanner has found, and where it looked.
+none * secret
+none * **.secrets_target
+# Settings that are about a password or a token.
+none * authorization
+none google_apigee_security_profile **.categories.authorization
+none * **.authorization_details
+none * **.authorization_direction
+none * **.agent_authorization
+none * **.tool_authorizations
+none * **.dns_authorizations
+none * **.include_named_cookies
+none * **.cookie
+none * **.jwt_header
+none * **.jwt_params
+none * **.password_change_interval
+none * **.password_expiration_time
+none * **.password_policy_enforcement_state
+none * **.password_protection_warning_trigger
+none * **.email_password_enforcement_state
+none * **.access_token_expire_time
+none * **.refresh_token_expire_time
+none * **.token_expire_time
+none * **.token_status
+none * **.token_tag
+none * **.service_agent_id_token_auth_config
+# What a syncer is at.
+none * **.import_token
+none * **.sync_token
+none * **.start_execution_token
+none * **.run_execution_token
+none * **.oauth2_client_secret_sha256
+none * **.token_count
+# The proof of a build, for others to check.
+none * **.compact_jwt
+# An object with nothing in it: run as the person who calls.
+none google_dataplex_data_scan **.user_credential
+# It is published in the DNS.
+none google_compute_public_advertised_prefix shared_secret
+none google_compute_alpha_public_advertised_prefix shared_secret
+none google_compute_beta_public_advertised_prefix shared_secret

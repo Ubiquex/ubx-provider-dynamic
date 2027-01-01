@@ -58,6 +58,10 @@ type ResourceType struct {
 	// Settings has what the stack says. It is the one of the server.
 	Settings *settings.Chosen
 
+	// Undecided are the attributes that sound like a secret and are on no list of
+	// internal/sensitive. They are marked as secrets, and no snapshot is made.
+	Undecided []string
+
 	// Names has the API's own name for each attribute, at every depth.
 	Names names.Tree
 	// Create is the request that makes one, and Updates the ones that change it.
@@ -228,6 +232,8 @@ func Build(doc *openapi3.T, providerName string, cfg config.Provider) (map[strin
 		rt.Schema, rt.ObjectType, rt.Signals = schemaOut, objType, signals
 		rt.Timeouts, rt.Drift, rt.Needs = timeouts, drift, needsOf(doc, res)
 		rt.nameAll(doc)
+		rt.markOwned()
+		rt.markSecrets()
 		rt.lookFor(doc)
 		out[res.TypeName] = rt
 		notes = append(notes, queryNotes(rt)...)

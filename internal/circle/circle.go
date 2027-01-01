@@ -440,7 +440,7 @@ func (r *round) adopt(state tftypes.Value) (stopped bool) {
 		return true
 	}
 	for _, name := range slices.Sorted(keys(all)) {
-		if at := other(name, plain(all[name]), plain(adopted[name])); at != "" && !r.hidesIn(name) {
+		if at := other(name, r.still(name, all[name]), r.still(name, adopted[name])); at != "" && !r.hidesIn(name) {
 			r.stop(ReadAgain, Unadopted, "with %s alone, a read shows another %s", strings.Join(r.def.identity, ", "), at)
 			return true
 		}
@@ -459,6 +459,25 @@ func (r *round) adopt(state tftypes.Value) (stopped bool) {
 		}
 	}
 	return false
+}
+
+// still is the value of an attribute without what the stand-in for Kubernetes
+// changes by itself. A read that knows the state repeats that, and one that knows
+// nothing has the one of now.
+func (r *round) still(name string, v tftypes.Value) any {
+	out := plain(v)
+	if !strings.HasPrefix(r.def.name, "kubernetes_") {
+		return out
+	}
+	if name == "status" {
+		return nil
+	}
+	if meta, ok := out.(map[string]any); ok && name == "metadata" {
+		for _, moves := range []string{"resource_version", "managed_fields", "generation"} {
+			delete(meta, moves)
+		}
+	}
+	return out
 }
 
 // only is a state with what identifies the thing and nothing else.

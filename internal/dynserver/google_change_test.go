@@ -303,3 +303,18 @@ func TestWhatAnAPIChangesWithAMethodOfItsOwn(t *testing.T) {
 		t.Errorf("the plan replaces a disk for %q", got)
 	}
 }
+
+// The whole thing is sent, and what only the server sets isn't in it, also where the
+// document says that in words alone.
+func TestAWholeUpdateSendsNothingOfTheServer(t *testing.T) {
+	x := newGoogle(t, changing(itsThing+`, "state": {"type": "string", "description": "Output only. The state."}, "parts": {"type": "array", "items": {"$ref": "Part"}}`,
+		itsParts+`, "Part": {"type": "object", "properties": {"text": {"type": "string"}, "seenTime": {"type": "string", "description": "Output only. When it was seen."}}}`, wholeOnly))
+	there := strings.Replace(itsJSON, `"note"`, `"state": "READY", "parts": [{"text": "a", "seenTime": "t"}], "note"`, 1)
+	got := x.serves(&there, says{200, nil, there})
+	was := x.with(aJob, object{"state": "OLD", "parts": []any{object{"text": "a", "seen_time": "old"}}})
+	x.apply(was, x.with(was, object{"note": "b"}))
+	want := strings.NewReplacer(`"name": "projects/p/jobs/j", `, ``, `"note": "a"`, `"parts": [{"text": "a"}], "note": "b"`).Replace(itsJSON)
+	if len(*got) != 1 || (*got)[0].method != "PUT" || !sameJSON((*got)[0].body, want) {
+		t.Errorf("the API got %v, want %s", *got, want)
+	}
+}

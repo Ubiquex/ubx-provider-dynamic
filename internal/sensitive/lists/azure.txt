@@ -1,0 +1,176 @@
+# The specs have x-ms-secret and the format "password", and leave out a lot.
+secret * **.account_key
+secret * **.*authorization_key
+secret * **.authorization_value
+secret * **.password_value
+secret * **.recipient_reference_password_value
+secret * **.acs_secret
+secret * **.admin_login_secret
+secret * **.keytab_secret
+secret * **.protector_secret
+secret * **.password_secret
+secret * **.pull_secret
+secret * **.service_certificate_secret
+secret * **.service_principal_secret
+secret * **.hockey_app_token
+secret * **.migration_token
+secret * **.user_context_token
+secret * **.vm_auth_key
+secret * **.credentials_config
+secret * **.storage_account_credentials_config
+secret * **.publishing_credentials
+secret * **.secret_store_resource.value
+secret * **.authorization_endpoint_headers
+secret * **.authorization_endpoint_query_parameters
+secret * **.token_endpoint_headers
+secret * **.token_endpoint_query_parameters
+secret * **.authorization_parameters.value
+secret * **.token_parameters.value
+secret * **.token_body_parameters.value
+secret azure_api_management_service_authorization_provider **.grant_types.authorization_code
+secret azure_api_management_service_authorization_provider **.grant_types.client_credentials
+# Open values that have a login in them: the kind of the service decides which.
+secret azure_data_factory_linked_service properties.type_properties
+secret * properties.input.selected_databases
+
+# A name that doesn't sound like one.
+secret * **.primary_key
+secret * **.storage_account_primary_key
+secret * **.shared_access_policy_key
+secret * **.secondary_key
+secret * **.*sas_key
+secret * **.*saskey
+secret * **.sas_uri
+secret * **.pfx_blob
+secret * **.pfx_certificate
+secret * **.configuration_protected_settings
+secret * **.protected_settings
+secret * **.encrypted_key_for_secure_fields
+secret * **.send_key_value
+secret * **.webhook_key
+# The address has the signature or the key that opens it, and whoever has the address of
+# a webhook can send to it.
+secret azure_insights_action_group **.callback_url
+secret azure_insights_action_group **.http_trigger_url
+secret azure_insights_action_group **.service_uri
+secret azure_insights_autoscale_setting **.webhooks.service_uri
+secret * **.webhook_url
+secret * **.web_hook_url
+secret azure_api_management_service **.encoded_certificate
+secret azure_api_management_service_certificate properties.data
+secret azure_api_management_service_workspace_certificate properties.data
+secret azure_api_management_service*backend **.authorization.parameter
+secret azure_api_management_service*backend **.credentials.header
+secret azure_api_management_service*backend **.credentials.query
+# "The SAS container URI to the backup container"
+secret azure_analysis_services_server properties.backup_blob_container_uri
+secret azure_automation_account_certificate properties.base64_value
+# A variable can be encrypted, and it has no other way to get its value.
+secret azure_automation_account_variable properties.value
+secret azure_automation_account_webhook properties.uri
+secret azure_bot_service properties.luis_key
+secret azure_bot_service_channel **.cognitive_service_subscription_key
+secret azure_bot_service_channel **.extension_key?
+secret azure_bot_service_channel **.magic_code
+secret * **.*connection_string_?
+# With is_secret it is one, and there is no other way to give it to the task.
+secret azure_container_registry_task **.arguments.value
+secret azure_container_registry_task **.values.value
+secret azure_api_management_service_named_value properties.value
+secret azure_api_management_service_workspace_named_value properties.value
+secret azure_dev_test_lab_user_secret properties.value
+# The private parts of a key as JSON Web Key has them (RFC 7517 and 7518).
+secret azure_attestation_provider **.keys.d
+secret azure_attestation_provider **.keys.dp
+secret azure_attestation_provider **.keys.dq
+secret azure_attestation_provider **.keys.p
+secret azure_attestation_provider **.keys.q
+secret azure_attestation_provider **.keys.qi
+secret azure_avs_private_cloud_hcx_enterprise_site properties.activation_key
+secret azure_bot_service_channel **.sites.key
+secret azure_bot_service_channel **.sites.key2
+secret azure_container_registry_task **.custom_registries.user_name.value
+# "Uri containing SAS token"
+secret * **.schema_uri
+secret azure_data_transfer_connection properties.pin
+secret azure_domain_registration_domain properties.auth_code
+secret azure_hdinsight_cluster **.storageaccounts.key
+secret azure_import_export_job **.bit_locker_key
+secret azure_internet_peering **.md5_authentication_key
+secret azure_managed_network_fabric **.authorized_transceiver.key
+secret azure_network_vpn_site properties.site_key
+secret azure_network_express_route_circuit properties.activation_key
+secret * **.pns_credentials.*.properties.apns_certificate
+secret * **.pns_credentials.*.properties.mpns_certificate
+secret * **.pns_credentials.*.properties.wns_certificate
+secret * **.pns_credentials.*.properties.certificate_key
+secret azure_operational_insights_workspace_storage_insight_config **.storage_account.key
+secret azure_peering_service **.log_analytics_workspace_properties.key
+secret * **.machine_key.decryption_key
+secret * **.machine_key.validation_key
+
+# The address of a secret in Key Vault, or its name in a place where it is kept.
+none * **.*secret_identifier
+none * **.*secret_ref
+none * **.secret_reference
+none * **.secret_id
+none * **.secret_alias
+none * **.secret_location
+none * **.secrets_location
+none * **.secret_store_component
+none * **.secrets_file_href
+none * **.password_reference
+none * **.github_action_secret_name_override
+none * **.app_password_hint
+none azure_iot_operations_instance_akri_connector_template **.secret_key
+none azure_database_watcher_target **.akv_target_password
+none azure_network_authentication_policy **.client_secret
+none * **.key_vault_secret_status
+none * **.key_vault_secret_created
+# Half of the login of an application, and it is the public one.
+none azure_app_container_app_auth_config **.registration.consumer_key
+# What one may do with the secrets of a vault: get, list.
+none azure_key_vault **.permissions.secrets
+# The ID of a credential.
+none azure_sql_server_job_agent_job_step **.credential
+none azure_sql_server_job_agent_job_step properties.credential
+none * **.refresh_credential
+none * **.credential_state
+none * **.credential_store
+# "The list of credentials that are managed": which ones, and when each was changed.
+none * **.managed_credentials
+# Settings that are about a password or a token.
+none * **.authorization_message
+none * **.authorization_methods
+none * **.authorization_qualifier
+none * **.authorization_ref
+none * **.authorization_status
+none * **.authorization_use_status
+none * **.provider_authorization_consent_state
+none * **.multi_user_authorization
+none * **.bearer_token_sending_methods
+none * **.access_token_prepend
+none * **.missing_token_action
+none * **.token_destination_header
+none * **.cookie_based_affinity
+none * **.password_auth
+none * **.password_last_reset
+none * **.recipient_reference_password_qualifier
+none * **.registration_token_operation
+none * **.sync_kerberos_passwords
+none * **.sync_ntlm_passwords
+none * **.sync_on_prem_passwords
+none * **.use_shared_password
+none * **.non_secret_parameter_values
+# "A unique file path for the volume"
+none * **.creation_token
+# Public: half of a pair of keys, and what is in the DNS to show whose a domain is.
+none * **.public_signing_key
+none * **.assembly_public_key_token
+none * **.client_secret_certificate_thumbprint
+none * **.ssh_key
+none * **.validation_token
+none * **.domain_verification_token
+# Microsoft says that neither this nor the instrumentation key in it is a secret: who has
+# it can send telemetry. Every program that is watched needs it in its settings.
+none azure_insights_component properties.connection_string
